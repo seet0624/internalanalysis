@@ -222,6 +222,49 @@ const CASES = require('./naming-cases.json');
   { const sr = await p.evaluate(() => window._surReason); ok(sr === '新下来的名字（付安宇）的姓「付」和订单的新名字姓氏「胡」不一样', '新名的姓和订单姓氏不一样要写原因，实际 ' + sr); }
   ok(zg === '佘甲:有问题 周甲:有问题 王甲:通过 周乙:通过 周丙:通过 周丁:有问题 吴甲:通过 吴乙:通过 吴丙:有问题 吴丁:通过 胡甲:有问题 刘甲:通过 方甲:通过 胡乙:有问题 刘乙:通过 林甲:通过 | 新下来的名字（佘珮帆）的「珮」有大字根「王」，属牛（小生肖）不能用 | 红字:珮 | 勾:1 | 勾后:名字需要重新调整/true/新下来的名字', '大小生肖字根（名字卡上不能用的字要标红），实际 ' + zg);
 
+  // 专家规则：姓邓罗郑谭关薛庞，名字最后一个字要 4 笔（简体笔画）；「之」专家认可算 4 笔；规则设定可以改
+  const four = await p.evaluate(async () => {
+    const H = ['序号','订单编号','新名字姓氏','使用人姓名','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+    ws.addRow(['1', 'T0000000000091', '邓', '邓甲', '马', '无', '无', '无', '无', '无', '邓子方', 'zǐ fāng', '']); // 方 4 笔
+    ws.addRow(['2', 'T0000000000092', '郑', '郑甲', '马', '无', '无', '无', '无', '无', '郑子华', 'zǐ huá', '']); // 华 6 笔 → 有问题
+    ws.addRow(['3', 'T0000000000093', '薛', '薛甲', '马', '无', '无', '无', '无', '无', '薛子之', 'zǐ zhī', '']); // 之 专家认可
+    ws.addRow(['4', 'T0000000000094', '罗', '罗甲', '马', '无', '无', '无', '无', '无', '罗子风', 'zǐ fēng', '']); // 风 简体 4 笔
+    ws.addRow(['5', 'T0000000000095', '刘', '刘丙', '马', '无', '无', '无', '无', '无', '刘子华', 'zǐ huá', '']); // 别的姓不查
+    ws.addRow(['6', 'T0000000000096', '鄧', '鄧甲', '马', '无', '无', '无', '无', '无', '鄧子宇', 'zǐ yǔ', '']); // 繁体姓也算；宇 6 笔
+    const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+    await loadWithBuffers([{ name: '尾字四笔 2026-12-01.xlsx', arrayBuffer: async () => buf }]);
+    const st = () => parsedFiles[0].audit.results.map(r => baseName(r.disp) + ':' + (r.problem ? '有问题' : '通过')).join(' ');
+    const a = st(), why = outReason(parsedFiles[0].audit.results[1]);
+    selectSid(parsedFiles[0].audit.results[1].sid); const red = Array.from(document.querySelectorAll('#main .han.clash .hz')).map(e => e.textContent).join('');
+    buildSettings(); document.getElementById('fourOk').value = '之 华'; document.getElementById('reRun').click();
+    const b = st(), kept = JSON.stringify(load('mzys_four', {}));
+    buildSettings(); document.getElementById('fourOk').value = '之'; document.getElementById('reRun').click(); document.getElementById('setModal').style.display = 'none';
+    return [a, why, red, b, kept, localStorage.getItem('mzys_four')].join(' | ');
+  });
+  ok(four === '邓甲:通过 郑甲:有问题 薛甲:通过 罗甲:通过 刘丙:通过 鄧甲:有问题 | 姓「郑」的名字最后一个字要 4 笔：「郑子华」的「华」不是 4 笔 | 华 | 邓甲:通过 郑甲:通过 薛甲:通过 罗甲:通过 刘丙:通过 鄧甲:有问题 | {"sur":"邓罗郑谭关薛庞","ok":"之华"} | ', '姓邓罗郑谭关薛庞尾字要 4 笔、例外字可在规则设定改，实际 ' + four);
+
+  // 公历生日写成 Excel 日期数字（24439）要提醒，可以在学员资料按「改」改正；下载用改过的；同一个文件再开自动套用
+  const bd = await p.evaluate(async () => {
+    localStorage.removeItem('mzys_fix');
+    const H = ['序号','订单编号','新名字姓氏','使用人姓名','公历生日','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+    ws.addRow(['1', 'T0000000000097', '周', '周戊', '24439', '马', '无', '无', '无', '无', '无', '周子宇', 'zǐ yǔ', '']);
+    ws.addRow(['2', 'T0000000000098', '周', '周己', '1990-01-02', '马', '无', '无', '无', '无', '无', '周子安', 'zǐ ān', '']);
+    const buf = await wb.xlsx.writeBuffer(), file = [{ name: '生日数字 2026-12-01.xlsx', arrayBuffer: async () => buf }];
+    parsedFiles.length = 0; await loadWithBuffers(file);
+    const w = (i) => parsedFiles[0].audit.results[i].rows[0].warns.filter(t => /公历生日/.test(t)).join('');
+    const a = w(0), b = w(1);
+    selectSid(parsedFiles[0].audit.results[0].sid); document.querySelector('#main .bdedit').click();
+    const inp = document.querySelector('#main .bdin'); inp.value = '1966-11-28'; document.querySelector('#main .bdok').click();
+    const c = w(0) + '|' + document.querySelector('#main .kv').textContent.indexOf('原本写 24439');
+    const rd = async (buf) => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(buf); return w2.worksheets[0].getRow(2).getCell(5).value; };
+    const dl = [await rd(await origBuffer(parsedFiles[0])), await rd(await (await buildSplitWorkbook(parsedFiles[0], 'all')).xlsx.writeBuffer())].join(',');
+    parsedFiles.length = 0; await loadWithBuffers(file); const d = w(0) + '|' + String(parsedFiles[0].parsed.data.map(r => r[4]).join(','));
+    localStorage.removeItem('mzys_fix'); return [a, b, c, d, dl].join(' || ');
+  });
+  ok(/^🗓 公历生日写的是「24439」，不是日期（像是 Excel 的日期数字，换算是 1966-11-28）/.test(bd) && / \|\|  \|\| \|\d+ \|\| \|.* \|\| 1966-11-28,1966-11-28$/.test(bd), '生日写成数字要提醒、可在网页改（原件和有问题文件下载也用新的）、再开同一个文件自动套用，实际 ' + bd);
+
   // 老板规则：同辈兄弟姐妹同字同音不算问题（客户写了「家人不同音不同字」才照查）；「訂單編號」不是名字；申请加急不卡；同一个订单号是自己
   const gen = await p.evaluate(async () => {
     const H = ['序号','订单编号','新名字姓氏','使用人姓名','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示','备注','订单状态备注','会员编号'];
