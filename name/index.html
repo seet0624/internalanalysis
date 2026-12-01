@@ -289,6 +289,7 @@ mark.shl{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
 .fieldrow{margin:12px 0}
 .fieldrow label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
 textarea{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:10px;font-size:13px;min-height:64px;resize:vertical}
+.fieldrow input{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:8px 10px;font-size:13px}
 .urow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .urow .onum{font-weight:500;min-width:160px}
 .urow .who{color:var(--muted);font-size:12px;min-width:110px}
@@ -614,6 +615,8 @@ body:not(.light) .qi.on{background:#3A2F1C;border-color:#B8873A}
   <div class="desc">勾选要做的检查；改完按「重新检查」。</div>
   <div class="toggles" id="toggles"></div>
   <div class="fieldrow"><label for="extraTaboo">额外禁忌字（全局，空格或逗号分隔）</label><textarea id="extraTaboo" placeholder="例如：凶 煞 衰"></textarea></div>
+  <div class="fieldrow"><label for="fourSur">名字最后一字要 4 笔的姓（直接写姓，不用分隔）</label><input id="fourSur" placeholder="邓罗郑谭关薛庞"></div>
+  <div class="fieldrow"><label for="fourOk">专家另外认可算 4 笔的字（例：之）</label><input id="fourOk" placeholder="之"></div>
   <div class="fieldrow"><label for="polyEdit">多音字清单（每行：字:读音1,读音2）</label><textarea id="polyEdit"></textarea></div>
   <div class="fieldrow"><label for="yueEdit">粤语避讳音（每行：粤拼:说明；两字音用空格，如 o sei）</label><textarea id="yueEdit" placeholder="sei:粤语「死/四」音（不吉）"></textarea></div>
   <div class="mfoot"><button type="button" class="btn" id="setClose">关闭</button><button type="button" class="btn pri" id="reRun">重新检查</button></div>
@@ -666,9 +669,24 @@ var RULES = {
     '度':['du','duo'],'冯':['feng','ping'],'馮':['feng','ping'],'员':['yuan','yun'],'員':['yuan','yun'],'缪':['miao','mou']},
   AVOID_KW: ['不想','不要','不用','别用','勿用','不能用','不喜欢','忌讳'],
   EYE_KEYWORDS: ['朋友','避免','同名','相同'],
+  checkFour:true, FOUR_SUR:'邓罗郑谭关薛庞', FOUR_OK:'之', // 专家：这几个姓，名字最后一字要（简体）4 笔；FOUR_OK 是专家另外认可算 4 笔的字
   checkClash:true, checkHomo:true, checkTaboo:true, checkTrad:true, checkOrder:true, checkSameFamily:true, checkPoly:true, checkBadHomo:true, checkZodiac:true, checkTabooHomo:true, checkYue:true, checkReuse:true, checkOrderFuzzy:true, checkPyMatch:true,
   YUE_BAD:{'sei':'粤语「死/四」音（不吉）','sup':'','baai':'粤语「敗/败」音（不吉）'}
 };
+var STROKE4='不丐丑专中丰丹为乌书予云互亓五井亢什仁仂仃仄仅仆仇仉今介仍从仑仓允元公六兮内冈冗凤凶分切刈劝办勾勿匀化匹区卅升午卞厄厅历友双反壬天太夫夭孔少尤尹尺屯巴币幻廿开引心忆戈户手扎支攴攵文斗斤方无日曰月木欠止歹殳毋比毛氏气水火爪父爻爿片牙牛犬王瓦肀艺见计订讣认讥贝车邓长闩队韦风乏以巨巿冇'; // 简体 4 笔的字（cnchar 字表，常用字）
+// 公历生日看不懂（例如 Excel 日期数字 24439）要提醒；正常回 ''
+function bdWarn(v){ v=String(v||'').trim(); if(NULLS[v])return '';
+  if(/(19|20)\d\d\D{0,3}\d{1,2}\D{0,3}\d{1,2}/.test(v)||/\d{1,2}\D{1,3}\d{1,2}\D{1,3}(19|20)\d\d/.test(v))return '';
+  var d=/^\d{5}(\.0+)?$/.test(v)?new Date(Date.UTC(1899,11,30)+parseInt(v,10)*864e5):null, y=d?d.getUTCFullYear():0; // Excel 日期数字：1899-12-30 起算的天数
+  return '🗓 公历生日写的是「'+v+'」，不是日期'+(y>1900&&y<2100?'（像是 Excel 的日期数字，换算是 '+d.toISOString().slice(0,10)+'）':'')+'，请核对后在右边「学员资料」按「改」改正'; }
+// 在网页上改学员资料（目前是公历生日）：改这个文件的原始资料，下载也用新的；记在这台电脑，同一个文件再开会自动套用
+function fixCell(r,col,val){ var x=parsedFiles[activeFile], pd=x&&x.parsed; val=String(val||'').trim(); if(!pd||!r||!val)return;
+  var ci=pd.header.map(function(h){return String(h).trim();}).indexOf(col); if(ci<0)return;
+  var all=load('mzys_fix',{}), f=all[x.name]||(all[x.name]={});
+  r.rows.forEach(function(rw){ var k=rw.row+'|'+ci, cur=String(pd.data[rw.row][ci]==null?'':pd.data[rw.row][ci]).trim(); if(!f[k])f[k]={o:cur}; f[k].v=val; pd.data[rw.row][ci]=val; });
+  store('mzys_fix',all); rebuild(); toast('已改成 '+val+'，下载的文件也会用新的'); }
+function applyFixes(x){ var f=load('mzys_fix',{})[x.name], pd=x.parsed; if(!f||!pd)return;
+  for(var k in f){ var p=k.split('|'), row=pd.data[+p[0]], cur=row?String(row[+p[1]]==null?'':row[+p[1]]).trim():null; if(cur===f[k].o)row[+p[1]]=f[k].v; } } // 原本的值对得上才套用，免得同名的别份文件被改
 var COMPOUND={}; ['欧阳','歐陽','司马','司馬','上官','诸葛','諸葛','东方','東方','夏侯','尉迟','尉遲','皇甫','令狐','慕容','长孙','長孫','宇文','司徒','司空','轩辕','軒轅','澹台','澹臺','公孙','公孫','万俟','萬俟','闻人','聞人','钟离','鍾離','南宫','南宮','独孤','獨孤','呼延','端木','拓跋','纳兰','納蘭','西门','西門','东郭','東郭'].forEach(function(c){COMPOUND[c]=1;});
 
 var CHAR2SYL=null;
@@ -904,7 +922,7 @@ function auditParsed(pf, orderDB){ var data=pf.data,cols=pf.cols,groups=pf.group
       var toneTokens=aa.split(/\s+/).filter(String); var syl=toneTokens.map(detone).filter(String);
       var surSyl=[]; if(sk&&syl.length===given.length+sk){ surSyl=syl.slice(0,sk); syl=syl.slice(sk); toneTokens=toneTokens.slice(sk); }
       var pyOk=(given.length>0&&syl.length===given.length);
-      var msgs=[],warns=[],hits=[];
+      var msgs=[],warns=[],hits=[]; var bw=bdWarn(cell(data[ri],ciBd)); if(ciBd>=0&&bw)warns.push(bw);
       // 专家导错姓：新名开头的姓要跟订单的「新名字姓氏」一样（繁简当一样；新名只有两个字可能没写姓，不查）
       var gsur=NULLS[grpSur]?'':cjkOnly(grpSur.replace(/[（(][^）)]*[）)]/g,'')), ga=Array.from(gsur), na=Array.from(neu); // 「无」不查；「胡（随母）」只比胡
       var surOrder='';
@@ -912,6 +930,11 @@ function auditParsed(pf, orderDB){ var data=pf.data,cols=pf.cols,groups=pf.group
         msgs.push('新下来的名字（'+neu+'）的姓「'+wrongSur+'」和订单的新名字姓氏「'+gsur+'」不一样');
         // 名字卡上把错的姓标红、写原因（卡片标题照订单的姓）
         for(var si=0;si<ga.length;si++)hits.push({kind:'姓氏',ni:0,pos:si,fc:na[si],fname:'',full:'',member:'',soft:false,note:si?'':'姓「'+wrongSur+'」和订单的姓氏「'+gsur+'」不一样'}); }
+      // 专家规则：姓邓罗郑谭关薛庞，名字最后一个字要 4 笔（简体笔画；规则设定里可改姓和例外字）
+      var fsur=Array.from(gsur||surname).map(norm).join(''), fok=STROKE4+(RULES.FOUR_OK||''), lc=na[na.length-1];
+      if(RULES.checkFour!==false&&fsur.length===1&&na.length>=2&&Array.from(RULES.FOUR_SUR||'').map(norm).indexOf(fsur)>=0&&fok.indexOf(lc)<0&&fok.indexOf(norm(lc))<0){
+        msgs.push('姓「'+fsur+'」的名字最后一个字要 4 笔：「'+neu+'」的「'+lc+'」不是 4 笔');
+        hits.push({kind:'笔画',ni:0,pos:na.length-1,fc:lc,fname:'',full:'',member:'',soft:false,note:'姓「'+fsur+'」最后一字要 4 笔，「'+lc+'」不是'}); }
       var pyFixed='', pyBad=false; var rawSyl=syl.slice();
       if(pyOk&&RULES.checkPyMatch!==false){
         function _ok(ch,s){ var rs=charSyllables(ch); return (!rs||!rs.length)?true:(rs.indexOf(s)>=0); }
@@ -1030,6 +1053,7 @@ function fillReviewer(sel){ var cur=reviewerName(), names=REVIEWERS.slice(); if(
 function themeLbl(){ var b=document.getElementById('themeBtn'); if(!b) return; var d=!document.body.classList.contains('light'); b.querySelector('.lbl').textContent=d?'浅色':'深色'; b.setAttribute('aria-pressed',String(d)); }
 function store(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 function load(k,d){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
+(function(){ var f=load('mzys_four',null); if(f&&typeof f.sur==='string'){ RULES.FOUR_SUR=f.sur; RULES.FOUR_OK=String(f.ok||''); } })();
 function saveDB(){ store('mzys_db', importedDB); }
 // 只记手动改过的判定（m:1）；跟程序判的一样就删掉，规则更新后才会照新结果判
 function saveVerdicts(){ var m=load('mzys_verdicts',{}); parsedFiles.forEach(function(x){ x.audit.results.forEach(function(r){ var k=x.name+'#'+r.sid;
@@ -1245,7 +1269,7 @@ function reportToHQ(kind){ if(!window.HQBus)return;
 
 function rebuild(){ var savedDB=load('mzys_db',{}); for(var k in savedDB)importedDB[k]=savedDB[k];
   var db=buildOrderDB(parsedFiles.map(function(x){return x.parsed;}), importedDB); window._DB=db;
-  parsedFiles.forEach(function(x){ x.audit=auditParsed(x.parsed, db); x.audit.results.forEach(function(r){ r.auto={v:r.verdict,p:r.problem}; var sv=savedVerdict(x.name,r.sid);
+  parsedFiles.forEach(function(x){ applyFixes(x); x.audit=auditParsed(x.parsed, db); x.audit.results.forEach(function(r){ r.auto={v:r.verdict,p:r.problem}; var sv=savedVerdict(x.name,r.sid);
     // 旧格式（没有 m）是自动连带存的，分不出是不是手动按的：不套用，照现在的规则判
     if(sv&&sv.m){ r.verdict=sv.v; r.problem=sv.p; } r.reviewed=savedReview(x.name,r.sid); r.hide=load('mzys_hide',{})[x.name+'#'+r.sid]||[]; }); setRegion(x); });
   if(activeFile>=parsedFiles.length)activeFile=Math.max(0,parsedFiles.length-1);
@@ -1429,7 +1453,10 @@ function railHtml(r){ var det=r.rows[0].detail||{};
   // 学员资料：姓氏放最前面；其余所有有填的栏位都能展开看
   var KEY_INFO=['新名字姓氏','使用人姓名','性别','公历生日','生肖','农历时辰','是否子时','是否双胞胎'], allKV=det.all||[], kvMap={}; allKV.forEach(function(kv){ if(!(kv[0] in kvMap))kvMap[kv[0]]=kv[1]; });
   var surV=kvMap['新名字姓氏']||r.rows[0].surname||'';
-  var keyRows=KEY_INFO.filter(function(k){ return k==='新名字姓氏'?surV:kvMap[k]; }).map(function(k){ var v=k==='新名字姓氏'?surV:kvMap[k]; return '<dt>'+(k==='新名字姓氏'?'姓氏':esc(k))+'</dt><dd'+(k==='新名字姓氏'?' class="sur"':'')+'>'+esc(v)+'</dd>'; }).join('');
+  var keyRows=KEY_INFO.filter(function(k){ return k==='新名字姓氏'?surV:kvMap[k]; }).map(function(k){ var v=k==='新名字姓氏'?surV:kvMap[k];
+    if(k==='公历生日'){ var fx=load('mzys_fix',{})[(parsedFiles[activeFile]||{}).name]||{}, ci=((parsedFiles[activeFile]||{}).parsed||{header:[]}).header.map(function(h){return String(h).trim();}).indexOf(k), was=fx[r.rows[0].row+'|'+ci], bad=!!bdWarn(v);
+      return '<dt>'+esc(k)+'</dt><dd'+(bad?' style="color:var(--bad);font-weight:700"':'')+'>'+esc(v)+(was&&was.v===v?' <span class="lbl">（原本写 '+esc(was.o)+'）</span>':'')+' <button type="button" class="linkbtn bdedit" data-v="'+esc(v)+'" style="margin:0 0 0 6px;font-size:12px">改</button></dd>'; }
+    return '<dt>'+(k==='新名字姓氏'?'姓氏':esc(k))+'</dt><dd'+(k==='新名字姓氏'?' class="sur"':'')+'>'+esc(v)+'</dd>'; }).join('');
   var h=supHtml(r);
   h+='<section><h3>学员资料</h3>'+(keyRows?'<dl class="kv">'+keyRows+'</dl>':'<p class="lbl">没有资料</p>')+
     (allKV.length?'<details class="allinfo"><summary>全部资料（'+allKV.length+' 项）</summary><dl class="kv">'+allKV.map(function(kv){ return '<dt>'+esc(kv[0])+'</dt><dd>'+hlText(esc(kv[1]))+'</dd>'; }).join('')+'</dl></details>':'')+'</section>';
@@ -1502,6 +1529,8 @@ function bindMain(main,r){
   main.querySelector('#sbGo').onclick=runSb;
   main.querySelectorAll('#sbName,#sbPy').forEach(function(inp){ inp.onkeydown=function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); runSb(); } }; });
   main.querySelectorAll('[data-q]').forEach(function(el){ el.onclick=function(){ doSearch(el.getAttribute('data-q')); }; el.onkeydown=function(ev){ if(el.tagName!=='BUTTON'&&(ev.key==='Enter'||ev.key===' ')){ ev.preventDefault(); doSearch(el.getAttribute('data-q')); } }; });
+  main.querySelectorAll('.bdedit').forEach(function(b){ b.onclick=function(){ var dd=b.parentNode; dd.innerHTML='<input class="bdin" value="'+esc(b.getAttribute('data-v'))+'" aria-label="公历生日" style="width:110px"> <button type="button" class="btn sm bdok">确定</button>';
+    var inp=dd.querySelector('.bdin'), go=function(){ fixCell(r,'公历生日',inp.value); }; dd.querySelector('.bdok').onclick=go; inp.onkeydown=function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); go(); } }; inp.focus(); inp.select(); }; });
   main.querySelectorAll('.ofillgo').forEach(function(b){ b.onclick=function(){ var inp=b.parentNode.querySelector('.ofill'); fillOrder(b.getAttribute('data-num'), inp?inp.value:''); }; });
   main.querySelectorAll('.ofill').forEach(function(inp){ inp.onkeydown=function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); fillOrder(inp.getAttribute('data-num'), inp.value); } }; });
   bindSup(main,r);
@@ -2036,10 +2065,11 @@ function openQuality(){ if(!parsedFiles.length){ HQAuth.say('先载入文件'); 
 }
 
 /*==== settings ====*/
-function buildSettings(){ var t=document.getElementById('toggles'); var defs=[['checkClash','撞字'],['checkHomo','撞谐音'],['checkPoly','多音字提醒'],['checkTaboo','禁忌字'],['checkTrad','名册繁体自动转'],['checkOrder','订单号检查'],['checkSameFamily','同批重名'],['checkBadHomo','不雅谐音'],['checkZodiac','生肖部首'],['checkTabooHomo','禁忌字谐音'],['checkYue','粤语谐音'],['checkReuse','历史重名'],['checkOrderFuzzy','订单号去空格容错'],['checkPyMatch','拼音写错检查']];
+function buildSettings(){ var t=document.getElementById('toggles'); var defs=[['checkClash','撞字'],['checkHomo','撞谐音'],['checkPoly','多音字提醒'],['checkTaboo','禁忌字'],['checkTrad','名册繁体自动转'],['checkOrder','订单号检查'],['checkSameFamily','同批重名'],['checkBadHomo','不雅谐音'],['checkZodiac','生肖部首'],['checkFour','尾字4笔'],['checkTabooHomo','禁忌字谐音'],['checkYue','粤语谐音'],['checkReuse','历史重名'],['checkOrderFuzzy','订单号去空格容错'],['checkPyMatch','拼音写错检查']];
   t.innerHTML=defs.map(function(d){ return '<label><input type="checkbox" data-k="'+d[0]+'" '+(RULES[d[0]]?'checked':'')+'> '+d[1]+'</label>'; }).join('');
-  var lines=[]; for(var k in RULES.POLY){ if(typeof S2T!=='undefined'&&S2T[k]&&S2T[k]!==k)continue; lines.push(k+':'+RULES.POLY[k].join(',')); } document.getElementById('polyEdit').value=lines.join('\n'); var yl=[]; for(var yk in (RULES.YUE_BAD||{})){ yl.push(yk+':'+(RULES.YUE_BAD[yk]||'')); } var ye=document.getElementById('yueEdit'); if(ye)ye.value=yl.join('\n'); }
+  var lines=[]; for(var k in RULES.POLY){ if(typeof S2T!=='undefined'&&S2T[k]&&S2T[k]!==k)continue; lines.push(k+':'+RULES.POLY[k].join(',')); } document.getElementById('polyEdit').value=lines.join('\n'); document.getElementById('fourSur').value=RULES.FOUR_SUR; document.getElementById('fourOk').value=RULES.FOUR_OK; var yl=[]; for(var yk in (RULES.YUE_BAD||{})){ yl.push(yk+':'+(RULES.YUE_BAD[yk]||'')); } var ye=document.getElementById('yueEdit'); if(ye)ye.value=yl.join('\n'); }
 function applySettings(){ document.querySelectorAll('#toggles input').forEach(function(c){ RULES[c.getAttribute('data-k')]=c.checked; });
+  var cjk=function(id){ return (document.getElementById(id).value.match(/[\u3400-\u9fff\uf900-\ufaff]/g)||[]).join(''); }; RULES.FOUR_SUR=cjk('fourSur'); RULES.FOUR_OK=cjk('fourOk'); store('mzys_four',{sur:RULES.FOUR_SUR,ok:RULES.FOUR_OK}); // 这两项记在这台电脑
   RULES._extraTaboo=document.getElementById('extraTaboo').value.split(/[\s,，、]+/).filter(Boolean);
   var np={}; document.getElementById('polyEdit').value.split(/\r?\n/).forEach(function(line){ var p=line.split(':'); if(p.length<2)return; var ch=p[0].trim(); var rs=p[1].split(/[,，]/).map(function(s){return s.trim().toLowerCase();}).filter(Boolean); if(ch&&rs.length){ np[ch]=rs; if(typeof S2T!=='undefined'&&S2T[ch])np[S2T[ch]]=rs; } });
   if(Object.keys(np).length)RULES.POLY=np; var yb={}; var ye=document.getElementById('yueEdit'); if(ye)ye.value.split(/\r?\n/).forEach(function(line){ var i=line.indexOf(':'); if(i<0){ if(line.trim())yb[line.trim()]=''; return;} var k=line.slice(0,i).trim(); var v=line.slice(i+1).trim(); if(k)yb[k]=v; }); RULES.YUE_BAD=yb; rebuild(); }
@@ -2047,6 +2077,10 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-01', title:'邓罗郑谭关薛庞：名字最后一字要 4 笔；生日写错可以在网页改', items:[
+    '姓邓、罗、郑、谭、关、薛、庞，新名最后一个字不是 4 笔（简体笔画）就算「必须改」，名字卡上那个字标红',
+    '「之」专家认可算 4 笔；这几个姓和例外的字可以在「规则设定」改，记在这台电脑',
+    '公历生日不是日期（例如 Excel 日期数字 24439）会提醒，并写出换算的日期；在右边「学员资料」按「改」就能改正，下载的文件也用改过的']},
   {date:'2026-11-27', title:'新规则抓到的问题不会被旧判定盖掉', items:[
     '以前每次改判定，会把整份文件所有人当时的判定一起存起来；规则更新后，旧的「通过」会盖掉新抓到的问题（显示成「已手动设为通过」）',
     '现在只记真的有人手动改过的；以前存的判定不再套用，一律照现在的规则判，手动改过的请重新按一次',
@@ -2229,7 +2263,7 @@ var CHANGELOG=[
     '禁忌栏写拼音（如 cheng）当成客户不要的音',
     '备注里「不要加上一天」这类话不再误当禁忌字']}
 ];
-var RULE_DEFS=[['checkClash','撞字'],['checkHomo','撞谐音'],['checkTaboo','禁忌字'],['checkTabooHomo','禁忌字谐音'],['checkBadHomo','不雅谐音'],['checkYue','粤语谐音'],['checkTrad','繁体'],['checkPyMatch','拼音写错'],['checkPoly','多音字'],['checkOrder','订单号'],['checkOrderFuzzy','订单号去空格'],['checkSameFamily','同批重名'],['checkReuse','历史重名'],['checkZodiac','生肖部首']];
+var RULE_DEFS=[['checkClash','撞字'],['checkHomo','撞谐音'],['checkTaboo','禁忌字'],['checkTabooHomo','禁忌字谐音'],['checkBadHomo','不雅谐音'],['checkYue','粤语谐音'],['checkTrad','繁体'],['checkPyMatch','拼音写错'],['checkPoly','多音字'],['checkOrder','订单号'],['checkOrderFuzzy','订单号去空格'],['checkSameFamily','同批重名'],['checkReuse','历史重名'],['checkZodiac','生肖部首'],['checkFour','尾字4笔']];
 var homeTab='guide';
 function kb(k){ return '<kbd>'+k+'</kbd>'; }
 function infoHtml(tab){
