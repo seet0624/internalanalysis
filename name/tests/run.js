@@ -240,9 +240,9 @@ const CASES = require('./naming-cases.json');
     buildSettings(); document.getElementById('fourOk').value = '之 华'; document.getElementById('reRun').click();
     const b = st(), kept = JSON.stringify(load('mzys_four', {}));
     buildSettings(); document.getElementById('fourOk').value = '之'; document.getElementById('reRun').click(); document.getElementById('setModal').style.display = 'none';
-    return [a, why, red, b, kept].join(' | ');
+    return [a, why, red, b, kept, localStorage.getItem('mzys_four')].join(' | ');
   });
-  ok(four === '邓甲:通过 郑甲:有问题 薛甲:通过 罗甲:通过 刘丙:通过 鄧甲:有问题 | 姓「郑」的名字最后一个字要 4 笔：「郑子华」的「华」不是 4 笔 | 华 | 邓甲:通过 郑甲:通过 薛甲:通过 罗甲:通过 刘丙:通过 鄧甲:有问题 | {"sur":"邓罗郑谭关薛庞","ok":"之华"}', '姓邓罗郑谭关薛庞尾字要 4 笔、例外字可在规则设定改，实际 ' + four);
+  ok(four === '邓甲:通过 郑甲:有问题 薛甲:通过 罗甲:通过 刘丙:通过 鄧甲:有问题 | 姓「郑」的名字最后一个字要 4 笔：「郑子华」的「华」不是 4 笔 | 华 | 邓甲:通过 郑甲:通过 薛甲:通过 罗甲:通过 刘丙:通过 鄧甲:有问题 | {"sur":"邓罗郑谭关薛庞","ok":"之华"} | ', '姓邓罗郑谭关薛庞尾字要 4 笔、例外字可在规则设定改，实际 ' + four);
 
   // 公历生日写成 Excel 日期数字（24439）要提醒，可以在学员资料按「改」改正；下载用改过的；同一个文件再开自动套用
   const bd = await p.evaluate(async () => {
@@ -258,10 +258,12 @@ const CASES = require('./naming-cases.json');
     selectSid(parsedFiles[0].audit.results[0].sid); document.querySelector('#main .bdedit').click();
     const inp = document.querySelector('#main .bdin'); inp.value = '1966-11-28'; document.querySelector('#main .bdok').click();
     const c = w(0) + '|' + document.querySelector('#main .kv').textContent.indexOf('原本写 24439');
+    const rd = async (buf) => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(buf); return w2.worksheets[0].getRow(2).getCell(5).value; };
+    const dl = [await rd(await origBuffer(parsedFiles[0])), await rd(await (await buildSplitWorkbook(parsedFiles[0], 'all')).xlsx.writeBuffer())].join(',');
     parsedFiles.length = 0; await loadWithBuffers(file); const d = w(0) + '|' + String(parsedFiles[0].parsed.data.map(r => r[4]).join(','));
-    localStorage.removeItem('mzys_fix'); return [a, b, c, d].join(' || ');
+    localStorage.removeItem('mzys_fix'); return [a, b, c, d, dl].join(' || ');
   });
-  ok(/^🗓 公历生日写的是「24439」，不是日期（像是 Excel 的日期数字，换算是 1966-11-28）/.test(bd) && / \|\|  \|\| \|\d+ \|\| \|.*1966-11-28/.test(bd), '生日写成数字要提醒、可在网页改、再开同一个文件自动套用，实际 ' + bd);
+  ok(/^🗓 公历生日写的是「24439」，不是日期（像是 Excel 的日期数字，换算是 1966-11-28）/.test(bd) && / \|\|  \|\| \|\d+ \|\| \|.* \|\| 1966-11-28,1966-11-28$/.test(bd), '生日写成数字要提醒、可在网页改（原件和有问题文件下载也用新的）、再开同一个文件自动套用，实际 ' + bd);
 
   // 老板规则：同辈兄弟姐妹同字同音不算问题（客户写了「家人不同音不同字」才照查）；「訂單編號」不是名字；申请加急不卡；同一个订单号是自己
   const gen = await p.evaluate(async () => {
