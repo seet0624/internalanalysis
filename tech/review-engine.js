@@ -1387,7 +1387,12 @@
     if (f.color && STAFF_RED.test(String(f.color.argb || ''))) { delete f.color; cell.style = Object.assign({}, cell.style, { font: f }); }
   }
   // 制表时间 20/11/2026 or 2026/11/20 → the same as 20.11.2026
-  function footerDate(t) { return dateFromName(String(t || '').replace(/\//g, '-')); }
+  function footerDate(t) {
+    var s = String(t || '').trim();
+    // Excel 把日期存成「1899-12-30 起第几天」（46358 = 2.12.2026）；格式没被认出来时读到的就是这个数字
+    if (/^\d{5}(\.\d+)?$/.test(s) && +s > 36525 && +s < 73051) { var d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * 864e5); return d.getUTCDate() + '.' + (d.getUTCMonth() + 1) + '.' + d.getUTCFullYear(); }
+    return dateFromName(s.replace(/\//g, '-'));
+  }
   // 页脚三格：审核人 / 制表时间 / 回传时间（值写在同一格冒号后，或右边的格子）
   // (only below the data: the header row has its own 审核人 column)
   function readFooter(ws, fromRow) {
@@ -1451,8 +1456,24 @@
         var who = function (k) { return (staff.orders[k] && staff.orders[k].person) || k; };
         Object.keys(dups[i] || {}).forEach(function (k) { rep.errors.push('订单 ' + k.split('|')[0] + '（' + k.split('|')[1] + '）在《' + dups[i][k].file + '》也有 — 交了两次'); });
         // the copy the rules start from: no red at all
-        var wb = await load(f.buffer);
-        wb.worksheets[0].eachRow(function (row) { row.eachCell({ includeEmpty: false }, function (c) { if (!isSlave(c)) stripRed(c); }); });
+        var wb = await load(f.buffer), hidden = [], bad = [];
+        // 只审第一张：别的工作表有资料（尤其有订单编号）就说
+        wb.worksheets.slice(1).forEach(function (ws) {
+          var t = []; ws.eachRow(function (row) { row.eachCell({ includeEmpty: false }, function (c) { t.push(cellText(c)); }); });
+          t = t.join(' ');
+          if (/订单编号/.test(t)) rep.errors.push('工作表「' + ws.name + '」也有资料，里面有订单编号 — 审核只看第一张，订单要放在同一张');
+          else if (t.trim()) rep.confirms.push('工作表「' + ws.name + '」也有资料，审核只看第一张 — 确认里面没有订单？');
+        });
+        wb.worksheets[0].eachRow(function (row, r) {
+          if (row.hidden) hidden.push(r);
+          row.eachCell({ includeEmpty: false }, function (c) {
+            var v = c.value, er = v && typeof v === 'object' && (v.error || (v.result && v.result.error));
+            if (er) bad.push(c.address + '「' + er + '」');
+            if (!isSlave(c)) stripRed(c);
+          });
+        });
+        if (hidden.length) rep.confirms.push('第 ' + hidden.join('、') + ' 行被隐藏了 — 打开看看里面是不是订单');
+        if (bad.length) rep.errors.push('有格子是 Excel 错误值：' + bad.slice(0, 5).join('、') + (bad.length > 5 ? ' 等 ' + bad.length + ' 格' : '') + ' — 公式坏了，改成文字');
         var clean = Object.assign({}, f, { buffer: await wb.xlsx.writeBuffer() }); // keeps a zip's H / date
         var made = footerDate(staff.footer.made), base = { date: made || opts.date, reviewer: staff.footer.reviewer || opts.reviewer, region: 'auto' };
         // the staff member's own choices, read from the file name
@@ -1474,7 +1495,16 @@
         // 2) file name and split, as the rules would make it with the staff member's own choices
         rep.expected = asMade.outputs.map(function (o) { return o.name; });
         if (asMade.outputs.length > 1) rep.errors.push('这个文件应该分成 ' + asMade.outputs.length + ' 个：' + rep.expected.join('、'));
-        else if (asMade.outputs.length === 1 && rep.expected[0] !== f.name) rep.errors.push('文件名应该是「' + rep.expected[0] + '」');
+        else if (asMade.outputs.length === 1) {
+          // 文件名不是重点：有日期、单数对、新生儿有写就好（工具名、空格、日期写法不管）
+          var want1 = rep.expected[0], nd = dateFromName(f.name), wd = dateFromName(want1);
+          var nc = (f.name.match(/[（(]\s*(\d+)\s*[)）](?=[^（(]*$)/) || [])[1], wc = (want1.match(/（(\d+)）H?\.xlsx$/) || [])[1];
+          if (!nd) rep.errors.push('文件名没有日期（例如 ' + wd + '）');
+          else if (made && nd !== made) rep.confirms.push('文件名的日期 ' + nd + ' 跟页脚制表时间 ' + made + ' 不一样 — 哪个对？');
+          if (!nc) rep.errors.push('文件名没有单数，最后要写（' + wc + '）');
+          else if (wc && +nc !== +wc) rep.errors.push('文件名的单数写（' + nc + '），这份有（' + wc + '）');
+          if (/新生儿/.test(want1) !== /新生儿/.test(f.name)) rep.errors.push(/新生儿/.test(want1) ? '文件名要写「新生儿」' : '这份不是新生儿单，文件名不要写「新生儿」');
+        }
         // 3) footer
         var ft = staff.footer, want = { back: asMade.outputs[0] && asMade.outputs[0].back || (asMade.footer || {}).back };
         if (!ft.reviewer) rep.errors.push('页脚：审核人没写');
