@@ -410,7 +410,7 @@ table.dl .fn{overflow-wrap:anywhere}
 <!-- 读 Excel / zip 的组件很大，上传时才用到：defer 不挡住画面先出来（review-engine 是用到时才去拿） -->
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
-<script src="review-engine.js?v=5962d2c47f"></script>
+<script src="review-engine.js?v=ca1f7ceddc"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -882,7 +882,7 @@ table.dl .fn{overflow-wrap:anywhere}
     if (st === 'ok') return h + '</section>';
     // 错误分成 文件 / 页脚 / 内容，一眼看出是哪一类
     var grp = { '文件': [], '页脚': [], '内容与行数': [] };
-    r.errors.forEach(function (e) { (/^页脚/.test(e) ? grp['页脚'] : /文件名|应该分成|交了两次|工作表/.test(e) ? grp['文件'] : grp['内容与行数']).push(e.replace(/^页脚：/, '')); });
+    r.errors.forEach(function (e) { (/^页脚/.test(e) ? grp['页脚'] : /^(文件名|这个文件应该分成|这份是国内|工作表「|订单 \S+（.*）在《)/.test(e) ? grp['文件'] : grp['内容与行数']).push(e.replace(/^页脚：/, '')); });
     h += '<div class="ck-body">';
     Object.keys(grp).forEach(function (k) { if (grp[k].length) h += '<div class="ck-grp"><h3>' + k + '</h3><ul class="ck-list">' + grp[k].map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></div>'; });
     if (r.red.length) h += '<div class="ck-grp"><h3>红字（' + r.red.length + ' 格）</h3><div class="tbl"><table><thead><tr><th scope="col">学员</th><th scope="col">栏</th><th scope="col">内容</th><th scope="col">应该</th></tr></thead><tbody>' +

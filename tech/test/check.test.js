@@ -73,11 +73,20 @@ test('文件名没有日期、没有单数：要说', async () => {
   assert.ok(r.errors.some((e) => /文件名没有单数/.test(e)), r.errors.join(' / '));
 });
 
-test('文件名的日期跟页脚制表时间不一样：放在请确认', async () => {
+test('文件名的日期是上传那天、制表时间是审核那天：不算错也不用确认', async () => {
   const [f] = await perfect([row('甲一'), row('乙二')]);
-  const [r] = await E.checkFiles([{ name: '天祥手表技术单 21.11.2026（2）.xlsx', buffer: f.buffer }], {});
+  const [r] = await E.checkFiles([{ name: '天祥手表技术单 19.11.2026（2）.xlsx', buffer: f.buffer }], {});
   assert.deepStrictEqual(r.errors, [], r.errors.join(' / '));
-  assert.ok(r.confirms.some((c) => /文件名的日期 21\.11\.2026.*制表时间 20\.11\.2026/.test(c)), r.confirms.join(' / '));
+  assert.deepStrictEqual(r.confirms, [], r.confirms.join(' / '));
+});
+
+test('海外的单文件名少了 H：要说；审核台自己加的「说明」工作表不算别的工作表', async () => {
+  const [f] = await perfect([row('甲一'), row('乙二')]);
+  const [r] = await E.checkFiles([{ name: f.name, buffer: f.buffer, overseas: true }], {});
+  assert.ok(r.errors.some((e) => /要有 H/.test(e)), r.errors.join(' / '));
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(f.buffer); wb.addWorksheet('说明').addRow(['同一家人的订单编号写在这里']);
+  const [r2] = await E.checkFiles([{ name: f.name, buffer: Buffer.from(await wb.xlsx.writeBuffer()) }], {});
+  assert.ok(!r2.errors.some((e) => /工作表/.test(e)) && !r2.confirms.some((c) => /工作表/.test(c)), r2.errors.concat(r2.confirms).join(' / '));
 });
 
 test('制表时间是 Excel 存的日期数字（46346 = 20.11.2026）：认得，不报看不懂', async () => {

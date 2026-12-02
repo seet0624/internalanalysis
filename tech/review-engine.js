@@ -1458,7 +1458,7 @@
         // the copy the rules start from: no red at all
         var wb = await load(f.buffer), hidden = [], bad = [];
         // 只审第一张：别的工作表有资料（尤其有订单编号）就说
-        wb.worksheets.slice(1).forEach(function (ws) {
+        wb.worksheets.slice(1).filter(function (ws) { return ws.name !== '说明' && ws.state !== 'hidden' && ws.state !== 'veryHidden'; }).forEach(function (ws) {   // 说明 是审核台自己加的
           var t = []; ws.eachRow(function (row) { row.eachCell({ includeEmpty: false }, function (c) { t.push(cellText(c)); }); });
           t = t.join(' ');
           if (/订单编号/.test(t)) rep.errors.push('工作表「' + ws.name + '」也有资料，里面有订单编号 — 审核只看第一张，订单要放在同一张');
@@ -1468,16 +1468,16 @@
           if (row.hidden) hidden.push(r);
           row.eachCell({ includeEmpty: false }, function (c) {
             var v = c.value, er = v && typeof v === 'object' && (v.error || (v.result && v.result.error));
-            if (er) bad.push(c.address + '「' + er + '」');
+            if (er && !isSlave(c)) bad.push(c.address + '「' + er + '」');
             if (!isSlave(c)) stripRed(c);
           });
         });
-        if (hidden.length) rep.confirms.push('第 ' + hidden.join('、') + ' 行被隐藏了 — 打开看看里面是不是订单');
+        if (hidden.length) rep.confirms.push('第 ' + hidden.slice(0, 8).join('、') + (hidden.length > 8 ? ' 等 ' + hidden.length + ' 行' : ' 行') + '被隐藏了 — 打开看看里面是不是订单');
         if (bad.length) rep.errors.push('有格子是 Excel 错误值：' + bad.slice(0, 5).join('、') + (bad.length > 5 ? ' 等 ' + bad.length + ' 格' : '') + ' — 公式坏了，改成文字');
         var clean = Object.assign({}, f, { buffer: await wb.xlsx.writeBuffer() }); // keeps a zip's H / date
         var made = footerDate(staff.footer.made), base = { date: made || opts.date, reviewer: staff.footer.reviewer || opts.reviewer, region: 'auto' };
         // the staff member's own choices, read from the file name
-        var tagP = /（有问题）/.test(f.name), tagU = /（特殊加急）/.test(f.name), solo = /^（单独发）/.test(f.name);
+        var tagP = /[（(]有问题[）)]/.test(f.name), tagU = /[（(]特殊加急[）)]/.test(f.name), solo = /^（单独发）/.test(f.name);
         var mine = { problems: {}, urgents: {}, solos: {} };
         staff.list.forEach(function (o) { var mk = f.name + '|' + o.key; mine.problems[mk] = tagP; mine.urgents[mk] = tagU; if (solo) mine.solos[mk] = true; });
         var rules = (await processFiles([clean], Object.assign({}, opts, base, { solos: mine.solos })))[0];
@@ -1498,11 +1498,11 @@
         else if (asMade.outputs.length === 1) {
           // 文件名不是重点：有日期、单数对、新生儿有写就好（工具名、空格、日期写法不管）
           var want1 = rep.expected[0], nd = dateFromName(f.name), wd = dateFromName(want1);
-          var nc = (f.name.match(/[（(]\s*(\d+)\s*[)）](?=[^（(]*$)/) || [])[1], wc = (want1.match(/（(\d+)）H?\.xlsx$/) || [])[1];
+          var nc = ((f.name.match(/（\s*(\d+)\s*）/g) || f.name.match(/\(\s*(\d+)\s*\)/g) || []).pop() || '').replace(/\D/g, ''), wc = (want1.match(/（(\d+)）H?\.xlsx$/) || [])[1];
           if (!nd) rep.errors.push('文件名没有日期（例如 ' + wd + '）');
-          else if (made && nd !== made) rep.confirms.push('文件名的日期 ' + nd + ' 跟页脚制表时间 ' + made + ' 不一样 — 哪个对？');
           if (!nc) rep.errors.push('文件名没有单数，最后要写（' + wc + '）');
           else if (wc && +nc !== +wc) rep.errors.push('文件名的单数写（' + nc + '），这份有（' + wc + '）');
+          if (/H\.xlsx$/.test(want1) !== isOverseasName(f.name)) rep.errors.push(/H\.xlsx$/.test(want1) ? '文件名最后要有 H（海外）' : '这份是国内，文件名不要有 H');
           if (/新生儿/.test(want1) !== /新生儿/.test(f.name)) rep.errors.push(/新生儿/.test(want1) ? '文件名要写「新生儿」' : '这份不是新生儿单，文件名不要写「新生儿」');
         }
         // 3) footer
