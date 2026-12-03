@@ -410,7 +410,7 @@ table.dl .fn{overflow-wrap:anywhere}
 <!-- 读 Excel / zip 的组件很大，上传时才用到：defer 不挡住画面先出来（review-engine 是用到时才去拿） -->
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
-<script src="review-engine.js?v=ca1f7ceddc"></script>
+<script src="review-engine.js?v=2bdf5665dc"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -676,7 +676,7 @@ table.dl .fn{overflow-wrap:anywhere}
       ['备注 / 总备注', '有人名：家人、学员本人（只写名也算）、同一个文件里的其他学员', ['red'], '「女儿陈小美」「宛蓉服务中心」'],
       ['备注 / 总备注', '曾用名、原来的名字、后来改名；总备注说到名字', ['red'], '「原来的名字林（佩）如」'],
       ['备注 / 总备注', '别的订单号、出生时间、起名要求、要保留某个字、提到简体 / 繁体、某个字的写法 / 字形', ['red'], '「出生时间：0300am」「崎用右上方为立的字形」'],
-      ['备注 / 总备注', '加急字眼，或一个月内的日期（「效果快」这类祝福、预产 / 出生日期不算）', ['red', 'urgent'], '「请加急」「10 月 20 日前要」'],
+      ['备注 / 总备注', '加急字眼，或一个月内的日期（「效果快」这类祝福、预产 / 出生日期、「12月3日 更改…」这种改资料的记录日期都不算）', ['red', 'urgent'], '「请加急」「10 月 20 日前要」'],
       ['备注 / 总备注', '一个月以后的日期', ['red'], '「明年 3 月」'],
       ['备注', '繁体或子时的单，备注只写祝福语', ['choice'], '「五福临门，越来越好」'],
       ['订单状态备注', '有任何内容', ['red'], '—'],
