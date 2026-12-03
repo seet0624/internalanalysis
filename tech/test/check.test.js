@@ -51,10 +51,73 @@ test('不该红的红了', async () => {
   assert.deepStrictEqual(r.red.map((x) => [x.person, x.h, x.want]), [['乙二', '使用人姓名', false]]);
 });
 
-test('文件名写错（单数不对）', async () => {
+test('文件名单数不对：要说写了几、应该几', async () => {
   const [f] = await perfect([row('甲一'), row('乙二')]);
   const [r] = await E.checkFiles([{ name: '天祥手表技术单 20.11.2026（3）.xlsx', buffer: f.buffer }], {});
-  assert.ok(r.errors.some((e) => /文件名应该是「天祥手表技术单 20\.11\.2026（2）\.xlsx」/.test(e)), r.errors.join(' / '));
+  assert.ok(r.errors.some((e) => /文件名的单数写（3），这份有（2）/.test(e)), r.errors.join(' / '));
+});
+
+test('文件名不是重点：日期写法不同、工具名少字、没空格都算对，只要有日期和单数', async () => {
+  const [f] = await perfect([row('甲一'), row('乙二')]);
+  for (const name of ['天祥手表技术单2026-11-20（2）.xlsx', '天祥技术单 2026.11.20 (2).xlsx', '技术单_20-11-2026（2）.xlsx']) {
+    const [r] = await E.checkFiles([{ name, buffer: f.buffer }], {});
+    assert.deepStrictEqual(r.errors, [], name + '：' + r.errors.join(' / '));
+    assert.deepStrictEqual(r.confirms, [], name + '：' + r.confirms.join(' / '));
+  }
+});
+
+test('文件名没有日期、没有单数：要说', async () => {
+  const [f] = await perfect([row('甲一'), row('乙二')]);
+  const [r] = await E.checkFiles([{ name: '天祥手表技术单.xlsx', buffer: f.buffer }], {});
+  assert.ok(r.errors.some((e) => /文件名没有日期/.test(e)), r.errors.join(' / '));
+  assert.ok(r.errors.some((e) => /文件名没有单数/.test(e)), r.errors.join(' / '));
+});
+
+test('文件名的日期是上传那天、制表时间是审核那天：不算错也不用确认', async () => {
+  const [f] = await perfect([row('甲一'), row('乙二')]);
+  const [r] = await E.checkFiles([{ name: '天祥手表技术单 19.11.2026（2）.xlsx', buffer: f.buffer }], {});
+  assert.deepStrictEqual(r.errors, [], r.errors.join(' / '));
+  assert.deepStrictEqual(r.confirms, [], r.confirms.join(' / '));
+});
+
+test('海外的单文件名少了 H：要说；审核台自己加的「说明」工作表不算别的工作表', async () => {
+  const [f] = await perfect([row('甲一'), row('乙二')]);
+  const [r] = await E.checkFiles([{ name: f.name, buffer: f.buffer, overseas: true }], {});
+  assert.ok(r.errors.some((e) => /要有 H/.test(e)), r.errors.join(' / '));
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(f.buffer); wb.addWorksheet('说明').addRow(['同一家人的订单编号写在这里']);
+  const [r2] = await E.checkFiles([{ name: f.name, buffer: Buffer.from(await wb.xlsx.writeBuffer()) }], {});
+  assert.ok(!r2.errors.some((e) => /工作表/.test(e)) && !r2.confirms.some((c) => /工作表/.test(c)), r2.errors.concat(r2.confirms).join(' / '));
+});
+
+test('制表时间是 Excel 存的日期数字（46346 = 20.11.2026）：认得，不报看不懂', async () => {
+  const [f] = await perfect([row('甲一'), row('乙二')]);
+  const bad = await edit(f, (ws) => ws.eachRow((r) => r.eachCell((c) => {
+    if (/^制表时间/.test(String(c.value || ''))) { c.value = '制表时间：'; r.getCell(c.col + 1).value = 46346; }
+  })));
+  const [r] = await E.checkFiles([bad], {});
+  assert.deepStrictEqual(r.errors, [], r.errors.join(' / '));
+});
+
+test('还有别的工作表有资料：审核只看第一张，要说', async () => {
+  const [f] = await perfect([row('甲一'), row('乙二')]);
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(f.buffer); wb.addWorksheet('第二批').addRow(['序号', '订单编号']).commit;
+  wb.getWorksheet('第二批').addRow([1, no()]);
+  const [r] = await E.checkFiles([{ name: f.name, buffer: Buffer.from(await wb.xlsx.writeBuffer()) }], {});
+  assert.ok(r.errors.some((e) => /工作表「第二批」也有资料/.test(e)), r.errors.join(' / '));
+});
+
+test('有隐藏的行：放在请确认', async () => {
+  const [f] = await perfect([row('甲一'), row('乙二')]);
+  const bad = await edit(f, (ws) => ws.eachRow((r) => { if (String(r.getCell(3).value) === '乙二') r.hidden = true; }));
+  const [r] = await E.checkFiles([bad], {});
+  assert.ok(r.confirms.some((c) => /隐藏/.test(c)), r.confirms.join(' / '));
+});
+
+test('格子里是 Excel 错误值（#N/A）：要说', async () => {
+  const [f] = await perfect([row('甲一'), row('乙二')]);
+  const bad = await edit(f, (ws) => { cellOf(ws, '公历生日', '乙二').value = { error: '#N/A' }; });
+  const [r] = await E.checkFiles([bad], {});
+  assert.ok(r.errors.some((e) => /#N\/A/.test(e)), r.errors.join(' / '));
 });
 
 test('页脚回传时间写错、审核人没写', async () => {
