@@ -154,3 +154,17 @@ test('名正言顺一人两行不算重复，三行才算', async () => {
   assert.ok(!(await mk(2)).includes('dup-row'));
   assert.ok((await mk(3)).includes('dup-row'));
 });
+
+test('双胞胎还没取名、同一张单（使用人都是新生儿，备注不同）：不算重复', async () => {
+  const a = row('新生儿', '鸿运手表');
+  const [r] = await E.processFiles([await sheet(HY, [Object.assign({}, a, { 备注: '双胞胎老大' }), Object.assign({}, a, { 备注: '双胞胎老二' })])], {});
+  assert.ok(r.orders.every((o) => !kinds(o).includes('dup-row')));
+});
+
+test('同一单两行，男款、女款不同：不算重复；只差空格：算重复', async () => {
+  const a = row('甲一', '天祥手表（男款）');
+  const [r1] = await E.processFiles([await sheet(HY, [a, Object.assign({}, a, { 商品标题: '天祥手表（女款）' })])], {});
+  assert.ok(r1.orders.every((o) => !kinds(o).includes('dup-row')));
+  const [r2] = await E.processFiles([await sheet(HY, [a, Object.assign({}, a, { 使用人姓名: '甲一 ' })])], {});
+  assert.ok(kinds(r2.orders[0]).includes('dup-row'));
+});

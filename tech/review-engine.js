@@ -729,9 +729,14 @@
       }
       o.rows.push(r);
       var first = o.rows.length === 1;
-      // 同一个文件里同一单（同订单号、同产品、同使用人）又出现一行 → 重复了；名正言顺本来一人两行，第三行才算
-      if (first || (simpTool(productName(get('商品标题')) || tool) === simpTool(o.product) && get('使用人姓名') === o.person)) o.same = (o.same || 0) + 1;
-      if (o.same === (isNaming ? 3 : 2)) o.flags.push({ kind: 'dup-row', level: 'high', problem: true, who: '审核人', text: '这一单在这个文件里出现了不止一次（第 ' + o.rows.join('、') + ' 行，同一个订单号、同一个使用人、同样是' + o.product + '）— 可能重复了，请删掉多的那行' });
+      // 同一个文件里同一单整行一模一样又出现一次（序号除外、不计空格）→ 重复了；名正言顺本来一人两行，第三行才算
+      // （双胞胎 / 三胞胎同一单，是否双胞胎、备注、生日不同，不会一样）
+      var sig = headerOrder.filter(function (h) { return h !== '序号'; }).map(function (h) { return get(h).replace(/\s/g, ''); }).join('\u0001');
+      if (first) { o.sig = sig; o.sameRows = [r]; } else if (sig === o.sig) o.sameRows.push(r);
+      if (o.sameRows.length >= (isNaming ? 3 : 2)) {
+        if (!o.dupRow) o.flags.push(o.dupRow = { kind: 'dup-row', level: 'high', problem: true, who: '审核人' });
+        o.dupRow.text = '这一单在这个文件里有 ' + o.sameRows.length + ' 行一模一样（第 ' + o.sameRows.join('、') + ' 行）— 重复了，请删掉多的那行' + (isNaming ? '（名正言顺留两行）' : '');
+      }
       var add = function (f) { if (first) o.flags.push(f); };
       if (first) {
         var orig = originals[key] || {};
