@@ -151,3 +151,17 @@ test('「2026-12-3 母亲名称改为…」：提醒写成改资料的记录日�
   const [r] = await E.processFiles([f], { date: '3.12.2026' });
   assert.ok(r.orders[0].flags.some((x) => /改了资料的记录/.test(x.text)), r.orders[0].flags.map((x) => x.text).join(' / '));
 });
+
+// 加急的同义词：学员要急着拿到，就算加急；说不急的不算
+for (const [note, urgent] of [
+  ['客户在催单', true], ['客户很着急，想早点拿到', true], ['麻烦马上安排', true], ['请第一时间寄出', true],
+  ['明天要用', true], ['这几天要带出国', true], ['时间紧，来不及了', true], ['请提前寄', true],
+  ['不急，慢慢来', false], ['不用加急', false], ['不赶时间', false],
+  ['希望身体健康，早日康复', false], ['做事不要那么着急，心平气和', false], ['12月10日前要', false]
+]) {
+  test('备注「' + note + '」→ ' + (urgent ? '加急' : '不加急'), async () => {
+    const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: note }]);
+    const [r] = await E.processFiles([f], { date: '3.12.2026' });
+    assert.strictEqual(!!r.orders[0].urgent, urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
+  });
+}
