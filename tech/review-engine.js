@@ -107,7 +107,9 @@
   }
 
   function urgentHits(texts, words) {
-    var hay = texts.join('\n').toLowerCase();
+    // 「不急 / 不用加急 / 不赶时间 / 慢慢来」 say the opposite: take them out first
+    var hay = texts.join('\n').toLowerCase()
+      .replace(/(?<!等)(?:不是(?:很|太|那么|那麼)?|不太|没(?:那么|有)?|沒(?:那麼|有)?|不用|不需要?|无需|無需|不必|不要|并不|並不|不)\s*(?:加急|着急|著急|赶时间|趕時間|急|赶|趕)|慢慢来|慢慢來/g, '');
     var found = words.filter(function (w) {
       var k = w.toLowerCase();
       if (/^[a-z]+$/.test(k)) return new RegExp('\\b' + k + '\\b').test(hay);
@@ -120,6 +122,14 @@
     // (赶快好起来 / 加快进步 are wishes, so they don't count)
     var FAST = /快(?:点|點|些|一点|一點|处理|處理|做|寄|发|發|给|給|出货|出貨|安排|完成)|(?:要|请|請)快/;
     if (!found.some(function (w) { return /快/.test(w); }) && FAST.test(rest)) found.push('快');
+    // the student wants it soon, said other ways (老板：要急着拿到就是加急). 「马上有福」 is a blessing, not urgency.
+    // a time word counts only with a delivery action after it: 马上寄 / 立刻发货 yes, 马上发财 / 立刻好起来 no
+    var ACT = '(?:寄出|寄|发货|發貨|发出|發出|出货|出貨|处理|處理|安排|制作|製作|拿到|收到)';
+    var SOON = new RegExp('催单|催單|催货|催貨|在催|催了|着急要|著急要|急着要|急著要|着急用|急着用|急著用|很着急|很著急|非常着急|等不及|等不急' +
+      '|(?:马上|馬上|立刻|立即|赶紧|趕緊|第一时间|第一時間|提前|早点|早點)(?:帮我|幫我|给我|給我)?' + ACT +
+      '|(?:今天|明天|后天|後天|这几天|這幾天|这两天|這兩天|这周|這週|本周|本週)就?(?:要用|需要用?|要带|要帶|要' + ACT + '|' + ACT + ')' +
+      '|(?:就|会|會|怕|要)?(?:来不及|來不及)了?(?![说說讲講做])|时间(?:很|太|比较|有点|非常)?(?:紧迫|緊迫|紧|緊)(?![张張])', 'g');
+    (hay.match(SOON) || []).forEach(function (w) { if (found.indexOf(w) < 0) found.push(w); });
     return found;
   }
 
@@ -448,7 +458,9 @@
         birth: /预产|預產|产期|產期|出生|生日|出世|诞生|誕生|生于|生於/.test(ctx),
         // 「2026-12-3，更改母亲的名称…」: the day something was changed, not a deadline
         // (only up to the day the sheet is made: a later date is a deadline, 「12月10日已经要了」)
-        log: days <= 0 && /^[\s，,、:：。.;；)）]*(更改|修改|更正|改为|改成|改了|已经|已|补充|补上|新增|删除|记录|登记|变更|更新)/.test(s.slice(at + txt.length)) });
+        // …also when the change word comes later in the same sentence: 「2026-12-3 母亲名称改为…」
+        log: days <= 0 && !/^\s*(?:之?前|以前|要|须|需)/.test(s.slice(at + txt.length)) && (/^[\s，,、:：。.;；)）]*(更改|修改|更正|改为|改成|改了|已经|已|补充|补上|新增|删除|记录|登记|变更|更新)/.test(s.slice(at + txt.length)) ||
+          /更改|修改|更正|改为|改成|改名|改了|变更|补充|新增|删除|记录|登记/.test(s.slice(at + txt.length).split(/[。；;！!\n]/)[0].slice(0, 40))) });
     };
     var used = [];
     var re1 = /(\d{4})\s*[年\-\/.]\s*(\d{1,2})\s*[月\-\/.]\s*(\d{1,2})\s*[日号號]?/g;
@@ -951,7 +963,8 @@
           copy: get('订单编号').trim() + ' ' + (get('使用人姓名').trim() || get('会员姓名').trim()) + ' ' + get('商品标题').trim() + '，刻名字：' + get('刻名字').trim() + '，这个要和服务中心确认' });
       }
 
-      // 加急 words (加急 / 急 / 快 …) → red + own file; dates in 备注: within a month → 加急, later/earlier → red only.
+      // 加急 only when someone wrote it (加急 / 急 / 快 …) → red + own file. Dates in 备注 are only marked red:
+      // the boss's rule — a date alone never makes an order 加急.
       var hits = urgentHits([get('备注'), get('总备注')], opts.urgentWords);
       remarkHeads.forEach(function (h) {
         var u = urgentHits([get(h)], opts.urgentWords);
@@ -964,10 +977,11 @@
         redCell(h);
         ds.forEach(function (d) { (d.birth ? births : d.log ? logs : d.days >= 0 && d.days <= d.monthDays ? near : far).push(d.text); });
       });
-      if (hits.length || near.length || statusUrgent.length) {
+      if (hits.length || statusUrgent.length) {
         o.urgent = true;
-        add({ kind: 'urgent', level: 'high', text: '加急（' + hits.concat(statusUrgent.map(function (x) { return '订单状态备注：' + x; }), near.map(function (x) { return x + ' 在一个月内'; })).join('、') + '）— 已标红，单独开文件' });
+        add({ kind: 'urgent', level: 'high', text: '加急（' + hits.concat(statusUrgent.map(function (x) { return '订单状态备注：' + x; })).join('、') + '）— 已标红，单独开文件' });
       }
+      if (near.length) add({ kind: 'date', level: 'mid', text: '备注有日期（' + near.join('、') + '）在一个月内 — 只标红；没写加急就不加急' });
       if (births.length) add({ kind: 'date', level: 'mid', text: '备注有预产 / 出生日期（' + births.join('、') + '）— 只标红，不加急' });
       if (logs.length) add({ kind: 'date', level: 'mid', text: '备注的日期（' + logs.join('、') + '）是哪天改了资料的记录，不是交期 — 只标红，不加急' });
       if (far.length) add({ kind: 'date', level: 'mid', text: '备注有日期（' + far.join('、') + '）不在一个月内 — 只标红，不加急' });
@@ -1494,7 +1508,7 @@
           if (o.problem && !tagP) rep.confirms.push(who(o.key) + '：规则会放「有问题」（' + why + '），你放在普通文件 — 问过了吗？');
           if (!o.problem && tagP) rep.confirms.push(who(o.key) + '：规则看不出有问题，你放了「有问题」— 原因要写清楚');
           var u = o.newborn ? !!o.babyUrgent : !!o.urgent;
-          if (u && !tagU && !o.newborn) rep.confirms.push(who(o.key) + '：规则会设特殊加急（备注 / 日期），你没有加急 — 确认不用加急？');
+          if (u && !tagU && !o.newborn) rep.confirms.push(who(o.key) + '：规则会设特殊加急（备注 / 订单状态备注写了要急着拿），你没有加急 — 确认不用加急？');
           if (!u && tagU && !o.newborn) rep.confirms.push(who(o.key) + '：规则看不出要加急，你设了特殊加急 — 确认要加急？');
         });
         // 2) file name and split, as the rules would make it with the staff member's own choices

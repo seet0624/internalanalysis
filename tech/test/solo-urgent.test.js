@@ -116,15 +116,65 @@ for (const note of ['2026-12-3，更改母亲的名称为王小华（已故）',
     assert.ok(r.orders[0].flags.some((x) => x.kind === 'date'), '要提醒有日期');
   });
 }
-test('备注「12月10日前要」：还是加急', async () => {
+test('备注「12月10日前要」：只有日期、没写加急 → 只标红，不加急', async () => {
   const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: '12月10日前要' }]);
   const [r] = await E.processFiles([f], { date: '3.12.2026' });
-  assert.ok(r.orders[0].urgent);
+  assert.ok(!r.orders[0].urgent);
+  assert.ok(r.orders[0].flags.some((x) => x.kind === 'date'), '日期照样提醒、标红');
 });
 for (const note of ['12月10日已经要了', '12月8日更新进度后要']) {
-  test('备注「' + note + '」：以后的日期后面写「已 / 更新」，还是交期，照样加急', async () => {
+  test('备注「' + note + '」：只有日期、没写加急 → 不加急', async () => {
     const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: note }]);
     const [r] = await E.processFiles([f], { date: '3.12.2026' });
-    assert.ok(r.orders[0].urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
+    assert.ok(!r.orders[0].urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
+  });
+}
+
+// 「改」字不一定紧接在日期后面：同一句里有改资料的字，也是记录日期
+for (const [note, urgent] of [
+  ['2026-12-3 母亲名称改为王小华（已故）', false],
+  ['12月3日，客户要求把父亲名字更改为陈大明', false],
+  ['2026.12.3 帮客户补充了出生地', false],
+  ['12月3日前要，名字改为陈大文', false],
+  ['12月10日 母亲名称改为王小华', false],
+  ['12月10日前要', false],
+  ['12月10日前要，请加急', true]
+]) {
+  test('备注「' + note + '」：' + (urgent ? '写了加急 → 加急' : '没写加急 → 不加急'), async () => {
+    const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: note }]);
+    const [r] = await E.processFiles([f], { date: '3.12.2026' });
+    assert.strictEqual(!!r.orders[0].urgent, urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
+  });
+}
+test('「2026-12-3 母亲名称改为…」：提醒写成改资料的记录日期', async () => {
+  const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: '2026-12-3 母亲名称改为王小华（已故）' }]);
+  const [r] = await E.processFiles([f], { date: '3.12.2026' });
+  assert.ok(r.orders[0].flags.some((x) => /改了资料的记录/.test(x.text)), r.orders[0].flags.map((x) => x.text).join(' / '));
+});
+
+// 加急的同义词：学员要急着拿到，就算加急；说不急的不算
+for (const [note, urgent] of [
+  ['客户在催单', true], ['客户很着急，想早点拿到', true], ['麻烦马上安排', true], ['请第一时间寄出', true],
+  ['明天要用', true], ['这几天要带出国', true], ['时间紧，来不及了', true], ['请提前寄', true],
+  ['不急，慢慢来', false], ['不用加急', false], ['不赶时间', false],
+  ['希望身体健康，早日康复', false], ['做事不要那么着急，心平气和', false], ['12月10日前要', false]
+]) {
+  test('备注「' + note + '」→ ' + (urgent ? '加急' : '不加急'), async () => {
+    const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: note }]);
+    const [r] = await E.processFiles([f], { date: '3.12.2026' });
+    assert.strictEqual(!!r.orders[0].urgent, urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
+  });
+}
+// 祝福语里的「马上 / 立刻 / 今天要 / 来不及 …」不算加急；换个说法的「不急」也不算
+for (const [note, urgent] of [
+  ['马上发财，马上好运', false], ['立刻好起来，赶紧结婚', false], ['希望明天要更好，今天要开心', false], ['今天发财，明天发大财', false],
+  ['来不及说的感谢', false], ['时间紧张的工作，希望顺利', false], ['第一时间想到家人', false], ['早点出人头地，提前做好准备', false],
+  ['不是很着急', false], ['不太急', false], ['没那么急', false],
+  ['马上寄', true], ['立刻发货', true], ['赶紧处理', true], ['早点寄出', true], ['明天就要拿到', true], ['怕来不及', true], ['时间很紧', true], ['等不急了', true]
+]) {
+  test('备注「' + note + '」→ ' + (urgent ? '加急' : '不加急'), async () => {
+    const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: note }]);
+    const [r] = await E.processFiles([f], { date: '3.12.2026' });
+    assert.strictEqual(!!r.orders[0].urgent, urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
   });
 }
