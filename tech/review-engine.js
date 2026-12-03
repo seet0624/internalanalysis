@@ -444,7 +444,9 @@
       // 预产日期 / 出生日期 next to the date: a birth, not a deadline
       var ctx = s.slice(Math.max(0, at - 8), at + txt.length + 8);
       out.push({ text: txt.trim(), days: Math.round((Date.UTC(y, mo - 1, d) - base) / 864e5), monthDays: monthDays,
-        birth: /预产|預產|产期|產期|出生|生日|出世|诞生|誕生|生于|生於/.test(ctx) });
+        birth: /预产|預產|产期|產期|出生|生日|出世|诞生|誕生|生于|生於/.test(ctx),
+        // 「2026-12-3，更改母亲的名称…」: the day something was changed, not a deadline
+        log: /^[\s，,、:：。.;；)）]*(更改|修改|更正|改为|改成|改了|已经|已|补充|补上|新增|删除|记录|登记|变更|更新)/.test(s.slice(at + txt.length)) });
     };
     var used = [];
     var re1 = /(\d{4})\s*[年\-\/.]\s*(\d{1,2})\s*[月\-\/.]\s*(\d{1,2})\s*[日号號]?/g;
@@ -953,18 +955,19 @@
         var u = urgentHits([get(h)], opts.urgentWords);
         if (u.length) redCell(h);
       });
-      var near = [], far = [], births = [];
+      var near = [], far = [], births = [], logs = [];
       remarkHeads.forEach(function (h) {
         var ds = datesIn(get(h), made);
         if (!ds.length) return;
         redCell(h);
-        ds.forEach(function (d) { (d.birth ? births : d.days >= 0 && d.days <= d.monthDays ? near : far).push(d.text); });
+        ds.forEach(function (d) { (d.birth ? births : d.log ? logs : d.days >= 0 && d.days <= d.monthDays ? near : far).push(d.text); });
       });
       if (hits.length || near.length || statusUrgent.length) {
         o.urgent = true;
         add({ kind: 'urgent', level: 'high', text: '加急（' + hits.concat(statusUrgent.map(function (x) { return '订单状态备注：' + x; }), near.map(function (x) { return x + ' 在一个月内'; })).join('、') + '）— 已标红，单独开文件' });
       }
       if (births.length) add({ kind: 'date', level: 'mid', text: '备注有预产 / 出生日期（' + births.join('、') + '）— 只标红，不加急' });
+      if (logs.length) add({ kind: 'date', level: 'mid', text: '备注的日期（' + logs.join('、') + '）是哪天改了资料的记录，不是交期 — 只标红，不加急' });
       if (far.length) add({ kind: 'date', level: 'mid', text: '备注有日期（' + far.join('、') + '）不在一个月内 — 只标红，不加急' });
 
       // 使用人姓名 still says 新生儿 / 宝宝 / BB … (no real name yet) → red, and the order is a 新生儿 order
