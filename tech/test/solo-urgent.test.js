@@ -165,3 +165,16 @@ for (const [note, urgent] of [
     assert.strictEqual(!!r.orders[0].urgent, urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
   });
 }
+// 祝福语里的「马上 / 立刻 / 今天要 / 来不及 …」不算加急；换个说法的「不急」也不算
+for (const [note, urgent] of [
+  ['马上发财，马上好运', false], ['立刻好起来，赶紧结婚', false], ['希望明天要更好，今天要开心', false], ['今天发财，明天发大财', false],
+  ['来不及说的感谢', false], ['时间紧张的工作，希望顺利', false], ['第一时间想到家人', false], ['早点出人头地，提前做好准备', false],
+  ['不是很着急', false], ['不太急', false], ['没那么急', false],
+  ['马上寄', true], ['立刻发货', true], ['赶紧处理', true], ['早点寄出', true], ['明天就要拿到', true], ['怕来不及', true], ['时间很紧', true], ['等不急了', true]
+]) {
+  test('备注「' + note + '」→ ' + (urgent ? '加急' : '不加急'), async () => {
+    const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: note }]);
+    const [r] = await E.processFiles([f], { date: '3.12.2026' });
+    assert.strictEqual(!!r.orders[0].urgent, urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
+  });
+}
