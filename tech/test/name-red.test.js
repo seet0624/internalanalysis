@@ -38,7 +38,10 @@ for (const note of [
   '名一必须是「华」',
   '名字一定要有"安"字',
   '跟回原来的"文"',
-  '一定要用"德"这个字'
+  '一定要用"德"这个字',
+  '名二要"明"',
+  '名字里要有安',
+  '换回原来的「文」'
 ]) {
   test('起名特别要求要标红：' + note, async () => {
     const r = await run({ 备注: note });
@@ -47,7 +50,7 @@ for (const note of [
   });
 }
 
-for (const note of ['姓名一定要写对', '一定要加急', '身体健康']) {
+for (const note of ['姓名一定要写对', '一定要加急', '身体健康', '改回之前的地址', '电话改回以前的号码', '签名一定要清楚', '报名一定要今天', '一定要用"顺丰"寄', '颜色一定要是「金色」']) {
   test('不是起名要求：' + note, async () => {
     const r = await run({ 备注: note });
     assert.ok(!r.kinds.includes('namewish'), note);
