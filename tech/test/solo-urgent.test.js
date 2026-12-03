@@ -121,3 +121,10 @@ test('备注「12月10日前要」：还是加急', async () => {
   const [r] = await E.processFiles([f], { date: '3.12.2026' });
   assert.ok(r.orders[0].urgent);
 });
+for (const note of ['12月10日已经要了', '12月8日更新进度后要']) {
+  test('备注「' + note + '」：以后的日期后面写「已 / 更新」，还是交期，照样加急', async () => {
+    const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: note }]);
+    const [r] = await E.processFiles([f], { date: '3.12.2026' });
+    assert.ok(r.orders[0].urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
+  });
+}

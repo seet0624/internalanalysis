@@ -443,10 +443,12 @@
       if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 1900 || y > 2100) return;
       // 预产日期 / 出生日期 next to the date: a birth, not a deadline
       var ctx = s.slice(Math.max(0, at - 8), at + txt.length + 8);
-      out.push({ text: txt.trim(), days: Math.round((Date.UTC(y, mo - 1, d) - base) / 864e5), monthDays: monthDays,
+      var days = Math.round((Date.UTC(y, mo - 1, d) - base) / 864e5);
+      out.push({ text: txt.trim(), days: days, monthDays: monthDays,
         birth: /预产|預產|产期|產期|出生|生日|出世|诞生|誕生|生于|生於/.test(ctx),
         // 「2026-12-3，更改母亲的名称…」: the day something was changed, not a deadline
-        log: /^[\s，,、:：。.;；)）]*(更改|修改|更正|改为|改成|改了|已经|已|补充|补上|新增|删除|记录|登记|变更|更新)/.test(s.slice(at + txt.length)) });
+        // (only up to the day the sheet is made: a later date is a deadline, 「12月10日已经要了」)
+        log: days <= 0 && /^[\s，,、:：。.;；)）]*(更改|修改|更正|改为|改成|改了|已经|已|补充|补上|新增|删除|记录|登记|变更|更新)/.test(s.slice(at + txt.length)) });
     };
     var used = [];
     var re1 = /(\d{4})\s*[年\-\/.]\s*(\d{1,2})\s*[月\-\/.]\s*(\d{1,2})\s*[日号號]?/g;
