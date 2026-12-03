@@ -448,7 +448,9 @@
         birth: /预产|預產|产期|產期|出生|生日|出世|诞生|誕生|生于|生於/.test(ctx),
         // 「2026-12-3，更改母亲的名称…」: the day something was changed, not a deadline
         // (only up to the day the sheet is made: a later date is a deadline, 「12月10日已经要了」)
-        log: days <= 0 && /^[\s，,、:：。.;；)）]*(更改|修改|更正|改为|改成|改了|已经|已|补充|补上|新增|删除|记录|登记|变更|更新)/.test(s.slice(at + txt.length)) });
+        // …also when the change word comes later in the same sentence: 「2026-12-3 母亲名称改为…」
+        log: days <= 0 && (/^[\s，,、:：。.;；)）]*(更改|修改|更正|改为|改成|改了|已经|已|补充|补上|新增|删除|记录|登记|变更|更新)/.test(s.slice(at + txt.length)) ||
+          /更改|修改|更正|改为|改成|改名|改了|变更|补充|新增|删除|记录|登记/.test(s.slice(at + txt.length).split(/[。；;！!\n]/)[0].slice(0, 40))) });
     };
     var used = [];
     var re1 = /(\d{4})\s*[年\-\/.]\s*(\d{1,2})\s*[月\-\/.]\s*(\d{1,2})\s*[日号號]?/g;

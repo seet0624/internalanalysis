@@ -146,3 +146,8 @@ for (const [note, urgent] of [
     assert.strictEqual(!!r.orders[0].urgent, urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
   });
 }
+test('「2026-12-3 母亲名称改为…」：提醒写成改资料的记录日期', async () => {
+  const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: '2026-12-3 母亲名称改为王小华（已故）' }]);
+  const [r] = await E.processFiles([f], { date: '3.12.2026' });
+  assert.ok(r.orders[0].flags.some((x) => /改了资料的记录/.test(x.text)), r.orders[0].flags.map((x) => x.text).join(' / '));
+});
