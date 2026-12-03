@@ -410,7 +410,7 @@ table.dl .fn{overflow-wrap:anywhere}
 <!-- 读 Excel / zip 的组件很大，上传时才用到：defer 不挡住画面先出来（review-engine 是用到时才去拿） -->
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
-<script src="review-engine.js?v=e212dc4fef"></script>
+<script src="review-engine.js?v=c4240255d1"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -647,7 +647,7 @@ table.dl .fn{overflow-wrap:anywhere}
     });
     return out;
   }
-  var SHORT = { holdsize: '尺寸暂缓', charform: '字形', hold: '暂缓/暂停', 'engrave-no': '刻名字是单号', zishi: '子时', urgent: '加急', engrave: '刻名字空', family: '家人姓名', name: '人名', zodiac: '生肖', ask: '要问人', newborn: '新生儿', product: '先问能不能做', exchange: '换购没原单号', keepname: '保留字', namewish: '起名要求', orderno: '订单号', trad: '繁体', twin: '双胞胎', status: '状态备注', dup: '总备注已清空', birthnote: '出生时间', oldname: '曾用名', date: '日期', pending: '备注待定', 'surname-change': '换姓', 'surname-variant': '简繁姓', 'surname-rz': '认祖归宗', edited: '已修改', 'status-urgent': '状态备注写加急', selfname: '本人名字', 'zishi-note': '子时？', 'dup-order': '重复的单', 'wrong-file': '放错文件？' };
+  var SHORT = { holdsize: '尺寸暂缓', charform: '字形', hold: '暂缓/暂停', 'engrave-no': '刻名字是单号', zishi: '子时', urgent: '加急', engrave: '刻名字空', family: '家人姓名', name: '人名', zodiac: '生肖', ask: '要问人', newborn: '新生儿', product: '先问能不能做', exchange: '换购没原单号', keepname: '保留字', namewish: '起名要求', orderno: '订单号', trad: '繁体', twin: '双胞胎', status: '状态备注', dup: '总备注已清空', birthnote: '出生时间', oldname: '曾用名', date: '日期', pending: '备注待定', 'surname-change': '换姓', 'surname-variant': '简繁姓', 'surname-rz': '认祖归宗', edited: '已修改', 'status-urgent': '状态备注写加急', selfname: '本人名字', 'zishi-note': '子时？', 'dup-order': '重复的单', 'wrong-file': '放错文件？', 'surname-en': '英文姓' };
   var ATTENTION = { engrave: 1, name: 1, family: 1, namewish: 1, keepname: 1, 'status-urgent': 1, zishi: 1, 'surname-rz': 1, twin: 1, 'wrong-file': 1 };
   var FILTERS = [
     { k: 'all', t: '全部订单', test: function () { return true; } },
@@ -675,7 +675,7 @@ table.dl .fn{overflow-wrap:anywhere}
     { g: '备注 / 总备注', rows: [
       ['备注 / 总备注', '有人名：家人、学员本人（只写名也算）、同一个文件里的其他学员', ['red'], '「女儿陈小美」「宛蓉服务中心」'],
       ['备注 / 总备注', '曾用名、原来的名字、后来改名；总备注说到名字', ['red'], '「原来的名字林（佩）如」'],
-      ['备注 / 总备注', '别的订单号、出生时间、起名要求、要保留某个字、提到简体 / 繁体、某个字的写法 / 字形', ['red'], '「出生时间：0300am」「崎用右上方为立的字形」'],
+      ['备注 / 总备注', '别的订单号、出生时间、起名要求（名二一定要是「某字」、跟回原本的字、名字一定要有「某字」）、要保留某个字、提到简体 / 繁体、某个字的写法 / 字形', ['red'], '「出生时间：0300am」「崎用右上方为立的字形」'],
       ['备注 / 总备注', '学员要急着拿到：加急、急件、尽快、催单、马上寄、明天要用、来不及……（「效果快」「马上发财」「今天要开心」这类祝福、「不急」「没那么急」「慢慢来」不算）', ['red', 'urgent'], '「请加急」「客户在催」「这几天要带出国」'],
       ['备注 / 总备注', '任何日期（交期、改资料的日期都一样）：只标红，不加急；要加急得写出来', ['red'], '「10 月 20 日前要」「明年 3 月」'],
       ['备注', '繁体或子时的单，备注只写祝福语', ['choice'], '「五福临门，越来越好」'],
@@ -687,7 +687,7 @@ table.dl .fn{overflow-wrap:anywhere}
     { g: '名正言顺', rows: [
       ['名册展示', '繁体', ['red'], '—'],
       ['是否双胞胎', '双胞胎 / 三胞胎；老大父亲生日也红，老二母亲生日也红，老三两个都红', ['red'], '「老二」→ 母亲生日红'],
-      ['新名字姓氏', '和使用人姓名的姓简繁不同，或换了姓（一样就不红）', ['red'], '「陳」对「陈」'],
+      ['新名字姓氏', '和使用人姓名的姓简繁不同，或换了姓（中文一样就不红）；英文姓氏一律红', ['red'], '「陳」对「陈」、「TESTO」'],
       ['新名字姓氏', '和父亲不同：备注有认祖归宗 → 红字；没有 → 问下单者', ['red', 'problem'], '—'],
       ['父亲 / 母亲名字', '两个一样', ['red', 'problem'], '—'],
       ['生肖', '按立春算不对（见 ④）', ['problem'], '1988-02-01 填龙，应为兔'],
