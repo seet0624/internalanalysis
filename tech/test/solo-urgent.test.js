@@ -116,15 +116,33 @@ for (const note of ['2026-12-3，更改母亲的名称为王小华（已故）',
     assert.ok(r.orders[0].flags.some((x) => x.kind === 'date'), '要提醒有日期');
   });
 }
-test('备注「12月10日前要」：还是加急', async () => {
+test('备注「12月10日前要」：只有日期、没写加急 → 只标红，不加急', async () => {
   const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: '12月10日前要' }]);
   const [r] = await E.processFiles([f], { date: '3.12.2026' });
-  assert.ok(r.orders[0].urgent);
+  assert.ok(!r.orders[0].urgent);
+  assert.ok(r.orders[0].flags.some((x) => x.kind === 'date'), '日期照样提醒、标红');
 });
 for (const note of ['12月10日已经要了', '12月8日更新进度后要']) {
-  test('备注「' + note + '」：以后的日期后面写「已 / 更新」，还是交期，照样加急', async () => {
+  test('备注「' + note + '」：只有日期、没写加急 → 不加急', async () => {
     const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: note }]);
     const [r] = await E.processFiles([f], { date: '3.12.2026' });
-    assert.ok(r.orders[0].urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
+    assert.ok(!r.orders[0].urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
+  });
+}
+
+// 「改」字不一定紧接在日期后面：同一句里有改资料的字，也是记录日期
+for (const [note, urgent] of [
+  ['2026-12-3 母亲名称改为王小华（已故）', false],
+  ['12月3日，客户要求把父亲名字更改为陈大明', false],
+  ['2026.12.3 帮客户补充了出生地', false],
+  ['12月3日前要，名字改为陈大文', false],
+  ['12月10日 母亲名称改为王小华', false],
+  ['12月10日前要', false],
+  ['12月10日前要，请加急', true]
+]) {
+  test('备注「' + note + '」：' + (urgent ? '写了加急 → 加急' : '没写加急 → 不加急'), async () => {
+    const f = await sheet('天祥手表技术单 3.12.2026（1）.xlsx', [{ 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 公历生日: '1980年1月1日', 备注: note }]);
+    const [r] = await E.processFiles([f], { date: '3.12.2026' });
+    assert.strictEqual(!!r.orders[0].urgent, urgent, r.orders[0].flags.map((x) => x.text).join(' / '));
   });
 }

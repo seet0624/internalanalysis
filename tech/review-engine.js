@@ -951,7 +951,8 @@
           copy: get('订单编号').trim() + ' ' + (get('使用人姓名').trim() || get('会员姓名').trim()) + ' ' + get('商品标题').trim() + '，刻名字：' + get('刻名字').trim() + '，这个要和服务中心确认' });
       }
 
-      // 加急 words (加急 / 急 / 快 …) → red + own file; dates in 备注: within a month → 加急, later/earlier → red only.
+      // 加急 only when someone wrote it (加急 / 急 / 快 …) → red + own file. Dates in 备注 are only marked red:
+      // the boss's rule — a date alone never makes an order 加急.
       var hits = urgentHits([get('备注'), get('总备注')], opts.urgentWords);
       remarkHeads.forEach(function (h) {
         var u = urgentHits([get(h)], opts.urgentWords);
@@ -964,10 +965,11 @@
         redCell(h);
         ds.forEach(function (d) { (d.birth ? births : d.log ? logs : d.days >= 0 && d.days <= d.monthDays ? near : far).push(d.text); });
       });
-      if (hits.length || near.length || statusUrgent.length) {
+      if (hits.length || statusUrgent.length) {
         o.urgent = true;
-        add({ kind: 'urgent', level: 'high', text: '加急（' + hits.concat(statusUrgent.map(function (x) { return '订单状态备注：' + x; }), near.map(function (x) { return x + ' 在一个月内'; })).join('、') + '）— 已标红，单独开文件' });
+        add({ kind: 'urgent', level: 'high', text: '加急（' + hits.concat(statusUrgent.map(function (x) { return '订单状态备注：' + x; })).join('、') + '）— 已标红，单独开文件' });
       }
+      if (near.length) add({ kind: 'date', level: 'mid', text: '备注有日期（' + near.join('、') + '）在一个月内 — 只标红；没写加急就不加急' });
       if (births.length) add({ kind: 'date', level: 'mid', text: '备注有预产 / 出生日期（' + births.join('、') + '）— 只标红，不加急' });
       if (logs.length) add({ kind: 'date', level: 'mid', text: '备注的日期（' + logs.join('、') + '）是哪天改了资料的记录，不是交期 — 只标红，不加急' });
       if (far.length) add({ kind: 'date', level: 'mid', text: '备注有日期（' + far.join('、') + '）不在一个月内 — 只标红，不加急' });
