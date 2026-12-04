@@ -59,11 +59,15 @@ test('文件名单数不对：要说写了几、应该几', async () => {
 
 test('文件名不是重点：日期写法不同、工具名少字、没空格都算对，只要有日期和单数', async () => {
   const [f] = await perfect([row('甲一'), row('乙二')]);
-  for (const name of ['天祥手表技术单2026-11-20（2）.xlsx', '天祥技术单 2026.11.20 (2).xlsx', '技术单_20-11-2026（2）.xlsx']) {
+  for (const name of ['天祥手表技术单2026-11-20（2）.xlsx', '天祥手表技术单 2026.11.20 (2).xlsx', '天祥手表 技术单_20-11-2026（2）.xlsx']) {
     const [r] = await E.checkFiles([{ name, buffer: f.buffer }], {});
     assert.deepStrictEqual(r.errors, [], name + '：' + r.errors.join(' / '));
     assert.deepStrictEqual(r.confirms, [], name + '：' + r.confirms.join(' / '));
   }
+  // 工具名没写全：不算错，但放请确认
+  const [r] = await E.checkFiles([{ name: '技术单_20-11-2026（2）.xlsx', buffer: f.buffer }], {});
+  assert.deepStrictEqual(r.errors, [], r.errors.join(' / '));
+  assert.ok(r.confirms.some((c) => /工具名「天祥手表」/.test(c)), r.confirms.join(' / '));
 });
 
 test('文件名没有日期、没有单数：要说', async () => {
@@ -186,4 +190,42 @@ test('制表时间写 20/11/2026、红字用深红：都认得', async () => {
   const [r] = await E.checkFiles([bad], {});
   assert.deepStrictEqual(r.errors, [], r.errors.join(' / '));
   assert.deepStrictEqual(r.red, []);
+});
+
+test('男款 / 女款：天威要写（男款），别的工具多写了也要说', async () => {
+  const [r0] = await E.processFiles([await raw('天威手表技术单 20.11.2026（1）.xlsx', [row('甲一', { 商品标题: '天威手表（男款）' })])], { date: '20.11.2026', reviewer: '小美' });
+  const buf = Buffer.from(r0.outputs[0].buffer);
+  const [ok] = await E.checkFiles([{ name: r0.outputs[0].name, buffer: buf }], {});
+  assert.deepStrictEqual(ok.errors, [], ok.errors.join(' / '));
+  const [miss] = await E.checkFiles([{ name: '天威手表技术单 20.11.2026（1）.xlsx', buffer: buf }], {});
+  assert.ok(miss.errors.some((e) => /要写（男款）/.test(e)), miss.errors.join(' / '));
+  const [wrong] = await E.checkFiles([{ name: '天威手表（女款）技术单 20.11.2026（1）.xlsx', buffer: buf }], {});
+  assert.ok(wrong.errors.some((e) => /写了（女款），这份是（男款）/.test(e)), wrong.errors.join(' / '));
+  const [f] = await perfect([row('甲一'), row('乙二')]);
+  const [extra] = await E.checkFiles([{ name: '天祥手表（女款）技术单 20.11.2026（2）.xlsx', buffer: f.buffer }], {});
+  assert.ok(extra.errors.some((e) => /不要写（女款）/.test(e)), extra.errors.join(' / '));
+});
+
+test('订单编号被 Excel 改成数字 / 科学记号：要说（后几位会变 0）', async () => {
+  const [f] = await perfect([row('甲一'), row('乙二')]);
+  const bad = await edit(f, (ws) => { cellOf(ws, '订单编号', '甲一').value = 2.61140000000001e17; cellOf(ws, '订单编号', '乙二').value = '2.6114E+17'; });
+  const [r] = await E.checkFiles([bad], {});
+  assert.ok(r.errors.some((e) => /订单编号被 Excel 改成数字 \/ 科学记号：第 \d+ 行.*、第 \d+ 行「2\.6114E\+17」/.test(e)), r.errors.join(' / '));
+});
+
+test('使用人姓名、会员姓名都空：要说', async () => {
+  const [f] = await perfect([row('甲一'), row('乙二')]);
+  const bad = await edit(f, (ws) => ws.eachRow((r) => { if (String(r.getCell(3).value) === '乙二') { r.getCell(3).value = null; r.getCell(4).value = null; } }));
+  const [r] = await E.checkFiles([bad], {});
+  assert.ok(r.errors.some((e) => /没有使用人姓名/.test(e)), r.errors.join(' / '));
+});
+
+test('制表时间比今天晚、或是一个多月前：放请确认', async () => {
+  const [f] = await perfect([row('甲一'), row('乙二')]);   // 制表时间 20.11.2026
+  const [late] = await E.checkFiles([f], { date: '19.11.2026' });
+  assert.ok(late.confirms.some((c) => /比今天还晚/.test(c)), late.confirms.join(' / '));
+  const [old] = await E.checkFiles([f], { date: '25.12.2026' });
+  assert.ok(old.confirms.some((c) => /35 天前/.test(c)), old.confirms.join(' / '));
+  const [same] = await E.checkFiles([f], { date: '21.11.2026' });
+  assert.ok(!same.confirms.some((c) => /制表时间/.test(c)), same.confirms.join(' / '));
 });

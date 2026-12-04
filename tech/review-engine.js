@@ -1211,7 +1211,7 @@
       var ps = Object.keys(gp.persons);
       var person = ps.length === 1 ? ps[0] : '';
       var sns = Object.keys(gp.surnames);
-      result.outputs.push({ back: fmtDate(gBack), nameDate: nameDate, name: outName(gp.product, gender, gp.urgent, nameDate, gp.count, person, gp.problem, gp.newborn, overseas, gp.solo, sns.length === 1 ? sns[0] : ''), overseas: overseas, tags: gp.tags, urgent: gp.urgent, solo: !!gp.solo, problem: gp.problem, newborn: !!gp.newborn, gender: gender, orders: gp.count, buffer: buf });
+      result.outputs.push({ back: fmtDate(gBack), nameDate: nameDate, name: outName(gp.product, gender, gp.urgent, nameDate, gp.count, person, gp.problem, gp.newborn, overseas, gp.solo, sns.length === 1 ? sns[0] : ''), overseas: overseas, tool: gp.product, tags: gp.tags, urgent: gp.urgent, solo: !!gp.solo, problem: gp.problem, newborn: !!gp.newborn, gender: gender, orders: gp.count, buffer: buf });
     }
     return result;
   }
@@ -1485,6 +1485,7 @@
         rep.orders = staff.list.length;
         if (!rep.orders) { rep.errors.push('读不到任何订单：表头下面第一行的订单编号是空的？'); continue; }
         if (staff.lost) rep.errors.push('有 ' + staff.lost + ' 单在空行下面，审核读不到 — 把中间的空行删掉');
+        staff.list.forEach(function (o) { if (!o.person) rep.errors.push('订单 ' + o.key + '：没有使用人姓名（会员姓名也空）'); });
         var who = function (k) { return (staff.orders[k] && staff.orders[k].person) || k; };
         Object.keys(dups[i] || {}).forEach(function (k) { rep.errors.push('订单 ' + k.split('|')[0] + '（' + k.split('|')[1] + '）在《' + dups[i][k].file + '》也有 — 交了两次'); });
         // the copy the rules start from: no red at all
@@ -1496,8 +1497,12 @@
           if (/订单编号/.test(t)) rep.errors.push('工作表「' + ws.name + '」也有资料，里面有订单编号 — 审核只看第一张，订单要放在同一张');
           else if (t.trim()) rep.confirms.push('工作表「' + ws.name + '」也有资料，审核只看第一张 — 确认里面没有订单？');
         });
+        var noCol = 0, sci = [];
         wb.worksheets[0].eachRow(function (row, r) {
           if (row.hidden) hidden.push(r);
+          // 订单编号：存成数字（超过 15 位后几位会变 0）或科学记号，订单就对不上了
+          if (noCol) { var nv = row.getCell(noCol).value; if ((typeof nv === 'number' && nv >= 1e15) || /^\d(\.\d+)?E\+\d+$/i.test(String(nv == null ? '' : nv).trim())) sci.push('第 ' + r + ' 行「' + String(nv) + '」'); }
+          else row.eachCell({ includeEmpty: false }, function (c, col) { if (!noCol && cellText(c).trim() === '订单编号') noCol = col; });
           row.eachCell({ includeEmpty: false }, function (c) {
             var v = c.value, er = v && typeof v === 'object' && (v.error || (v.result && v.result.error));
             if (er && !isSlave(c)) bad.push(c.address + '「' + er + '」');
@@ -1505,6 +1510,7 @@
           });
         });
         if (hidden.length) rep.confirms.push('第 ' + hidden.slice(0, 8).join('、') + (hidden.length > 8 ? ' 等 ' + hidden.length + ' 行' : ' 行') + '被隐藏了 — 打开看看里面是不是订单');
+        if (sci.length) rep.errors.push('订单编号被 Excel 改成数字 / 科学记号：' + sci.slice(0, 5).join('、') + (sci.length > 5 ? ' 等 ' + sci.length + ' 格' : '') + ' — 后几位会变 0，订单对不上；先把栏位设成「文字」再贴');
         if (bad.length) rep.errors.push('有格子是 Excel 错误值：' + bad.slice(0, 5).join('、') + (bad.length > 5 ? ' 等 ' + bad.length + ' 格' : '') + ' — 公式坏了，改成文字');
         var clean = Object.assign({}, f, { buffer: await wb.xlsx.writeBuffer() }); // keeps a zip's H / date
         var made = footerDate(staff.footer.made), base = { date: made || opts.date, reviewer: staff.footer.reviewer || opts.reviewer, region: 'auto' };
@@ -1534,6 +1540,10 @@
           if (!nd) rep.errors.push('文件名没有日期（例如 ' + wd + '）');
           if (!nc) rep.errors.push('文件名没有单数，最后要写（' + wc + '）');
           else if (wc && +nc !== +wc) rep.errors.push('文件名的单数写（' + nc + '），这份有（' + wc + '）');
+          var out0 = asMade.outputs[0], ng = (f.name.match(/男款|女款/) || [])[0];
+          if (out0.gender && ng !== out0.gender) rep.errors.push(ng ? '文件名写了（' + ng + '），这份是（' + out0.gender + '）' : '文件名要写（' + out0.gender + '）');
+          if (!out0.gender && ng && !/男女款/.test(f.name)) rep.errors.push('这份不分男女款，文件名不要写（' + ng + '）');
+          if (out0.tool && f.name.indexOf(out0.tool) < 0) rep.confirms.push('文件名没看到工具名「' + out0.tool + '」— 确认是这个工具的单？');
           if (/H\.xlsx$/.test(want1) !== isOverseasName(f.name)) rep.errors.push(/H\.xlsx$/.test(want1) ? '文件名最后要有 H（海外）' : '这份是国内，文件名不要有 H');
           if (/新生儿/.test(want1) !== /新生儿/.test(f.name)) rep.errors.push(/新生儿/.test(want1) ? '文件名要写「新生儿」' : '这份不是新生儿单，文件名不要写「新生儿」');
         }
@@ -1542,6 +1552,11 @@
         if (!ft.reviewer) rep.errors.push('页脚：审核人没写');
         if (!ft.made) rep.errors.push('页脚：制表时间没写');
         else if (!made) rep.errors.push('页脚：制表时间「' + ft.made + '」看不懂，请写成 日.月.年');
+        else if (options && options.date) {
+          var dt = function (x) { var p = x.split('.'); return Date.UTC(+p[2], +p[1] - 1, +p[0]); }, ago = Math.round((dt(options.date) - dt(made)) / 864e5);
+          if (ago < 0) rep.confirms.push('页脚：制表时间 ' + made + ' 比今天还晚 — 写错日期？');
+          else if (ago > 30) rep.confirms.push('页脚：制表时间 ' + made + ' 是 ' + ago + ' 天前 — 是旧单吗？');
+        }
         if (!ft.back) rep.errors.push('页脚：回传时间没写' + (want.back ? '，应该是 ' + want.back : ''));
         else if (made && !want.back) rep.errors.push('页脚：回传时间无法核对');
         else if (made && footerDate(ft.back) !== want.back) rep.errors.push('页脚：回传时间应该是 ' + want.back + '，你写「' + ft.back + '」');
