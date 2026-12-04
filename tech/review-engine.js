@@ -1452,7 +1452,7 @@
       var row = ws.getRow(r), key = cellText(row.getCell(C['订单编号']));
       if (isBlank(key)) continue;
       var o = orders[key];
-      if (!o) { o = orders[key] = { key: key, rows: 0, person: (cellText(row.getCell(C['使用人姓名'] || 1)).trim() || cellText(row.getCell(C['会员姓名'] || 1)).trim()) }; list.push(o); }
+      if (!o) { o = orders[key] = { key: key, rows: 0, person: ((C['使用人姓名'] ? cellText(row.getCell(C['使用人姓名'])) : '').trim() || (C['会员姓名'] ? cellText(row.getCell(C['会员姓名'])) : '').trim()) }; list.push(o); }
       var n = ++o.rows;
       heads.forEach(function (h) {
         var c = row.getCell(C[h]); if (isSlave(c)) c = c.master;
@@ -1540,7 +1540,7 @@
           if (!nd) rep.errors.push('文件名没有日期（例如 ' + wd + '）');
           if (!nc) rep.errors.push('文件名没有单数，最后要写（' + wc + '）');
           else if (wc && +nc !== +wc) rep.errors.push('文件名的单数写（' + nc + '），这份有（' + wc + '）');
-          var out0 = asMade.outputs[0], ng = (f.name.match(/男款|女款/) || [])[0];
+          var out0 = asMade.outputs[0], ng = (f.name.split(out0.tool || '\u0000').join('').match(/男款|女款/) || [])[0];   // 工具名本身带「女款」不算
           if (out0.gender && ng !== out0.gender) rep.errors.push(ng ? '文件名写了（' + ng + '），这份是（' + out0.gender + '）' : '文件名要写（' + out0.gender + '）');
           if (!out0.gender && ng && !/男女款/.test(f.name)) rep.errors.push('这份不分男女款，文件名不要写（' + ng + '）');
           if (out0.tool && f.name.indexOf(out0.tool) < 0) rep.confirms.push('文件名没看到工具名「' + out0.tool + '」— 确认是这个工具的单？');

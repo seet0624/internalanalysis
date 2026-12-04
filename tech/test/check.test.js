@@ -201,6 +201,9 @@ test('男款 / 女款：天威要写（男款），别的工具多写了也要�
   assert.ok(miss.errors.some((e) => /要写（男款）/.test(e)), miss.errors.join(' / '));
   const [wrong] = await E.checkFiles([{ name: '天威手表（女款）技术单 20.11.2026（1）.xlsx', buffer: buf }], {});
   assert.ok(wrong.errors.some((e) => /写了（女款），这份是（男款）/.test(e)), wrong.errors.join(' / '));
+  const [r1] = await E.processFiles([await raw('天祥女款手表技术单 20.11.2026（1）.xlsx', [row('甲一', { 商品标题: '天祥女款手表' })])], { date: '20.11.2026', reviewer: '小美' });
+  const [own] = await E.checkFiles([{ name: r1.outputs[0].name, buffer: Buffer.from(r1.outputs[0].buffer) }], {});
+  assert.deepStrictEqual(own.errors, [], '工具名本身带女款：' + own.errors.join(' / '));
   const [f] = await perfect([row('甲一'), row('乙二')]);
   const [extra] = await E.checkFiles([{ name: '天祥手表（女款）技术单 20.11.2026（2）.xlsx', buffer: f.buffer }], {});
   assert.ok(extra.errors.some((e) => /不要写（女款）/.test(e)), extra.errors.join(' / '));
