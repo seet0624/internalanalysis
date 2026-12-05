@@ -404,8 +404,8 @@ const CASES = require('./naming-cases.json');
   { const sw = await p.evaluate(async () => { const x = parsedFiles[activeFile]; const ws = (await buildSupWorkbook(x)).worksheets[0];
       const a1 = ws.getCell('A1').value, b1 = ws.getCell('B1').value, q1 = ws.getCell('Q1').value, a2 = ws.getCell('A2').value || {}, p2 = ws.getCell('P2').value || {};
       const want = p2.result + '\n' + (String(ws.getCell('D2').value).indexOf('（') >= 0 ? String(ws.getCell('D2').value).slice(String(ws.getCell('D2').value).indexOf('（')) : ws.getCell('D2').value) + ' ' + ws.getCell('E2').value;
-      return [a1, b1, q1, a2.formula, p2.formula, a2.result === want].join(' | '); });
-    ok(sw === '复制给督导 | 督导 | 群 | P2&"\n"&IFERROR(MID(D2,FIND("（",D2),LEN(D2)),D2)&" "&E2 | _xlfn.TEXTJOIN(" ",TRUE,F2:O2) | true', '督导文件要把复制给督导的那一格放 A 栏，实际 ' + sw); }
+      return [a1, b1, q1, a2.formula, p2.formula, a2.result === want, ws.getColumn(1).width, ws.getColumn(2).width].join(' | '); });
+    ok(sw === '复制给督导 | 督导 | 群 | P2&"\n"&IFERROR(MID(D2,FIND("（",D2),LEN(D2)),D2)&" "&E2 | _xlfn.TEXTJOIN(" ",TRUE,F2:O2) | true | 123.9 | 8', '督导文件要把复制给督导的那一格放 A 栏，实际 ' + sw); }
   ok(!errs.length, '网页有 JS 错误：' + errs.join(' / '));
   console.log(`${fail ? '✗ 有 ' + fail + ' 项失败' : '✓ 全部通过'}（${pass} 项通过）`);
   await b.close(); process.exit(fail ? 1 : 0);

@@ -1817,7 +1817,7 @@ function openSupTable(focusR){ var x=parsedFiles[activeFile]; if(!x)return;
     box.querySelectorAll('input.grpcell').forEach(function(inp){ inp.onchange=function(){ var n=inp.getAttribute('data-sup'); (SUP.list[n]||(SUP.list[n]={})).group=inp.value.trim(); saveSup(); draw(); refreshAll(); toast('已更新「'+n+'」的群'); }; inp.onkeydown=function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); inp.blur(); } }; }); }
   draw(); document.getElementById('modal').style.display='flex'; }
 async function buildSupWorkbook(x){ var wb=new ExcelJS.Workbook(), ws=wb.addWorksheet('命名');
-  var W=[123.9,8,12.6,46.2,18.1,16.3,15.3,43.8,6.7,16.7,6.7,9.6,13.4,8,12.8,100.4,12.4]; // A 栏是复制给督导的那一格（以前放最后），其余往后移一栏 W.forEach(function(w,i){ ws.getColumn(i+1).width=w; });
+  var W=[123.9,8,12.6,46.2,18.1,16.3,15.3,43.8,6.7,16.7,6.7,9.6,13.4,8,12.8,100.4,12.4]; W.forEach(function(w,i){ ws.getColumn(i+1).width=w; }); // A 栏是复制给督导的那一格（以前放最后），其余往后移一栏
   var thin={style:'thin'}, box={top:thin,left:thin,bottom:thin,right:thin};
   var hd=['督导','分公司','店铺名称','服务中心编号','订单','新名字姓氏','姓名','性别','出生日期','生肖','新名字','新名字拼音','新名字2','新名字拼音2'];
   var h=ws.getRow(1); h.height=18.75;
@@ -1859,7 +1859,7 @@ async function downloadSup(){ if(!parsedFiles.length)return; var x=parsedFiles[a
 function needXLSX(){ return new Promise(function(ok,bad){ if(window.XLSX)return ok(window.XLSX);
   function add(src,next){ var sc=document.createElement('script'); sc.src=src; sc.onload=function(){ window.XLSX?ok(window.XLSX):next(); }; sc.onerror=next; document.head.appendChild(sc); }
   add('../vendor/xlsx.full.min.js',function(){ add('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',function(){ bad(new Error('读 .xls 的组件载不进来')); }); }); }); }
-// 导入：①系统的店铺表（有「店铺编号」「督导」）→ 整份换新；②旧督导文件（「督导」「分公司」「店铺名称」…P 栏群）；③督导list（B 栏督导、C 栏群）
+// 导入：①系统的店铺表（有「店铺编号」「督导」）→ 整份换新；②旧督导文件（「督导」「分公司」「店铺名称」…群栏：旧版 P、新版 Q，看表头找）；③督导list（B 栏督导、C 栏群）
 function importSupData(done){ var inp=document.createElement('input'); inp.type='file'; inp.accept='.xls,.xlsx'; inp.onchange=async function(){ var f=inp.files[0]; if(!f)return;
   try{ var X=await needXLSX(), wb=X.read(new Uint8Array(await f.arrayBuffer()),{type:'array'}), msg=[];
     wb.SheetNames.forEach(function(nm){ var d=X.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:false,defval:''}), hr=-1, H=[];
