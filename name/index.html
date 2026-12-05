@@ -1061,7 +1061,7 @@ function fillReviewer(sel){ var cur=reviewerName(), names=REVIEWERS.slice(); if(
 function themeLbl(){ var b=document.getElementById('themeBtn'); if(!b) return; var d=!document.body.classList.contains('light'); b.querySelector('.lbl').textContent=d?'浅色':'深色'; b.setAttribute('aria-pressed',String(d)); }
 function store(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 function load(k,d){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
-RULES.BLOCK=String(load('mzys_block','')||''); // 不能上清单：记在这台电脑（存档 / 读取存档会带着）
+RULES.BLOCK=(function(v){ return typeof v==='string'?v:''; })(load('mzys_block','')); // 不能上清单：记在这台电脑（存档 / 读取存档会带着）
 (function(){ var f=load('mzys_four',null); if(f&&typeof f.sur==='string'){ RULES.FOUR_SUR=f.sur; RULES.FOUR_OK=String(f.ok||''); } })();
 function saveDB(){ store('mzys_db', importedDB); }
 // 只记手动改过的判定（m:1）；跟程序判的一样就删掉，规则更新后才会照新结果判
@@ -1280,7 +1280,8 @@ function rebuild(){ var savedDB=load('mzys_db',{}); for(var k in savedDB)importe
   var db=buildOrderDB(parsedFiles.map(function(x){return x.parsed;}), importedDB); window._DB=db;
   parsedFiles.forEach(function(x){ applyFixes(x); x.audit=auditParsed(x.parsed, db); x.audit.results.forEach(function(r){ r.auto={v:r.verdict,p:r.problem}; var sv=savedVerdict(x.name,r.sid);
     // 旧格式（没有 m）是自动连带存的，分不出是不是手动按的：不套用，照现在的规则判
-    if(sv&&sv.m){ r.verdict=sv.v; r.problem=sv.p; } r.reviewed=savedReview(x.name,r.sid); r.hide=load('mzys_hide',{})[x.name+'#'+r.sid]||[]; }); setRegion(x); });
+    var blocked=r.rows.some(function(rd){ return rd.msgs.some(function(m){ return m.indexOf('🚫 这个不能上')===0; }); }); // 不能上清单比以前手动按的「通过」优先
+    if(sv&&sv.m&&!blocked){ r.verdict=sv.v; r.problem=sv.p; } r.reviewed=savedReview(x.name,r.sid); r.hide=load('mzys_hide',{})[x.name+'#'+r.sid]||[]; }); setRegion(x); });
   if(activeFile>=parsedFiles.length)activeFile=Math.max(0,parsedFiles.length-1);
   var has=parsedFiles.length>0;
   document.getElementById('welcome').style.display=has?'none':'flex';
@@ -2020,7 +2021,8 @@ function importSession(){ var inp=document.createElement('input'); inp.type='fil
       var str=function(v){ return typeof v==='string'; }; inc.g=inc.g.filter(str); inc.a=Array.isArray(inc.a)?inc.a.filter(str):[]; ['s','m','c'].forEach(function(k){ if(!str(inc[k]))inc[k]=''; });
       if(!str(inc.d)||!/^\d{4}-\d{2}-\d{2}$/.test(inc.d)||inc.d>dateStr())inc.d=''; if(inc.f!=null&&!Array.isArray(inc.f))delete inc.f; if(inc.f)inc.f=inc.f.filter(function(fm){ return Array.isArray(fm)&&str(fm[0])&&str(fm[1]); });
       if(cur&&String(cur.d||'')>String(inc.d||'')){ if(!cur.f&&inc.f)cur.f=inc.f; return; } if(cur&&cur.f&&!inc.f)inc.f=cur.f; PEOPLE[pk]=inc; }); savePeople(); }
-    if(s.recheckOk&&typeof s.recheckOk==='object'){ var live={}; recheckPeople().forEach(function(o){ live[o.sig]=1; }); for(var rk in s.recheckOk){ if(s.recheckOk[rk]===1&&live[rk])RECHECK_OK[rk]=1; } store('mzys_recheck_ok',RECHECK_OK); } // 只收这台电脑现在真的有的那一对 if(s.rules){ if(s.rules.POLY)RULES.POLY=s.rules.POLY; if(s.rules._extraTaboo)RULES._extraTaboo=s.rules._extraTaboo; if(typeof s.rules.BLOCK==='string')mergeBlock(s.rules.BLOCK); }
+    if(s.recheckOk&&typeof s.recheckOk==='object'){ var live={}; recheckPeople().forEach(function(o){ live[o.sig]=1; }); for(var rk in s.recheckOk){ if(s.recheckOk[rk]===1&&live[rk])RECHECK_OK[rk]=1; } store('mzys_recheck_ok',RECHECK_OK); } // 只收这台电脑现在真的有的那一对 if(s.rules){ if(s.rules.POLY)RULES.POLY=s.rules.POLY; if(s.rules._extraTaboo)RULES._extraTaboo=s.rules._extraTaboo; }
+    if(s.rules&&typeof s.rules.BLOCK==='string')mergeBlock(s.rules.BLOCK);
   HQAuth.say('存档已还原（订单库＋判定＋规则＋督导资料）。文件请重新拖入，判定会自动套回。',{title:'完成',tone:'info'}); rebuild(); }catch(e){ HQAuth.say('读存档失败：'+e.message); } }; inp.click(); }
 
 /*==== 发音清单：不卡上传，但要让客服知道 ====*/
