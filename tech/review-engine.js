@@ -1498,6 +1498,11 @@
         });
         wb.worksheets[0].eachRow(function (row, r) {
           if (row.hidden) hidden.push(r);
+          // 员工自己把整行涂成同一个底色 = 家人颜色（不是客人标记的格子）→ 拿掉，不然规则会要每一格都红
+          var fills = [], cells = 0;
+          row.eachCell({ includeEmpty: false }, function (c) { if (isSlave(c)) return; cells++; if (hasFill(c)) fills.push(String(c.fill.fgColor && c.fill.fgColor.argb || c.fill.fgColor && c.fill.fgColor.theme)); });
+          if (fills.length >= 3 && fills.length >= cells * 0.8 && fills.every(function (x) { return x === fills[0]; }))
+            row.eachCell(function (c) { if (!isSlave(c) && hasFill(c)) c.style = Object.assign({}, c.style, { fill: { type: 'pattern', pattern: 'none' } }); });
           row.eachCell({ includeEmpty: false }, function (c) {
             var v = c.value, er = v && typeof v === 'object' && (v.error || (v.result && v.result.error));
             if (er && !isSlave(c)) bad.push(c.address + '「' + er + '」');
