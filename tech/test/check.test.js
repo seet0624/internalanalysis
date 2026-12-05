@@ -232,3 +232,29 @@ test('制表时间比今天晚、或是一个多月前：放请确认', async ()
   const [same] = await E.checkFiles([f], { date: '21.11.2026' });
   assert.ok(!same.confirms.some((c) => /制表时间/.test(c)), same.confirms.join(' / '));
 });
+
+test('员工自己给整行涂了底色（家人颜色，不是审核台的颜色）：不当成「每格都要红」', async () => {
+  const files = await perfect([row('甲一'), row('乙二')]);
+  const bad = await edit(files[0], (ws) => {
+    ws.eachRow((r) => { if (String(r.getCell(3).value) === '甲一') for (let i = 1; i <= HEAD.length; i++) r.getCell(i).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB4C6E7' } }; });
+  });
+  const [r] = await E.checkFiles([bad], {});
+  assert.deepStrictEqual(r.red, [], JSON.stringify(r.red));
+});
+
+test('只有一格涂了底色（客人原本的标记）：照样要红', async () => {
+  const files = await perfect([row('甲一'), row('乙二')]);
+  const bad = await edit(files[0], (ws) => { cellOf(ws, '备注', '甲一').value = '要刻字'; cellOf(ws, '备注', '甲一').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } }; });
+  const [r] = await E.checkFiles([bad], {});
+  assert.ok(r.red.length >= 1);
+});
+
+test('整行底色、但有一格是别的颜色：主要颜色拿掉，那一格照样要红', async () => {
+  const files = await perfect([row('甲一', { 备注: '要刻字' }), row('乙二')]);
+  const bad = await edit(files[0], (ws) => {
+    ws.eachRow((r) => { if (String(r.getCell(3).value) === '甲一') for (let i = 1; i <= HEAD.length; i++) r.getCell(i).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB4C6E7' } }; });
+    cellOf(ws, '备注', '甲一').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } };
+  });
+  const [r] = await E.checkFiles([bad], {});
+  assert.strictEqual(r.red.length, 1, JSON.stringify(r.red));
+});

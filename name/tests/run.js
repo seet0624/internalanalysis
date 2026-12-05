@@ -126,6 +126,27 @@ const CASES = require('./naming-cases.json');
   ok(inv.duan === '新下来的名字（段冠宏）和弟弟新下来的名字（段冠羽）撞同一个字「冠」', '称呼要写「弟弟」（备注写的），不能写「字」或「姐妹」，实际 ' + inv.duan);
   ok(inv.once[0] === inv.once[1] && (String(inv.once[0]).match(/撞同/g) || []).length === 1, '同一单兄弟互撞只写一次，实际 ' + JSON.stringify(inv.once));
   ok(inv.req === '兄弟姐妹', '备注「客户要求：」不是称呼，应该写兄弟姐妹，实际 ' + inv.req);
+  { const zx = await p.evaluate(() => [relWord({ sib: '兄弟姐妹:唐甲乙（名正言顺中： A26000000000009）;伴侣:na' }, 'A26000000000009'), relWord({ sib: '兄弟姐妹：唐甲丙（名正言顺进行中：A26000000000010）' }, 'A26000000000010'), relWord({ note1: '弟弟（已提交名正言顺中：A26000000000011）' }, 'A26000000000011'), relWord({ sib: '哥哥：李新名；弟弟：A26000000000012' }, 'A26000000000012'), relWord({ note1: '已改名，爸爸：张三；订单编号：A26000000000013' }, 'A26000000000013')].join(' / '));
+    ok(zx === '兄弟姐妹 / 兄弟姐妹 / 弟弟 / 弟弟 / 爸爸', '「名正言顺中：A…」的「正言顺中」不是称呼，要写兄弟姐妹，实际 ' + zx); }
+  // 撞到家人一模一样的名字（繁简算一样）：直接说撞同一个名字，网页也合成一条「撞名」
+  { const sn = await p.evaluate(() => {
+      const h = (ni, fc) => ({ kind: '撞字', ni, pos: ni, fc, fname: '唐若語', full: '唐若語', member: '关联订单 A26000000000020 的新名', soft: false });
+      const r = { sid: 1, hide: [], rows: [{ neu: '唐若语', given: '若语', hits: [h(1, '若'), h(2, '語')], msgs: [], warns: [], tones: [], detail: { sib: '兄弟姐妹:唐甲（名正言顺中： A26000000000020）' } }] };
+      const why = outReason(r), it = issuesOf(r).filter(x => x.tier === 'must');
+      r.hide = [it[0].key]; const hid = outReason(r);
+      return [why, it.length, /撞名/.test(it[0].html) && /撞名/.test(it[0].short), hid].join(' | ');
+    });
+    ok(sn === '新下来的名字（唐若语）和兄弟姐妹新下来的名字（唐若語）撞同一个名字 | 1 | true | 名字需要重新调整', '撞到家人一模一样的名字要直接写撞同一个名字、网页一条撞名、勾下载不放也有用，实际 ' + sn); }
+  { const sn2 = await p.evaluate(async () => {
+      const H = ['序号','订单编号','新名字姓氏','使用人姓名','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+      ws.addRow(['1', 'T0000000000085', '唐', '唐甲', '马', '无', '无', '兄弟姐妹:唐乙（名正言顺中： A26000000000021）', '无', '无', '唐若语', 'táng ruò yǔ', '']);
+      importedDB['A26000000000021'] = ['唐若語']; const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+      await loadWithBuffers([{ name: '撞名 2026-12-05.xlsx', arrayBuffer: async () => buf }]);
+      const r = parsedFiles[0].audit.results[0]; delete importedDB['A26000000000021'];
+      return [r.problem, outReason(r), r.rows[0].warns.some(w => /整个名字连读/.test(w))].join(' | ');
+    });
+    ok(sn2 === 'true | 新下来的名字（唐若语）和兄弟姐妹新下来的名字（唐若語）撞同一个名字 | false', '关联订单新名跟新名一模一样：整份流程写撞同一个名字、不再提醒连读像，实际 ' + sn2); }
   ok(!/人工|人手/.test(inv.manual), '有问题文件的原因不能写「人工」，实际 ' + inv.manual);
   // 备注写「老婆已提交名正言顺，订单编号：A…」：关系是老婆，不是「订单编号」
   const ordRel = await p.evaluate(() => {
@@ -243,6 +264,37 @@ const CASES = require('./naming-cases.json');
     return [a, why, red, b, kept, localStorage.getItem('mzys_four')].join(' | ');
   });
   ok(four === '邓甲:通过 郑甲:有问题 薛甲:通过 罗甲:通过 刘丙:通过 鄧甲:有问题 | 姓「郑」的名字最后一个字要 4 笔：「郑子华」的「华」不是 4 笔 | 华 | 邓甲:通过 郑甲:通过 薛甲:通过 罗甲:通过 刘丙:通过 鄧甲:有问题 | {"sur":"邓罗郑谭关薛庞","ok":"之华"} | ', '姓邓罗郑谭关薛庞尾字要 4 笔、例外字可在规则设定改，实际 ' + four);
+
+  // 不能上清单：之前加急已经下了的单，规则设定登记订单编号或新名＋原因，以后每次审核都自动说不能上
+  const blk = await p.evaluate(async () => {
+    const H = ['序号','订单编号','新名字姓氏','使用人姓名','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+    ws.addRow(['1', 'T0000000000081', '王', '王甲', '马', '无', '无', '无', '无', '无', '王子安', 'zǐ ān', '']);
+    ws.addRow(['2', 'T0000000000082', '王', '王乙', '马', '无', '无', '无', '无', '无', '王子宁', 'zǐ níng', '']);
+    ws.addRow(['3', 'T0000000000083', '王', '王丙', '马', '无', '无', '无', '无', '无', '王子康', 'zǐ kāng', '']);
+    const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+    await loadWithBuffers([{ name: '不能上 2026-12-05.xlsx', arrayBuffer: async () => buf }]);
+    const st = () => parsedFiles[0].audit.results.map(r => baseName(r.disp) + ':' + (r.problem ? '有问题' : '通过')).join(' ');
+    const a = st();
+    buildSettings(); document.getElementById('blockEdit').value = 't0000000000081 | 之前加急，已经下了\n王子宁：已经上过系统'; document.getElementById('reRun').click();
+    const b = st(), w1 = outReason(parsedFiles[0].audit.results[0]), w2 = outReason(parsedFiles[0].audit.results[1]), kept = load('mzys_block', '');
+    buildSettings(); const shown = document.getElementById('blockEdit').value;
+    document.getElementById('blockEdit').value = ''; document.getElementById('reRun').click(); document.getElementById('setModal').style.display = 'none';
+    const cleared = localStorage.getItem('mzys_block');
+    // 以前手动按过「通过」，之后才登记不能上：还是要判有问题
+    const mv = load('mzys_verdicts', {}); mv['不能上 2026-12-05.xlsx#' + parsedFiles[0].audit.results[2].sid] = { v: '通过', p: false, m: 1 }; store('mzys_verdicts', mv);
+    RULES.BLOCK = 'T0000000000083 之前加急'; rebuild(); const manual = st(); RULES.BLOCK = '';
+    // 读同事存档要真的把清单加进来（走 importSession）
+    const realCreate = document.createElement.bind(document); let fakeInp = null;
+    document.createElement = (tag) => { const el = realCreate(tag); if (tag === 'input') { fakeInp = el; el.click = () => {}; } return el; };
+    importSession(); document.createElement = realCreate;
+    Object.defineProperty(fakeInp, 'files', { value: [{ text: async () => JSON.stringify({ rules: { BLOCK: 'C3 存档里的' } }) }] });
+    await fakeInp.onchange(); const imported = RULES.BLOCK; RULES.BLOCK = ''; localStorage.removeItem('mzys_block'); localStorage.removeItem('mzys_verdicts'); document.querySelectorAll('dialog.g-notice').forEach(d => d.remove()); // 关掉「存档已还原」提醒框
+    RULES.BLOCK = 'A1 我的原因'; mergeBlock('a1 同事的原因\nB2 同事登记\nB2 重复'); const merged = RULES.BLOCK.replace(/\n/g, '/');
+    RULES.BLOCK = ''; localStorage.removeItem('mzys_block');
+    return [a, b, w1, w2, kept === shown, st(), cleared, merged, manual, imported].join(' | ');
+  });
+  ok(blk === '王甲:通过 王乙:通过 王丙:通过 | 王甲:有问题 王乙:有问题 王丙:通过 | 🚫 这个不能上：之前加急，已经下了 | 🚫 这个不能上：已经上过系统 | true | 王甲:通过 王乙:通过 王丙:通过 |  | A1 我的原因/B2 同事登记 | 王甲:通过 王乙:通过 王丙:有问题 | C3 存档里的', '不能上清单（订单编号或新名＋原因）每次审核自动说不能上、记住、清空就不卡、读同事存档只加没有的、手动通过盖不掉，实际 ' + blk);
 
   // 公历生日写成 Excel 日期数字（24439）要提醒，可以在学员资料按「改」改正；下载用改过的；同一个文件再开自动套用
   const bd = await p.evaluate(async () => {
