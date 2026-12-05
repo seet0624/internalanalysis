@@ -1654,8 +1654,9 @@ function relWord(d,key){ if(!key)return ''; var SKIP=/名正言[顺順]|新名|�
   if(String(d.mother||'').indexOf(key)>=0)return '妈妈'; if(String(d.father||'').indexOf(key)>=0)return '爸爸';
   var fields=[d.sib,d.kids,d.note1,d.note2], fb='';
   for(var i=0;i<fields.length;i++){ var t=String(fields[i]||''), at=t.indexOf(key); if(at<0)continue;
-    var ms=t.slice(0,at).match(/[一-鿿]{1,4}(?=[：:])/g)||[], ord=ms.length&&ORD_LBL.test(ms[ms.length-1]);
-    for(var j=ms.length-1;j>=0;j--){ if(SKIP.test(ms[j])||ORD_LBL.test(ms[j]))continue; var l=ms[j].replace(/(的)?名字$/,'')||ms[j];
+    var pre=t.slice(0,at), ms=[], sk=[], mm, lre=/[一-鿿]{1,4}(?=[：:])/g; while((mm=lre.exec(pre))){ ms.push(mm[0]); sk.push(SKIP.test(pre.slice(0,mm.index).match(/[一-鿿]{0,4}$/)[0]+mm[0])); } // 连紧贴前面的几个汉字一起看（遇到标点就停）：「名正言顺中：」只截到「正言顺中」也要认得是状态
+    var ord=ms.length&&(ORD_LBL.test(ms[ms.length-1])||sk[ms.length-1]);
+    for(var j=ms.length-1;j>=0;j--){ if(sk[j]||ORD_LBL.test(ms[j]))continue; var l=ms[j].replace(/(的)?名字$/,'')||ms[j];
       if(/^(兄弟姐妹|兄弟|姐妹|兄妹|姐弟|子女|家人|家属)$/.test(l)){ fb=fb||l; break; } if(fb&&!isRelLabel(l))break; return l; }
     if(!fb&&ord){ var nr=nearRel(t.slice(0,at)); if(nr)return nr; } } // 往后找时只认真正的称呼（「客户要求：」不算） // 「兄弟姐妹名字：」太笼统，先看备注有没有写「弟弟：」
   return fb==='姐妹'||fb==='兄弟'?'兄弟姐妹':fb; }
@@ -2089,6 +2090,8 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-05', title:'备注写「名正言顺中：A…」关系不再写成「正言顺中」', items:[
+    '兄弟姐妹栏「唐某某（名正言顺中：A…）」撞字原因写「和兄弟姐妹新下来的名字」，不再写「和正言顺中新下来的名字」']},
   {date:'2026-12-05', title:'不能上系统的单：登记一次，以后每次审核都会提醒', items:[
     '规则设定新增「不能上系统的单」：每行写订单编号或新名，再写原因（例：之前加急，已经下了）',
     '以后审核到这张单或这个名字，会判有问题并写「🚫 这个不能上：原因」，不会放进可上传的文件',
