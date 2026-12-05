@@ -203,3 +203,13 @@ test('只有一格涂了底色（客人原本的标记）：照样要红', async
   const [r] = await E.checkFiles([bad], {});
   assert.ok(r.red.length >= 1);
 });
+
+test('整行底色、但有一格是别的颜色：主要颜色拿掉，那一格照样要红', async () => {
+  const files = await perfect([row('甲一', { 备注: '要刻字' }), row('乙二')]);
+  const bad = await edit(files[0], (ws) => {
+    ws.eachRow((r) => { if (String(r.getCell(3).value) === '甲一') for (let i = 1; i <= HEAD.length; i++) r.getCell(i).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB4C6E7' } }; });
+    cellOf(ws, '备注', '甲一').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } };
+  });
+  const [r] = await E.checkFiles([bad], {});
+  assert.strictEqual(r.red.length, 1, JSON.stringify(r.red));
+});
