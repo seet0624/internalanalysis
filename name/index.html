@@ -1817,13 +1817,14 @@ function openSupTable(focusR){ var x=parsedFiles[activeFile]; if(!x)return;
     box.querySelectorAll('input.grpcell').forEach(function(inp){ inp.onchange=function(){ var n=inp.getAttribute('data-sup'); (SUP.list[n]||(SUP.list[n]={})).group=inp.value.trim(); saveSup(); draw(); refreshAll(); toast('已更新「'+n+'」的群'); }; inp.onkeydown=function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); inp.blur(); } }; }); }
   draw(); document.getElementById('modal').style.display='flex'; }
 async function buildSupWorkbook(x){ var wb=new ExcelJS.Workbook(), ws=wb.addWorksheet('命名');
-  var W=[8,12.6,46.2,18.1,16.3,15.3,43.8,6.7,16.7,6.7,9.6,13.4,8,12.8,100.4,12.4,123.9]; W.forEach(function(w,i){ ws.getColumn(i+1).width=w; });
+  var W=[123.9,8,12.6,46.2,18.1,16.3,15.3,43.8,6.7,16.7,6.7,9.6,13.4,8,12.8,100.4,12.4]; W.forEach(function(w,i){ ws.getColumn(i+1).width=w; }); // A 栏是复制给督导的那一格（以前放最后），其余往后移一栏
   var thin={style:'thin'}, box={top:thin,left:thin,bottom:thin,right:thin};
   var hd=['督导','分公司','店铺名称','服务中心编号','订单','新名字姓氏','姓名','性别','出生日期','生肖','新名字','新名字拼音','新名字2','新名字拼音2'];
   var h=ws.getRow(1); h.height=18.75;
-  hd.forEach(function(t,i){ var c=h.getCell(i+1); c.value=t; c.font={name:'宋体',size:14,bold:true}; c.border=box; c.alignment=i<4?{horizontal:'center'}:{horizontal:'center',vertical:'middle',wrapText:true}; });
-  var o1=h.getCell(15); o1.value={formula:'_xlfn.TEXTJOIN(" ",TRUE,E1:N1)',result:hd.slice(4).filter(Boolean).join(' ')}; o1.font={name:'宋体',size:11}; o1.border=box;
-  var p1=h.getCell(16); p1.value='群'; p1.font={name:'宋体',size:11}; p1.border=box; p1.alignment={horizontal:'center'};
+  var a1=h.getCell(1); a1.value='复制给督导'; a1.font={name:'宋体',size:14,bold:true}; a1.border=box; a1.alignment={horizontal:'center'};
+  hd.forEach(function(t,i){ var c=h.getCell(i+2); c.value=t; c.font={name:'宋体',size:14,bold:true}; c.border=box; c.alignment=i<4?{horizontal:'center'}:{horizontal:'center',vertical:'middle',wrapText:true}; });
+  var o1=h.getCell(16); o1.value={formula:'_xlfn.TEXTJOIN(" ",TRUE,F1:O1)',result:hd.slice(4).filter(Boolean).join(' ')}; o1.font={name:'宋体',size:11}; o1.border=box;
+  var p1=h.getCell(17); p1.value='群'; p1.font={name:'宋体',size:11}; p1.border=box; p1.alignment={horizontal:'center'};
   var data=x.parsed.data, at={}; x.audit.header.forEach(function(t,i){ t=String(t).trim(); if(!(t in at))at[t]=i; });
   function cell(ri,name){ var i=at[name]; return i==null?'':String((data[ri]||[])[i]==null?'':data[ri][i]).trim(); }
   var n=1;
@@ -1831,11 +1832,11 @@ async function buildSupWorkbook(x){ var wb=new ExcelJS.Workbook(), ws=wb.addWork
     var names=[]; r.rows.slice(0,2).forEach(function(rw){ names.push(rw.tradTo||rw.neu, cell(rw.row,'新名拼音')); }); while(names.length<4)names.push('');
     var v=[s.sup,s.branch,s.shop,cell(ri,'服务中心编号'),cell(ri,'订单编号')||r.order||'',cell(ri,'新名字姓氏'),cell(ri,'使用人姓名'),cell(ri,'性别'),cell(ri,'公历生日'),cell(ri,'生肖')].concat(names);
     var row=ws.getRow(n);
-    v.forEach(function(t,i){ var c=row.getCell(i+1); c.value=t; c.font={name:'宋体',size:11}; c.border=box; c.alignment=i<4?{horizontal:'center'}:{horizontal:'center',vertical:'middle',wrapText:true}; });
+    v.forEach(function(t,i){ var c=row.getCell(i+2); c.value=t; c.font={name:'宋体',size:11}; c.border=box; c.alignment=i<4?{horizontal:'center'}:{horizontal:'center',vertical:'middle',wrapText:true}; });
     var joined=v.slice(4).filter(function(t){return t!=='';}).join(' '), k=s.shop.indexOf('（'), shopPart=k>=0?s.shop.slice(k):s.shop;
-    var o=row.getCell(15); o.value={formula:'_xlfn.TEXTJOIN(" ",TRUE,E'+n+':N'+n+')',result:joined}; o.font={name:'宋体',size:11}; o.border=box;
-    var p=row.getCell(16); p.value=s.group; p.font={name:'宋体',size:11}; p.border=box; p.alignment={horizontal:'center'};
-    var q=row.getCell(17); q.value={formula:'O'+n+'&"\n"&IFERROR(MID(C'+n+',FIND("（",C'+n+'),LEN(C'+n+')),C'+n+')&" "&D'+n,result:joined+'\n'+shopPart+' '+v[3]}; q.font={name:'宋体',size:11}; });
+    var o=row.getCell(16); o.value={formula:'_xlfn.TEXTJOIN(" ",TRUE,F'+n+':O'+n+')',result:joined}; o.font={name:'宋体',size:11}; o.border=box;
+    var p=row.getCell(17); p.value=s.group; p.font={name:'宋体',size:11}; p.border=box; p.alignment={horizontal:'center'};
+    var q=row.getCell(1); q.value={formula:'P'+n+'&"\n"&IFERROR(MID(D'+n+',FIND("（",D'+n+'),LEN(D'+n+')),D'+n+')&" "&E'+n,result:joined+'\n'+shopPart+' '+v[3]}; q.font={name:'宋体',size:11}; q.border=box; q.alignment={vertical:'middle',wrapText:true}; });
   return wb; }
 async function downloadSup(){ if(!parsedFiles.length)return; var x=parsedFiles[activeFile];
   if(x.overseas){ HQAuth.say('督导文件只给国内的技术单。这份现在是「海外（H）」，如果其实是国内，先在左边文件卡片切成「国内」。'); return; }
@@ -1858,7 +1859,7 @@ async function downloadSup(){ if(!parsedFiles.length)return; var x=parsedFiles[a
 function needXLSX(){ return new Promise(function(ok,bad){ if(window.XLSX)return ok(window.XLSX);
   function add(src,next){ var sc=document.createElement('script'); sc.src=src; sc.onload=function(){ window.XLSX?ok(window.XLSX):next(); }; sc.onerror=next; document.head.appendChild(sc); }
   add('../vendor/xlsx.full.min.js',function(){ add('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',function(){ bad(new Error('读 .xls 的组件载不进来')); }); }); }); }
-// 导入：①系统的店铺表（有「店铺编号」「督导」）→ 整份换新；②旧督导文件（「督导」「分公司」「店铺名称」…P 栏群）；③督导list（B 栏督导、C 栏群）
+// 导入：①系统的店铺表（有「店铺编号」「督导」）→ 整份换新；②旧督导文件（「督导」「分公司」「店铺名称」…群栏：旧版 P、新版 Q，看表头找）；③督导list（B 栏督导、C 栏群）
 function importSupData(done){ var inp=document.createElement('input'); inp.type='file'; inp.accept='.xls,.xlsx'; inp.onchange=async function(){ var f=inp.files[0]; if(!f)return;
   try{ var X=await needXLSX(), wb=X.read(new Uint8Array(await f.arrayBuffer()),{type:'array'}), msg=[];
     wb.SheetNames.forEach(function(nm){ var d=X.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:false,defval:''}), hr=-1, H=[];
@@ -2094,6 +2095,9 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-05', title:'督导文件：复制给督导的那一格放到最前面', items:[
+    '督导文件的 A 栏「复制给督导」就是以前最后一栏的内容（订单、姓名、新名…换行再写店铺和服务中心编号），点 A 栏直接复制',
+    '其余栏位往后移一栏（督导在 B 栏、群在 Q 栏），公式照样会跟着改；旧的督导文件照样可以导入']},
   {date:'2026-12-05', title:'撞到家人一模一样的名字：直接写「撞同一个名字」', items:[
     '新名跟家人（例：兄弟姐妹新下来的名字）完全一样，繁简算一样：原因写「新下来的名字（唐某某）和兄弟姐妹新下来的名字（唐某某）撞同一个名字」，不再一个字一个字写撞字',
     '网页「要处理的事」合成一条红字「撞名：跟家人的名字一模一样」，审核结果的摘要也先写撞名']},
