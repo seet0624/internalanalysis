@@ -128,6 +128,25 @@ const CASES = require('./naming-cases.json');
   ok(inv.req === '兄弟姐妹', '备注「客户要求：」不是称呼，应该写兄弟姐妹，实际 ' + inv.req);
   { const zx = await p.evaluate(() => [relWord({ sib: '兄弟姐妹:唐甲乙（名正言顺中： A26000000000009）;伴侣:na' }, 'A26000000000009'), relWord({ sib: '兄弟姐妹：唐甲丙（名正言顺进行中：A26000000000010）' }, 'A26000000000010'), relWord({ note1: '弟弟（已提交名正言顺中：A26000000000011）' }, 'A26000000000011'), relWord({ sib: '哥哥：李新名；弟弟：A26000000000012' }, 'A26000000000012'), relWord({ note1: '已改名，爸爸：张三；订单编号：A26000000000013' }, 'A26000000000013')].join(' / '));
     ok(zx === '兄弟姐妹 / 兄弟姐妹 / 弟弟 / 弟弟 / 爸爸', '「名正言顺中：A…」的「正言顺中」不是称呼，要写兄弟姐妹，实际 ' + zx); }
+  // 撞到家人一模一样的名字（繁简算一样）：直接说撞同一个名字，网页也合成一条「撞名」
+  { const sn = await p.evaluate(() => {
+      const h = (ni, fc) => ({ kind: '撞字', ni, pos: ni, fc, fname: '唐若語', full: '唐若語', member: '关联订单 A26000000000020 的新名', soft: false });
+      const r = { sid: 1, hide: [], rows: [{ neu: '唐若语', given: '若语', hits: [h(1, '若'), h(2, '語')], msgs: [], warns: [], tones: [], detail: { sib: '兄弟姐妹:唐甲（名正言顺中： A26000000000020）' } }] };
+      const why = outReason(r), it = issuesOf(r).filter(x => x.tier === 'must');
+      r.hide = [it[0].key]; const hid = outReason(r);
+      return [why, it.length, /撞名/.test(it[0].html) && /撞名/.test(it[0].short), hid].join(' | ');
+    });
+    ok(sn === '新下来的名字（唐若语）和兄弟姐妹新下来的名字（唐若語）撞同一个名字 | 1 | true | 名字需要重新调整', '撞到家人一模一样的名字要直接写撞同一个名字、网页一条撞名、勾下载不放也有用，实际 ' + sn); }
+  { const sn2 = await p.evaluate(async () => {
+      const H = ['序号','订单编号','新名字姓氏','使用人姓名','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+      ws.addRow(['1', 'T0000000000085', '唐', '唐甲', '马', '无', '无', '兄弟姐妹:唐乙（名正言顺中： A26000000000021）', '无', '无', '唐若语', 'táng ruò yǔ', '']);
+      importedDB['A26000000000021'] = ['唐若語']; const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+      await loadWithBuffers([{ name: '撞名 2026-12-05.xlsx', arrayBuffer: async () => buf }]);
+      const r = parsedFiles[0].audit.results[0]; delete importedDB['A26000000000021'];
+      return [r.problem, outReason(r), r.rows[0].warns.some(w => /整个名字连读/.test(w))].join(' | ');
+    });
+    ok(sn2 === 'true | 新下来的名字（唐若语）和兄弟姐妹新下来的名字（唐若語）撞同一个名字 | false', '关联订单新名跟新名一模一样：整份流程写撞同一个名字、不再提醒连读像，实际 ' + sn2); }
   ok(!/人工|人手/.test(inv.manual), '有问题文件的原因不能写「人工」，实际 ' + inv.manual);
   // 备注写「老婆已提交名正言顺，订单编号：A…」：关系是老婆，不是「订单编号」
   const ordRel = await p.evaluate(() => {

@@ -973,7 +973,7 @@ function auditParsed(pf, orderDB){ var data=pf.data,cols=pf.cols,groups=pf.group
           if(RULES.checkPoly){ var poly=RULES.POLY[fc]||RULES.POLY[norm(fc)]; if(poly&&poly.indexOf(si)>=0)warns.push('⚠ 多音字：'+p[0]+'「'+p[1]+'」的「'+fc+'」也可能读「'+si+'」，那样和新名「'+ch+'」撞音，请用耳朵确认'); } } });
         if(RULES.checkPoly){ var ps=RULES.POLY[ch]||RULES.POLY[norm(ch)]; if(ps)ps.forEach(function(alt){ if(alt===si)return; fam.forEach(function(p){ var cmp=fg(p); for(var c=0;c<cmp.length;c++){ var fc=cmp[c]; if(norm(fc)===nch)continue; if(charSyllables(fc).indexOf(alt)>=0)warns.push('⚠ 多音字：新名「'+ch+'」也可能读「'+alt+'」，那样和'+p[0]+'「'+p[1]+'」的「'+fc+'」撞音，请确认'); } }); }); } });
       else if(RULES.checkHomo)warns.push('✏️ 技术单拼音有问题：「'+neu+'」有 '+given.length+' 个字，但拼音写了 '+syl.length+' 个（'+(aa.trim()||'空白')+'）——谐音没查到，请核对技术单');
-      if(RULES.checkHomo&&pyOk){ var newSeq=syl.join('-'); fam.forEach(function(p){ var cmp=fg(p); if(cmp.length===syl.length&&cmp.length>=2){ var ok=true,fs=[]; for(var c=0;c<cmp.length;c++){ var s=charSyllables(cmp[c]); if(!s.length){ok=false;break;} fs.push(s[0]); } if(ok&&fs.join('-')===newSeq){ var wm='⚠ 整个名字连读和'+p[0]+'（'+p[1]+'）读音几乎一样（'+syl.join(' ')+'），请留意'; if(warns.indexOf(wm)<0)warns.push(wm); } } }); }
+      if(RULES.checkHomo&&pyOk){ var newSeq=syl.join('-'); fam.forEach(function(p){ var cmp=fg(p); if(cmp.length===syl.length&&cmp.length>=2){ var ok=true,fs=[]; for(var c=0;c<cmp.length;c++){ var s=charSyllables(cmp[c]); if(!s.length){ok=false;break;} fs.push(s[0]); } if(ok&&fs.join('-')===newSeq&&Array.from(cmp).map(norm).join('')!==given.map(norm).join('')){ var wm='⚠ 整个名字连读和'+p[0]+'（'+p[1]+'）读音几乎一样（'+syl.join(' ')+'），请留意'; if(warns.indexOf(wm)<0)warns.push(wm); } } }); }
       if(tb.oldText&&tb.oldText.indexOf(neu)>=0)msgs.push('新名（'+neu+'）跟第一次下来的名字一样');
       var rareCh=given.filter(function(ch){ return !inGB(norm(ch)); });
       if(rareCh.length){ var rm='新名（'+neu+'）的「'+rareCh.join('、')+'」不在常用字表（GB2312）'; warns.push(rareAsk?'⚠ 客户要求不要生僻字 / 要能上户口：'+rm+'，请确认能上户口':'✓ 参考：'+rm+'，有的地方报户口要多跑一趟'); }
@@ -1307,13 +1307,16 @@ function hitSub(h,d){ var m=h.member||'', o=m.match(/^关联订单\s*(\S+)\s*的
   var key=o?o[1]:(h.full||''), snip=''; [d.note1,d.note2,d.sib,d.kids].some(function(t){ t=String(t||''); var i=key?t.indexOf(key):-1; if(i<0)return false;
     var e=i+key.length; snip=(i>30?'…':'')+t.slice(Math.max(0,i-30),e+30)+(e+30<t.length?'…':''); return true; }); // 前后各截 30 字：关系有时写在后面（A…（她老公））
   return '关系：'+(w||'备注没写清楚')+(snip?'　备注原文：「'+snip+'」':''); }
+function sameName(h,rw){ var n=function(v){ return Array.from(String(v||'')).map(norm).join(''); }; return !!h.full&&n(h.full)===n(rw.neu); } // 家人的名字跟新名一模一样（繁简算一样）
+function hitKey(h,rw){ return sameName(h,rw)?'h|'+rw.neu+'|撞名|0|'+h.fname:'h|'+rw.neu+'|'+h.kind+'|'+h.ni+'|'+h.fname; } // 撞名几个字合成一条，「下载不放」也勾这一条
 function issuesOf(r){ var list=[], seen={};
   function add(tier,key,html,sub,neu,short){ var it=seen[key]; if(it){ if(neu&&it.names.indexOf(neu)<0)it.names.push(neu); return; } it={tier:tier,key:key,html:html,sub:sub||'',names:neu?[neu]:[],raw:null,short:short||''}; seen[key]=it; list.push(it); }
   r.rows.forEach(function(rw){
-    rw.hits.forEach(function(h){ if(h.kind!=='撞字'&&h.kind!=='撞音')return; var nch=Array.from(rw.neu)[h.pos]||h.fc;
-      add('must','h|'+rw.neu+'|'+h.kind+'|'+h.ni+'|'+h.fname,
+    rw.hits.forEach(function(h){ if(h.kind!=='撞字'&&h.kind!=='撞音')return; var nch=Array.from(rw.neu)[h.pos]||h.fc, hk=hitKey(h,rw);
+      if(sameName(h,rw))add('must',hk,'<b>撞名：跟家人的名字一模一样「'+esc(h.full)+'」</b>　↔ '+esc(h.member),hitSub(h,rw.detail||{}),rw.neu,'撞名 '+h.full+' ↔ '+h.member);
+      else add('must',hk,
         '<b>'+h.kind+'「'+esc(nch)+'」</b>　↔ '+esc(h.member)+' '+famHtml(h.fname,h.fc),
-        hitSub(h,rw.detail||{}), rw.neu, h.kind+' '+nch+' ↔ '+h.member); seen['h|'+rw.neu+'|'+h.kind+'|'+h.ni+'|'+h.fname].hit=true; });
+        hitSub(h,rw.detail||{}), rw.neu, h.kind+' '+nch+' ↔ '+h.member); seen[hk].hit=true; });
     rw.msgs.forEach(function(m){ if(CLASH_RE.test(m))return; var t=msgTier(m), c=cleanMsg(m);
       if(/订单状态备注/.test(m)){ var body=c.replace(/^有订单状态备注/,'').replace(/[，,]?\s*请人工检查这单状态再决定\s*$/,'');
         add('check','m|'+m,'<b>订单状态备注</b>　'+hlText(esc(body)),'这单会卡住不能上传，人工看过再决定',rw.neu,'状态备注'); }
@@ -1687,9 +1690,10 @@ function whoOf(h,d){ var m=h.member, o;
 function outReason(r){ var out=[], hide=r.hide||[];
   r.rows.forEach(function(rw){ var g=Array.from(rw.given), d=rw.detail||{}, famOrder=[], byFam={};
     // 一个新名写一句，撞字撞音合起来：新下来的名字（王籽寓）和弟弟的名字（王子鸿）、妹妹的名字（王子娴）撞同音字「籽」「子」（zǐ），和父亲的名字（…）撞同一个字「…」
-    rw.hits.forEach(function(h){ if(h.kind!=='撞字'&&h.kind!=='撞音')return; if(hide.indexOf('h|'+rw.neu+'|'+h.kind+'|'+h.ni+'|'+h.fname)>=0)return; var ch=g[h.ni-1]||h.fc, w=whoOf(h,d), tail;
+    rw.hits.forEach(function(h){ if(h.kind!=='撞字'&&h.kind!=='撞音')return; if(hide.indexOf(hitKey(h,rw))>=0)return; var ch=g[h.ni-1]||h.fc, w=whoOf(h,d), tail;
       var who=/^(家人|家属)$/.test(w.who||'')?'':w.who; who=who||'兄弟姐妹'; // 判断不出关系（只有人名、订单号）就写兄弟姐妹
-      if(h.kind==='撞字')tail='撞同一个字「'+ch+'」';
+      if(sameName(h,rw))tail='撞同一个名字';
+      else if(h.kind==='撞字')tail='撞同一个字「'+ch+'」';
       else { var t=rw.tones[h.ni-1]||{}, tp=tonePair(ch,h.fc), pa=addTone(t.syl||'',tp[0]), pb=addTone(t.syl||'',tp[1]); tail='撞同音字「'+ch+'」「'+h.fc+'」（'+(pa===pb?pa:pa+' / '+pb)+'）'; }
       var fam=who+(w.isNew?'新下来的名字':'的名字')+'（'+h.full+'）';
       if(!byFam[fam]){ byFam[fam]=[]; famOrder.push(fam); } if(byFam[fam].indexOf(tail)<0)byFam[fam].push(tail); });
@@ -2090,6 +2094,9 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-05', title:'撞到家人一模一样的名字：直接写「撞同一个名字」', items:[
+    '新名跟家人（例：兄弟姐妹新下来的名字）完全一样，繁简算一样：原因写「新下来的名字（唐某某）和兄弟姐妹新下来的名字（唐某某）撞同一个名字」，不再一个字一个字写撞字',
+    '网页「要处理的事」合成一条红字「撞名：跟家人的名字一模一样」，审核结果的摘要也先写撞名']},
   {date:'2026-12-05', title:'备注写「名正言顺中：A…」关系不再写成「正言顺中」', items:[
     '兄弟姐妹栏「唐某某（名正言顺中：A…）」撞字原因写「和兄弟姐妹新下来的名字」，不再写「和正言顺中新下来的名字」']},
   {date:'2026-12-05', title:'不能上系统的单：登记一次，以后每次审核都会提醒', items:[
