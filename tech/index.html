@@ -410,7 +410,7 @@ table.dl .fn{overflow-wrap:anywhere}
 <!-- 读 Excel / zip 的组件很大，上传时才用到：defer 不挡住画面先出来（review-engine 是用到时才去拿） -->
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
-<script src="review-engine.js?v=12b7d82740"></script>
+<script src="review-engine.js?v=29f8aaaec7"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -866,9 +866,9 @@ table.dl .fn{overflow-wrap:anywhere}
     } else {
       h += '<section class="card pad"><b>会检查</b><ul class="notes" style="margin-top:6px">' +
         '<li>红字：该红的没红、不该红的红了（逐格列出）</li><li>行数和内容：名正言顺每人两行、总备注和备注一样要清空……</li>' +
-        '<li>文件名只看重点：有没有日期、单数对不对、新生儿有没有写（工具名、空格、日期写法不管）；一个文件该不该分开</li>' +
-        '<li>页脚：审核人、制表时间、回传时间（Excel 存成数字的日期也认得）</li>' +
-        '<li>第二张工作表也有资料、有隐藏的行、格子是 #N/A 这类错误值</li>' +
+        '<li>文件名：日期、单数、H（海外）、新生儿、（男款）/（女款）要对；工具名没写全放「请确认」；空格、日期写法不管；一个文件该不该分开</li>' +
+        '<li>页脚：审核人、制表时间、回传时间（Excel 存成数字的日期也认得）；制表时间比今天晚或超过 30 天放「请确认」</li>' +
+        '<li>订单编号被 Excel 改成数字 / 科学记号（后几位变 0）、没有使用人姓名</li><li>第二张工作表也有资料、有隐藏的行、格子是 #N/A 这类错误值</li>' +
         '<li>同一单交了两次</li><li>有问题、加急和规则不一样的，放在「请确认」（员工可能问过人）</li></ul></section>';
     }
     return h + '</div></div>';
@@ -882,7 +882,7 @@ table.dl .fn{overflow-wrap:anywhere}
     if (st === 'ok') return h + '</section>';
     // 错误分成 文件 / 页脚 / 内容，一眼看出是哪一类
     var grp = { '文件': [], '页脚': [], '内容与行数': [] };
-    r.errors.forEach(function (e) { (/^页脚/.test(e) ? grp['页脚'] : /^(文件名|这个文件应该分成|这份是国内|工作表「|订单 \S+（.*）在《)/.test(e) ? grp['文件'] : grp['内容与行数']).push(e.replace(/^页脚：/, '')); });
+    r.errors.forEach(function (e) { (/^页脚/.test(e) ? grp['页脚'] : /^(文件名|这个文件应该分成|这份是国内|这份不分男女款|工作表「|订单 \S+（.*）在《)/.test(e) ? grp['文件'] : grp['内容与行数']).push(e.replace(/^页脚：/, '')); });
     h += '<div class="ck-body">';
     Object.keys(grp).forEach(function (k) { if (grp[k].length) h += '<div class="ck-grp"><h3>' + k + '</h3><ul class="ck-list">' + grp[k].map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></div>'; });
     if (r.red.length) h += '<div class="ck-grp"><h3>红字（' + r.red.length + ' 格）</h3><div class="tbl"><table><thead><tr><th scope="col">学员</th><th scope="col">栏</th><th scope="col">内容</th><th scope="col">应该</th></tr></thead><tbody>' +
