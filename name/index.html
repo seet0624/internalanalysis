@@ -1654,7 +1654,7 @@ function relWord(d,key){ if(!key)return ''; var SKIP=/名正言[顺順]|新名|�
   if(String(d.mother||'').indexOf(key)>=0)return '妈妈'; if(String(d.father||'').indexOf(key)>=0)return '爸爸';
   var fields=[d.sib,d.kids,d.note1,d.note2], fb='';
   for(var i=0;i<fields.length;i++){ var t=String(fields[i]||''), at=t.indexOf(key); if(at<0)continue;
-    var pre=t.slice(0,at), ms=[], sk=[], mm, lre=/[一-鿿]{1,4}(?=[：:])/g; while((mm=lre.exec(pre))){ ms.push(mm[0]); sk.push(SKIP.test(pre.slice(Math.max(0,mm.index-4),mm.index+mm[0].length))); } // 连前面几个字一起看：「名正言顺中：」只截到「正言顺中」也要认得是状态
+    var pre=t.slice(0,at), ms=[], sk=[], mm, lre=/[一-鿿]{1,4}(?=[：:])/g; while((mm=lre.exec(pre))){ ms.push(mm[0]); sk.push(SKIP.test(pre.slice(0,mm.index).match(/[一-鿿]{0,4}$/)[0]+mm[0])); } // 连紧贴前面的几个汉字一起看（遇到标点就停）：「名正言顺中：」只截到「正言顺中」也要认得是状态
     var ord=ms.length&&(ORD_LBL.test(ms[ms.length-1])||sk[ms.length-1]);
     for(var j=ms.length-1;j>=0;j--){ if(sk[j]||ORD_LBL.test(ms[j]))continue; var l=ms[j].replace(/(的)?名字$/,'')||ms[j];
       if(/^(兄弟姐妹|兄弟|姐妹|兄妹|姐弟|子女|家人|家属)$/.test(l)){ fb=fb||l; break; } if(fb&&!isRelLabel(l))break; return l; }
