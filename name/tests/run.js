@@ -244,6 +244,37 @@ const CASES = require('./naming-cases.json');
   });
   ok(four === '邓甲:通过 郑甲:有问题 薛甲:通过 罗甲:通过 刘丙:通过 鄧甲:有问题 | 姓「郑」的名字最后一个字要 4 笔：「郑子华」的「华」不是 4 笔 | 华 | 邓甲:通过 郑甲:通过 薛甲:通过 罗甲:通过 刘丙:通过 鄧甲:有问题 | {"sur":"邓罗郑谭关薛庞","ok":"之华"} | ', '姓邓罗郑谭关薛庞尾字要 4 笔、例外字可在规则设定改，实际 ' + four);
 
+  // 不能上清单：之前加急已经下了的单，规则设定登记订单编号或新名＋原因，以后每次审核都自动说不能上
+  const blk = await p.evaluate(async () => {
+    const H = ['序号','订单编号','新名字姓氏','使用人姓名','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+    ws.addRow(['1', 'T0000000000081', '王', '王甲', '马', '无', '无', '无', '无', '无', '王子安', 'zǐ ān', '']);
+    ws.addRow(['2', 'T0000000000082', '王', '王乙', '马', '无', '无', '无', '无', '无', '王子宁', 'zǐ níng', '']);
+    ws.addRow(['3', 'T0000000000083', '王', '王丙', '马', '无', '无', '无', '无', '无', '王子康', 'zǐ kāng', '']);
+    const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+    await loadWithBuffers([{ name: '不能上 2026-12-05.xlsx', arrayBuffer: async () => buf }]);
+    const st = () => parsedFiles[0].audit.results.map(r => baseName(r.disp) + ':' + (r.problem ? '有问题' : '通过')).join(' ');
+    const a = st();
+    buildSettings(); document.getElementById('blockEdit').value = 't0000000000081 | 之前加急，已经下了\n王子宁：已经上过系统'; document.getElementById('reRun').click();
+    const b = st(), w1 = outReason(parsedFiles[0].audit.results[0]), w2 = outReason(parsedFiles[0].audit.results[1]), kept = load('mzys_block', '');
+    buildSettings(); const shown = document.getElementById('blockEdit').value;
+    document.getElementById('blockEdit').value = ''; document.getElementById('reRun').click(); document.getElementById('setModal').style.display = 'none';
+    const cleared = localStorage.getItem('mzys_block');
+    // 以前手动按过「通过」，之后才登记不能上：还是要判有问题
+    const mv = load('mzys_verdicts', {}); mv['不能上 2026-12-05.xlsx#' + parsedFiles[0].audit.results[2].sid] = { v: '通过', p: false, m: 1 }; store('mzys_verdicts', mv);
+    RULES.BLOCK = 'T0000000000083 之前加急'; rebuild(); const manual = st(); RULES.BLOCK = '';
+    // 读同事存档要真的把清单加进来（走 importSession）
+    const realCreate = document.createElement.bind(document); let fakeInp = null;
+    document.createElement = (tag) => { const el = realCreate(tag); if (tag === 'input') { fakeInp = el; el.click = () => {}; } return el; };
+    importSession(); document.createElement = realCreate;
+    Object.defineProperty(fakeInp, 'files', { value: [{ text: async () => JSON.stringify({ rules: { BLOCK: 'C3 存档里的' } }) }] });
+    await fakeInp.onchange(); const imported = RULES.BLOCK; RULES.BLOCK = ''; localStorage.removeItem('mzys_block'); localStorage.removeItem('mzys_verdicts'); document.querySelectorAll('dialog.g-notice').forEach(d => d.remove()); // 关掉「存档已还原」提醒框
+    RULES.BLOCK = 'A1 我的原因'; mergeBlock('a1 同事的原因\nB2 同事登记\nB2 重复'); const merged = RULES.BLOCK.replace(/\n/g, '/');
+    RULES.BLOCK = ''; localStorage.removeItem('mzys_block');
+    return [a, b, w1, w2, kept === shown, st(), cleared, merged, manual, imported].join(' | ');
+  });
+  ok(blk === '王甲:通过 王乙:通过 王丙:通过 | 王甲:有问题 王乙:有问题 王丙:通过 | 🚫 这个不能上：之前加急，已经下了 | 🚫 这个不能上：已经上过系统 | true | 王甲:通过 王乙:通过 王丙:通过 |  | A1 我的原因/B2 同事登记 | 王甲:通过 王乙:通过 王丙:有问题 | C3 存档里的', '不能上清单（订单编号或新名＋原因）每次审核自动说不能上、记住、清空就不卡、读同事存档只加没有的、手动通过盖不掉，实际 ' + blk);
+
   // 公历生日写成 Excel 日期数字（24439）要提醒，可以在学员资料按「改」改正；下载用改过的；同一个文件再开自动套用
   const bd = await p.evaluate(async () => {
     localStorage.removeItem('mzys_fix');

@@ -617,6 +617,7 @@ body:not(.light) .qi.on{background:#3A2F1C;border-color:#B8873A}
   <div class="fieldrow"><label for="extraTaboo">额外禁忌字（全局，空格或逗号分隔）</label><textarea id="extraTaboo" placeholder="例如：凶 煞 衰"></textarea></div>
   <div class="fieldrow"><label for="fourSur">名字最后一字要 4 笔的姓（直接写姓，不用分隔）</label><input id="fourSur" placeholder="邓罗郑谭关薛庞"></div>
   <div class="fieldrow"><label for="fourOk">专家另外认可算 4 笔的字（例：之）</label><input id="fourOk" placeholder="之"></div>
+  <div class="fieldrow"><label for="blockEdit">不能上系统的单（每行：订单编号或新名，再写原因，例：A26… 之前加急已经下了）</label><textarea id="blockEdit" placeholder="A26000000000001 之前加急，已经下了"></textarea></div>
   <div class="fieldrow"><label for="polyEdit">多音字清单（每行：字:读音1,读音2）</label><textarea id="polyEdit"></textarea></div>
   <div class="fieldrow"><label for="yueEdit">粤语避讳音（每行：粤拼:说明；两字音用空格，如 o sei）</label><textarea id="yueEdit" placeholder="sei:粤语「死/四」音（不吉）"></textarea></div>
   <div class="mfoot"><button type="button" class="btn" id="setClose">关闭</button><button type="button" class="btn pri" id="reRun">重新检查</button></div>
@@ -860,6 +861,8 @@ function buildOrderDB(parsedFiles, extra){ var db={}; parsedFiles.forEach(functi
 
 // 审一个已解析文件
 var window_reuseMap=null;
+function blockList(){ return String(RULES.BLOCK||'').split(/\r?\n/).map(function(l){ var m=l.match(/^\s*([^\s|｜:：,，]+)[\s|｜:：,，]*(.*)$/); return m?{key:m[1],why:m[2].trim()}:null; }).filter(Boolean); } // 每行第一段是订单编号或新名，后面是原因
+function mergeBlock(text){ var have={}; blockList().forEach(function(b){ have[b.key.toUpperCase()]=1; }); var add=String(text||'').split(/\r?\n/).filter(function(l){ var k=(l.match(/^\s*([^\s|｜:：,，]+)/)||[])[1]; if(!k||have[k.toUpperCase()])return false; have[k.toUpperCase()]=1; return true; }); if(add.length){ RULES.BLOCK=(RULES.BLOCK?RULES.BLOCK+'\n':'')+add.join('\n'); store('mzys_block',RULES.BLOCK); } } // 读同事的存档只加没有的，不盖掉自己登记的
 function auditParsed(pf, orderDB){ var data=pf.data,cols=pf.cols,groups=pf.groups,orderCols=pf.orderCols;
   window_reuseMap={}; if(orderDB){ for(var od in orderDB){ (orderDB[od]||[]).forEach(function(nm){ if(!nm)return; (window_reuseMap[nm]||(window_reuseMap[nm]=[])).push(od.toUpperCase()); }); } }
   var orderIndex={}; groups.forEach(function(grp){ if(grp._order)orderIndex[grp._order.toUpperCase()]=grp; });
@@ -1019,6 +1022,7 @@ function auditParsed(pf, orderDB){ var data=pf.data,cols=pf.cols,groups=pf.group
     // 状态备注：只写二次命名（和原因）是参考、不卡；同时写了暂缓、退款这类就照旧卡住
     if(cols.status>=0){ var st=String(r0[cols.status]==null?'':r0[cols.status]).trim(); if(st&&!NULLS[st]){ if(/二次命名|重新命名|再次命名|二次起名|重新起名|加急|急件|加快/.test(st)&&!/暂缓|退款|退单|退费|取消|未付|欠款|补款|停|作废|不做|无需|不用|不要|等待|待定|延后|改期|换购|冻结|投诉/.test(st)){ var si=/加急|急件|加快/.test(st)&&!/二次命名|重新命名|再次命名|二次起名|重新起名/.test(st)?'✓ 申请加急：状态备注「'+st+'」只是加急，新名照规则检查，不卡上传':'✓ 二次命名：状态备注「'+st+'」只是记上次为什么重取，新名已照规则重新检查，不卡上传'; rowData.forEach(function(rd){ if(rd.warns.indexOf(si)<0)rd.warns.push(si); }); }
       else { var sm='⚠ 有订单状态备注「'+st+'」，请人工检查这单状态再决定'; rowData.forEach(function(rd){ if(rd.msgs.indexOf(sm)<0)rd.msgs.push(sm); }); } } }
+    blockList().forEach(function(b){ var od=String(grp._order||'').toUpperCase(); rowData.forEach(function(rd){ if((od&&b.key.toUpperCase()===od)||(rd.neu&&Array.from(b.key).map(norm).join('')===Array.from(rd.neu).map(norm).join(''))){ var bm='🚫 这个不能上'+(b.why?'：'+b.why:'（不能上清单有登记）'); if(rd.msgs.indexOf(bm)<0)rd.msgs.unshift(bm); } }); });
     var problem=rowData.some(function(rd){return rd.msgs.length>0;});
     if(needEyes)rowData.forEach(function(rd){rd.warns.push('【备注提到 朋友/避免/同名，可能有别姓的人要避开，请人工看】');});
     personNotes.forEach(function(n){ /* 禁忌栏「请人工确认」提示已按要求隐藏 */ void n; });
@@ -1057,6 +1061,7 @@ function fillReviewer(sel){ var cur=reviewerName(), names=REVIEWERS.slice(); if(
 function themeLbl(){ var b=document.getElementById('themeBtn'); if(!b) return; var d=!document.body.classList.contains('light'); b.querySelector('.lbl').textContent=d?'浅色':'深色'; b.setAttribute('aria-pressed',String(d)); }
 function store(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 function load(k,d){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
+RULES.BLOCK=(function(v){ return typeof v==='string'?v:''; })(load('mzys_block','')); // 不能上清单：记在这台电脑（存档 / 读取存档会带着）
 (function(){ var f=load('mzys_four',null); if(f&&typeof f.sur==='string'){ RULES.FOUR_SUR=f.sur; RULES.FOUR_OK=String(f.ok||''); } })();
 function saveDB(){ store('mzys_db', importedDB); }
 // 只记手动改过的判定（m:1）；跟程序判的一样就删掉，规则更新后才会照新结果判
@@ -1275,7 +1280,8 @@ function rebuild(){ var savedDB=load('mzys_db',{}); for(var k in savedDB)importe
   var db=buildOrderDB(parsedFiles.map(function(x){return x.parsed;}), importedDB); window._DB=db;
   parsedFiles.forEach(function(x){ applyFixes(x); x.audit=auditParsed(x.parsed, db); x.audit.results.forEach(function(r){ r.auto={v:r.verdict,p:r.problem}; var sv=savedVerdict(x.name,r.sid);
     // 旧格式（没有 m）是自动连带存的，分不出是不是手动按的：不套用，照现在的规则判
-    if(sv&&sv.m){ r.verdict=sv.v; r.problem=sv.p; } r.reviewed=savedReview(x.name,r.sid); r.hide=load('mzys_hide',{})[x.name+'#'+r.sid]||[]; }); setRegion(x); });
+    var blocked=r.rows.some(function(rd){ return rd.msgs.some(function(m){ return m.indexOf('🚫 这个不能上')===0; }); }); // 不能上清单比以前手动按的「通过」优先
+    if(sv&&sv.m&&!blocked){ r.verdict=sv.v; r.problem=sv.p; } r.reviewed=savedReview(x.name,r.sid); r.hide=load('mzys_hide',{})[x.name+'#'+r.sid]||[]; }); setRegion(x); });
   if(activeFile>=parsedFiles.length)activeFile=Math.max(0,parsedFiles.length-1);
   var has=parsedFiles.length>0;
   document.getElementById('welcome').style.display=has?'none':'flex';
@@ -2009,13 +2015,14 @@ function exportDB(){ var db=window._DB||{}; var lines=[]; for(var k in db)lines.
 function importDB(){ var inp=document.createElement('input'); inp.type='file'; inp.accept='.csv,.txt'; inp.onchange=async function(){ var f=inp.files[0]; if(!f)return; var txt=await f.text(); txt.split(/\r?\n/).forEach(function(line){ var p=line.replace(/^\ufeff/,'').split(','); var k=(p[0]||'').trim().toUpperCase(); if(!k)return; var names=p.slice(1).map(function(s){return s.trim();}).filter(Boolean); if(names.length)importedDB[k]=(importedDB[k]||[]).concat(names); }); saveDB(); rebuild(); document.getElementById('modal').style.display='none'; }; inp.click(); }
 
 /*==== session save/restore ====*/
-function exportSession(){ var s={db:importedDB, verdicts:load('mzys_verdicts',{}), sup:{info:SUP.info,list:SUP.list,center:SUP.center,shops:SUP.shops,shopsMeta:SUP.shopsMeta}, people:PEOPLE, recheckOk:RECHECK_OK, rules:{POLY:RULES.POLY,_extraTaboo:RULES._extraTaboo||[]}}; dlCatch(saveAs(new Blob([JSON.stringify(s)],{type:'application/json'}),'名字审核_存档_'+dateStr()+'.json')); }
+function exportSession(){ var s={db:importedDB, verdicts:load('mzys_verdicts',{}), sup:{info:SUP.info,list:SUP.list,center:SUP.center,shops:SUP.shops,shopsMeta:SUP.shopsMeta}, people:PEOPLE, recheckOk:RECHECK_OK, rules:{POLY:RULES.POLY,_extraTaboo:RULES._extraTaboo||[],BLOCK:RULES.BLOCK||''}}; dlCatch(saveAs(new Blob([JSON.stringify(s)],{type:'application/json'}),'名字审核_存档_'+dateStr()+'.json')); }
 function importSession(){ var inp=document.createElement('input'); inp.type='file'; inp.accept='.json'; inp.onchange=async function(){ var f=inp.files[0]; if(!f)return; try{ var s=JSON.parse(await f.text());
   if(s.db){ importedDB=s.db; saveDB(); } if(s.verdicts)store('mzys_verdicts',s.verdicts); if(s.sup){ ['info','list','center','shops','shopsMeta'].forEach(function(k){ if(s.sup[k])SUP[k]=s.sup[k]; }); saveSup(); } if(s.people&&typeof s.people==='object'){ Object.keys(s.people).forEach(function(pk){ var inc=s.people[pk], cur=PEOPLE[pk]; if(pk==='__proto__'||!inc||typeof inc.n!=='string'||!Array.isArray(inc.g))return;
       var str=function(v){ return typeof v==='string'; }; inc.g=inc.g.filter(str); inc.a=Array.isArray(inc.a)?inc.a.filter(str):[]; ['s','m','c'].forEach(function(k){ if(!str(inc[k]))inc[k]=''; });
       if(!str(inc.d)||!/^\d{4}-\d{2}-\d{2}$/.test(inc.d)||inc.d>dateStr())inc.d=''; if(inc.f!=null&&!Array.isArray(inc.f))delete inc.f; if(inc.f)inc.f=inc.f.filter(function(fm){ return Array.isArray(fm)&&str(fm[0])&&str(fm[1]); });
       if(cur&&String(cur.d||'')>String(inc.d||'')){ if(!cur.f&&inc.f)cur.f=inc.f; return; } if(cur&&cur.f&&!inc.f)inc.f=cur.f; PEOPLE[pk]=inc; }); savePeople(); }
     if(s.recheckOk&&typeof s.recheckOk==='object'){ var live={}; recheckPeople().forEach(function(o){ live[o.sig]=1; }); for(var rk in s.recheckOk){ if(s.recheckOk[rk]===1&&live[rk])RECHECK_OK[rk]=1; } store('mzys_recheck_ok',RECHECK_OK); } // 只收这台电脑现在真的有的那一对 if(s.rules){ if(s.rules.POLY)RULES.POLY=s.rules.POLY; if(s.rules._extraTaboo)RULES._extraTaboo=s.rules._extraTaboo; }
+    if(s.rules&&typeof s.rules.BLOCK==='string')mergeBlock(s.rules.BLOCK);
   HQAuth.say('存档已还原（订单库＋判定＋规则＋督导资料）。文件请重新拖入，判定会自动套回。',{title:'完成',tone:'info'}); rebuild(); }catch(e){ HQAuth.say('读存档失败：'+e.message); } }; inp.click(); }
 
 /*==== 发音清单：不卡上传，但要让客服知道 ====*/
@@ -2071,9 +2078,10 @@ function openQuality(){ if(!parsedFiles.length){ HQAuth.say('先载入文件'); 
 /*==== settings ====*/
 function buildSettings(){ var t=document.getElementById('toggles'); var defs=[['checkClash','撞字'],['checkHomo','撞谐音'],['checkPoly','多音字提醒'],['checkTaboo','禁忌字'],['checkTrad','名册繁体自动转'],['checkOrder','订单号检查'],['checkSameFamily','同批重名'],['checkBadHomo','不雅谐音'],['checkZodiac','生肖部首'],['checkFour','尾字4笔'],['checkTabooHomo','禁忌字谐音'],['checkYue','粤语谐音'],['checkReuse','历史重名'],['checkOrderFuzzy','订单号去空格容错'],['checkPyMatch','拼音写错检查']];
   t.innerHTML=defs.map(function(d){ return '<label><input type="checkbox" data-k="'+d[0]+'" '+(RULES[d[0]]?'checked':'')+'> '+d[1]+'</label>'; }).join('');
-  var lines=[]; for(var k in RULES.POLY){ if(typeof S2T!=='undefined'&&S2T[k]&&S2T[k]!==k)continue; lines.push(k+':'+RULES.POLY[k].join(',')); } document.getElementById('polyEdit').value=lines.join('\n'); document.getElementById('fourSur').value=RULES.FOUR_SUR; document.getElementById('fourOk').value=RULES.FOUR_OK; var yl=[]; for(var yk in (RULES.YUE_BAD||{})){ yl.push(yk+':'+(RULES.YUE_BAD[yk]||'')); } var ye=document.getElementById('yueEdit'); if(ye)ye.value=yl.join('\n'); }
+  var lines=[]; for(var k in RULES.POLY){ if(typeof S2T!=='undefined'&&S2T[k]&&S2T[k]!==k)continue; lines.push(k+':'+RULES.POLY[k].join(',')); } document.getElementById('polyEdit').value=lines.join('\n'); document.getElementById('fourSur').value=RULES.FOUR_SUR; document.getElementById('fourOk').value=RULES.FOUR_OK; document.getElementById('blockEdit').value=RULES.BLOCK; var yl=[]; for(var yk in (RULES.YUE_BAD||{})){ yl.push(yk+':'+(RULES.YUE_BAD[yk]||'')); } var ye=document.getElementById('yueEdit'); if(ye)ye.value=yl.join('\n'); }
 function applySettings(){ document.querySelectorAll('#toggles input').forEach(function(c){ RULES[c.getAttribute('data-k')]=c.checked; });
   var cjk=function(id){ return (document.getElementById(id).value.match(/[\u3400-\u9fff\uf900-\ufaff]/g)||[]).join(''); }; RULES.FOUR_SUR=cjk('fourSur'); RULES.FOUR_OK=cjk('fourOk'); if(RULES.FOUR_SUR+'|'+RULES.FOUR_OK===RULES.FOUR_DEF)localStorage.removeItem('mzys_four'); else store('mzys_four',{sur:RULES.FOUR_SUR,ok:RULES.FOUR_OK}); // 真的改过才记在这台电脑，免得以后程序加的姓 / 字被旧的盖掉
+  RULES.BLOCK=document.getElementById('blockEdit').value.trim(); if(RULES.BLOCK)store('mzys_block',RULES.BLOCK); else localStorage.removeItem('mzys_block');
   RULES._extraTaboo=document.getElementById('extraTaboo').value.split(/[\s,，、]+/).filter(Boolean);
   var np={}; document.getElementById('polyEdit').value.split(/\r?\n/).forEach(function(line){ var p=line.split(':'); if(p.length<2)return; var ch=p[0].trim(); var rs=p[1].split(/[,，]/).map(function(s){return s.trim().toLowerCase();}).filter(Boolean); if(ch&&rs.length){ np[ch]=rs; if(typeof S2T!=='undefined'&&S2T[ch])np[S2T[ch]]=rs; } });
   if(Object.keys(np).length)RULES.POLY=np; var yb={}; var ye=document.getElementById('yueEdit'); if(ye)ye.value.split(/\r?\n/).forEach(function(line){ var i=line.indexOf(':'); if(i<0){ if(line.trim())yb[line.trim()]=''; return;} var k=line.slice(0,i).trim(); var v=line.slice(i+1).trim(); if(k)yb[k]=v; }); RULES.YUE_BAD=yb; rebuild(); }
@@ -2081,6 +2089,10 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-05', title:'不能上系统的单：登记一次，以后每次审核都会提醒', items:[
+    '规则设定新增「不能上系统的单」：每行写订单编号或新名，再写原因（例：之前加急，已经下了）',
+    '以后审核到这张单或这个名字，会判有问题并写「🚫 这个不能上：原因」，不会放进可上传的文件',
+    '清单记在这台电脑；「存档」会带着，同事「读取存档」只会加进没有的，不会盖掉自己登记的']},
   {date:'2026-12-01', title:'邓罗郑谭关薛庞：名字最后一字要 4 笔；生日写错可以在网页改', items:[
     '姓邓、罗、郑、谭、关、薛、庞，新名最后一个字不是 4 笔（简体笔画）就算「必须改」，名字卡上那个字标红',
     '「之」专家认可算 4 笔；这几个姓和例外的字可以在「规则设定」改，记在这台电脑',
