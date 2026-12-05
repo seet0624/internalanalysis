@@ -1498,6 +1498,17 @@
         });
         wb.worksheets[0].eachRow(function (row, r) {
           if (row.hidden) hidden.push(r);
+          // 员工自己把整行涂成同一个底色 = 家人颜色（不是客人标记的格子）→ 拿掉，不然规则会要每一格都红
+          // （整行已经是红字 = 客人整行标记、员工已改红 → 不动；只拿掉主要那个颜色，单格别的颜色照样要红）
+          var by = {}, cells = 0, filled = 0, reds = 0;
+          row.eachCell({ includeEmpty: false }, function (c) {
+            if (isSlave(c)) return; cells++;
+            if (!hasFill(c)) return; filled++; if (staffRed(c)) reds++;
+            var k = JSON.stringify(c.fill.fgColor || {}); by[k] = (by[k] || 0) + 1;
+          });
+          var main = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; })[0];
+          if (main && by[main] >= 3 && by[main] >= cells * 0.8 && reds < filled / 2)
+            row.eachCell(function (c) { if (!isSlave(c) && hasFill(c) && JSON.stringify(c.fill.fgColor || {}) === main) c.style = Object.assign({}, c.style, { fill: { type: 'pattern', pattern: 'none' } }); });
           row.eachCell({ includeEmpty: false }, function (c) {
             var v = c.value, er = v && typeof v === 'object' && (v.error || (v.result && v.result.error));
             if (er && !isSlave(c)) bad.push(c.address + '「' + er + '」');
