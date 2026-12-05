@@ -429,7 +429,7 @@ table.dl .fn{overflow-wrap:anywhere}
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
 <script src="review-engine.js?v=29f8aaaec7"></script>
-<script src="merge.js?v=74318d9879"></script>
+<script src="merge.js?v=fac2834693"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -918,14 +918,14 @@ table.dl .fn{overflow-wrap:anywhere}
   var MG = { files: [], cls: { rename: [], roster: [], other: [] }, groups: [], error: '', busy: false, names: {}, kinds: {} };
   async function mergeAdd(fl) {
     if (!window.ExcelJS || !window.JSZip) { toast('读 Excel 的组件还没载入，请稍等几秒再拖一次'); return; }
-    var skip = []; fl = Array.prototype.slice.call(fl || []);   // 先抄下来：选择框会马上被清空
+    var skip = []; fl = Array.prototype.slice.call(fl || []); MG.error = '';   // 先抄下来：选择框会马上被清空
     try {
       for (var i = 0; i < fl.length; i++) {
         var f = fl[i], buf = await f.arrayBuffer();
         if (/\.zip$/i.test(f.name)) {
           var zip = await JSZip.loadAsync(buf, { decodeFileName: decodeZipEntryName });
           var ents = Object.keys(zip.files).filter(function (n) { return /\.xlsx?$/i.test(n) && !/(^|\/)(__MACOSX|~\$)/.test(n); });
-          for (var j = 0; j < ents.length; j++) mgPush(ents[j].split('/').pop(), await zip.files[ents[j]].async('arraybuffer'));
+          for (var j = 0; j < ents.length; j++) mgPush(ents[j].split(/[\/\\]/).pop(), await zip.files[ents[j]].async('arraybuffer'));
           if (!ents.length) skip.push(f.name + '（里面没有 Excel）');
         } else if (/\.xlsx?$/i.test(f.name)) mgPush(f.name, buf);
         else skip.push(f.name);
@@ -937,13 +937,16 @@ table.dl .fn{overflow-wrap:anywhere}
   }
   function mgPush(name, buffer) { if (!MG.files.some(function (x) { return x.name === name; })) MG.files.push({ name: name, buffer: buffer }); }
   async function mergeRefresh() {
-    MG.error = ''; MG.cls = TechMerge.classify(MG.files, MG.kinds);
+    var gen = MG.gen = (MG.gen || 0) + 1;   // 合并中又改了顺序 / 分类：旧的那一轮结果不要
+    MG.cls = TechMerge.classify(MG.files, MG.kinds);
     MG.groups = TechMerge.groupByDate(MG.cls.rename).map(function (g) { return { date: TechMerge.iso(g.date), files: g.files, result: null, error: '' }; })
       .sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : 1; });   // 日期先后
     if (MG.groups.length) {
       MG.busy = true; render();
-      for (var i = 0; i < MG.groups.length; i++) {
-        try { MG.groups[i].result = await TechMerge.merge(MG.groups[i].files); } catch (e) { MG.groups[i].error = e && e.message || String(e); }
+      var gs = MG.groups;
+      for (var i = 0; i < gs.length; i++) {
+        try { var res = await TechMerge.merge(gs[i].files, { label: '二次命名' }); if (gen !== MG.gen) return; gs[i].result = res; }
+        catch (e) { if (gen !== MG.gen) return; gs[i].error = e && e.message || String(e); }
       }
       MG.busy = false;
     }
@@ -997,6 +1000,9 @@ table.dl .fn{overflow-wrap:anywhere}
     return h + '</div></div></div>';
   }
   async function mergeZip(k) {
+    try { await mergeZip0(k); } catch (e) { toast('打包失败：' + (e && e.message || e)); }
+  }
+  async function mergeZip0(k) {
     var zip = new JSZip();
     if (k === 'rename') MG.groups.forEach(function (g) { if (g.result) zip.file(g.result.name, g.result.buffer); });
     else MG.cls[k].forEach(function (f) { zip.file(f.name, f.buffer); });
@@ -1626,7 +1632,7 @@ table.dl .fn{overflow-wrap:anywhere}
       run().then(function (ok) { if (ok) toast('重复的单都不要了'); }); return;
     }
     if ('checkreset' in d) { state.check = null; state.checkError = ''; state.checkNotes = []; render(); return; }
-    if ('mclear' in d) { MG.files = []; MG.groups = []; MG.kinds = {}; MG.cls = { rename: [], roster: [], other: [] }; MG.error = ''; render(); return; }
+    if ('mclear' in d) { MG.gen = (MG.gen || 0) + 1; MG.busy = false; MG.files = []; MG.groups = []; MG.kinds = {}; MG.cls = { rename: [], roster: [], other: [] }; MG.error = ''; render(); return; }
     if (d.mup != null || d.mdown != null || d.mdel != null) {
       var mi = +(d.mup != null ? d.mup : d.mdown != null ? d.mdown : d.mdel), mj = d.mup != null ? mi - 1 : mi + 1;
       if (d.mdel != null) MG.files.splice(mi, 1); else if (MG.files[mj]) { var mt = MG.files[mi]; MG.files[mi] = MG.files[mj]; MG.files[mj] = mt; }

@@ -42,7 +42,8 @@
     if (a.height) b.height = a.height;
     a.eachCell({ includeEmpty: true }, function (c, col) {
       var d = b.getCell(col);
-      if (!isSlave(c)) d.value = c.value;
+      // 公式照算好的值抄（公式本身会指到别人的列）
+      if (!isSlave(c)) d.value = c.value && typeof c.value === 'object' && (c.value.formula || c.value.sharedFormula) ? (c.value.result == null ? null : c.value.result) : c.value;
       if (c.style) d.style = JSON.parse(JSON.stringify(c.style));
     });
   }
@@ -61,12 +62,13 @@
     return best;
   }
   var SKIP_TAG = /^(总|特殊加急|有问题|单独发|男款|女款|男女款|\d+)$/;
-  function mergedName(names, count) {
+  function mergedName(names, count, label) {
     var dates = names.map(function (n) { return iso(fileDate(n)); });
     var tags = [];
     names.forEach(function (n) { (n.match(/[（(]([^（()）]+)[）)]/g) || []).forEach(function (t) { t = t.slice(1, -1).trim(); if (!SKIP_TAG.test(t)) tags.push(t); }); });
     var h = names.length && names.every(function (n) { return /H[\s_）)\]】]*\.xlsx$/i.test(n); });
-    return '（总）' + (mostCommon(tags) || '技术单') + ' ' + (mostCommon(dates) || '') + '（' + count + '）' + (h ? 'H' : '') + '.xlsx';
+    var day = mostCommon(dates) || '';
+    return '（总）' + (label || mostCommon(tags) || '技术单') + (day ? ' ' + day : '') + '（' + count + '）' + (h ? 'H' : '') + '.xlsx';
   }
 
   // 3.12.2026 → 2026-12-03（国内档名的写法）
@@ -96,8 +98,9 @@
   // 档名里的日期（2026-12-3、2026-12-03、3.12.2026 都算同一天）→ 3.12.2026；没有日期 → ''
   function fileDate(name) {
     var t = String(name || ''), m;
-    if ((m = t.match(/(20\d{2})[-._年](\d{1,2})[-._月](\d{1,2})/))) return +m[3] + '.' + +m[2] + '.' + m[1];
-    if ((m = t.match(/(?:^|\D)(\d{1,2})[.\-](\d{1,2})[.\-](20\d{2})(?!\d)/))) return +m[1] + '.' + +m[2] + '.' + m[3];
+    var ok = function (d, mo, y) { return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? d + '.' + mo + '.' + y : ''; };
+    if ((m = t.match(/(20\d{2})[-._年](\d{1,2})[-._月](\d{1,2})/))) return ok(+m[3], +m[2], m[1]);
+    if ((m = t.match(/(?:^|\D)(\d{1,2})[.\-](\d{1,2})[.\-](20\d{2})(?!\d)/))) return ok(+m[1], +m[2], m[3]);
     return '';
   }
   // 同一天的放一组（照第一次出现的顺序），每组合成一份（总）表
@@ -113,7 +116,8 @@
   }
 
   // files = [{ name, buffer }]，照这个顺序合。回传 { name, buffer, count, notes }
-  async function merge(files) {
+  // opts.label：总表名字里的种类（二次命名）；不给就看档名里最常见的标签
+  async function merge(files, opts) {
     if (!files || !files.length) throw new Error('没有文件可以合');   // 一份也做成（总）表（那天只有一位学员）
     var ExcelJS = getExcelJS(), sheets = [];
     for (var i = 0; i < files.length; i++) {
@@ -122,7 +126,8 @@
     }
     var base = sheets[0], notes = [];
     sheets.forEach(function (s, i) { if (s.head !== base.head) throw new Error('「' + files[i].name + '」的表头跟「' + files[0].name + '」不一样，不能合在一起'); });
-    var out = new ExcelJS.Workbook(), o = out.addWorksheet(base.ws.name, { views: base.ws.views, pageSetup: base.ws.pageSetup, properties: base.ws.properties });
+    var ps = Object.assign({}, base.ws.pageSetup); delete ps.printArea;   // 打印范围是原本的列数，合并后会切掉后面的人
+    var out = new ExcelJS.Workbook(), o = out.addWorksheet(base.ws.name, { views: base.ws.views, pageSetup: ps, properties: base.ws.properties });
     // 栏宽：每一栏用第一份有设定的
     var ncol = Math.max.apply(null, sheets.map(function (s) { return s.ws.columnCount; }));
     for (var c = 1; c <= ncol; c++) {
@@ -150,7 +155,7 @@
       base.foot.forEach(function (r) { copyRow(base.ws, r, o, r + shift); });
       copyMerges(base, base.foot[0], base.foot[base.foot.length - 1], o, shift);
     }
-    return { name: mergedName(files.map(function (f) { return f.name; }), seq), buffer: await out.xlsx.writeBuffer(), count: seq, notes: notes };
+    return { name: mergedName(files.map(function (f) { return f.name; }), seq, opts && opts.label), buffer: await out.xlsx.writeBuffer(), count: seq, notes: notes };
   }
 
   return { merge: merge, mergedName: mergedName, order: order, fileDate: fileDate, groupByDate: groupByDate, classify: classify, kindOf: kindOf, iso: iso, dateSpan: dateSpan, rosterZipName: rosterZipName, renameZipName: renameZipName };

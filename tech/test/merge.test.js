@@ -88,3 +88,15 @@ test('一次丢进来的文件分类：二次命名合成总表、名册（图�
   assert.strictEqual(M.renameZipName(['2026-12-01', '2026-12-2', '3.12.2026', '2026-12-04', '2026-12-01'].map((d) => ({ name: '甲（二次命名）' + d + '（1）.xlsx' }))), '（总）二次命名 2026-12-01020304.zip');
   assert.strictEqual(M.dateSpan(['30.11.2026', '1.12.2026']), '2026-11-30、2026-12-01');
 });
+
+test('只有特殊加急那份也叫（总）二次命名；公式照算好的值抄；打印范围不跟着抄', async () => {
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await sheet([{ no: '9001', name: '测试甲' }]));
+  const ws = wb.worksheets[0]; ws.getCell('G4').value = { formula: 'C4&"x"', result: '测试甲x' }; ws.pageSetup.printArea = 'A1:G7';
+  const r = await M.merge([{ name: '测试甲名正言顺技术单（特殊加急）2026-12-3（1）.xlsx', buffer: Buffer.from(await wb.xlsx.writeBuffer()) }], { label: '二次命名' });
+  assert.strictEqual(r.name, '（总）二次命名 2026-12-03（1）.xlsx');
+  const out = await load(r.buffer);
+  assert.strictEqual(out.getCell('G4').value, '测试甲x');
+  assert.ok(!out.pageSetup.printArea, out.pageSetup.printArea);
+  assert.strictEqual(M.mergedName(['甲没日期.xlsx'], 1, '二次命名'), '（总）二次命名（1）.xlsx');
+  assert.strictEqual(M.fileDate('甲 2026-13-01.xlsx'), '');
+});
