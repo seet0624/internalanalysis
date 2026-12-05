@@ -325,6 +325,24 @@ table.dl .fn{overflow-wrap:anywhere}
 :root[data-theme="dark"] .drop.ck-drop::after{mix-blend-mode:luminosity;opacity:.12}
 @media (max-width:640px){.ck-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.drop.ck-drop:not(.ck-mini){padding:28px 20px}.ck-dt{max-width:none}.drop.ck-drop::after{opacity:.22}
   .drop.ck-mini{justify-content:space-between}.drop.ck-mini .ico,.drop.ck-mini .small{display:none}.drop.ck-mini .ck-dt{flex:1;min-width:0}.ck-head{flex-wrap:wrap}.ck-tags{justify-content:flex-start;padding-left:46px}}
+/* 合并 / 打包 */
+.mg-files{list-style:none;margin:10px 0 6px;padding:0;display:grid;gap:6px}
+.mg-files li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--sunk);flex-wrap:wrap}
+.mg-n{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink);font-size:12.5px;font-weight:700}
+.mg-name{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.mg-act{display:flex;gap:4px}.mg-act button{width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);cursor:pointer;font-size:15px}
+.mg-act button:disabled{opacity:.35;cursor:default}
+.mg-acts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mg-card{display:flex;flex-direction:column;gap:10px}.mg-card h2{margin:0;font-size:17px}.mg-card p{margin:0}
+.mg-f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.mg-f input{min-height:42px;padding:0 12px;border:1px solid var(--field);border-radius:10px;background:var(--surface);color:var(--ink);font-size:14.5px}
+.mg-card .btn{align-self:flex-start}
+.mg-grp{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line-soft);border-radius:12px;background:var(--sunk)}
+.mg-gh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.mg-gh .btn{margin-left:auto}
+.mg-out{font-size:13.5px;overflow-wrap:anywhere;color:var(--ink)}
+.mg-kind{flex:none;cursor:pointer;font:inherit;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:var(--sunk);color:var(--muted);border:1px solid var(--line)}
+.mg-k-rename{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent}.mg-k-roster{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+@media (max-width:640px){.mg-acts{grid-template-columns:1fr}}
 .warnbox{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-radius:14px;background:var(--warn-bg);color:var(--warn)}
 .warnbox ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
 .go{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
@@ -411,6 +429,7 @@ table.dl .fn{overflow-wrap:anywhere}
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
 <script src="review-engine.js?v=29f8aaaec7"></script>
+<script src="merge.js?v=74318d9879"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -451,6 +470,7 @@ table.dl .fn{overflow-wrap:anywhere}
     rows: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
     down: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>',
     book: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM4 19a2 2 0 0 1 2-2h13"/></svg>',
+    merge: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 13h7v7h-7z"/><path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6"/></svg>',
     audit: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/><path d="M8.5 13.5l2.5 2.5 4.5-5"/></svg>',
     globe: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
   };
@@ -893,6 +913,96 @@ table.dl .fn{overflow-wrap:anywhere}
     if (r.confirms.length) h += '<div class="ck-grp"><h3>请确认（不一定是错）</h3><ul class="ck-list ck-list-ask">' + r.confirms.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>';
     return h + '</div></section>';
   }
+  // ---------- 合并 / 打包（国内）：一次丢进来，照档名分类 ----------
+  // 二次命名 → 每天合成一份（总）表，再全部包成一个 zip；名册（图）→ 照原样包成 zip；其他 → 另外包
+  var MG = { files: [], cls: { rename: [], roster: [], other: [] }, groups: [], error: '', busy: false, names: {}, kinds: {} };
+  async function mergeAdd(fl) {
+    if (!window.ExcelJS || !window.JSZip) { toast('读 Excel 的组件还没载入，请稍等几秒再拖一次'); return; }
+    var skip = []; fl = Array.prototype.slice.call(fl || []);   // 先抄下来：选择框会马上被清空
+    try {
+      for (var i = 0; i < fl.length; i++) {
+        var f = fl[i], buf = await f.arrayBuffer();
+        if (/\.zip$/i.test(f.name)) {
+          var zip = await JSZip.loadAsync(buf, { decodeFileName: decodeZipEntryName });
+          var ents = Object.keys(zip.files).filter(function (n) { return /\.xlsx?$/i.test(n) && !/(^|\/)(__MACOSX|~\$)/.test(n); });
+          for (var j = 0; j < ents.length; j++) mgPush(ents[j].split('/').pop(), await zip.files[ents[j]].async('arraybuffer'));
+          if (!ents.length) skip.push(f.name + '（里面没有 Excel）');
+        } else if (/\.xlsx?$/i.test(f.name)) mgPush(f.name, buf);
+        else skip.push(f.name);
+      }
+    } catch (e) { MG.error = '读不出来：' + (e && e.message || e); }
+    if (skip.length) toast('这些不是 Excel，没有加进来：' + skip.join('、'));
+    MG.files = TechMerge.order(MG.files); MG.names = {};
+    await mergeRefresh();
+  }
+  function mgPush(name, buffer) { if (!MG.files.some(function (x) { return x.name === name; })) MG.files.push({ name: name, buffer: buffer }); }
+  async function mergeRefresh() {
+    MG.error = ''; MG.cls = TechMerge.classify(MG.files, MG.kinds);
+    MG.groups = TechMerge.groupByDate(MG.cls.rename).map(function (g) { return { date: TechMerge.iso(g.date), files: g.files, result: null, error: '' }; })
+      .sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : 1; });   // 日期先后
+    if (MG.groups.length) {
+      MG.busy = true; render();
+      for (var i = 0; i < MG.groups.length; i++) {
+        try { MG.groups[i].result = await TechMerge.merge(MG.groups[i].files); } catch (e) { MG.groups[i].error = e && e.message || String(e); }
+      }
+      MG.busy = false;
+    }
+    render();
+  }
+  var MG_KIND = { rename: '二次命名', roster: '名册（图）', other: '其他' };
+  function mgKind(f) { return MG.cls.rename.indexOf(f) >= 0 ? 'rename' : MG.cls.roster.indexOf(f) >= 0 ? 'roster' : 'other'; }
+  function mgZipName(k) {
+    if (MG.names[k]) return MG.names[k];
+    if (k === 'rename') return TechMerge.renameZipName(MG.cls.rename);
+    if (k === 'roster') return TechMerge.rosterZipName(MG.cls.roster);
+    return '技术单打包 ' + E.todayStr() + '（' + MG.cls.other.length + ' 份）.zip';
+  }
+  function mgZipBox(k) {
+    return '<label class="mg-f"><span>zip 文件名</span><input data-mzname="' + k + '" value="' + esc(mgZipName(k)) + '"></label>' +
+      '<button type="button" class="btn primary" data-mzip="' + k + '"' + (k === 'rename' && (MG.busy || !MG.groups.some(function (g) { return g.result; })) ? ' disabled' : '') + '>' + ICON.dl + '下载 zip</button>';
+  }
+  function viewMerge() {
+    var n = MG.files.length, c = MG.cls, h = '<div class="page"><div class="narrow" style="max-width:1100px">';
+    h += '<label class="drop ck-drop' + (n ? ' ck-mini' : '') + '" id="mdrop"><span class="ico">' + ICON.merge + '</span><span class="ck-dt"><span class="big">' + (n ? '再加文件' : '把今天要整理的文件全部拖到这里') + '</span>' +
+      '<span class="small">.xlsx、.xls 或 .zip（zip 里的会拆开），会照档名自己分类。只在你的电脑里处理，不会上传</span></span><span class="fake">选择文件</span><input id="mpick" type="file" multiple accept=".xlsx,.xls,.zip"></label>';
+    if (MG.error) h += '<div class="error" role="alert">' + esc(MG.error) + '</div>';
+    if (!n) return h + '<section class="card pad"><b>会帮你做</b><ul class="notes" style="margin-top:6px">' +
+      '<li>二次命名：同一天的合成「（总）二次命名 日期（人数）.xlsx」（只有一份也会做），全部再包成「（总）二次命名 2026-12-01020304.zip」</li>' +
+      '<li>名册（图）：照原样包成「名册（图）日期.zip」</li><li>其他文件：可以另外包成一个 zip</li>' +
+      '<li>合成总表时：资料照顺序接起来、序号重排；红字、颜色、合并格、栏宽和页脚（用第一份的）都保留</li></ul></section></div></div>';
+    h += '<section class="card pad"><div class="main-h"><b>' + n + ' 份文件</b><button type="button" class="btn small" data-mclear>清空</button></div><ol class="mg-files">' +
+      MG.files.map(function (f, i) {
+        var k = mgKind(f);
+        return '<li><span class="mg-n">' + (i + 1) + '</span><button type="button" class="mg-kind mg-k-' + k + '" data-mkind="' + i + '" title="按一下换分类" aria-label="分类：' + MG_KIND[k] + '（按一下换）">' + MG_KIND[k] + '</button><span class="mg-name">' + esc(f.name) + '</span><span class="mg-act">' +
+          '<button type="button" data-mup="' + i + '" aria-label="往上移"' + (i ? '' : ' disabled') + '>↑</button><button type="button" data-mdown="' + i + '" aria-label="往下移"' + (i < n - 1 ? '' : ' disabled') + '>↓</button>' +
+          '<button type="button" data-mdel="' + i + '" aria-label="拿掉">' + ICON.x + '</button></span></li>';
+      }).join('') + '</ol><p class="small">分类不对就按一下标签换（二次命名 → 名册（图）→ 其他）。二次命名合成总表照这个顺序：特殊加急在最前面、海外（H）在后面，可以用 ↑ ↓ 调。</p></section>';
+    h += '<div class="mg-acts">';
+    if (c.rename.length) {
+      h += '<section class="card pad mg-card"><h2>二次命名 → （总）表</h2><p class="small">同一天的合成一份，再全部放进一个 zip。</p>';
+      if (MG.busy) h += '<div class="status" role="status"><span class="spin" aria-hidden="true"></span>正在合并……</div>';
+      MG.groups.forEach(function (g, i) {
+        var r = g.result;
+        h += '<div class="mg-grp"><div class="mg-gh"><b>' + esc(g.date || '没写日期') + '</b><span class="small">' + g.files.length + ' 份' + (r ? ' · ' + r.count + ' 位学员' : '') + '</span>' +
+          (r ? '<button type="button" class="btn small" data-mtotal="' + i + '">' + ICON.dl + '只下载这份</button>' : '') + '</div>';
+        if (r) h += '<span class="mg-out">' + esc(r.name) + '</span>';
+        if (g.error) h += '<div class="error" role="alert">' + esc(g.error) + '</div>';
+        if (r && r.notes.length) h += '<div class="warnbox"><ul>' + r.notes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+        h += '</div>';
+      });
+      h += mgZipBox('rename') + '</section>';
+    }
+    if (c.roster.length) h += '<section class="card pad mg-card"><h2>名册（图）</h2><p class="small">' + c.roster.length + ' 份，照原样放进一个 zip。</p>' + mgZipBox('roster') + '</section>';
+    if (c.other.length) h += '<section class="card pad mg-card"><h2>其他文件</h2><p class="small">' + c.other.length + ' 份不是二次命名、也不是名册（图），可以另外包成一个 zip。</p>' + mgZipBox('other') + '</section>';
+    return h + '</div></div></div>';
+  }
+  async function mergeZip(k) {
+    var zip = new JSZip();
+    if (k === 'rename') MG.groups.forEach(function (g) { if (g.result) zip.file(g.result.name, g.result.buffer); });
+    else MG.cls[k].forEach(function (f) { zip.file(f.name, f.buffer); });
+    var inp = document.querySelector('[data-mzname="' + k + '"]'), name = (inp && inp.value || '').trim() || mgZipName(k);
+    await save(/\.zip$/i.test(name) ? name : name + '.zip', await zip.generateAsync({ type: 'blob' }));
+  }
   function viewRules() {
     return '<div class="page"><section class="rules-box" aria-label="审核规则手册">' + rulesBody(false) + '</section></div>' + rulesPreview();
   }
@@ -907,12 +1017,12 @@ table.dl .fn{overflow-wrap:anywhere}
   (function () { var st = document.createElement('style'); st.textContent = rulesCss('.rules-box'); document.head.appendChild(st); })();
   function render() {
     renderTop();
-    var v = state.view === 'rules' || state.view === 'check' ? state.view : state.results ? state.view : 'upload';
-    $('app').innerHTML = v === 'upload' ? viewUpload() : v === 'review' ? viewReview() : v === 'rules' ? viewRules() : v === 'check' ? viewCheck() : viewDownload();
+    var v = state.view === 'rules' || state.view === 'check' || state.view === 'merge' ? state.view : state.results ? state.view : 'upload';
+    $('app').innerHTML = v === 'upload' ? viewUpload() : v === 'review' ? viewReview() : v === 'rules' ? viewRules() : v === 'check' ? viewCheck() : v === 'merge' ? viewMerge() : viewDownload();
   }
   // which nav item is "here": 工作台 = review on 待你决定, 全部订单 = review on any other filter
   function navKey() {
-    var v = state.view === 'rules' || state.view === 'check' ? state.view : state.results ? state.view : 'upload';
+    var v = state.view === 'rules' || state.view === 'check' || state.view === 'merge' ? state.view : state.results ? state.view : 'upload';
     return v === 'review' ? (state.filter === 'todo' ? 'home' : 'orders') : v;
   }
   function picked() {
@@ -929,7 +1039,8 @@ table.dl .fn{overflow-wrap:anywhere}
       ['orders', '全部订单', ICON.rows, 'data-view="review" data-filter="all"', res ? '<span class="badge">' + items().length + '</span>' : '', !res],
       ['download', '下载中心', ICON.down, 'data-view="download"', res ? '<span class="badge ok">' + ready + '</span>' : '', !res],
       ['rules', '规则手册', ICON.book, 'data-view="rules"', '', false],
-      ['check', '检查员工的单', ICON.audit, 'data-view="check"', state.check ? '<span class="badge' + (checkBad() ? ' hot' : ' ok') + '">' + (checkBad() || '✓') + '</span>' : '', false]
+      ['check', '检查员工的单', ICON.audit, 'data-view="check"', state.check ? '<span class="badge' + (checkBad() ? ' hot' : ' ok') + '">' + (checkBad() || '✓') + '</span>' : '', false],
+      ['merge', '合并 / 打包', ICON.merge, 'data-view="merge"', MG.files.length ? '<span class="badge">' + MG.files.length + '</span>' : '', false]
     ];
     var btn = function (cls, n, short) {
       return '<button type="button" class="' + cls + '" ' + n[3] + (here === n[0] ? ' aria-current="page"' : '') + (n[5] ? ' disabled' : '') + '>' + (cls === 'nav' ? '<span class="gi">' + n[2] + '</span>' : n[2]) + (short || n[1]) + n[4] + '</button>';
@@ -949,9 +1060,10 @@ table.dl .fn{overflow-wrap:anywhere}
       orders: ['全部订单', res ? state.results.length + ' 个文件 · ' + items().length + ' 单' : ''],
       download: ['下载中心', '下载前看一下这几项；改了以后文件马上更新'],
       rules: ['审核规则手册', '先看流程图知道每单去哪个文件，再查表知道每一格什么情况要红'],
-      check: ['检查员工的单', '员工自己做好的技术单拖进来：系统照规则再做一次，逐格对比红字、文件名、页脚']
+      check: ['检查员工的单', '员工自己做好的技术单拖进来：系统照规则再做一次，逐格对比红字、文件名、页脚'],
+      merge: ['合并 / 打包', '国内：二次命名合成（总）表再打包、名册（图）打包，一次丢进来自己分类']
     }[here];
-    var TI = { home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>', upload: ICON.upl, orders: ICON.rows, download: ICON.down, rules: ICON.book, check: ICON.audit }[here];
+    var TI = { home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>', upload: ICON.upl, orders: ICON.rows, download: ICON.down, rules: ICON.book, check: ICON.audit, merge: ICON.merge }[here];
     $('toph').innerHTML = '<a class="home ph-only" href="../">← 审核总部</a><div class="g-titlerow"><span class="g-tile desk-only">' + TI + '</span><div><h1>' + esc(T[0]) + '</h1><p class="sub" title="' + esc(T[1]) + '">' + esc(T[1]) + '</p></div></div>';
     var n = res ? picked() : 0;
     $('topacts').innerHTML = here === 'home' || here === 'orders'
@@ -1514,6 +1626,15 @@ table.dl .fn{overflow-wrap:anywhere}
       run().then(function (ok) { if (ok) toast('重复的单都不要了'); }); return;
     }
     if ('checkreset' in d) { state.check = null; state.checkError = ''; state.checkNotes = []; render(); return; }
+    if ('mclear' in d) { MG.files = []; MG.groups = []; MG.kinds = {}; MG.cls = { rename: [], roster: [], other: [] }; MG.error = ''; render(); return; }
+    if (d.mup != null || d.mdown != null || d.mdel != null) {
+      var mi = +(d.mup != null ? d.mup : d.mdown != null ? d.mdown : d.mdel), mj = d.mup != null ? mi - 1 : mi + 1;
+      if (d.mdel != null) MG.files.splice(mi, 1); else if (MG.files[mj]) { var mt = MG.files[mi]; MG.files[mi] = MG.files[mj]; MG.files[mj] = mt; }
+      MG.names = {}; mergeRefresh(); return;
+    }
+    if (d.mkind != null) { var mf = MG.files[+d.mkind], cyc = { rename: 'roster', roster: 'other', other: 'rename' }; if (mf) { MG.kinds[mf.name] = cyc[mgKind(mf)]; MG.names = {}; mergeRefresh(); } return; }
+    if (d.mtotal != null) { var mg = MG.groups[+d.mtotal]; if (mg && mg.result) save(mg.result.name, mg.result.buffer); return; }
+    if (d.mzip) { mergeZip(d.mzip); return; }
     if (d.copytext) { copyText(d.copytext, b); return; }
     if (d.dlR != null) { var o = state.results[+d.dlR].outputs[+d.dlO]; saveMark(o.name, new Blob([o.buffer]), [dkey(o)]); return; }
     if (d.dlzip) { var z = zipOf(d.dlzip); zipBlob(z.outs).then(function (bl) { return saveMark(z.name, bl, [z.name].concat(z.outs.map(dkey))); }).catch(zipFail); return; }
@@ -1555,6 +1676,7 @@ table.dl .fn{overflow-wrap:anywhere}
   });
   document.addEventListener('input', function (e) {
     var t = e.target;
+    if (t.dataset && t.dataset.mzname) MG.names[t.dataset.mzname] = t.value;   // 改过的 zip 名重画时留着   // 改过的文件名重画时留着
     if (t.dataset && t.dataset.set) state.set[t.dataset.set] = t.value;
     if (t.dataset && 'q' in t.dataset) {
       state.q = t.value; var pos = t.selectionStart; render();
@@ -1565,6 +1687,7 @@ table.dl .fn{overflow-wrap:anywhere}
     var t = e.target;
     if (t.id === 'pick') { addFiles(t.files); t.value = ''; return; }
     if (t.id === 'cpick') { runCheck(t.files); t.value = ''; return; }
+    if (t.id === 'mpick') { mergeAdd(t.files); t.value = ''; return; }
     if (t.dataset && t.dataset.pick) { state.pick[t.dataset.pick] = t.checked; render(); }
   });
   // <details> remember open / closed across re-renders
@@ -1575,13 +1698,13 @@ table.dl .fn{overflow-wrap:anywhere}
     if ('adv' in t.dataset) state.advOpen = t.open;
     if ('dec' in t.dataset) state.decOpen = t.open;
   }, true);
-  document.addEventListener('dragover', function (e) { var dz = e.target.closest && e.target.closest('#drop, #cdrop'); if (dz) { e.preventDefault(); dz.classList.add('over'); } });
-  document.addEventListener('dragleave', function (e) { var dz = e.target.closest && e.target.closest('#drop, #cdrop'); if (dz) dz.classList.remove('over'); });
+  document.addEventListener('dragover', function (e) { var dz = e.target.closest && e.target.closest('#drop, #cdrop, #mdrop'); if (dz) { e.preventDefault(); dz.classList.add('over'); } });
+  document.addEventListener('dragleave', function (e) { var dz = e.target.closest && e.target.closest('#drop, #cdrop, #mdrop'); if (dz) dz.classList.remove('over'); });
   document.addEventListener('drop', function (e) {
-    var dz = e.target.closest && e.target.closest('#drop, #cdrop');
+    var dz = e.target.closest && e.target.closest('#drop, #cdrop, #mdrop');
     if (!dz) return;
     e.preventDefault(); dz.classList.remove('over');
-    if (dz.id === 'cdrop') runCheck(e.dataTransfer && e.dataTransfer.files); else addFiles(e.dataTransfer && e.dataTransfer.files);
+    if (dz.id === 'cdrop') runCheck(e.dataTransfer && e.dataTransfer.files); else if (dz.id === 'mdrop') mergeAdd(e.dataTransfer && e.dataTransfer.files); else addFiles(e.dataTransfer && e.dataTransfer.files);
   });
 
   render();
