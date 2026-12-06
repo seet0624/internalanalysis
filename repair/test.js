@@ -62,8 +62,8 @@ t('免费 / 无法维修也带上备注', () => {
 });
 t('国内每一页的左栏都要有同一套入口（加新页面时漏了哪一页会在这里抓到）', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  const PAGES = ['name', 'tech', 'wuxing', 'manual', 'repair', 'pack'];   // 保健品分督导在「文件整理」里面，没有自己的入口
-  for (const page of PAGES.concat('bjp')) {
+  const PAGES = ['name', 'tech', 'manual', 'repair', 'pack'];   // 保健品分督导在「文件整理」里面、五行审核在「技术单 · 五行」里面，没有自己的入口
+  for (const page of PAGES.concat('bjp', 'wuxing')) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     for (const want of PAGES) {
       const href = want === page ? '(\\./|\\.\\./' + want + '/)' : '\\.\\./' + want + '/';
@@ -71,9 +71,9 @@ t('国内每一页的左栏都要有同一套入口（加新页面时漏了哪�
     }
   }
 });
-t('国内每一页上方的「切换审核系统」按钮列都要有四个审核系统', () => {
+t('国内每一页上方的「切换审核系统」按钮列都要有三个审核系统', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  const TOOLS = ['name', 'tech', 'pack', 'wuxing'];
+  const TOOLS = ['name', 'tech', 'pack'];
   for (const page of ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     for (const want of TOOLS) {
@@ -98,6 +98,22 @@ t('文件整理和保健品分督导两页都有同一组分页标签，各自�
     assert.match(nav, /合并 \/ 打包/); assert.match(nav, /保健品分督导/);
     assert.match(nav, new RegExp('aria-current="page">' + here.replace(/\//g, '\\/')), page + ' 没有标出现在这页');
     assert.doesNotMatch(html, /class="g-sys" href="[^"]*bjp\/"/, page + ' 左栏不该再有保健品分督导');
+  }
+});
+t('技术单和五行审核两页都有同一组分页标签；每一页的左栏、上方按钮都只剩「技术单 · 五行」一个入口', () => {
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+  for (const [page, here] of [['tech', '技术单审核'], ['wuxing', '五行审核']]) {
+    const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
+    const nav = (html.match(/<nav class="g-subtabs"[\s\S]*?<\/nav>/) || [''])[0];
+    assert.match(nav, /href="(\.\/|\.\.\/tech\/)"[^>]*>技术单审核</); assert.match(nav, /href="(\.\/|\.\.\/wuxing\/)"[^>]*>五行审核</);
+    assert.match(nav, new RegExp('aria-current="page">' + here), page + ' 没有标出现在这页');
+  }
+  for (const page of ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
+    const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
+    assert.doesNotMatch(html, /class="g-(sys|btn3d)" href="[^"]*wuxing\/"/, page + ' 左栏 / 上方不该再有五行审核');
+    assert.doesNotMatch(html, /class="g-(sys|btn3d)"[^>]*>(?:(?!<\/a>)[\s\S])*五行审核<\/a>/, page + ' 左栏 / 上方不该再有五行审核');
+    assert.match(html, /class="g-sys" href="[^"]*"[^>]*>(?:(?!<\/a>)[\s\S])*技术单 · 五行<\/a>/, page + ' 左栏的名称要改成「技术单 · 五行」');
+    assert.match(html, /class="g-btn3d" href="[^"]*"[^>]*>(?:(?!<\/a>)[\s\S])*技术单 · 五行<\/a>/, page + ' 上方按钮的名称要改成「技术单 · 五行」');
   }
 });
 console.log(`全部通过（${n} 项）`);
