@@ -62,7 +62,7 @@ t('免费 / 无法维修也带上备注', () => {
 });
 t('国内每一页的左栏都要有同一套入口（加新页面时漏了哪一页会在这里抓到）', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  const PAGES = ['name', 'tech', 'manual', 'repair', 'pack'];   // 保健品分督导在「文件整理」里面、五行审核在「技术单 · 五行」里面，没有自己的入口
+  const PAGES = ['cs', 'name', 'tech', 'manual', 'repair', 'pack'];   // 保健品分督导在「文件整理」里面、五行审核在「技术单 · 五行」里面，没有自己的入口
   for (const page of PAGES.concat('bjp', 'wuxing')) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     for (const want of PAGES) {
@@ -74,7 +74,7 @@ t('国内每一页的左栏都要有同一套入口（加新页面时漏了哪�
 t('国内每一页上方的「切换审核系统」按钮列都要有三个审核系统', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
   const TOOLS = ['name', 'tech', 'pack'];
-  for (const page of ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
+  for (const page of ['cs', 'name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     for (const want of TOOLS) {
       const href = want === page ? '(\\./|\\.\\./' + want + '/)' : '\\.\\./' + want + '/';
@@ -84,7 +84,7 @@ t('国内每一页上方的「切换审核系统」按钮列都要有三个审�
 });
 t('国内每一页都不用浏览器的 alert / confirm / prompt（统一用 HQAuth.say / ask / input 的系统提醒框）', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  for (const page of ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
+  for (const page of ['cs', 'name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     const hit = html.match(/(^|[^\w.$'"-])(window\.)?(alert|confirm|prompt)\(/m);
     assert.strictEqual(hit, null, page + '/ 还在用浏览器的 ' + (hit && hit[0].trim()));
@@ -115,5 +115,18 @@ t('技术单和五行审核两页都有同一组分页标签；每一页的左�
     assert.match(html, /class="g-sys" href="[^"]*"[^>]*>(?:(?!<\/a>)[\s\S])*技术单 · 五行<\/a>/, page + ' 左栏的名称要改成「技术单 · 五行」');
     assert.match(html, /class="g-btn3d" href="[^"]*"[^>]*>(?:(?!<\/a>)[\s\S])*技术单 · 五行<\/a>/, page + ' 上方按钮的名称要改成「技术单 · 五行」');
   }
+});
+t('首页（cs/）列出所有功能：左栏、分页里的每个功能首页都要有卡片；每一页都有放个人选单的位置', () => {
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+  const home = fs.readFileSync(path.join(root, 'cs', 'index.html'), 'utf8');
+  const hrefs = new Set([...home.matchAll(/href: '([^']+)'/g)].map((m) => m[1]));
+  for (const want of ['../name/', '../tech/', '../wuxing/', '../pack/', '../bjp/', '../manual/', '../repair/', '../docs/dongfang/', 'https://shuyitoolguidance.netlify.app/']) assert.ok(hrefs.has(want), '首页少了 ' + want);
+  for (const page of ['cs', 'name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
+    const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
+    assert.match(html, /id="gUser"/, page + ' 顶栏少了个人选单的位置（#gUser）');
+    assert.doesNotMatch(html, /\$\('gUser'\)\.innerHTML|getElementById\('gUser'\)\.innerHTML/, page + ' 不要自己写 #gUser，个人选单由 auth.js 放');
+  }
+  const auth = fs.readFileSync(path.join(root, 'hq', 'auth.js'), 'utf8');
+  assert.match(auth, /cs: \[[^\]]*'cs\/'/, '国内客服的权限要有 cs/');
 });
 console.log(`全部通过（${n} 项）`);

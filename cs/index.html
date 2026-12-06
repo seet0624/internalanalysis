@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>国内客服系统</title>
+<script src="../hq/auth.js?v=20261206c" data-nobadge></script>
+<script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
+<script src="../hq/bus.js?v=20261127a"></script>
+<style>
+/* 国内客服系统首页：跟国内其他页同一套（米色底、香槟金、水墨） */
+:root{--bg:#F6F1E7;--surface:#FFFDF8;--sunk:#F3ECDF;--ink:#2B2620;--muted:#6F6553;--faint:#7A6F5C;--line:#E8DFCC;--line-soft:#F0E9DB;--field:#DCCFB4;
+  --accent:#9A6B22;--accent-hover:#7E5718;--accent-soft:#F6ECD9;--accent-ink:#6E4B12;--on-accent:#FFFFFF;--crit:#B3261E;--crit-bg:#FBE9E7;--ok:#137333;--ok-bg:#E6F4EA;--warn:#7A4300;--warn-bg:#FFF1DC;
+  --sans:'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif}
+:root[data-theme="dark"]{--bg:#0F1217;--surface:#161A21;--sunk:#12151B;--ink:#E8EAED;--muted:#9AA7BD;--faint:#6B7385;--line:#2A303C;--line-soft:#1E232C;--field:#343B49;
+  --accent:#D4AA5E;--accent-hover:#E2BE7A;--accent-soft:#3A2F1C;--accent-ink:#E9C98A;--on-accent:#1A1916;--crit:#FF8A80;--crit-bg:#3A1C1A;--ok:#7FCC8C;--ok-bg:#183020;--warn:#F2B866;--warn-bg:#33270F;color-scheme:dark}
+.theme svg{flex:none}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background-color:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+h1,h2,h3{margin:0;line-height:1.3}
+p{margin:0}
+.shell{min-height:100vh}
+.side{display:none}
+@media (min-width:1000px){
+  .shell{display:grid;grid-template-columns:240px minmax(0,1fr)}
+  .side{display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow-y:auto;padding:16px 12px}
+}
+.top{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-in{padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px}
+@media (min-width:720px){.top-in{padding:14px 28px}}
+.top .sub{font-size:13px;color:var(--muted)}
+.top-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.home{font-size:13px;color:var(--muted);text-decoration:none}
+@media (min-width:1000px){.ph-only{display:none!important}}
+@media (max-width:999px){.desk-only{display:none!important}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--field);border-radius:10px;background:var(--surface);color:var(--ink);font-weight:500;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--faint)}
+.btn.small{min-height:36px;padding:0 12px;font-size:14px;border-radius:8px}
+.btn[disabled]{opacity:.5;cursor:default}
+.page{max-width:1120px;margin:0 auto;padding:24px 16px 80px;display:flex;flex-direction:column;gap:22px}
+@media (min-width:720px){.page{padding:28px 28px 60px}}
+/* 横幅：左边字、右边水墨图（Krea 画的，存在 hq/brand/home-art.webp） */
+.hm-hero{position:relative;overflow:hidden;border-radius:22px;padding:34px 36px 30px;border:1px solid #E2CFA6;background:#F6F1E7 url(../hq/brand/home-art.webp) right center/auto 100% no-repeat;box-shadow:0 18px 40px -26px rgba(110,75,18,.55)}
+.hm-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(246,241,231,.97) 38%,rgba(246,241,231,.55) 62%,rgba(246,241,231,0) 85%);pointer-events:none}
+.hm-hero::after{content:"";position:absolute;inset:7px;border-radius:16px;border:1px solid rgba(201,146,58,.35);pointer-events:none}
+.hm-hero>*{position:relative;z-index:1}
+.hm-date{font-size:13px;letter-spacing:2px;color:var(--accent-ink)}
+.hm-hero h2{margin:6px 0 4px;font-family:var(--g-brush);font-weight:900;font-size:clamp(34px,4.2vw,52px);letter-spacing:6px;background:linear-gradient(180deg,#5C3B0E,#2B2014);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 0 rgba(255,255,255,.9)) drop-shadow(0 3px 4px rgba(110,75,18,.25))}
+.hm-hero>p{max-width:30em;color:var(--muted)}
+.hm-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px 28px;margin-top:20px}
+.hm-count{display:flex;align-items:center;gap:12px}
+.hm-count b{font-family:var(--g-brush);font-weight:900;font-size:64px;line-height:.9;background:linear-gradient(180deg,#D9A955,#8F5C14);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hm-count span{font-family:var(--g-brush);font-weight:900;font-size:20px;letter-spacing:2px;line-height:1.25}
+.hm-count small{display:block;font-family:var(--sans);font-weight:400;font-size:13px;letter-spacing:0;color:var(--muted)}
+.hm-search{position:relative;flex:1 1 260px;max-width:380px}
+.hm-search input{width:100%;min-height:46px;padding:0 44px 0 42px;border:1px solid var(--field);border-radius:999px;background:rgba(255,253,248,.92);box-shadow:inset 0 1px 2px rgba(110,75,18,.08)}
+.hm-search input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.hm-search>svg{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.hm-search kbd{position:absolute;right:14px;top:50%;transform:translateY(-50%);padding:1px 7px;border:1px solid var(--line);border-radius:6px;font:12px var(--sans);color:var(--muted);background:var(--surface)}
+/* 今天的数字 */
+.hm-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.hm-stat{padding:16px 18px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 22px -16px rgba(110,75,18,.4)}
+.hm-stat b{display:block;font-family:var(--g-brush);font-weight:900;font-size:30px;line-height:1.15;color:var(--accent-ink)}
+.hm-stat span{font-size:13px;color:var(--muted)}
+.hm-stat.hot b{color:var(--crit)}
+.hm-note{font-size:13px;color:var(--faint);margin-top:-12px}
+/* 功能卡片 */
+.hm-group h3{display:flex;align-items:baseline;gap:10px;margin:0 0 12px;font-family:var(--g-brush);font-weight:900;font-size:20px;letter-spacing:3px}
+.hm-group h3 span{font-family:var(--sans);font-weight:500;font-size:13px;letter-spacing:0;color:var(--muted)}
+.hm-group h3::after{content:"";flex:1;height:1px;align-self:center;background:linear-gradient(90deg,#D9BE85,rgba(217,190,133,0))}
+.hm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.hm-card{position:relative;display:flex;flex-direction:column;gap:6px;min-height:168px;padding:18px 20px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;box-shadow:0 10px 24px -18px rgba(110,75,18,.45);transition:transform .18s,box-shadow .18s,border-color .18s}
+.hm-card:hover{transform:translateY(-3px);border-color:#D2AE6B;box-shadow:0 18px 34px -18px rgba(110,75,18,.55)}
+.hm-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.hm-card .ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:#A9741E;background:linear-gradient(145deg,#FBEFD6,#F1DDB3);box-shadow:inset 0 1px 0 #FFF8E8,0 6px 14px -8px rgba(140,95,25,.5);margin-bottom:6px}
+.hm-card .ic svg{width:22px;height:22px}
+.hm-card .no{position:absolute;right:18px;top:14px;font-family:var(--g-brush);font-weight:900;font-size:22px;color:rgba(184,135,58,.28)}
+.hm-card b{font-family:var(--g-brush);font-weight:900;font-size:18px;letter-spacing:1px}
+.hm-card p{font-size:13px;color:var(--muted);flex:1}
+.hm-card .meta{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px;color:var(--faint)}
+.hm-card .meta .go{color:var(--accent);font-size:16px;transition:transform .18s}
+.hm-card:hover .meta .go{transform:translateX(3px)}
+.hm-card .ext{font-size:12px;color:var(--faint)}
+.hm-empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--field);border-radius:16px}
+/* 最近动态 */
+.hm-feed{padding:6px 20px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+.hm-feed li{display:flex;gap:14px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line-soft);font-size:14px}
+.hm-feed li:last-child{border-bottom:0}
+.hm-feed time{flex:none;min-width:74px;font-size:12px;color:var(--faint)}
+.hm-feed ul{list-style:none;margin:0;padding:0}
+:root[data-theme="dark"] .hm-hero{background-color:#0E1626;border-color:#2A3446;background-image:url(../hq/brand/ink-hero-night.webp);background-size:cover}
+:root[data-theme="dark"] .hm-hero::before{background:linear-gradient(90deg,rgba(14,22,38,.95) 38%,rgba(14,22,38,.4) 70%,rgba(14,22,38,0))}
+:root[data-theme="dark"] .hm-hero h2{background:linear-gradient(180deg,#FFF1C9,#E2BE7A);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+:root[data-theme="dark"] .hm-search input{background:rgba(22,26,33,.9)}
+:root[data-theme="dark"] .hm-card .ic{color:#E2BE7A;background:linear-gradient(145deg,#2B2416,#1E1A12);box-shadow:inset 0 1px 0 rgba(255,236,190,.12)}
+@media (prefers-reduced-motion:reduce){.hm-card,.hm-card .meta .go{transition:none}.hm-card:hover{transform:none}}
+@media (max-width:640px){.hm-hero{padding:24px 20px;background-image:none}.hm-hero::before{display:none}.hm-count b{font-size:52px}.hm-stats{grid-template-columns:1fr 1fr 1fr;gap:8px}.hm-stat{padding:12px}.hm-stat b{font-size:24px}}
+</style>
+<link rel="stylesheet" href="../hq/gold.css?v=20261206c">
+</head>
+<body class="g-pat">
+<div class="shell">
+  <aside class="side g-side" aria-label="审核总部导航">
+    <a class="g-brand" href="./" title="国内客服系统首页" aria-current="page"><img src="../hq/brand/shuyi-logo-gold.png" alt="">国内客服系统</a>
+    <a class="g-sys" href="./" aria-current="page"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg></span>首页</a>
+    <a class="g-sys" href="../name/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15l-3.5-2-3.5 2-3.5-2z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></svg></span>名字审核</a>
+    <a class="g-sys" href="../tech/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="3.5" rx="1"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><path d="M9 13l2 2 4-4"/></svg></span>技术单 · 五行</a>
+    <a class="g-sys" href="../pack/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg></span>文件整理 · 保健品</a>
+    <div class="g-label">资料</div>
+    <a class="g-sys" href="../manual/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg></span>客服手册</a>
+    <a class="g-sys" href="../repair/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.3 5.3l-6 6a1.6 1.6 0 0 0 2.3 2.3l6-6a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.2-.6-.6-2.2z"/></svg></span>维修价目</a>
+    <a class="g-sys" href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.8v6.4l5-3.2z"/></svg></span>工具启动教程</a>
+    <a class="g-sys" href="../docs/dongfang/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/></svg></span>商城教程</a>
+    <button type="button" class="g-sys g-out" onclick="HQAuth.confirmLogout()"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg></span>退出</button>
+  </aside>
+  <div style="min-width:0">
+    <header class="top g-topbg"><div class="top-in">
+      <div class="g-titlerow"><span class="g-tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg></span>
+        <div><h1>国内客服系统</h1><p class="sub" id="hmSub">首页 · 所有功能都在这里</p></div></div>
+      <div class="top-r"><nav class="g-sysnav desk-only" aria-label="切换审核系统"><a class="g-btn3d" href="../name/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>名字审核</a><a class="g-btn3d" href="../tech/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>技术单 · 五行</a><a class="g-btn3d" href="../pack/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg>文件整理 · 保健品</a></nav><button type="button" class="btn small theme" id="theme" aria-pressed="false"></button><span class="g-user" id="gUser"></span><button type="button" class="btn small g-logout" onclick="HQAuth.confirmLogout()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg>退出</button></div>
+    </div></header>
+    <main class="page">
+      <section class="hm-hero" aria-labelledby="hmT">
+        <p class="hm-date" id="hmDate"></p>
+        <h2 id="hmT">国内客服系统</h2>
+        <p>今天要处理什么？点下面的功能直接开始；审核、整理文件、查资料都在这里。</p>
+        <div class="hm-row">
+          <p class="hm-count"><b id="hmN"></b><span>个功能<small id="hmBreak"></small></span></p>
+          <div class="hm-search"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input type="search" id="hmQ" placeholder="找功能，例如：五行、价钱、打包" aria-label="找功能" autocomplete="off"><kbd aria-hidden="true">/</kbd></div>
+        </div>
+      </section>
+      <section aria-labelledby="hmTodayT"><h2 class="vh" id="hmTodayT">今天</h2><div class="hm-stats" id="hmStats"></div></section>
+      <p class="hm-note">今天的数字是每个工具今天最新那一批；数字和「上次使用」只算这台电脑（资料存在这个浏览器，不会上传）。</p>
+      <div id="hmGroups"></div>
+      <section class="hm-group" aria-labelledby="hmFeedT"><h3 id="hmFeedT">最近动态</h3><div class="hm-feed" id="hmFeed"></div></section>
+    </main>
+  </div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  HQAuth.themeButton($('theme'));
+  var IC = {"name": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15l-3.5-2-3.5 2-3.5-2z\"/><path d=\"M8.5 9h7M8.5 12.5h4.5\"/></svg>", "tech": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"3.5\" rx=\"1\"/><path d=\"M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2\"/><path d=\"M9 13l2 2 4-4\"/></svg>", "wuxing": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"5\" r=\"2.2\"/><circle cx=\"19\" cy=\"10.2\" r=\"2.2\"/><circle cx=\"16.3\" cy=\"18.6\" r=\"2.2\"/><circle cx=\"7.7\" cy=\"18.6\" r=\"2.2\"/><circle cx=\"5\" cy=\"10.2\" r=\"2.2\"/></svg>", "pack": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z\"/><path d=\"M12 11v5M9.5 13.5 12 16l2.5-2.5\"/></svg>", "bjp": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 7l9-4 9 4-9 4z\"/><path d=\"M3 7v10l9 4 9-4V7M12 11v10\"/></svg>", "manual": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z\"/><path d=\"M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z\"/></svg>", "repair": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.7 6.3a4 4 0 0 0-5.3 5.3l-6 6a1.6 1.6 0 0 0 2.3 2.3l6-6a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.2-.6-.6-2.2z\"/></svg>", "guide": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M10 8.8v6.4l5-3.2z\"/></svg>", "docs": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2\"/><path d=\"M11 17.5h2\"/></svg>"};
+  // 全部功能（数字「N 个功能」就是这张表的长度）；tool = 那个工具记事件用的名字（HQBus）
+  var GROUPS = [
+    { name: '审核', items: [
+      { id: 'name', tool: 'name', title: '名字审核', href: '../name/', desc: '名正言顺技术单：撞名、读音、家人要求一次查完，再下载结果', kw: '名正言顺 撞名 读音 名册' },
+      { id: 'tech', tool: 'tech', title: '技术单审核', href: '../tech/', desc: '今天的技术单：自动标红字、列出要你决定的事、分好文件再下载', kw: '技术单 红字 加急 新生儿 检查员工' },
+      { id: 'wuxing', tool: 'wuxing', title: '五行审核', href: '../wuxing/', desc: '专家回传的五行：照国内手册检查每一单，有问题的格子标红', kw: '五行 颜色 数字 专家 回传' }] },
+    { name: '文件', items: [
+      { id: 'pack', tool: 'pack', title: '合并 / 打包', href: '../pack/', desc: '二次命名合成（总）表、名册（图）打包成 zip，一次放进来自己分类', kw: '二次命名 总表 名册 zip 打包 合并 文件整理' },
+      { id: 'bjp', tool: 'bjp', title: '保健品分督导', href: '../bjp/', desc: '每月的保健品发货明细，按督导分开，一个督导一份', kw: '保健品 发货 督导 店铺' }] },
+    { name: '资料', items: [
+      { id: 'manual', title: '客服手册', href: '../manual/', desc: '业务流程、操作指引、规范说明、常见问题', kw: '手册 流程 规范 常见问题' },
+      { id: 'repair', title: '维修价目', href: '../repair/', desc: '国内维修收费：选产品看价钱、搜问题、同类对比', kw: '维修 价钱 价目 收费' },
+      { id: 'guide', title: '工具启动教程', href: 'https://shuyitoolguidance.netlify.app/', ext: true, desc: '工具怎么打开、怎么开始用（新视窗打开）', kw: '教程 启动 工具 视频' },
+      { id: 'docs', title: '商城教程', href: '../docs/dongfang/', desc: '东方药林健康商城手机端的使用教程', kw: '商城 东方药林 手机' }] }
+  ];
+  var ALL = [].concat.apply([], GROUPS.map(function (g) { return g.items; }));
+
+  var events = []; try { events = (window.HQBus && HQBus.list()) || []; } catch (e) {}
+  if (!Array.isArray(events)) events = [];
+  events = events.filter(function (e) { return e && typeof e === 'object' && isFinite(e.t); });   // 存坏的纪录不要让整页出不来
+  var now = new Date(), day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  function when(t) {
+    var d = new Date(t), hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    if (t >= day0) return '今天 ' + hm;
+    if (t >= day0 - 864e5) return '昨天 ' + hm;
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  }
+  var lastOf = {}; events.forEach(function (e) { if (e.tool) lastOf[e.tool] = Math.max(lastOf[e.tool] || 0, e.t); });
+
+  // 横幅：日期、问候、功能数
+  var WK = '日一二三四五六', h = now.getHours();
+  $('hmDate').textContent = (now.getMonth() + 1) + '月' + now.getDate() + '日 星期' + WK[now.getDay()] + ' · ' + (h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 13 ? '中午好' : h < 18 ? '下午好' : '晚上好');
+  $('hmN').textContent = ALL.length;
+  $('hmBreak').textContent = GROUPS.map(function (g) { return g.name + ' ' + g.items.length; }).join(' · ');
+
+  // 今天的数字（处理过的文件、单数、要处理的问题）：每个工具记的是「目前这一批的总数」，
+  // 同一个工具重跑、加文件都会再记一笔总数，所以每个工具只算今天最新那一笔，再把各工具加起来
+  var latest = {};
+  events.forEach(function (e) { if (e.t >= day0 && e.kind !== 'downloaded' && e.tool && (!latest[e.tool] || e.t >= latest[e.tool].t)) latest[e.tool] = e; });
+  var today = Object.keys(latest).map(function (k) { return latest[k]; });
+  var sum = function (f) { return today.reduce(function (n, e) { var v = Number(f(e)); return n + (isFinite(v) ? v : 0); }, 0); };
+  var files = sum(function (e) { return e.files || 0; }), orders = sum(function (e) { return e.orders || e.items || e.students || 0; }), prob = sum(function (e) { return e.tool === 'name' ? e.must || 0 : e.problem || 0; });
+  $('hmStats').innerHTML = [[files, '今天处理的文件', ''], [orders, '今天看过的单 / 学员', ''], [prob, '有问题要处理', prob ? ' hot' : '']].map(function (x) {
+    return '<div class="hm-stat' + x[2] + '"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>';
+  }).join('');
+
+  // 功能卡片（搜寻会把对不到的藏起来）
+  function card(it, i) {
+    var meta = it.tool ? (lastOf[it.tool] ? '上次使用：' + when(lastOf[it.tool]) : '这台电脑还没用过') : (it.ext ? '新视窗打开' : '随时查');
+    return '<a class="hm-card" href="' + esc(it.href) + '"' + (it.ext ? ' target="_blank" rel="noopener"' : '') + ' data-kw="' + esc((it.title + ' ' + it.desc + ' ' + it.kw).toLowerCase()) + '">' +
+      '<span class="no" aria-hidden="true">' + ('0' + i).slice(-2) + '</span><span class="ic">' + IC[it.id] + '</span><b>' + esc(it.title) + '</b><p>' + esc(it.desc) + '</p>' +
+      '<span class="meta"><span>' + esc(meta) + '</span><span class="go" aria-hidden="true">→</span></span></a>';
+  }
+  var n = 0;
+  $('hmGroups').innerHTML = GROUPS.map(function (g) {
+    return '<section class="hm-group" aria-label="' + esc(g.name) + '"><h3>' + esc(g.name) + '<span>' + g.items.length + ' 个</span></h3><div class="hm-grid">' + g.items.map(function (it) { return card(it, ++n); }).join('') + '</div></section>';
+  }).join('') + '<p class="hm-empty" id="hmNone" hidden>找不到这个功能。换个字试试，例如「五行」「价钱」「打包」。</p>';
+  function filter() {
+    var q = $('hmQ').value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean), shown = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('.hm-group[aria-label]'), function (sec) {
+      var vis = 0;
+      Array.prototype.forEach.call(sec.querySelectorAll('.hm-card'), function (c) {
+        var kw = c.getAttribute('data-kw'), ok = words.every(function (w) { return kw.indexOf(w) >= 0; });
+        c.hidden = !ok; if (ok) vis++;
+      });
+      sec.hidden = !vis; shown += vis;
+    });
+    $('hmNone').hidden = shown > 0;
+  }
+  $('hmQ').addEventListener('input', filter);
+  $('hmQ').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { var c = document.querySelector('.hm-card:not([hidden])'); if (c) c.click(); }   // 按 Enter 直接开第一个
+    if (e.key === 'Escape' && this.value) { this.value = ''; filter(); }
+  });
+  // 按 / 跳到搜寻（正在打字、开着窗口的时候不抢）
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+    var t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault(); $('hmQ').focus();
+  });
+
+  // 最近动态：最新的五笔（跟工具记的事件一样的白话）
+  var TITLE = { name: '名字审核', tech: '技术单审核', wuxing: '五行审核', bjp: '保健品分督导', pack: '合并 / 打包' };
+  function text(e) {
+    if (e.tool === 'tech') return e.kind === 'downloaded' ? '技术单下载：' + e.orders + ' 张' : '技术单 ' + e.files + ' 个文件、' + e.orders + ' 张：有问题 ' + (e.problem || 0);
+    if (e.tool === 'name') return '名册 ' + e.files + ' 份、' + e.students + ' 位学员：必须改 ' + (e.must || 0) + '、请确认 ' + (e.check || 0);
+    if (e.tool === 'bjp') return '保健品发货明细 ' + e.items + ' 单分成 ' + e.groups + ' 份，' + (e.problem || 0) + ' 单分不到督导';
+    if (e.tool === 'wuxing') return '五行审核 ' + e.files + ' 个文件、' + e.items + ' 单：有问题 ' + (e.problem || 0);
+    if (e.tool === 'pack') return '文件整理 ' + e.files + ' 个文件、' + e.items + ' 位' + (e.problem ? '：' + e.problem + ' 份合不起来' : '');
+    return '';
+  }
+  var feed = events.filter(function (e) { return e && TITLE[e.tool] && text(e); }).slice(-5).reverse();
+  $('hmFeed').innerHTML = feed.length
+    ? '<ul>' + feed.map(function (e) { return '<li><time datetime="' + new Date(e.t).toISOString() + '">' + esc(when(e.t)) + '</time><span>' + esc(text(e)) + '</span></li>'; }).join('') + '</ul>'
+    : '<p class="hm-empty" style="border:0">这台电脑还没有处理纪录。用审核工具处理完文件，这里会出现一笔。</p>';
+})();
+</script>
+</body>
+</html>

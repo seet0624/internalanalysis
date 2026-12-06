@@ -20,7 +20,7 @@
   // 每个身份能进的页面（网站根目录下的路径开头）
   var ACCESS = {
     boss: ['*'],
-    cs: ['', 'index.html', 'name/', 'tech/', 'bjp/', 'wuxing/', 'manual/', 'repair/', 'pack/', 'guide/', 'numera/', 'docs/'],   // 国内客服不进 3D 办公室（command/），登入直接到名字审核
+    cs: ['', 'index.html', 'cs/', 'name/', 'tech/', 'bjp/', 'wuxing/', 'manual/', 'repair/', 'pack/', 'guide/', 'numera/', 'docs/'],   // 国内客服不进 3D 办公室（command/），登入直接到国内客服系统首页（cs/）
     os: ['', 'index.html', 'handbook/']   // 海外客服：只有海外客服门户
   };
 
@@ -258,6 +258,138 @@
     // 照画面上的来翻，存不进去也能来回切
     btn.addEventListener('click', function () { var n = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; theme(n); window.gSwap(function () { apply(n); }); });
   }
+  // ---------- 个人选单 ----------
+  var AVA_KEY = 'hq-avatar', NICK_KEY = 'hq-nick';
+  var AVA_CH = ['福', '和', '静', '禾', '月', '山', '竹', '鹤'];   // 预设头像：一个字，跟页面的书法字体同一套
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function nick(s) { var n = (lsGet(NICK_KEY) || '').trim(); return n || s.name; }
+  function avatar(s) {
+    var a = null; try { a = JSON.parse(lsGet(AVA_KEY) || 'null'); } catch (e) {}
+    if (a && a.t === 'img' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.v)) return a;   // 只收自己裁好的照片
+    if (a && a.t === 'ch' && AVA_CH.indexOf(a.v) >= 0) return a;
+    return { t: 'ch', v: Array.from(nick(s))[0] || '客', dflt: true };
+  }
+  // 头像放进 el（只用 textContent / src 属性，不拼 HTML）
+  function paintAva(el, a) {
+    el.textContent = ''; el.className = el.className.replace(/\s*g-ava-(img|c\d)/g, '');
+    if (a.t === 'img') { var im = new Image(); im.alt = ''; im.src = a.v; el.appendChild(im); el.className += ' g-ava-img'; }
+    else { el.textContent = a.v; el.className += ' g-ava-c' + (Math.max(0, AVA_CH.indexOf(a.v)) % 4); }
+  }
+  // 照片：中间裁成正方形、缩成 160×160 的 jpeg（约 10–20 KB）
+  function cropPhoto(file) {
+    return new Promise(function (done, fail) {
+      if (!file || !/^image\//.test(file.type)) { fail(new Error('请选一张图片（jpg、png、webp）')); return; }
+      if (file.size > 15 * 1024 * 1024) { fail(new Error('图片太大了（超过 15 MB），换一张小一点的')); return; }
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var n = Math.min(im.naturalWidth, im.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 160;
+        c.getContext('2d').drawImage(im, (im.naturalWidth - n) / 2, (im.naturalHeight - n) / 2, n, n, 0, 0, 160, 160);
+        URL.revokeObjectURL(url); done(c.toDataURL('image/jpeg', 0.85));
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); fail(new Error('这张图片读不出来，换一张试试')); };
+      im.src = url;
+    });
+  }
+  // 页面原本的深色按钮（名字审核是 #themeBtn，其他页是 #theme）：选单里的开关按它，各页自己的换色程序照跑
+  function themeBtnOf() { return document.getElementById('theme') || document.getElementById('themeBtn'); }
+  function isDark() { var b = themeBtnOf(); return b ? b.getAttribute('aria-pressed') === 'true' : document.documentElement.getAttribute('data-theme') === 'dark'; }
+  function mountProfile(s) {
+    var old = document.getElementById('gUser');
+    if (!old || document.querySelector('.g-prof')) return;
+    var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var ic = function (d) { return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+    var w = document.createElement('div'); w.className = 'g-prof';
+    w.innerHTML = '<button type="button" class="g-prof-btn" aria-haspopup="true" aria-expanded="false" aria-controls="gProfMenu" aria-label="个人选单"><span class="g-ava"></span><span class="g-prof-n"></span>' + ic('<path d="M7 10l5 5 5-5"/>') + '</button>' +
+      '<div class="g-pm" id="gProfMenu" hidden>' +
+        '<div class="g-pm-head"><span class="g-ava g-ava-lg"></span><div><b class="g-pm-n"></b><small>' + esc(s.id) + ' · ' + esc(s.name) + '</small></div></div>' +
+        '<button type="button" class="g-pm-i" data-pm="ava">' + ic('<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5"/><path d="M17.5 3.5v4M15.5 5.5h4"/>') + '更换头像</button>' +
+        '<button type="button" class="g-pm-i" data-pm="nick">' + ic('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>') + '修改显示名称</button>' +
+        '<div class="g-pm-label">设置</div>' +
+        '<button type="button" class="g-pm-i" data-pm="theme" role="switch" aria-checked="false">' + ic('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>') + '深色模式<span class="g-sw" aria-hidden="true"></span></button>' +
+        (s.role === 'cs' ? '<a class="g-pm-i" href="' + ROOT + 'cs/">' + ic('<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>') + '回到首页</a>' : '') +
+        '<hr><button type="button" class="g-pm-i g-pm-out" data-pm="out">' + ic('<path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/>') + '退出</button>' +
+      '</div>';
+    old.replaceWith(w);
+    // 顶栏原本的深色、退出按钮收进选单（按钮留着但藏起来：页面自己的换色程序还要用）
+    var tb = themeBtnOf(); if (tb && tb.closest('header')) tb.hidden = true;
+    Array.prototype.forEach.call(document.querySelectorAll('header .g-logout'), function (b) { b.hidden = true; });
+    var btn = w.querySelector('.g-prof-btn'), menu = w.querySelector('.g-pm'), sw = w.querySelector('[data-pm="theme"]');
+    function paint() {
+      var a = avatar(s), n = nick(s);
+      Array.prototype.forEach.call(w.querySelectorAll('.g-ava'), function (el) { paintAva(el, a); });
+      w.querySelector('.g-prof-n').textContent = n; w.querySelector('.g-pm-n').textContent = n;
+      btn.setAttribute('title', n + '（' + s.id + '）');
+    }
+    function open(on) {
+      menu.hidden = !on; btn.setAttribute('aria-expanded', String(on));
+      if (on) { sw.setAttribute('aria-checked', String(isDark())); menu.querySelector('.g-pm-i').focus(); }
+    }
+    paint();
+    btn.addEventListener('click', function () { open(menu.hidden); });
+    document.addEventListener('click', function (e) { if (!menu.hidden && !w.contains(e.target)) open(false); });
+    // 按到别的按钮（有的按钮会挡住 click 往上传）或 Tab 出去也关掉
+    w.addEventListener('focusout', function (e) { if (!menu.hidden && e.relatedTarget && !w.contains(e.relatedTarget)) open(false); });
+    w.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !menu.hidden) { e.stopPropagation(); open(false); btn.focus(); }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !menu.hidden) {   // 上下键在选项之间移动
+        var items = Array.prototype.slice.call(menu.querySelectorAll('.g-pm-i')), i = items.indexOf(document.activeElement);
+        e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+      }
+    });
+    window.addEventListener('storage', function (e) { if (e.key === AVA_KEY || e.key === NICK_KEY) paint(); });   // 别的分页换了头像
+    menu.addEventListener('click', function (e) {
+      var it = e.target.closest('[data-pm]'); if (!it) return;
+      var k = it.getAttribute('data-pm');
+      if (k === 'theme') {
+        var b = themeBtnOf(), want = !isDark();   // 换色有过场时按钮状态晚一点才变：开关直接照要换成的显示
+        if (b) b.click();
+        else { theme(want ? 'dark' : 'light'); window.gSwap(function () { document.documentElement.setAttribute('data-theme', want ? 'dark' : 'light'); }); }
+        sw.setAttribute('aria-checked', String(want));
+        return;
+      }
+      open(false); btn.focus();   // 窗口关掉后焦点回到头像按钮
+      if (k === 'out') { confirmLogout(); return; }
+      if (k === 'nick') {
+        input('显示名称', nick(s), { desc: '只改这台电脑上看到的名字（例如自己的名字），账号不变。留空就用回「' + s.name + '」。' }).then(function (v) {
+          if (v == null) return;
+          v = v.trim().slice(0, 20);
+          if (!lsSet(NICK_KEY, v || null)) { say('这个浏览器不让存设定（可能是无痕模式），名字没有改到。'); return; }
+          paint();
+        });
+        return;
+      }
+      if (k === 'ava') pickAvatar(s, paint);
+    });
+  }
+  // 换头像的窗口：八个预设字、上传照片、用回预设
+  function pickAvatar(s, paint) {
+    var cur = avatar(s);
+    var d = document.createElement('dialog'); d.className = 'g-notice gn-sm g-avadlg'; d.setAttribute('aria-labelledby', 'gAvaT');
+    d.innerHTML = '<form method="dialog" class="gn-in"><button type="button" class="gn-x" aria-label="关闭">×</button>' +
+      '<div class="gn-head"><span class="g-ava g-ava-lg g-avaprev"></span><div><h2 id="gAvaT">更换头像</h2><p>选一个字，或者上传自己的照片（只存在这台电脑）</p></div></div><hr class="gn-rule">' +
+      '<div class="g-avagrid" role="group" aria-label="预设头像">' + AVA_CH.map(function (c, i) { return '<button type="button" class="g-ava g-ava-c' + (i % 4) + '" data-ch="' + c + '" aria-pressed="' + (cur.t === 'ch' && !cur.dflt && cur.v === c) + '" aria-label="头像：' + c + '">' + c + '</button>'; }).join('') + '</div>' +
+      '<p class="g-avaerr" role="alert" hidden></p>' +
+      '<div class="gn-acts"><button type="button" class="gn-ok" data-up><span>上传照片</span></button><input type="file" accept="image/*" hidden>' +
+        '<button type="button" class="gn-back" data-reset><span>用回预设</span></button></div></form>';
+    document.body.appendChild(d);
+    var prev = d.querySelector('.g-avaprev'), err = d.querySelector('.g-avaerr');
+    paintAva(prev, cur);
+    function save(a) {
+      if (!lsSet(AVA_KEY, a ? JSON.stringify(a) : null)) { err.textContent = '这个浏览器不让存设定（可能是无痕模式），头像没有换到。'; err.hidden = false; return; }
+      paint(); d.close();
+    }
+    d.querySelector('.gn-x').addEventListener('click', function () { d.close(); });
+    d.querySelector('.g-avagrid').addEventListener('click', function (e) { var b = e.target.closest('[data-ch]'); if (b) save({ t: 'ch', v: b.getAttribute('data-ch') }); });
+    d.querySelector('[data-reset]').addEventListener('click', function () { save(null); });
+    d.querySelector('[data-up]').addEventListener('click', function () { d.querySelector('input[type=file]').click(); });
+    d.querySelector('input[type=file]').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0]; e.target.value = '';
+      cropPhoto(f).then(function (url) { save({ t: 'img', v: url }); }, function (x) { err.textContent = x.message; err.hidden = false; });
+    });
+    d.addEventListener('close', function () { d.remove(); });
+    d.showModal();
+  }
   window.HQAuth = { theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, notice: notice, say: say, ask: ask, input: input, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
 
   if (isHQ) return;
@@ -267,20 +399,23 @@
     location.replace(ROOT + (s ? '?denied=' : '?next=') + encodeURIComponent(here()));
     return;
   }
-  // 只有老板能看办公室（首页）：其他人点「国内客服系统 / 审核总部」直接回自己的首页（国内：名字审核；海外：海外门户），不经过首页
+  // 只有老板能看办公室（首页）：其他人点「国内客服系统 / 审核总部」直接回自己的首页（国内：国内客服系统首页 cs/；海外：海外门户），不经过首页
   if (s.role !== 'boss') {
     document.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('a[href]');
       if (!a) return;
       var to = new URL(a.getAttribute('href'), location.href), home = new URL(ROOT).pathname;
       if (to.origin === location.origin && (to.pathname === home || to.pathname === home + 'index.html')) {
-        e.preventDefault(); location.href = ROOT + (s.role === 'os' ? 'handbook/' : 'name/');
+        e.preventDefault(); location.href = ROOT + (s.role === 'os' ? 'handbook/' : 'cs/');
       }
     }, true);
   }
   // 进入动画：刚打开页面时才播（gold.css 的 .g-enter），1.6 秒后拿掉，之后画面重画不会再播
   document.documentElement.classList.add('g-enter');
   setTimeout(function () { document.documentElement.classList.remove('g-enter'); }, 1600);
+  // 顶栏右上角的个人选单（像手机软件）：头像 + 名字，点开有更换头像、显示名称、深色模式、退出
+  // 头像、名字只存在这台电脑（localStorage），同一个账号几个人共用时各自的电脑可以不一样
+  document.addEventListener('DOMContentLoaded', function () { mountProfile(s); });
   // 左下角小标签：回审核总部、目前身份
   if (noBadge) return;
   document.addEventListener('DOMContentLoaded', function () {
