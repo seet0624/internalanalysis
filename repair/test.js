@@ -62,8 +62,8 @@ t('免费 / 无法维修也带上备注', () => {
 });
 t('国内每一页的左栏都要有同一套入口（加新页面时漏了哪一页会在这里抓到）', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  const PAGES = ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack'];
-  for (const page of PAGES) {
+  const PAGES = ['name', 'tech', 'wuxing', 'manual', 'repair', 'pack'];   // 保健品分督导在「文件整理」里面，没有自己的入口
+  for (const page of PAGES.concat('bjp')) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     for (const want of PAGES) {
       const href = want === page ? '(\\./|\\.\\./' + want + '/)' : '\\.\\./' + want + '/';
@@ -73,7 +73,7 @@ t('国内每一页的左栏都要有同一套入口（加新页面时漏了哪�
 });
 t('国内每一页上方的「切换审核系统」按钮列都要有四个审核系统', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  const TOOLS = ['name', 'tech', 'bjp', 'wuxing'];
+  const TOOLS = ['name', 'tech', 'pack', 'wuxing'];
   for (const page of ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     for (const want of TOOLS) {
@@ -88,6 +88,16 @@ t('国内每一页都不用浏览器的 alert / confirm / prompt（统一用 HQA
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     const hit = html.match(/(^|[^\w.$'"-])(window\.)?(alert|confirm|prompt)\(/m);
     assert.strictEqual(hit, null, page + '/ 还在用浏览器的 ' + (hit && hit[0].trim()));
+  }
+});
+t('文件整理和保健品分督导两页都有同一组分页标签，各自标出现在这页', () => {
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+  for (const [page, here] of [['pack', '合并 / 打包'], ['bjp', '保健品分督导']]) {
+    const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
+    const nav = (html.match(/<nav class="g-subtabs"[\s\S]*?<\/nav>/) || [''])[0];
+    assert.match(nav, /合并 \/ 打包/); assert.match(nav, /保健品分督导/);
+    assert.match(nav, new RegExp('aria-current="page">' + here.replace(/\//g, '\\/')), page + ' 没有标出现在这页');
+    assert.doesNotMatch(html, /class="g-sys" href="[^"]*bjp\/"/, page + ' 左栏不该再有保健品分督导');
   }
 });
 console.log(`全部通过（${n} 项）`);
