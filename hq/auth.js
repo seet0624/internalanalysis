@@ -328,6 +328,8 @@
     paint();
     btn.addEventListener('click', function () { open(menu.hidden); });
     document.addEventListener('click', function (e) { if (!menu.hidden && !w.contains(e.target)) open(false); });
+    // 按到别的按钮（有的按钮会挡住 click 往上传）或 Tab 出去也关掉
+    w.addEventListener('focusout', function (e) { if (!menu.hidden && e.relatedTarget && !w.contains(e.relatedTarget)) open(false); });
     w.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !menu.hidden) { e.stopPropagation(); open(false); btn.focus(); }
       if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !menu.hidden) {   // 上下键在选项之间移动
@@ -340,13 +342,13 @@
       var it = e.target.closest('[data-pm]'); if (!it) return;
       var k = it.getAttribute('data-pm');
       if (k === 'theme') {
-        var b = themeBtnOf();
+        var b = themeBtnOf(), want = !isDark();   // 换色有过场时按钮状态晚一点才变：开关直接照要换成的显示
         if (b) b.click();
-        else { var n = isDark() ? 'light' : 'dark'; theme(n); window.gSwap(function () { document.documentElement.setAttribute('data-theme', n); }); }
-        setTimeout(function () { sw.setAttribute('aria-checked', String(isDark())); }, 0);
+        else { theme(want ? 'dark' : 'light'); window.gSwap(function () { document.documentElement.setAttribute('data-theme', want ? 'dark' : 'light'); }); }
+        sw.setAttribute('aria-checked', String(want));
         return;
       }
-      open(false);
+      open(false); btn.focus();   // 窗口关掉后焦点回到头像按钮
       if (k === 'out') { confirmLogout(); return; }
       if (k === 'nick') {
         input('显示名称', nick(s), { desc: '只改这台电脑上看到的名字（例如自己的名字），账号不变。留空就用回「' + s.name + '」。' }).then(function (v) {

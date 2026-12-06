@@ -328,3 +328,5 @@ body.g-pat .top .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :root[data-theme="dark"] .g-sw,body:not(.light):not(.g-pat) .g-sw{background:#3A4458}
 @media (max-width:720px){.g-prof-n{display:none}.g-prof-btn{padding:3px 8px 3px 3px}}
 body.has-file .g-prof-n{display:none}
+header [hidden]{display:none!important}   /* 收进选单的深色、退出按钮：名字审核的 .tbtn 会盖过浏览器预设的 hidden */
+@media (max-width:720px){.g-pm{position:fixed;left:12px;right:12px;top:64px;width:auto;max-height:calc(100vh - 80px);overflow-y:auto}}   /* 手机：头像可能在左边，选单贴着画面两边才不会跑出去 */

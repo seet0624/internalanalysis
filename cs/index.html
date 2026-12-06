@@ -137,7 +137,7 @@ p{margin:0}
         </div>
       </section>
       <section aria-labelledby="hmTodayT"><h2 class="vh" id="hmTodayT">今天</h2><div class="hm-stats" id="hmStats"></div></section>
-      <p class="hm-note">今天的数字和「上次使用」只算这台电脑（资料存在这个浏览器，不会上传）。</p>
+      <p class="hm-note">今天的数字是每个工具今天最新那一批；数字和「上次使用」只算这台电脑（资料存在这个浏览器，不会上传）。</p>
       <div id="hmGroups"></div>
       <section class="hm-group" aria-labelledby="hmFeedT"><h3 id="hmFeedT">最近动态</h3><div class="hm-feed" id="hmFeed"></div></section>
     </main>
@@ -167,6 +167,8 @@ p{margin:0}
   var ALL = [].concat.apply([], GROUPS.map(function (g) { return g.items; }));
 
   var events = []; try { events = (window.HQBus && HQBus.list()) || []; } catch (e) {}
+  if (!Array.isArray(events)) events = [];
+  events = events.filter(function (e) { return e && typeof e === 'object' && isFinite(e.t); });   // 存坏的纪录不要让整页出不来
   var now = new Date(), day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   function when(t) {
     var d = new Date(t), hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
@@ -174,7 +176,7 @@ p{margin:0}
     if (t >= day0 - 864e5) return '昨天 ' + hm;
     return (d.getMonth() + 1) + '月' + d.getDate() + '日';
   }
-  var lastOf = {}; events.forEach(function (e) { if (e && e.tool && e.t) lastOf[e.tool] = Math.max(lastOf[e.tool] || 0, e.t); });
+  var lastOf = {}; events.forEach(function (e) { if (e.tool) lastOf[e.tool] = Math.max(lastOf[e.tool] || 0, e.t); });
 
   // 横幅：日期、问候、功能数
   var WK = '日一二三四五六', h = now.getHours();
@@ -182,8 +184,11 @@ p{margin:0}
   $('hmN').textContent = ALL.length;
   $('hmBreak').textContent = GROUPS.map(function (g) { return g.name + ' ' + g.items.length; }).join(' · ');
 
-  // 今天的数字（处理过的文件、单数、要处理的问题）：下载那种事件不重复算
-  var today = events.filter(function (e) { return e && e.t >= day0 && e.kind !== 'downloaded'; });
+  // 今天的数字（处理过的文件、单数、要处理的问题）：每个工具记的是「目前这一批的总数」，
+  // 同一个工具重跑、加文件都会再记一笔总数，所以每个工具只算今天最新那一笔，再把各工具加起来
+  var latest = {};
+  events.forEach(function (e) { if (e.t >= day0 && e.kind !== 'downloaded' && e.tool && (!latest[e.tool] || e.t >= latest[e.tool].t)) latest[e.tool] = e; });
+  var today = Object.keys(latest).map(function (k) { return latest[k]; });
   var sum = function (f) { return today.reduce(function (n, e) { var v = Number(f(e)); return n + (isFinite(v) ? v : 0); }, 0); };
   var files = sum(function (e) { return e.files || 0; }), orders = sum(function (e) { return e.orders || e.items || e.students || 0; }), prob = sum(function (e) { return e.tool === 'name' ? e.must || 0 : e.problem || 0; });
   $('hmStats').innerHTML = [[files, '今天处理的文件', ''], [orders, '今天看过的单 / 学员', ''], [prob, '有问题要处理', prob ? ' hot' : '']].map(function (x) {
