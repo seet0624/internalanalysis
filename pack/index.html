@@ -211,7 +211,8 @@ p{margin:0}
   // 二次命名 → 每天合成一份（总）表，再全部包成一个 zip；名册（图）→ 照原样包成 zip；其他 → 另外包
   var MG = { files: [], cls: { rename: [], roster: [], other: [] }, groups: [], error: '', busy: false, names: {}, kinds: {}, gen: 0 };
   var KIND = { rename: '二次命名', roster: '名册（图）', other: '其他' };
-  async function add(fl) {
+  function add(fl) { return add0(fl).catch(function (e) { toast('处理失败：' + (e && e.message || e)); }); }
+  async function add0(fl) {
     if (!window.ExcelJS || !window.JSZip) { toast('读 Excel 的组件还没载入，请稍等几秒再放一次'); return; }
     var skip = []; fl = Array.prototype.slice.call(fl || []); MG.error = '';   // 先抄下来：选择框会马上被清空
     try {
@@ -228,7 +229,8 @@ p{margin:0}
     } catch (e) { MG.error = '读不出来：' + (e && e.message || e); }
     if (skip.length) toast('这些不是 Excel，没有加进来：' + skip.join('、'));
     MG.files = TechMerge.order(MG.files); MG.names = {};
-    await refresh();
+    var gen = MG.gen + 1; await refresh();
+    if (!fl.length || gen !== MG.gen) return;   // 没加到东西、或已经有更新的一轮：不回报
     var people = MG.groups.reduce(function (n, g) { return n + (g.result ? g.result.count : 0); }, 0);
     window.HQBus && HQBus.emit({ tool: 'pack', kind: 'processed', files: MG.files.length, items: people, problem: MG.groups.filter(function (g) { return g.error; }).length });
   }
@@ -238,6 +240,7 @@ p{margin:0}
     MG.cls = TechMerge.classify(MG.files, MG.kinds);
     MG.groups = TechMerge.groupByDate(MG.cls.rename).map(function (g) { return { date: TechMerge.iso(g.date), files: g.files, result: null, error: '' }; })
       .sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : 1; });   // 日期先后
+    MG.busy = MG.groups.length > 0;
     if (MG.groups.length) {
       MG.busy = true; render();
       var gs = MG.groups;
@@ -254,7 +257,8 @@ p{margin:0}
     if (MG.names[k]) return MG.names[k];
     if (k === 'rename') return TechMerge.renameZipName(MG.cls.rename);
     if (k === 'roster') return TechMerge.rosterZipName(MG.cls.roster);
-    return '文件打包 ' + TechMerge.dateSpan(MG.cls.other.map(function (f) { return TechMerge.fileDate(f.name); })) + '（' + MG.cls.other.length + ' 份）.zip';
+    var sp = TechMerge.dateSpan(MG.cls.other.map(function (f) { return TechMerge.fileDate(f.name); }));
+    return '文件打包' + (sp ? ' ' + sp : '') + '（' + MG.cls.other.length + ' 份）.zip';
   }
   function ready(k) { return k === 'rename' ? !MG.busy && MG.groups.some(function (g) { return g.result; }) : MG.cls[k].length > 0; }
 
@@ -262,7 +266,7 @@ p{margin:0}
   function render() {
     var n = MG.files.length, h = '';
     h += '<label class="pk-drop' + (n ? ' mini' : '') + '" id="mdrop"><div class="pk-seal">' + IC.folder + '</div>' +
-      '<div><h2 class="pk-brush">' + (n ? '再放文件进来' : '把今天的文件放进来') + '</h2><p class="pk-cap">.xlsx、.xls 或整包 .zip 都可以，zip 里的会自己拆开。只在你的电脑里处理，不会上传。</p></div>' +
+      '<div><h2 class="pk-brush">' + (n ? '再放文件进来' : '把今天的文件放进来') + '</h2><p class="pk-cap">.xlsx、.xls 或整包 .zip 都可以，zip 里的会自己拆开（二次命名要 .xlsx 才能合成总表）。只在你的电脑里处理，不会上传。</p></div>' +
       '<span class="pk-btn" aria-hidden="true">' + IC.folder + '选择文件</span><input id="mpick" type="file" multiple accept=".xlsx,.xls,.zip" aria-label="选择文件">' +
       '<ol class="pk-steps"><li><b>1</b>放进来</li><li><b>2</b>自己分类</li><li><b>3</b>合成、打包</li><li><b>4</b>下载</li></ol></label>';
     if (MG.error) h += '<div class="error" role="alert">' + esc(MG.error) + '</div>';
@@ -314,7 +318,9 @@ p{margin:0}
       '<ul class="pk-docs">' + c.other.map(function (f) { return '<li class="pk-doc"><span class="pk-di">' + IC.sheet + '</span><div><b>' + esc(f.name) + '</b></div><span></span></li>'; }).join('') + '</ul>' + zipBox('other') + '</section>';
     return h;
   }
+  var zipping = false;
   async function makeZip(k) {
+    if (zipping) return; zipping = true;
     try {
       var zip = new JSZip();
       if (k === 'rename') MG.groups.forEach(function (g) { if (g.result) zip.file(g.result.name, g.result.buffer); });
@@ -322,6 +328,7 @@ p{margin:0}
       var inp = document.querySelector('[data-zname="' + k + '"]'), name = (inp && inp.value || '').trim() || zipName(k);
       save(/\.zip$/i.test(name) ? name : name + '.zip', await zip.generateAsync({ type: 'blob' }));
     } catch (e) { toast('打包失败：' + (e && e.message || e)); }
+    finally { zipping = false; }
   }
 
   // ---------- 操作 ----------
@@ -336,7 +343,7 @@ p{margin:0}
     if (d.kind != null) { var f = MG.files[+d.kind], cyc = { rename: 'roster', roster: 'other', other: 'rename' }; if (f) { MG.kinds[f.name] = cyc[kindOf(f)]; MG.names = {}; refresh(); } return; }
     if (d.one != null) { var g = MG.groups[+d.one]; if (g && g.result) save(g.result.name, g.result.buffer); return; }
     if (d.zip) { makeZip(d.zip); return; }
-    if ('all' in d) { for (var k of ['rename', 'roster', 'other']) if (MG.cls[k].length && ready(k)) { await makeZip(k); await new Promise(function (r) { setTimeout(r, 400); }); } return; }   // 浏览器问「要下载多个文件吗」时按允许
+    if ('all' in d) { if (b.disabled) return; b.disabled = true; for (var k of ['rename', 'roster', 'other']) if (MG.cls[k].length && ready(k)) { await makeZip(k); await new Promise(function (r) { setTimeout(r, 400); }); } b.disabled = false; return; }   // 浏览器问「要下载多个文件吗」时按允许
   });
   document.addEventListener('change', function (e) { if (e.target.id === 'mpick') { add(e.target.files); e.target.value = ''; } });
   document.addEventListener('input', function (e) { var t = e.target; if (t.dataset && t.dataset.zname) MG.names[t.dataset.zname] = t.value; });   // 改过的 zip 名重画时留着
