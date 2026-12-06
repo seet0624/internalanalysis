@@ -92,11 +92,7 @@ p{margin:0}
 .page{max-width:1440px;margin:0 auto;padding:20px 16px 110px;display:flex;flex-direction:column;gap:20px}
 @media (min-width:720px){.page{padding:24px 28px 110px}}
 @media (min-width:1000px){.page{padding-bottom:48px}}
-/* 「技术单 · 五行」分页标签：跟下面 .page 一样的左右边距，下面 .page 顶部少一点免得空太多 */
-.subwrap{max-width:1440px;margin:0 auto;padding:20px 16px 0}
-@media (min-width:720px){.subwrap{padding:24px 28px 0}}
-.subwrap + #app > .page{padding-top:16px}
-.narrow{max-width:960px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+.narrow{max-width:1064px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:24px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px}
 .pad{padding:20px 22px}
 .lead{color:var(--muted);font-size:16px}
@@ -405,7 +401,6 @@ table.dl .fn{overflow-wrap:anywhere}
   <div style="min-width:0">
     <header class="top g-topbg"><div class="top-in"><div id="toph" style="min-width:0"></div>
       <div class="top-r"><nav class="g-sysnav desk-only" aria-label="切换审核系统"><a class="g-btn3d" href="../name/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>名字审核</a><a class="g-btn3d" href="./" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>技术单 · 五行</a><a class="g-btn3d" href="../pack/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg>文件整理 · 保健品</a></nav><div class="top-r" id="topacts"></div><button type="button" class="btn small theme" id="theme" aria-pressed="false"></button><span class="g-user desk-only" id="gUser"></span><button type="button" class="btn small g-logout" onclick="HQAuth.confirmLogout()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg>退出</button></div></div></header>
-    <div class="subwrap"><nav class="g-subtabs" aria-label="技术单 · 五行"><a href="./" aria-current="page">技术单审核</a><a href="../wuxing/">五行审核</a></nav></div>
     <div id="app"></div>
   </div>
 </div>
@@ -910,10 +905,14 @@ table.dl .fn{overflow-wrap:anywhere}
 
   // ---------- render ----------
   (function () { var st = document.createElement('style'); st.textContent = rulesCss('.rules-box'); document.head.appendChild(st); })();
+  var SUBTABS = '<nav class="g-subtabs" aria-label="技术单 · 五行"><a href="./" aria-current="page">技术单审核</a><a href="../wuxing/">五行审核</a></nav>';
   function render() {
     renderTop();
     var v = state.view === 'rules' || state.view === 'check' ? state.view : state.results ? state.view : 'upload';
-    $('app').innerHTML = v === 'upload' ? viewUpload() : v === 'review' ? viewReview() : v === 'rules' ? viewRules() : v === 'check' ? viewCheck() : viewDownload();
+    var html = v === 'upload' ? viewUpload() : v === 'review' ? viewReview() : v === 'rules' ? viewRules() : v === 'check' ? viewCheck() : viewDownload();
+    // 分页标签放进这一页的内容栏最上面：跟下面的横幅、卡片对齐（跟文件整理 · 保健品、五行审核一样）
+    var withTabs = html.replace(/^<div class="page">(<div class="narrow"[^>]*>)?/, function (m) { return m + SUBTABS; });
+    $('app').innerHTML = withTabs === html ? SUBTABS + html : withTabs;   // 画面开头不是 .page 也不会让分页标签不见
   }
   // which nav item is "here": 工作台 = review on 待你决定, 全部订单 = review on any other filter
   function navKey() {
