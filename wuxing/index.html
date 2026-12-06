@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>五行审核</title>
-<script src="../hq/auth.js?v=20261206a" data-nobadge></script>
+<script src="../hq/auth.js?v=20261206c" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script src="../hq/bus.js?v=20261127a"></script>
 <style>
@@ -110,12 +110,13 @@ td.res{min-width:180px}
 .file table{table-layout:fixed;min-width:760px}
 .file th:nth-child(1){width:11%}.file th:nth-child(2){width:15%}.file th:nth-child(3){width:13%}.file th:nth-child(4){width:33%}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261206b">
+<link rel="stylesheet" href="../hq/gold.css?v=20261206c">
 </head>
 <body class="g-pat">
 <div class="shell">
   <aside class="side g-side" aria-label="审核总部导航">
-    <a class="g-brand" href="../" title="回到审核总部"><img src="../hq/brand/shuyi-logo-gold.png" alt="">国内客服系统</a>
+    <a class="g-brand" href="../" title="回到首页"><img src="../hq/brand/shuyi-logo-gold.png" alt="">国内客服系统</a>
+    <a class="g-sys" href="../cs/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg></span>首页</a>
     <a class="g-sys" href="../name/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15l-3.5-2-3.5 2-3.5-2z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></svg></span>名字审核</a>
     <a class="g-sys" href="../tech/" aria-current="true"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="3.5" rx="1"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><path d="M9 13l2 2 4-4"/></svg></span>技术单 · 五行</a>
     <a class="g-sys" href="../pack/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg></span>文件整理 · 保健品</a>
@@ -170,7 +171,6 @@ td.res{min-width:180px}
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var RED = 'FFFF0000', XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   var state = null;
-  try { var _s = HQAuth.session(); if (_s) { $('gUser').innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'; $('gUser').appendChild(document.createTextNode(_s.id)); } } catch (e) {}
   HQAuth.themeButton($('theme'));
 
   // zip 里的中文文件名：有的用 UTF-8，有的用 GBK
