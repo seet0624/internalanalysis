@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html><head>
-<script src="../hq/auth.js?v=20261206c" data-nobadge></script>
+<script src="../hq/auth.js?v=20261206d" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <style>x-dc{display:none!important}/* 载入中：接着登入过场的金光和金色 logo，logo 呼吸发光；载好就淡出 */body::before,body::after{content:"";position:fixed;z-index:9999;pointer-events:none;transition:opacity .5s ease,visibility 0s .5s}body::before{inset:0;background:radial-gradient(circle at 50% 50%,#FFF6DD 0,#F7D58C 38%,#E2AE55 75%,#C98E3A 100%)}body::after{inset:0;margin:auto;width:110px;height:105px;background:url(../hq/brand/shuyi-logo-gold.png) center/contain no-repeat;filter:drop-shadow(0 4px 14px rgba(120,70,10,.35));animation:osBreath 1.8s ease-in-out infinite}html[data-theme=dark] body::before{background:radial-gradient(circle at 50% 50%,#4A3716 0,#241B10 40%,#0F1217 100%)}html[data-theme=dark] body::after{filter:drop-shadow(0 0 18px rgba(233,194,122,.45))}html.os-ready body::before,html.os-ready body::after{opacity:0;visibility:hidden}@keyframes osBreath{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.07);opacity:1;filter:drop-shadow(0 0 30px rgba(255,236,180,.95))}}@media (prefers-reduced-motion:reduce){body::after{animation:none}}</style>
 
@@ -102,12 +102,13 @@ window.CS = {};
 <!-- 数易助手后端地址（Netlify 部署后填入，例如 https://xxx.netlify.app/api/ask）；留空则只用本地关键词回答 -->
 <script>window.ASSISTANT_ENDPOINT = 'https://shuyi-assistant.netlify.app/api/ask';</script>
 </head>
-<body>
+<body class="light"><!-- class="light"：gold.css 用 body:not(.light) 当名字审核的深色；这页的深色看 html 的 data-theme -->
 <x-dc>
 <helmet>
 <link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="../hq/gold.css?v=20261206c"><!-- 跟国内同一套：提醒框、右上角个人选单 -->
 <style>
-:root{
+:root{--surface:var(--card);   /* gold.css 的个人选单用 --surface（头像外圈）；这页叫 --card */
   --gold:#B8873A; --gold-mid:#C99A3B; --gold-lt:#F6ECD9; --gold-deep:#8A5E1A;
   --ink:#2B2620; --ink-soft:#5E5446; --ink-faint:#7A6F5C;
   --paper:#F6F1E7; --paper-2:#FBF7EF; --card:#FFFDF8; --card-2:#F3ECDF;
@@ -137,20 +138,10 @@ window.CS = {};
 .os-acts{position:fixed;top:17px;right:clamp(16px,2.4vw,24px);z-index:45;display:flex;align-items:center;gap:8px}
 /* 顶栏右边留位置给上面这排按钮（按钮放在页面外面，页面重画不会弄丢） */
 header{padding-right:clamp(16px,2.4vw,24px)!important}
-@media (min-width:701px){header>div:nth-of-type(1),header>*:has(>input){margin-right:340px}}
-.os-acts button,.os-acts .os-user{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 14px var(--sans);cursor:pointer;white-space:nowrap}
-.os-acts .os-user{cursor:default;font-weight:600}
-.os-acts .os-out{color:var(--bad);border-radius:8px}
-.os-acts svg{flex:none}
-@media (max-width:700px){.os-acts{top:13px}.os-acts .os-user{display:none}.os-acts button{padding:0 10px;font-size:0;gap:0}.os-acts button svg{width:18px;height:18px}header>*:has(>input){margin-right:96px}}
+@media (min-width:701px){header>div:nth-of-type(1),header>*:has(>input){margin-right:250px}}
+.os-acts [hidden]{display:none!important}   /* 深色按钮留着给个人选单的开关按，藏起来 */
+@media (max-width:700px){.os-acts{top:13px}header>*:has(>input){margin-right:84px}}
 header img[alt="数易"]{display:none!important}
-.g-confirm{border:1px solid #E2CFA8;border-radius:20px;padding:26px 28px 22px;width:min(400px,calc(100% - 32px));background:#FFFDF8;color:#2B2620;box-shadow:0 30px 70px -20px rgba(43,32,20,.45);font-family:var(--sans)}
-.g-confirm::backdrop{background:rgba(20,16,10,.45);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-.g-confirm h2{margin:0 0 8px;font:700 22px var(--serif)}
-.g-confirm p{margin:0;color:#6F6553;font-size:15px}
-.g-confirm-acts{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
-.g-confirm-acts .btn{min-width:96px;min-height:44px;border-radius:10px;font:600 15px var(--sans);cursor:pointer;background:#FAF5EA;color:#2B2620;border:1px solid #DCCFB4}
-.g-confirm-acts .btn.pri{background:linear-gradient(180deg,#D9B66E,#B8873A);border-color:#B8873A;color:#1A1408}
 /* 工具速查：会算的工具是 3D 金色按钮（跟顶栏「名字审核」那种一样），其他是一般小标签 */
 .os-tool3d{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font:700 13px var(--serif);letter-spacing:.04em;padding:8px 15px;border-radius:12px;white-space:nowrap;color:#FFFBEF;
   background:linear-gradient(180deg,#EFC77A 0%,#C48A35 14%,#9A6418 26%,#8F5C14 60%,#7A4D0C 100%);border:1px solid #6F440B;
@@ -1945,23 +1936,17 @@ class Component extends DCLogic {
 
 
 <script>
-// 顶栏右边：深色 / 浅色、登入的人、退出（跟名字审核、技术单一样）。页面画好、重画后都补上
+// 顶栏右边：个人选单（头像，点开有更换头像、显示名称、深色模式、退出），跟国内各页一样。放在页面外面，页面重画不会弄丢
 (function () {
-  var sess = HQAuth.session();
   function build() {
-    var d = document.createElement('div'); d.className = 'os-acts';
-    var th = document.createElement('button'); th.type = 'button'; th.className = 'theme';
-    var u = document.createElement('span'); u.className = 'os-user';
-    u.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
-    u.appendChild(document.createTextNode(sess ? sess.id : ''));
-    var o = document.createElement('button'); o.type = 'button'; o.className = 'os-out';
-    o.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg>退出';
-    o.addEventListener('click', function () { HQAuth.confirmLogout(); });
-    d.appendChild(th); d.appendChild(u); d.appendChild(o);
+    var d = document.createElement('div'); d.className = 'os-acts no-print';
+    var th = document.createElement('button'); th.type = 'button'; th.className = 'theme'; th.id = 'theme'; th.hidden = true;   // 选单的深色开关按它
+    var u = document.createElement('span'); u.id = 'gUser';
+    d.appendChild(th); d.appendChild(u);
     HQAuth.themeButton(th);
     return d;
   }
-  function place() { if (!document.body || document.querySelector('.os-acts')) return; document.body.appendChild(build()); }
+  function place() { if (!document.body || document.querySelector('.os-acts')) return; document.body.appendChild(build()); HQAuth.profile(); }
   if (document.body) place(); else document.addEventListener('DOMContentLoaded', place);
 })();
 </script>

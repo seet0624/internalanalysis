@@ -126,6 +126,9 @@ t('首页（cs/）列出所有功能：左栏、分页里的每个功能首页�
     assert.match(html, /id="gUser"/, page + ' 顶栏少了个人选单的位置（#gUser）');
     assert.doesNotMatch(html, /\$\('gUser'\)\.innerHTML|getElementById\('gUser'\)\.innerHTML/, page + ' 不要自己写 #gUser，个人选单由 auth.js 放');
   }
+  const hb = fs.readFileSync(path.join(root, 'handbook', 'index.html'), 'utf8');   // 海外客服门户：跟国内同一套提醒框、个人选单
+  assert.match(hb, /hq\/gold\.css\?v=/, '海外门户要载入 gold.css'); assert.match(hb, /HQAuth\.profile\(\)/, '海外门户要放个人选单');
+  assert.doesNotMatch(hb, /(^|[^\w.$'"-])(window\.)?(alert|confirm|prompt)\(/m, '海外门户不要用浏览器的 alert / confirm / prompt');
   const auth = fs.readFileSync(path.join(root, 'hq', 'auth.js'), 'utf8');
   assert.match(auth, /cs: \[[^\]]*'cs\/'/, '国内客服的权限要有 cs/');
 });
