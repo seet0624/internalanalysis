@@ -62,7 +62,7 @@ t('免费 / 无法维修也带上备注', () => {
 });
 t('国内每一页的左栏都要有同一套入口（加新页面时漏了哪一页会在这里抓到）', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  const PAGES = ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair'];
+  const PAGES = ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack'];
   for (const page of PAGES) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     for (const want of PAGES) {
@@ -74,7 +74,7 @@ t('国内每一页的左栏都要有同一套入口（加新页面时漏了哪�
 t('国内每一页上方的「切换审核系统」按钮列都要有四个审核系统', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
   const TOOLS = ['name', 'tech', 'bjp', 'wuxing'];
-  for (const page of ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair']) {
+  for (const page of ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     for (const want of TOOLS) {
       const href = want === page ? '(\\./|\\.\\./' + want + '/)' : '\\.\\./' + want + '/';
@@ -84,7 +84,7 @@ t('国内每一页上方的「切换审核系统」按钮列都要有四个审�
 });
 t('国内每一页都不用浏览器的 alert / confirm / prompt（统一用 HQAuth.say / ask / input 的系统提醒框）', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  for (const page of ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair']) {
+  for (const page of ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     const hit = html.match(/(^|[^\w.$'"-])(window\.)?(alert|confirm|prompt)\(/m);
     assert.strictEqual(hit, null, page + '/ 还在用浏览器的 ' + (hit && hit[0].trim()));

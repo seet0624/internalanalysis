@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>文件整理</title>
+<script src="../hq/auth.js?v=20261206a" data-nobadge></script>
+<script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
+<script src="../hq/bus.js?v=20261127a"></script>
+<style>
+/* 文件整理：跟国内其他页同一套（米色底、香槟金、水墨），成品区用跟提醒框一样的双层金边 */
+:root{--bg:#F6F1E7;--surface:#FFFDF8;--sunk:#F3ECDF;--ink:#2B2620;--muted:#6F6553;--faint:#7A6F5C;--line:#E8DFCC;--line-soft:#F0E9DB;--field:#DCCFB4;
+  --accent:#9A6B22;--accent-hover:#7E5718;--accent-soft:#F6ECD9;--accent-ink:#6E4B12;--on-accent:#FFFFFF;--crit:#B3261E;--crit-bg:#FBE9E7;--ok:#137333;--ok-bg:#E6F4EA;--warn:#7A4300;--warn-bg:#FFF1DC;
+  --sans:'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif}
+:root[data-theme="dark"]{--bg:#0F1217;--surface:#161A21;--sunk:#12151B;--ink:#E8EAED;--muted:#9AA7BD;--faint:#6B7385;--line:#2A303C;--line-soft:#1E232C;--field:#343B49;
+  --accent:#D4AA5E;--accent-hover:#E2BE7A;--accent-soft:#3A2F1C;--accent-ink:#E9C98A;--on-accent:#1A1916;--crit:#FF8A80;--crit-bg:#3A1C1A;--ok:#7FCC8C;--ok-bg:#183020;--warn:#F2B866;--warn-bg:#33270F;color-scheme:dark}
+.theme svg{flex:none}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background-color:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+h1,h2,h3{margin:0;line-height:1.3}
+p{margin:0}
+.shell{min-height:100vh}
+.side{display:none}
+@media (min-width:1000px){
+  .shell{display:grid;grid-template-columns:240px minmax(0,1fr)}
+  .side{display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow-y:auto;padding:16px 12px}
+}
+.top{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-in{padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px}
+@media (min-width:720px){.top-in{padding:14px 28px}}
+.top .sub{font-size:13px;color:var(--muted)}
+.top-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.home{font-size:13px;color:var(--muted);text-decoration:none}
+@media (min-width:1000px){.ph-only{display:none!important}}
+@media (max-width:999px){.desk-only{display:none!important}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--field);border-radius:10px;background:var(--surface);color:var(--ink);font-weight:500;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--faint)}
+.btn.small{min-height:36px;padding:0 12px;font-size:14px;border-radius:8px}
+.btn[disabled]{opacity:.5;cursor:default}
+.page{max-width:1120px;margin:0 auto;padding:24px 16px 80px;display:flex;flex-direction:column;gap:20px}
+@media (min-width:720px){.page{padding:28px 28px 60px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 24px -18px rgba(110,75,18,.4)}
+.pad{padding:18px 22px}
+.small{font-size:13px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;box-shadow:0 10px 30px -10px rgba(0,0,0,.4)}
+/* ---- 文件整理 ---- */
+#app{display:flex;flex-direction:column;gap:22px}
+:root{--pk-gold:#B8873A;--pk-gold2:#C9923A;--pk-line:#D4B47A;--pk-paper:#FFFDF8;--pk-paper2:#FBF4E6;--pk-jade:#3F7D6B;--pk-jade-bg:#E7F1EC}
+:root[data-theme="dark"]{--pk-line:#7A6236;--pk-paper:#1B2130;--pk-paper2:#151A24;--pk-jade:#8CCBB5;--pk-jade-bg:#18302A}
+.pk-brush{font-family:var(--g-brush);font-weight:900;letter-spacing:2px}
+/* 放文件：像提醒框一样的双层金边、右下水墨 */
+.pk-drop{position:relative;display:block;isolation:isolate;overflow:hidden;cursor:pointer;border-radius:24px;padding:46px 32px 38px;text-align:center;
+  border:1px solid var(--pk-line);background:linear-gradient(165deg,var(--pk-paper) 0%,var(--pk-paper2) 100%);
+  box-shadow:inset 0 0 0 6px color-mix(in srgb,var(--pk-paper) 85%,transparent),inset 0 0 0 7px rgba(184,135,58,.3),0 34px 70px -44px rgba(110,75,18,.55)}
+.pk-drop::before{content:"";position:absolute;z-index:-1;right:0;bottom:0;width:60%;height:100%;background:url(../hq/brand/ink-hero.webp) right bottom/auto 100% no-repeat;opacity:.32;
+  -webkit-mask-image:radial-gradient(ellipse 90% 90% at 100% 100%,#000 30%,transparent 80%);mask-image:radial-gradient(ellipse 90% 90% at 100% 100%,#000 30%,transparent 80%)}
+:root[data-theme="dark"] .pk-drop::before{background-image:url(../hq/brand/ink-hero-night.webp);opacity:.28}
+.pk-drop input{position:absolute;width:1px;height:1px;opacity:0}
+.pk-drop.over{border-color:var(--pk-gold);box-shadow:inset 0 0 0 6px var(--accent-soft),inset 0 0 0 7px var(--pk-gold),0 34px 70px -44px rgba(110,75,18,.7)}
+.pk-seal{width:76px;height:76px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;color:#A9741E;
+  background:radial-gradient(circle at 35% 30%,#FFF8EA,#EED9AE);box-shadow:inset 0 0 0 1px rgba(184,135,58,.45),inset 0 0 0 5px #FFFBF2,inset 0 0 0 6px rgba(184,135,58,.35),0 12px 26px -12px rgba(150,100,20,.55)}
+:root[data-theme="dark"] .pk-seal{background:radial-gradient(circle at 35% 30%,#3A2F1C,#241D12);color:#E2BE7A;box-shadow:inset 0 0 0 1px rgba(212,170,94,.4),inset 0 0 0 5px #1B2130,inset 0 0 0 6px rgba(212,170,94,.3)}
+.pk-seal svg{width:34px;height:34px}
+.pk-drop h2{font-size:28px;color:var(--ink)}
+.pk-drop .pk-cap{margin:8px auto 0;max-width:520px;color:var(--muted);font-size:14.5px}
+.pk-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 28px;border-radius:14px;border:1px solid #8A5E1A;color:#FFF9EC;font-family:var(--g-brush);font-weight:900;font-size:16.5px;letter-spacing:1px;
+  background:linear-gradient(180deg,#C9923A 0%,#A46A1A 55%,#875410 100%);box-shadow:inset 0 1px 0 rgba(255,236,190,.55),0 12px 24px -12px rgba(120,75,10,.8);cursor:pointer;transition:transform .15s,box-shadow .15s}
+.pk-btn:hover{transform:translateY(-1px)}.pk-btn:active{transform:translateY(1px)}.pk-btn[disabled]{opacity:.45;cursor:default;transform:none}
+.pk-btn svg{width:18px;height:18px}
+.pk-drop .pk-btn{margin-top:22px}
+.pk-steps{display:flex;justify-content:center;gap:0;margin:28px auto 0;max-width:620px;list-style:none;padding:0}
+.pk-steps li{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.pk-steps li+li::before{content:"";position:absolute;top:13px;right:calc(50% + 20px);width:calc(100% - 40px);height:1px;background:linear-gradient(90deg,transparent,var(--pk-line),transparent)}
+.pk-steps b{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:var(--accent-ink);border:1px solid var(--pk-line);background:var(--pk-paper)}
+/* 有文件以后：上传框缩成一条 */
+.pk-drop.mini{display:flex;align-items:center;gap:16px;text-align:left;padding:16px 20px;border-radius:18px}
+.pk-drop.mini::before,.pk-drop.mini .pk-steps,.pk-drop.mini .pk-cap{display:none}
+.pk-drop.mini .pk-seal{width:46px;height:46px;margin:0}.pk-drop.mini .pk-seal svg{width:22px;height:22px}
+.pk-drop.mini h2{font-size:18px}.pk-drop.mini .pk-btn{margin:0 0 0 auto;min-height:42px;padding:0 20px;font-size:15px}
+/* 工作区：左边收到的文件、右边成品 */
+.pk-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px;align-items:start}
+.pk-panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px 20px 16px}
+.pk-ph{display:flex;align-items:baseline;gap:10px;margin-bottom:12px}
+.pk-ph h3{font-size:19px}.pk-ph .pk-count{font-size:13px;color:var(--muted)}
+.pk-link{margin-left:auto;border:0;background:none;color:var(--muted);font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:4px}
+.pk-files{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.pk-file{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 8px;border-radius:12px}
+.pk-file:hover,.pk-file:focus-within{background:var(--sunk)}
+.pk-ext{width:40px;height:46px;border-radius:7px;display:grid;place-items:end center;padding-bottom:6px;font-size:10px;font-weight:800;letter-spacing:.5px;color:#FFF;position:relative;
+  background:linear-gradient(160deg,#C9A35E,#9A6B22);box-shadow:0 6px 14px -8px rgba(110,75,18,.6)}
+.pk-ext::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 11px 11px 0;border-color:transparent var(--surface) rgba(255,255,255,.35) transparent;border-top-right-radius:7px}
+.pk-ext.roster{background:linear-gradient(160deg,#5E9C88,#2F6656)}.pk-ext.other{background:linear-gradient(160deg,#A39A8A,#6F6553)}
+.pk-fname{font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.pk-meta{display:flex;align-items:center;gap:8px;margin-top:3px}
+.pk-tag{border:1px solid transparent;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;cursor:pointer;background:var(--accent-soft);color:var(--accent-ink)}
+.pk-tag.roster{background:var(--pk-jade-bg);color:var(--pk-jade)}.pk-tag.other{background:var(--sunk);color:var(--muted);border-color:var(--line)}
+.pk-tag:hover{border-color:currentColor}
+.pk-acts{display:flex;gap:2px;opacity:.35;transition:opacity .15s}
+.pk-file:hover .pk-acts,.pk-file:focus-within .pk-acts{opacity:1}
+@media (hover:none){.pk-acts{opacity:1}}
+.pk-acts button{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted)}
+.pk-acts button:hover{background:var(--surface);color:var(--ink)}.pk-acts button[disabled]{visibility:hidden}
+.pk-acts svg{width:16px;height:16px}
+.pk-hint{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--muted)}
+/* 成品：卷宗卡（双层金边） */
+.pk-outs{display:grid;gap:18px}
+.pk-allbar{display:flex;align-items:center;gap:14px;padding:4px 4px 0}
+.pk-allbar h3{font-size:19px}.pk-allbar .pk-count{font-size:13px;color:var(--muted)}.pk-allbar .pk-btn{margin-left:auto}
+.pk-dossier{position:relative;border-radius:20px;padding:22px 22px 20px;border:1px solid var(--pk-line);background:linear-gradient(165deg,var(--pk-paper),var(--pk-paper2));
+  box-shadow:inset 0 0 0 5px color-mix(in srgb,var(--pk-paper) 85%,transparent),inset 0 0 0 6px rgba(184,135,58,.26),0 24px 50px -38px rgba(110,75,18,.55)}
+.pk-dh{display:flex;align-items:center;gap:12px}
+.pk-dh .pk-dic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#A9741E;background:linear-gradient(145deg,#FBEFD6,#F1DDB3)}
+.pk-dossier.roster .pk-dic{color:var(--pk-jade);background:var(--pk-jade-bg)}.pk-dossier.other .pk-dic{color:var(--muted);background:var(--sunk)}
+:root[data-theme="dark"] .pk-dh .pk-dic{background:#3A2F1C;color:#E2BE7A}
+.pk-dic svg{width:21px;height:21px}
+.pk-dh h3{font-size:20px}.pk-dh p{font-size:13px;color:var(--muted)}
+.pk-rule{height:1px;margin:16px 0 12px;border:0;background:linear-gradient(90deg,rgba(184,135,58,.55),rgba(184,135,58,.12) 70%,transparent)}
+.pk-docs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pk-doc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--surface) 75%,transparent);border:1px solid var(--line-soft)}
+.pk-doc .pk-di{color:var(--pk-gold)}.pk-doc .pk-di svg{width:20px;height:20px}
+.pk-doc b{display:block;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.pk-doc small{display:block;font-size:12.5px;color:var(--muted)}
+.pk-doc .pk-mini{border:1px solid var(--line);background:var(--surface);color:var(--accent-ink);border-radius:9px;padding:5px 10px;font-size:12.5px;display:inline-flex;align-items:center;gap:5px}
+.pk-doc .pk-mini svg{width:14px;height:14px}
+.pk-doc.err{background:var(--crit-bg);color:var(--crit);border-color:transparent;grid-template-columns:1fr}
+.pk-note{font-size:13px;color:var(--warn);background:var(--warn-bg);border-radius:10px;padding:8px 12px}
+.pk-zip{display:flex;align-items:flex-end;gap:14px;margin-top:16px;flex-wrap:wrap}
+.pk-field{flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px}
+.pk-field span{font-size:12px;color:var(--muted);letter-spacing:1px}
+.pk-field input{border:0;border-bottom:1.5px solid var(--pk-line);background:transparent;padding:8px 2px;font-size:15px;color:var(--ink);border-radius:0}
+.pk-field input:focus{outline:none;border-bottom-color:var(--pk-gold)}
+.pk-busy{display:flex;align-items:center;gap:10px;color:var(--accent-ink);font-size:14px}
+.pk-spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--accent-soft);border-top-color:var(--accent);animation:pkspin .8s linear infinite}
+@keyframes pkspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pk-spin{animation:none}.pk-btn{transition:none}}
+.error{background:var(--crit-bg);color:var(--crit);border-radius:12px;padding:12px 16px}
+@media (max-width:860px){.pk-grid{grid-template-columns:1fr}}
+@media (max-width:640px){.pk-drop{padding:34px 18px 28px}.pk-drop h2{font-size:23px}.pk-steps{display:none}.pk-drop.mini{flex-wrap:wrap}.pk-drop.mini .pk-btn{margin-left:0}
+  .pk-allbar{flex-wrap:wrap}.pk-allbar .pk-btn{margin-left:0}.pk-dossier{padding:18px 16px}}
+</style>
+<link rel="stylesheet" href="../hq/gold.css?v=20261127c">
+</head>
+<body class="g-pat">
+<div class="shell">
+  <aside class="side g-side" aria-label="审核总部导航">
+    <a class="g-brand" href="../" title="回到审核总部"><img src="../hq/brand/shuyi-logo-gold.png" alt="">国内客服系统</a>
+    <a class="g-sys" href="../name/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15l-3.5-2-3.5 2-3.5-2z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></svg></span>名字审核</a>
+    <a class="g-sys" href="../tech/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="3.5" rx="1"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><path d="M9 13l2 2 4-4"/></svg></span>技术单审核</a>
+    <a class="g-sys" href="../bjp/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg></span>保健品分督导</a>
+    <a class="g-sys" href="../wuxing/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="19" cy="10.2" r="2.2"/><circle cx="16.3" cy="18.6" r="2.2"/><circle cx="7.7" cy="18.6" r="2.2"/><circle cx="5" cy="10.2" r="2.2"/></svg></span>五行审核</a>
+    <div class="g-label">资料</div>
+    <a class="g-sys" href="../manual/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg></span>客服手册</a>
+    <a class="g-sys" href="../repair/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.3 5.3l-6 6a1.6 1.6 0 0 0 2.3 2.3l6-6a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.2-.6-.6-2.2z"/></svg></span>维修价目</a>
+    <a class="g-sys" href="./" aria-current="page"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg></span>文件整理</a>
+    <a class="g-sys" href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.8v6.4l5-3.2z"/></svg></span>工具启动教程</a>
+    <a class="g-sys" href="../docs/dongfang/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/></svg></span>商城教程</a>
+    <button type="button" class="g-sys g-out" onclick="HQAuth.confirmLogout()"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg></span>退出</button>
+  </aside>
+  <div style="min-width:0">
+    <header class="top g-topbg"><div class="top-in">
+      <div class="g-titlerow"><a class="home ph-only" href="../name/">← 名字审核</a><span class="g-tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg></span>
+        <div><h1>文件整理</h1><p class="sub">国内：二次命名合成总表、名册（图）打包，一次放进来自己分类</p></div></div>
+      <div class="top-r"><nav class="g-sysnav desk-only" aria-label="切换审核系统"><a class="g-btn3d" href="../name/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>名字审核</a><a class="g-btn3d" href="../tech/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>技术单审核</a><a class="g-btn3d" href="../bjp/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>保健品分督导</a><a class="g-btn3d" href="../wuxing/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="19" cy="10.2" r="2.2"/><circle cx="16.3" cy="18.6" r="2.2"/><circle cx="7.7" cy="18.6" r="2.2"/><circle cx="5" cy="10.2" r="2.2"/></svg>五行审核</a></nav><button type="button" class="btn small theme" id="theme" aria-pressed="false"></button><span class="g-user" id="gUser"></span><button type="button" class="btn small g-logout" onclick="HQAuth.confirmLogout()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg>退出</button></div>
+    </div></header>
+    <main class="page">
+      <section class="g-hero"><h2>文件整理</h2><p>国内：把今天的文件一次放进来，系统照档名分类、合成总表、打包好给你下载</p></section>
+      <div id="app"></div>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="../vendor/exceljs.min.js" defer></script>
+<script src="../vendor/jszip.min.js" defer></script>
+<script src="../tech/merge.js?v=fac2834693"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  try { var _s = HQAuth.session(); if (_s) { $('gUser').innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'; $('gUser').appendChild(document.createTextNode(_s.id)); } } catch (e) {}
+  HQAuth.themeButton($('theme'));
+  var tt; function toast(m) { var t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 3200); }
+  function save(name, data) {
+    var url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000); toast('已下载：' + name);
+  }
+  function decodeZipEntryName(bytes) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch (e) { try { return new TextDecoder('gbk').decode(bytes); } catch (e2) { return new TextDecoder('utf-8').decode(bytes); } }
+  }
+  var IC = {
+    folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg>',
+    dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    sheet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M8.5 12h7M8.5 15.5h7M12 12v7"/></svg>',
+    zip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M11 4v2M12 7v2M11 10v2M10.5 14h3v3h-3z"/></svg>',
+    stack: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5M3 17.5l9 5 9-5"/></svg>',
+    photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
+    box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>'
+  };
+
+  // ---------- 资料：一次丢进来，照档名分类 ----------
+  // 二次命名 → 每天合成一份（总）表，再全部包成一个 zip；名册（图）→ 照原样包成 zip；其他 → 另外包
+  var MG = { files: [], cls: { rename: [], roster: [], other: [] }, groups: [], error: '', busy: false, names: {}, kinds: {}, gen: 0 };
+  var KIND = { rename: '二次命名', roster: '名册（图）', other: '其他' };
+  function add(fl) { return add0(fl).catch(function (e) { toast('处理失败：' + (e && e.message || e)); }); }
+  async function add0(fl) {
+    if (!window.ExcelJS || !window.JSZip) { toast('读 Excel 的组件还没载入，请稍等几秒再放一次'); return; }
+    var skip = []; fl = Array.prototype.slice.call(fl || []); MG.error = '';   // 先抄下来：选择框会马上被清空
+    try {
+      for (var i = 0; i < fl.length; i++) {
+        var f = fl[i], buf = await f.arrayBuffer();
+        if (/\.zip$/i.test(f.name)) {
+          var zip = await JSZip.loadAsync(buf, { decodeFileName: decodeZipEntryName });
+          var ents = Object.keys(zip.files).filter(function (n) { return /\.xlsx?$/i.test(n) && !/(^|[\/\\])(__MACOSX|~\$)/.test(n); });
+          for (var j = 0; j < ents.length; j++) push(ents[j].split(/[\/\\]/).pop(), await zip.files[ents[j]].async('arraybuffer'));
+          if (!ents.length) skip.push(f.name + '（里面没有 Excel）');
+        } else if (/\.xlsx?$/i.test(f.name)) push(f.name, buf);
+        else skip.push(f.name);
+      }
+    } catch (e) { MG.error = '读不出来：' + (e && e.message || e); }
+    if (skip.length) toast('这些不是 Excel，没有加进来：' + skip.join('、'));
+    MG.files = TechMerge.order(MG.files); MG.names = {};
+    var gen = MG.gen + 1; await refresh();
+    if (!fl.length || gen !== MG.gen) return;   // 没加到东西、或已经有更新的一轮：不回报
+    var people = MG.groups.reduce(function (n, g) { return n + (g.result ? g.result.count : 0); }, 0);
+    window.HQBus && HQBus.emit({ tool: 'pack', kind: 'processed', files: MG.files.length, items: people, problem: MG.groups.filter(function (g) { return g.error; }).length });
+  }
+  function push(name, buffer) { if (!MG.files.some(function (x) { return x.name === name; })) MG.files.push({ name: name, buffer: buffer }); }
+  async function refresh() {
+    var gen = ++MG.gen;   // 合并中又改了顺序 / 分类：旧的那一轮结果不要
+    MG.cls = TechMerge.classify(MG.files, MG.kinds);
+    MG.groups = TechMerge.groupByDate(MG.cls.rename).map(function (g) { return { date: TechMerge.iso(g.date), files: g.files, result: null, error: '' }; })
+      .sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : 1; });   // 日期先后
+    MG.busy = MG.groups.length > 0;
+    if (MG.groups.length) {
+      MG.busy = true; render();
+      var gs = MG.groups;
+      for (var i = 0; i < gs.length; i++) {
+        try { var res = await TechMerge.merge(gs[i].files, { label: '二次命名' }); if (gen !== MG.gen) return; gs[i].result = res; }
+        catch (e) { if (gen !== MG.gen) return; gs[i].error = e && e.message || String(e); }
+      }
+      MG.busy = false;
+    }
+    render();
+  }
+  function kindOf(f) { return MG.cls.rename.indexOf(f) >= 0 ? 'rename' : MG.cls.roster.indexOf(f) >= 0 ? 'roster' : 'other'; }
+  function zipName(k) {
+    if (MG.names[k]) return MG.names[k];
+    if (k === 'rename') return TechMerge.renameZipName(MG.cls.rename);
+    if (k === 'roster') return TechMerge.rosterZipName(MG.cls.roster);
+    var sp = TechMerge.dateSpan(MG.cls.other.map(function (f) { return TechMerge.fileDate(f.name); }));
+    return '文件打包' + (sp ? ' ' + sp : '') + '（' + MG.cls.other.length + ' 份）.zip';
+  }
+  function ready(k) { return k === 'rename' ? !MG.busy && MG.groups.some(function (g) { return g.result; }) : MG.cls[k].length > 0; }
+
+  // ---------- 画面 ----------
+  function render() {
+    var n = MG.files.length, h = '';
+    h += '<label class="pk-drop' + (n ? ' mini' : '') + '" id="mdrop"><div class="pk-seal">' + IC.folder + '</div>' +
+      '<div><h2 class="pk-brush">' + (n ? '再放文件进来' : '把今天的文件放进来') + '</h2><p class="pk-cap">.xlsx、.xls 或整包 .zip 都可以，zip 里的会自己拆开（二次命名要 .xlsx 才能合成总表）。只在你的电脑里处理，不会上传。</p></div>' +
+      '<span class="pk-btn" aria-hidden="true">' + IC.folder + '选择文件</span><input id="mpick" type="file" multiple accept=".xlsx,.xls,.zip" aria-label="选择文件">' +
+      '<ol class="pk-steps"><li><b>1</b>放进来</li><li><b>2</b>自己分类</li><li><b>3</b>合成、打包</li><li><b>4</b>下载</li></ol></label>';
+    if (MG.error) h += '<div class="error" role="alert">' + esc(MG.error) + '</div>';
+    if (!n) { $('app').innerHTML = h + guide(); return; }
+    h += '<div class="pk-grid">' + listPanel(n) + '<div class="pk-outs">' + outputs() + '</div></div>';
+    $('app').innerHTML = h;
+  }
+  function guide() {
+    var it = function (ic, cls, t, d) { return '<section class="pk-dossier ' + cls + '"><div class="pk-dh"><span class="pk-dic">' + ic + '</span><div><h3 class="pk-brush">' + t + '</h3><p>' + d + '</p></div></div></section>'; };
+    return '<div class="pk-outs" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">' +
+      it(IC.stack, '', '二次命名', '同一天合成「（总）二次命名 日期（人数）」，再全部包成「（总）二次命名 2026-12-01020304.zip」') +
+      it(IC.photo, 'roster', '名册（图）', '照原样包成「名册（图）日期.zip」') +
+      it(IC.box, 'other', '其他文件', '分不出来的放这里，可以另外包成一个 zip') + '</div>';
+  }
+  function listPanel(n) {
+    return '<section class="pk-panel" aria-label="收到的文件"><div class="pk-ph"><h3 class="pk-brush">收到的文件</h3><span class="pk-count">' + n + ' 份</span><button type="button" class="pk-link" data-clear>全部清空</button></div><ol class="pk-files">' +
+      MG.files.map(function (f, i) {
+        var k = kindOf(f), ext = (f.name.match(/\.(\w+)$/) || ['', ''])[1].toUpperCase();
+        return '<li class="pk-file"><span class="pk-ext ' + k + '" aria-hidden="true">' + esc(ext) + '</span><div><div class="pk-fname">' + esc(f.name) + '</div>' +
+          '<div class="pk-meta"><button type="button" class="pk-tag ' + k + '" data-kind="' + i + '" title="按一下换分类" aria-label="分类：' + KIND[k] + '（按一下换）">' + KIND[k] + '</button></div></div>' +
+          '<span class="pk-acts"><button type="button" data-up="' + i + '" aria-label="往上移"' + (i ? '' : ' disabled') + '>' + IC.up + '</button><button type="button" data-down="' + i + '" aria-label="往下移"' + (i < n - 1 ? '' : ' disabled') + '>' + IC.down + '</button>' +
+          '<button type="button" data-del="' + i + '" aria-label="拿掉">' + IC.x + '</button></span></li>';
+      }).join('') + '</ol><p class="pk-hint">分类不对就按一下标签换（二次命名 → 名册（图）→ 其他）。二次命名合成总表照这个顺序：特殊加急在最前面、海外（H）在后面。</p></section>';
+  }
+  function zipBox(k) {
+    return '<div class="pk-zip"><label class="pk-field"><span>ZIP 文件名</span><input data-zname="' + k + '" value="' + esc(zipName(k)) + '"></label>' +
+      '<button type="button" class="pk-btn" data-zip="' + k + '"' + (ready(k) ? '' : ' disabled') + '>' + IC.dl + '下载 zip</button></div>';
+  }
+  function outputs() {
+    var c = MG.cls, h = '', kinds = ['rename', 'roster', 'other'].filter(function (k) { return c[k].length; });
+    h += '<div class="pk-allbar"><h3 class="pk-brush">成品</h3><span class="pk-count">' + kinds.length + ' 个 zip</span>' +
+      (kinds.length > 1 ? '<button type="button" class="pk-btn" data-all' + (MG.busy ? ' disabled' : '') + '>' + IC.dl + '全部下载</button>' : '') + '</div>';
+    if (c.rename.length) {
+      h += '<section class="pk-dossier"><div class="pk-dh"><span class="pk-dic">' + IC.stack + '</span><div><h3 class="pk-brush">二次命名 · （总）表</h3><p>' + c.rename.length + ' 份，同一天的合成一份，再全部放进一个 zip</p></div></div><hr class="pk-rule"><ul class="pk-docs">';
+      if (MG.busy) h += '<li class="pk-busy"><span class="pk-spin" aria-hidden="true"></span>正在合并……</li>';
+      MG.groups.forEach(function (g, i) {
+        var r = g.result;
+        if (g.error) { h += '<li class="pk-doc err">' + esc((g.date || '没写日期') + '：' + g.error) + '</li>'; return; }
+        if (!r) return;
+        h += '<li class="pk-doc"><span class="pk-di">' + IC.sheet + '</span><div><b>' + esc(r.name) + '</b><small>' + esc(g.date || '没写日期') + ' · ' + g.files.length + ' 份合成 · ' + r.count + ' 位学员</small></div>' +
+          '<button type="button" class="pk-mini" data-one="' + i + '">' + IC.dl + '这份</button></li>';
+        r.notes.forEach(function (x) { h += '<li class="pk-note">' + esc(x) + '</li>'; });
+      });
+      h += '</ul>' + zipBox('rename') + '</section>';
+    }
+    if (c.roster.length) h += '<section class="pk-dossier roster"><div class="pk-dh"><span class="pk-dic">' + IC.photo + '</span><div><h3 class="pk-brush">名册（图）</h3><p>' + c.roster.length + ' 份，照原样放进一个 zip</p></div></div><hr class="pk-rule">' +
+      '<ul class="pk-docs">' + c.roster.map(function (f) { return '<li class="pk-doc"><span class="pk-di">' + IC.sheet + '</span><div><b>' + esc(f.name) + '</b></div><span></span></li>'; }).join('') + '</ul>' + zipBox('roster') + '</section>';
+    if (c.other.length) h += '<section class="pk-dossier other"><div class="pk-dh"><span class="pk-dic">' + IC.box + '</span><div><h3 class="pk-brush">其他文件</h3><p>' + c.other.length + ' 份不是二次命名、也不是名册（图）</p></div></div><hr class="pk-rule">' +
+      '<ul class="pk-docs">' + c.other.map(function (f) { return '<li class="pk-doc"><span class="pk-di">' + IC.sheet + '</span><div><b>' + esc(f.name) + '</b></div><span></span></li>'; }).join('') + '</ul>' + zipBox('other') + '</section>';
+    return h;
+  }
+  var zipping = false;
+  async function makeZip(k) {
+    if (zipping) return; zipping = true;
+    try {
+      var zip = new JSZip();
+      if (k === 'rename') MG.groups.forEach(function (g) { if (g.result) zip.file(g.result.name, g.result.buffer); });
+      else MG.cls[k].forEach(function (f) { zip.file(f.name, f.buffer); });
+      var inp = document.querySelector('[data-zname="' + k + '"]'), name = (inp && inp.value || '').trim() || zipName(k);
+      save(/\.zip$/i.test(name) ? name : name + '.zip', await zip.generateAsync({ type: 'blob' }));
+    } catch (e) { toast('打包失败：' + (e && e.message || e)); }
+    finally { zipping = false; }
+  }
+
+  // ---------- 操作 ----------
+  document.addEventListener('click', async function (e) {
+    var b = e.target.closest('button'); if (!b) return; var d = b.dataset;
+    if ('clear' in d) { MG.gen++; MG.busy = false; MG.files = []; MG.groups = []; MG.kinds = {}; MG.names = {}; MG.cls = { rename: [], roster: [], other: [] }; MG.error = ''; render(); return; }
+    if (d.up != null || d.down != null || d.del != null) {
+      var i = +(d.up != null ? d.up : d.down != null ? d.down : d.del), j = d.up != null ? i - 1 : i + 1;
+      if (d.del != null) MG.files.splice(i, 1); else if (MG.files[j]) { var t = MG.files[i]; MG.files[i] = MG.files[j]; MG.files[j] = t; }
+      MG.names = {}; refresh(); return;
+    }
+    if (d.kind != null) { var f = MG.files[+d.kind], cyc = { rename: 'roster', roster: 'other', other: 'rename' }; if (f) { MG.kinds[f.name] = cyc[kindOf(f)]; MG.names = {}; refresh(); } return; }
+    if (d.one != null) { var g = MG.groups[+d.one]; if (g && g.result) save(g.result.name, g.result.buffer); return; }
+    if (d.zip) { makeZip(d.zip); return; }
+    if ('all' in d) { if (b.disabled) return; b.disabled = true; for (var k of ['rename', 'roster', 'other']) if (MG.cls[k].length && ready(k)) { await makeZip(k); await new Promise(function (r) { setTimeout(r, 400); }); } b.disabled = false; return; }   // 浏览器问「要下载多个文件吗」时按允许
+  });
+  document.addEventListener('change', function (e) { if (e.target.id === 'mpick') { add(e.target.files); e.target.value = ''; } });
+  document.addEventListener('input', function (e) { var t = e.target; if (t.dataset && t.dataset.zname) MG.names[t.dataset.zname] = t.value; });   // 改过的 zip 名重画时留着
+  document.addEventListener('dragover', function (e) { var dz = e.target.closest && e.target.closest('#mdrop'); if (dz) { e.preventDefault(); dz.classList.add('over'); } });
+  document.addEventListener('dragleave', function (e) { var dz = e.target.closest && e.target.closest('#mdrop'); if (dz) dz.classList.remove('over'); });
+  document.addEventListener('drop', function (e) { var dz = e.target.closest && e.target.closest('#mdrop'); if (!dz) return; e.preventDefault(); dz.classList.remove('over'); add(e.dataTransfer && e.dataTransfer.files); });
+  render();
+})();
+</script>
+</body>
+</html>
