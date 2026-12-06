@@ -911,7 +911,8 @@ table.dl .fn{overflow-wrap:anywhere}
     var v = state.view === 'rules' || state.view === 'check' ? state.view : state.results ? state.view : 'upload';
     var html = v === 'upload' ? viewUpload() : v === 'review' ? viewReview() : v === 'rules' ? viewRules() : v === 'check' ? viewCheck() : viewDownload();
     // 分页标签放进这一页的内容栏最上面：跟下面的横幅、卡片对齐（跟文件整理 · 保健品、五行审核一样）
-    $('app').innerHTML = html.replace(/^<div class="page">(<div class="narrow"[^>]*>)?/, function (m) { return m + SUBTABS; });
+    var withTabs = html.replace(/^<div class="page">(<div class="narrow"[^>]*>)?/, function (m) { return m + SUBTABS; });
+    $('app').innerHTML = withTabs === html ? SUBTABS + html : withTabs;   // 画面开头不是 .page 也不会让分页标签不见
   }
   // which nav item is "here": 工作台 = review on 待你决定, 全部订单 = review on any other filter
   function navKey() {
