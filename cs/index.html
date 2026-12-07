@@ -292,7 +292,7 @@ p{margin:0}
     : '<p class="hm-empty" style="border:0">这台电脑还没有处理纪录。用审核工具处理完文件，这里会出现一笔。</p>';
 })();
 </script>
-<script src="overdue.js?v=20261207d"></script>
+<script src="overdue.js?v=20261207e"></script>
 <script>
 // 超期报告：每周把青色系统导出的超期文件丢上来，只把数字存进云端 cs_overdue（看 overdue.js），全组看到同一份
 (function () {
@@ -381,7 +381,7 @@ p{margin:0}
     xlsx().then(function () {
       return Promise.all(files.map(function (f) {
         return f.arrayBuffer().then(function (b) {
-          try { return Overdue.parse(f.name, new Uint8Array(b), window.XLSX); } catch (e) { return { file: f.name, error: e.message }; }
+          try { return Overdue.parse(f.name, new Uint8Array(b), window.XLSX, f.lastModified); } catch (e) { return { file: f.name, error: e.message }; }
         }, function () { return { file: f.name, error: '文件打不开' }; });
       }));
     }).then(function (rs) {
@@ -407,6 +407,8 @@ p{margin:0}
         var g = good[good.length - 1]; region = g.region; sel = g.period;
         var items = good.reduce(function (n, x) { return n + x.items; }, 0);
         var warn = [].concat.apply([], good.map(function (x) { return x.warn.map(function (w) { return x.supplier + '：' + w; }); }));
+        var undated = good.filter(function (x) { return !x.dated; });   // 文件名没日期：用文件存下来的日期，要让人看一眼周对不对
+        if (undated.length) warn.push('文件名没有日期，按文件存下来的日期记在 ' + undated.map(function (x) { return x.supplier + ' → ' + short(x.period) + ' 那周'; }).join('、') + '，不对的话请在文件名加上日期再上传');
         return load().then(function () {
           return HQAuth.say('存好了：' + good.length + ' 个供应商、共 ' + items + ' 笔' + (replaced ? '（' + replaced + ' 个取代之前上传的）' : '') + '。' +
             (warn.length ? '请看一下：' + warn.join('；') + '。' : '') + (bad.length ? '这些没存：' + badText + '。' : ''), { title: '超期报告', tone: warn.length || bad.length ? '' : 'info' });

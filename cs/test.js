@@ -12,9 +12,9 @@ const book = (sheets) => {
 };
 
 t('文件名：看出国内 / 海外、供应商、日期（有没有【】、下发给、底线都可以）', () => {
-  assert.deepStrictEqual(O.fromName('【海外超期】供应商B_甲仓库_2026-11-13.xls'), { region: '海外', supplier: 'B 甲仓库', period: '2026-11-13' });
-  assert.deepStrictEqual(O.fromName('【国内超期】供应商C_乙_下发给_特殊工厂单_2026-11-6.xls'), { region: '国内', supplier: 'C 乙（特殊工厂单）', period: '2026-11-06' });
-  assert.deepStrictEqual(O.fromName('_海外超期__供应商G_丙戒指工厂2026-11-13.xls'), { region: '海外', supplier: 'G 丙戒指工厂', period: '2026-11-13' });   // 上传后【】变底线、日期前没底线
+  assert.deepStrictEqual(O.fromName('【海外超期】供应商B_甲仓库_2026-11-13.xls'), { region: '海外', supplier: 'B 甲仓库', period: '2026-11-13', dated: true });
+  assert.deepStrictEqual(O.fromName('【国内超期】供应商C_乙_下发给_特殊工厂单_2026-11-6.xls'), { region: '国内', supplier: 'C 乙（特殊工厂单）', period: '2026-11-06', dated: true });
+  assert.deepStrictEqual(O.fromName('_海外超期__供应商G_丙戒指工厂2026-11-13.xls'), { region: '海外', supplier: 'G 丙戒指工厂', period: '2026-11-13', dated: true });   // 上传后【】变底线、日期前没底线
 });
 t('一般单和「下发给特殊工厂单」是两笔，不会互相取代', () => {
   assert.notStrictEqual(O.fromName('【国内超期】供应商C_乙_2026-11-06.xls').supplier, O.fromName('【国内超期】供应商C_乙_下发给_特殊工厂单_2026-11-06.xls').supplier);
@@ -38,7 +38,7 @@ t('每个工作表是一种商品：数笔数、去掉括号、同一单在两�
     ['甲手表（2）', [['A26000000000001', '甲手表', '王小明', '5', '黄'], ['D26000000000002', '甲手表', '李小华', '6', '黑']]],
     ['乙手表（1）', [['A26000000000001', '乙手表', '王小明', '7', '红']]]
   ]), XLSX);
-  assert.deepStrictEqual(r, { period: '2026-11-13', region: '海外', supplier: 'D 假手表', items: 3, orders: 2, products: { 甲手表: 2, 乙手表: 1 }, warn: [] });
+  assert.deepStrictEqual(r, { period: '2026-11-13', region: '海外', supplier: 'D 假手表', dated: true, items: 3, orders: 2, products: { 甲手表: 2, 乙手表: 1 }, warn: [] });
 });
 t('存下来的资料没有学员姓名和订单编号', () => {
   const r = O.parse('【国内超期】供应商B_假仓库_2026-11-13.xls', book([['甲手链（1）', [['A26000000000009', '甲手链', '陈假名', '3', '黄']]]]), XLSX);
@@ -86,6 +86,18 @@ t('超期监控页：载入 overdue.js、周 / 月 / 年、导出 Excel、打印
   ['data-unit="week"', 'data-unit="month"', 'data-unit="year"', 'id="ovXlsx"', 'id="ovPrint"', 'cs_overdue', '@media print'].forEach((k) => assert.ok(html.includes(k), k));
   assert.ok(!/\b(alert|confirm|prompt)\(/.test(html.replace(/HQAuth\.\w+\(/g, '')));
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'hq', 'auth.js'), 'utf8'), /cs: \[[^\]]*'overdue\/'/);
+});
+t('新版文件名：（海外超期） 供应商X：名字（下发给：特殊工厂单）、没有日期 → 用文件的日期', () => {
+  const fri = new Date(2026, 10, 11);   // 2026-11-11 星期三存的文件 → 记在 11-13 那周
+  const a = O.fromName('（海外超期） 供应商Z：假手表（下发给：特殊工厂单）.xls', fri.getTime());
+  assert.deepStrictEqual(a, { region: '海外', supplier: 'Z 假手表（特殊工厂单）', period: '2026-11-13', dated: false });
+  // 跟旧版【】文件名同一个供应商，才会算在一起
+  assert.strictEqual(O.fromName('【海外超期】供应商Z_假手表_下发给_特殊工厂单_2026-11-13.xls').supplier, a.supplier);
+  assert.strictEqual(O.fromName('（国内超期） 供应商Y：假仓库.xls', fri.getTime()).supplier, 'Y 假仓库');
+  assert.strictEqual(O.fromName('【海外超期】供应商Z_假手表_2026-11-13.xls').dated, true);
+  assert.throws(() => O.fromName('（海外超期） 供应商Z：假手表.xls'), /日期/);   // 名字没日期、也没给文件日期 → 不存
+  const r = O.parse('（海外超期） 供应商Z：假手表（下发给：特殊工厂单）.xls', book([['假手表（1）', [['D26010100000001', '假手表', '假名一', '1', '红']]]]), XLSX, fri.getTime());
+  assert.strictEqual(r.period, '2026-11-13'); assert.strictEqual(r.dated, false); assert.strictEqual(r.items, 1);
 });
 t('商品、供应商叫 constructor / __proto__ 也照算，不会被吃掉', () => {
   const rows = [{ period: '2026-11-06', region: '国内', supplier: '__proto__', items: 3, products: { constructor: 2, toString: 1 } }];
