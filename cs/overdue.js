@@ -4,13 +4,19 @@
   var ORDER = /^[A-Z]{1,3}\d{8,}$/i;   // 订单编号：A26092084182080、D26080733333452
 
   // 文件名 → { region, supplier, period, dated }，看不懂就丢错误（宁可叫人改名，也不要存错周、错供应商）
-  // fileTime：文件存下来的时间（浏览器 File.lastModified）。文件名没日期（下发给特殊工厂单的就没有）才用它，dated 会是 false
-  function fromName(filename, fileTime) {
-    var n = String(filename || '').replace(/^.*[\\/]/, '').replace(/\.xlsx?$/i, '');
+  // fileTime：文件存下来的时间（浏览器 File.lastModified）。文件名完全没日期（下发给特殊工厂单的就没有）才用它，dated 会是 false
+  function fromName(filename, fileTime, now) {
+    var n = String(filename || '').replace(/^.*[\\/]/, '').replace(/\.xlsx?$/i, '').replace(/\s*[（(]\d+[)）]\s*$/, '');   // 同一个文件下载两次会变「…(1).xls」
     var region = (n.match(/国内|海外/) || [])[0];
     if (!region) throw new Error('文件名里看不出是「国内」还是「海外」超期');
     var d = n.match(/(20\d\d)[-._年](\d{1,2})[-._月](\d{1,2})/), dated = !!d;
-    if (!d && fileTime) { var ft = new Date(fileTime); d = [ft.toISOString(), ft.getFullYear(), ft.getMonth() + 1, ft.getDate()]; }   // 用本地日期（北京时间）
+    if (!d && /20\d\d/.test(n)) throw new Error('文件名里的日期看不懂（要像 2026-11-13）');   // 有写日期却看不懂：叫人改名，不要偷偷用文件日期
+    if (!d && fileTime > 0) {
+      var ft = new Date(fileTime), age = ((now || Date.now()) - fileTime) / 864e5;
+      // 电脑时间错、或很旧的文件：不猜，叫人在文件名加日期
+      if (!(age > -1 && age < 56)) throw new Error('文件名没有日期，文件存下来的日期（' + ft.getFullYear() + '-' + (ft.getMonth() + 1) + '-' + ft.getDate() + '）又不像这几周的。请在文件名加上日期（像 2026-11-13）再上传');
+      d = ['', ft.getFullYear(), ft.getMonth() + 1, ft.getDate()];   // 用本地日期（北京时间）
+    }
     if (!d) throw new Error('文件名里找不到日期（要像 2026-11-13）');
     var day = new Date(Date.UTC(+d[1], +d[2] - 1, +d[3]));
     if (day.getUTCMonth() !== +d[2] - 1 || day.getUTCDate() !== +d[3]) throw new Error('文件名里的日期不对：' + d[0]);
@@ -53,8 +59,8 @@
   }
 
   // XLSX：SheetJS（vendor/xlsx.full.min.js）。回传一笔要存云端的资料 + 提醒
-  function parse(filename, buf, XLSX, fileTime) {
-    var head = fromName(filename, fileTime);
+  function parse(filename, buf, XLSX, fileTime, now) {
+    var head = fromName(filename, fileTime, now);
     var wb; try { wb = XLSX.read(buf, { type: 'array' }); } catch (e) { throw new Error('文件打不开，请确认是青色系统导出的 Excel'); }
     var c = count(wb.SheetNames.map(function (n) { return { name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' }) }; }));
     if (!c.items) throw new Error('一笔超期都没数到（' + (c.warn.join('；') || '工作表是空的') + '），没有存，免得盖掉这周原本的数字');

@@ -88,15 +88,24 @@ t('超期监控页：载入 overdue.js、周 / 月 / 年、导出 Excel、打印
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'hq', 'auth.js'), 'utf8'), /cs: \[[^\]]*'overdue\/'/);
 });
 t('新版文件名：（海外超期） 供应商X：名字（下发给：特殊工厂单）、没有日期 → 用文件的日期', () => {
-  const fri = new Date(2026, 10, 11);   // 2026-11-11 星期三存的文件 → 记在 11-13 那周
-  const a = O.fromName('（海外超期） 供应商Z：假手表（下发给：特殊工厂单）.xls', fri.getTime());
+  const fri = new Date(2026, 10, 11), now = new Date(2026, 10, 16).getTime();   // 2026-11-11 星期三存的文件 → 记在 11-13 那周
+  const a = O.fromName('（海外超期） 供应商Z：假手表（下发给：特殊工厂单）.xls', fri.getTime(), now);
   assert.deepStrictEqual(a, { region: '海外', supplier: 'Z 假手表（特殊工厂单）', period: '2026-11-13', dated: false });
   // 跟旧版【】文件名同一个供应商，才会算在一起
   assert.strictEqual(O.fromName('【海外超期】供应商Z_假手表_下发给_特殊工厂单_2026-11-13.xls').supplier, a.supplier);
-  assert.strictEqual(O.fromName('（国内超期） 供应商Y：假仓库.xls', fri.getTime()).supplier, 'Y 假仓库');
+  assert.strictEqual(O.fromName('（国内超期） 供应商Y：假仓库.xls', fri.getTime(), now).supplier, 'Y 假仓库');
   assert.strictEqual(O.fromName('【海外超期】供应商Z_假手表_2026-11-13.xls').dated, true);
   assert.throws(() => O.fromName('（海外超期） 供应商Z：假手表.xls'), /日期/);   // 名字没日期、也没给文件日期 → 不存
-  const r = O.parse('（海外超期） 供应商Z：假手表（下发给：特殊工厂单）.xls', book([['假手表（1）', [['D26010100000001', '假手表', '假名一', '1', '红']]]]), XLSX, fri.getTime());
+  // 同一个文件下载两次变「…(1).xls」：还是同一个供应商，不会多出一笔
+  ['（海外超期） 供应商Z：假手表（下发给：特殊工厂单）(1).xls', '（海外超期） 供应商Z：假手表（下发给：特殊工厂单） （2）.xls'].forEach((n) => assert.strictEqual(O.fromName(n, fri.getTime(), now).supplier, a.supplier, n));
+  assert.strictEqual(O.fromName('（海外超期） 供应商Y：假仓库 (1).xls', fri.getTime(), now).supplier, 'Y 假仓库');
+  // 名字里有日期但看不懂：照旧叫人改名，不要偷偷用文件日期
+  assert.throws(() => O.fromName('【海外超期】供应商B_甲仓库_20261113.xls', fri.getTime(), now), /日期/);
+  // 文件日期不像这几周的（电脑时间错、很旧的文件）：不存
+  assert.throws(() => O.fromName('（海外超期） 供应商Z：假手表.xls', new Date(2026, 8, 1).getTime(), now), /日期/);
+  assert.throws(() => O.fromName('（海外超期） 供应商Z：假手表.xls', new Date(2026, 11, 1).getTime(), now), /日期/);
+  assert.throws(() => O.fromName('（海外超期） 供应商Z：假手表.xls', -1, now), /日期/);
+  const r = O.parse('（海外超期） 供应商Z：假手表（下发给：特殊工厂单）.xls', book([['假手表（1）', [['D26010100000001', '假手表', '假名一', '1', '红']]]]), XLSX, fri.getTime(), now);
   assert.strictEqual(r.period, '2026-11-13'); assert.strictEqual(r.dated, false); assert.strictEqual(r.items, 1);
 });
 t('商品、供应商叫 constructor / __proto__ 也照算，不会被吃掉', () => {
