@@ -292,7 +292,7 @@ p{margin:0}
     : '<p class="hm-empty" style="border:0">这台电脑还没有处理纪录。用审核工具处理完文件，这里会出现一笔。</p>';
 })();
 </script>
-<script src="overdue.js?v=20261207d"></script>
+<script src="overdue.js?v=20261207f"></script>
 <script>
 // 超期报告：每周把青色系统导出的超期文件丢上来，只把数字存进云端 cs_overdue（看 overdue.js），全组看到同一份
 (function () {
@@ -378,10 +378,13 @@ p{margin:0}
     files = Array.prototype.filter.call(files || [], function (f) { return /\.xlsx?$/i.test(f.name); });
     if (!files.length) { HQAuth.say('请选青色系统导出的超期文件（.xls 或 .xlsx）。'); return; }
     var btn = $('odPick'); btn.disabled = true;
-    xlsx().then(function () {
+    var cloud = [];   // 上传前再读一次云端：页面上的 data 可能没载入成功、还在载入、或别人刚传过
+    xlsx().then(function () { return Overdue.fetchAll(HQAuth.cloudRest, 'period,region,supplier'); }).then(function (now) {
+      if (!now) throw new Error('云端没登入（可能登入时连不上）。请退出再登入一次，再上传。');
+      cloud = now;
       return Promise.all(files.map(function (f) {
         return f.arrayBuffer().then(function (b) {
-          try { return Overdue.parse(f.name, new Uint8Array(b), window.XLSX); } catch (e) { return { file: f.name, error: e.message }; }
+          try { return Overdue.parse(f.name, new Uint8Array(b), window.XLSX, f.lastModified); } catch (e) { return { file: f.name, error: e.message }; }
         }, function () { return { file: f.name, error: '文件打不开' }; });
       }));
     }).then(function (rs) {
@@ -394,22 +397,36 @@ p{margin:0}
         bad.push({ file: files[i].name, error: '跟「' + had.file + '」是同一周、同一个供应商（' + r.supplier + '），内容却不一样，没存。请确认要用哪一份' });
       });
       var good = Object.keys(byKey).map(function (k) { return byKey[k]; });
-      var badText = bad.map(function (b) { return '「' + b.file + '」' + b.error; }).join('；');
-      if (!good.length) return HQAuth.say('没有存任何东西。' + badText, { title: '文件读不懂' });
-      var who = (HQAuth.session() || {}).id || '', now = new Date().toISOString();
-      var replaced = good.filter(function (g) { return data.some(function (x) { return x.period === g.period && x.region === g.region && x.supplier === g.supplier; }); }).length;
-      return HQAuth.cloudRest('cs_overdue?on_conflict=period,region,supplier', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify(good.map(function (g) { return { period: g.period, region: g.region, supplier: g.supplier, items: g.items, orders: g.orders, products: g.products, done_by: who, at: now }; }))
-      }).then(function (r) {
-        if (!r) throw new Error('云端没登入（可能登入时连不上）。请退出再登入一次，再上传。');
-        if (!r.ok) throw new Error('云端没存成功（' + r.status + '），请等一下再上传一次。');
-        var g = good[good.length - 1]; region = g.region; sel = g.period;
-        var items = good.reduce(function (n, x) { return n + x.items; }, 0);
-        var warn = [].concat.apply([], good.map(function (x) { return x.warn.map(function (w) { return x.supplier + '：' + w; }); }));
-        return load().then(function () {
-          return HQAuth.say('存好了：' + good.length + ' 个供应商、共 ' + items + ' 笔' + (replaced ? '（' + replaced + ' 个取代之前上传的）' : '') + '。' +
-            (warn.length ? '请看一下：' + warn.join('；') + '。' : '') + (bad.length ? '这些没存：' + badText + '。' : ''), { title: '超期报告', tone: warn.length || bad.length ? '' : 'info' });
+      var has = function (g) { return cloud.some(function (x) { return x.period === g.period && x.region === g.region && x.supplier === g.supplier; }); };
+      // 文件名没日期、又会取代那周已有的数字：先问。文件存下来的日期可能是重新下载那天，不一定是导出那周，存错了网页上删不掉
+      var risky = good.filter(function (g) { return !g.dated && has(g); });
+      var asked = risky.length ? HQAuth.ask('这些文件名没有日期，按文件存下来的日期会记进已经有资料的那周，存了会取代原本的数字：' +
+        risky.map(function (g) { return g.supplier + ' → ' + short(g.period) + ' 那周'; }).join('、') + '。确定是那周的文件吗？要记到别周，请按「不存」，在文件名加上日期再上传。',
+        { title: '要取代那周的超期数字吗？', ok: '取代', cancel: '不存' }) : Promise.resolve(true);
+      return asked.then(function (yes) {
+        if (!yes) {
+          good = good.filter(function (g) { return risky.indexOf(g) < 0; });
+          risky.forEach(function (g) { bad.push({ file: g.file, error: '没有日期、会取代 ' + short(g.period) + ' 那周的数字，你选了不存' }); });
+        }
+        var badText = bad.map(function (b) { return '「' + b.file + '」' + b.error; }).join('；');
+        if (!good.length) return HQAuth.say('没有存任何东西。' + badText, { title: yes ? '文件读不懂' : '没有存' });
+        var who = (HQAuth.session() || {}).id || '', now = new Date().toISOString();
+        var replaced = good.filter(has).length;
+        return HQAuth.cloudRest('cs_overdue?on_conflict=period,region,supplier', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify(good.map(function (g) { return { period: g.period, region: g.region, supplier: g.supplier, items: g.items, orders: g.orders, products: g.products, done_by: who, at: now }; }))
+        }).then(function (r) {
+          if (!r) throw new Error('云端没登入（可能登入时连不上）。请退出再登入一次，再上传。');
+          if (!r.ok) throw new Error('云端没存成功（' + r.status + '），请等一下再上传一次。');
+          var g = good[good.length - 1]; region = g.region; sel = g.period;
+          var items = good.reduce(function (n, x) { return n + x.items; }, 0);
+          var warn = [].concat.apply([], good.map(function (x) { return x.warn.map(function (w) { return x.supplier + '：' + w; }); }));
+          var undated = good.filter(function (x) { return !x.dated; });   // 文件名没日期：用文件存下来的日期，要让人看一眼周对不对
+          if (undated.length) warn.push('文件名没有日期，按文件存下来的日期记在 ' + undated.map(function (x) { return x.supplier + ' → ' + short(x.period) + ' 那周'; }).join('、') + '。周不对的话：在文件名加上日期再上传，记错的那一笔网页上删不掉，请找老板从云端删');
+          return load().then(function () {
+            return HQAuth.say('存好了：' + good.length + ' 个供应商、共 ' + items + ' 笔' + (replaced ? '（' + replaced + ' 个取代之前上传的）' : '') + '。' +
+              (warn.length ? '请看一下：' + warn.join('；') + '。' : '') + (bad.length ? '这些没存：' + badText + '。' : ''), { title: '超期报告', tone: warn.length || bad.length ? '' : 'info' });
+          });
         });
       });
     }).catch(function (e) { HQAuth.say(e.message || '上传失败，请再试一次。', { title: '没有存' }); })
