@@ -111,10 +111,10 @@ p{margin:0}
 .od-card h4 small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
 .od-trend{display:flex;align-items:flex-end;gap:6px;height:170px;border-bottom:1px solid var(--field)}
 .od-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
-.od-col i{display:block;width:100%;max-width:36px;min-height:2px;border-radius:4px 4px 0 0;background:var(--field)}
+.od-col i{display:block;flex:none;width:100%;max-width:36px;min-height:2px;border-radius:4px 4px 0 0;background:var(--field)}
 .od-col:hover i{background:var(--faint)}
 .od-col[aria-pressed="true"] i{background:var(--accent)}
-.od-col .v{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;visibility:hidden}
+.od-col .v{flex:none;height:16px;line-height:16px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;visibility:hidden}
 .od-col .v.on{visibility:visible}
 .od-xs{display:flex;gap:6px;margin-top:6px}
 .od-xs span{flex:1 1 0;min-width:0;text-align:center;font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden}
@@ -289,7 +289,7 @@ p{margin:0}
     : '<p class="hm-empty" style="border:0">这台电脑还没有处理纪录。用审核工具处理完文件，这里会出现一笔。</p>';
 })();
 </script>
-<script src="overdue.js?v=20261207a"></script>
+<script src="overdue.js?v=20261207b"></script>
 <script>
 // 超期报告：每周把青色系统导出的超期文件丢上来，只把数字存进云端 cs_overdue（看 overdue.js），全组看到同一份
 (function () {
@@ -334,14 +334,15 @@ p{margin:0}
     var top = recent.reduce(function (a, p) { return tot[p] > tot[a] ? p : a; }, recent[0]);
     var trend = '<div class="od-trend">' + recent.map(function (p) {
       var on = p === sel;
-      return '<button type="button" class="od-col" data-p="' + p + '" aria-pressed="' + on + '" title="' + p + '：' + tot[p] + ' 笔" aria-label="' + p + ' 共 ' + tot[p] + ' 笔">' +
-        '<span class="v' + (on || p === top ? ' on' : '') + '">' + tot[p] + '</span><i style="height:' + Math.round(tot[p] / max * 100) + '%"></i></button>';
+      return '<button type="button" class="od-col" data-p="' + p + '" aria-pressed="' + on + '" title="' + p + ' 那周：' + tot[p] + ' 笔" aria-label="' + p + ' 那周共 ' + tot[p] + ' 笔">' +
+        '<span class="v' + (on || p === top ? ' on' : '') + '">' + tot[p] + '</span><i style="height:calc((100% - 20px) * ' + (tot[p] / max).toFixed(3) + ')"></i></button>';
     }).join('') + '</div><div class="od-xs" aria-hidden="true">' + recent.map(function (p) { return '<span' + (p === sel ? ' class="on"' : '') + '>' + short(p) + '</span>'; }).join('') + '</div>';
 
     var cur = rows.filter(function (x) { return x.period === sel; }).sort(function (a, b) { return b.items - a.items; });
     var prevP = periods[periods.indexOf(sel) - 1], prev = {};
     rows.forEach(function (x) { if (x.period === prevP) prev[x.supplier] = x.items; });
-    var supMax = cur.length ? cur[0].items : 1;
+    var supMax = cur.length ? cur[0].items : 1, shown = cur.length;
+    Object.keys(prev).forEach(function (k) { if (!cur.some(function (x) { return x.supplier === k; })) cur.push({ supplier: k, items: 0, orders: 0, products: {}, gone: true }); });   // 上次有、这次没有：列出来看得到降到 0
     var diff = function (now, before) {
       if (!prevP) return '<span class="od-d"></span>';
       if (before == null) return '<span class="od-d" title="上次没有这个供应商">新</span>';
@@ -352,13 +353,13 @@ p{margin:0}
       var prods = Object.keys(x.products || {}).map(function (k) { return [k, +x.products[k] || 0]; }).filter(function (p) { return p[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
       return '<li><div class="od-row"><b title="' + esc(x.supplier) + '">' + esc(x.supplier) + '</b><span class="od-track" aria-hidden="true"><i style="width:' + Math.round(x.items / supMax * 100) + '%"></i></span>' +
         '<span class="od-n">' + x.items + ' 笔' + (x.orders && x.orders !== x.items ? '<small style="font-weight:400;color:var(--muted)">（' + x.orders + ' 单）</small>' : '') + '</span>' + diff(x.items, prev[x.supplier]) + '</div>' +
-        (prods.length ? '<p class="od-p">' + prods.map(function (p) { return esc(p[0]) + ' ' + p[1]; }).join(' · ') + '</p>' : '') + '</li>';
+        (x.gone ? '<p class="od-p">这次没有这个供应商的文件</p>' : '') + (prods.length ? '<p class="od-p">' + prods.map(function (p) { return esc(p[0]) + ' ' + p[1]; }).join(' · ') + '</p>' : '') + '</li>';
     }).join('') + '</ol>';
     var d = prevP ? tot[sel] - tot[prevP] : null;
     var last = cur.reduce(function (a, x) { return !a || x.at > a.at ? x : a; }, null);
     body.innerHTML = '<div class="od-grid">' +
-      '<div class="od-card"><h4>' + esc(region) + '每周超期笔数<small>点柱子看那一次的供应商</small></h4>' + trend + '</div>' +
-      '<div class="od-card"><h4>' + sel + ' 各供应商<small>共 ' + tot[sel] + ' 笔 · ' + cur.length + ' 个供应商' +
+      '<div class="od-card"><h4>' + esc(region) + '每周超期笔数<small>每根是一周（记在那周星期五），点柱子看那周的供应商</small></h4>' + trend + '</div>' +
+      '<div class="od-card"><h4>' + sel + ' 那周 · 各供应商<small>共 ' + tot[sel] + ' 笔 · ' + shown + ' 个供应商' +
         (d == null ? '' : ' · 比上次（' + short(prevP) + '）' + (d > 0 ? '多 ' + d : d < 0 ? '少 ' + -d : '持平') + (d ? ' 笔' : '')) + '</small></h4>' + sups +
         (last ? '<p class="od-foot">最后上传：' + esc(last.done_by || '—') + ' · ' + esc(new Date(last.at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '。同一周、同一个供应商再上传会取代旧的。</p>' : '') +
       '</div></div>';
@@ -374,6 +375,7 @@ p{margin:0}
   }
 
   function upload(files) {
+    var skipped = Array.prototype.filter.call(files || [], function (f) { return !/\.xlsx?$/i.test(f.name); }).map(function (f) { return { file: f.name, error: '不是 Excel 文件，没读' }; });
     files = Array.prototype.filter.call(files || [], function (f) { return /\.xlsx?$/i.test(f.name); });
     if (!files.length) { HQAuth.say('请选青色系统导出的超期文件（.xls 或 .xlsx）。'); return; }
     var btn = $('odPick'); btn.disabled = true;
@@ -384,8 +386,14 @@ p{margin:0}
         }, function () { return { file: f.name, error: '文件打不开' }; });
       }));
     }).then(function (rs) {
-      var bad = rs.filter(function (r) { return r.error; }), byKey = {};
-      rs.forEach(function (r) { if (!r.error) byKey[r.period + '|' + r.region + '|' + r.supplier] = r; });   // 同一份选了两次只算一次
+      var bad = skipped.concat(rs.filter(function (r) { return r.error; })), byKey = {};
+      rs.forEach(function (r, i) {
+        if (r.error) return;
+        var k = r.period + '|' + r.region + '|' + r.supplier, had = byKey[k];
+        if (!had) { byKey[k] = r; r.file = files[i].name; return; }
+        if (had.items === r.items && JSON.stringify(had.products) === JSON.stringify(r.products)) return;   // 同一份选了两次：只算一次
+        bad.push({ file: files[i].name, error: '跟「' + had.file + '」是同一周、同一个供应商（' + r.supplier + '），内容却不一样，没存。请确认要用哪一份' });
+      });
       var good = Object.keys(byKey).map(function (k) { return byKey[k]; });
       var badText = bad.map(function (b) { return '「' + b.file + '」' + b.error; }).join('；');
       if (!good.length) return HQAuth.say('没有存任何东西。' + badText, { title: '文件读不懂' });

@@ -13,14 +13,25 @@ const book = (sheets) => {
 
 t('文件名：看出国内 / 海外、供应商、日期（有没有【】、下发给、底线都可以）', () => {
   assert.deepStrictEqual(O.fromName('【海外超期】供应商B_甲仓库_2026-11-13.xls'), { region: '海外', supplier: 'B 甲仓库', period: '2026-11-13' });
-  assert.deepStrictEqual(O.fromName('【国内超期】供应商C_乙_下发给_特殊工厂单_2026-11-6.xls'), { region: '国内', supplier: 'C 乙', period: '2026-11-06' });
+  assert.deepStrictEqual(O.fromName('【国内超期】供应商C_乙_下发给_特殊工厂单_2026-11-6.xls'), { region: '国内', supplier: 'C 乙（特殊工厂单）', period: '2026-11-06' });
   assert.deepStrictEqual(O.fromName('_海外超期__供应商G_丙戒指工厂2026-11-13.xls'), { region: '海外', supplier: 'G 丙戒指工厂', period: '2026-11-13' });   // 上传后【】变底线、日期前没底线
+});
+t('一般单和「下发给特殊工厂单」是两笔，不会互相取代', () => {
+  assert.notStrictEqual(O.fromName('【国内超期】供应商C_乙_2026-11-06.xls').supplier, O.fromName('【国内超期】供应商C_乙_下发给_特殊工厂单_2026-11-06.xls').supplier);
+});
+t('同一周（一到日）哪天导出都记成那周星期五', () => {
+  assert.strictEqual(O.fromName('【海外超期】供应商B_甲_2026-11-09.xls').period, '2026-11-13');   // 星期一
+  assert.strictEqual(O.fromName('【海外超期】供应商B_甲_2026-11-14.xls').period, '2026-11-13');   // 星期六
+  assert.strictEqual(O.fromName('【海外超期】供应商B_甲_2026-11-15.xls').period, '2026-11-13');   // 星期日
+  assert.strictEqual(O.fromName('【海外超期】供应商B_甲_2026-11-16.xls').period, '2026-11-20');   // 下一个星期一
+  assert.strictEqual(O.fromName('【海外超期】供应商B_甲_2026-12-30.xls').period, '2027-01-01');   // 跨年
 });
 t('文件名看不懂就报错，不要存错周、错供应商', () => {
   assert.throws(() => O.fromName('供应商B_2026-11-13.xls'), /国内.*海外/);
   assert.throws(() => O.fromName('【海外超期】供应商B.xls'), /日期/);
   assert.throws(() => O.fromName('【海外超期】2026-11-13.xls'), /供应商/);
   assert.throws(() => O.fromName('【海外超期】供应商B_2026-13-40.xls'), /日期不对/);
+  assert.throws(() => O.fromName('【海外超期】供应商B_2026-02-30.xls'), /日期不对/);   // 不存在的日子，云端会拒收
 });
 t('每个工作表是一种商品：数笔数、去掉括号、同一单在两个工作表只算一单', () => {
   const r = O.parse('【海外超期】供应商D_假手表_2026-11-13.xls', book([
@@ -34,12 +45,14 @@ t('存下来的资料没有学员姓名和订单编号', () => {
   const s = JSON.stringify(r);
   assert.ok(!/陈假名|A26000000000009/.test(s), s);
 });
-t('括号笔数跟实际不一样、认不出的订单编号、空的文件：都提醒', () => {
+t('括号笔数跟实际不一样、认不出的订单编号：提醒；一笔都没数到：不存（免得盖掉原本的数字）', () => {
   const r = O.parse('【海外超期】供应商E_假_2026-11-13.xls', book([['甲吊坠（3）', [['A26000000000003', '甲吊坠', '假名', '1', '蓝'], ['合计', '', '', '', '']]]]), XLSX);
   assert.strictEqual(r.items, 1);
   assert.ok(r.warn.some((w) => /认不出/.test(w)) && r.warn.some((w) => /括号写 3/.test(w)), r.warn.join('|'));
-  const e = O.parse('【海外超期】供应商E_假_2026-11-13.xls', book([['甲吊坠（0）', []]]), XLSX);
-  assert.ok(e.warn.some((w) => /一笔超期都没数到/.test(w)));
+  assert.throws(() => O.parse('【海外超期】供应商E_假_2026-11-13.xls', book([['甲吊坠（0）', []]]), XLSX), /一笔超期都没数到/);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['订单号', '姓名'], ['A26000000000004', '假名']]), '甲吊坠（1）');
+  assert.throws(() => O.parse('【海外超期】供应商E_假_2026-11-13.xls', XLSX.write(wb, { type: 'array', bookType: 'biff8' }), XLSX), /一笔超期都没数到.*订单编号/);
+  assert.throws(() => O.parse('【海外超期】供应商E_假_2026-11-13.xls', new Uint8Array([1, 2, 3]), XLSX), /打不开|一笔/);
 });
 t('首页有超期报告：载入 overdue.js、上传按钮、存云端 cs_overdue', () => {
   const html = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
