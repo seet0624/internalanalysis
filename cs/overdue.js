@@ -59,6 +59,34 @@
     return { period: head.period, region: head.region, supplier: head.supplier, items: c.items, orders: c.orders, products: c.products, warn: c.warn };
   }
 
-  var api = { fromName: fromName, count: count, parse: parse };
+  // 超期监控（overdue/）：云端每周的资料 → 周 / 月 / 年报表。unit：'week' | 'month' | 'year'；region：'国内' | '海外' | '全部'
+  // 超期是每周盘点的「存量」，同一单连续超期几周就会出现几次，所以月 / 年不加总，用「平均每周笔数」，另外给最高一周
+  function summarize(rows, unit, region) {
+    var r1 = function (x) { return Math.round(x * 10) / 10; };
+    var weeks = {};
+    (rows || []).forEach(function (r) {
+      if (region !== '全部' && r.region !== region) return;
+      var name = region === '全部' ? r.region + ' · ' + r.supplier : r.supplier;
+      var w = weeks[r.period] || (weeks[r.period] = { period: r.period, total: 0, sup: {}, prod: {} });
+      w.total += r.items; w.sup[name] = (w.sup[name] || 0) + r.items;
+      Object.keys(r.products || {}).forEach(function (k) { w.prod[k] = (w.prod[k] || 0) + (+r.products[k] || 0); });
+    });
+    var buckets = {};
+    Object.keys(weeks).sort().forEach(function (p) {
+      var k = unit === 'year' ? p.slice(0, 4) : unit === 'month' ? p.slice(0, 7) : p;
+      (buckets[k] || (buckets[k] = [])).push(weeks[p]);
+    });
+    return Object.keys(buckets).sort().map(function (k) {
+      var ws = buckets[k], n = ws.length, avg = function (field) {
+        var m = {}; ws.forEach(function (w) { Object.keys(w[field]).forEach(function (x) { m[x] = (m[x] || 0) + w[field][x]; }); });
+        return Object.keys(m).filter(function (x) { return m[x] > 0; }).map(function (x) { return { name: x, value: r1(m[x] / n) }; }).sort(function (a, b) { return b.value - a.value || (a.name < b.name ? -1 : 1); });
+      };
+      var total = ws.reduce(function (s, w) { return s + w.total; }, 0);
+      var peak = ws.reduce(function (a, w) { return w.total > a.total ? w : a; }, ws[0]);
+      return { key: k, weeks: ws, value: unit === 'week' ? total : r1(total / n), peak: { period: peak.period, total: peak.total }, suppliers: avg('sup'), products: avg('prod') };
+    });
+  }
+
+  var api = { fromName: fromName, count: count, parse: parse, summarize: summarize };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Overdue = api;
 })(this);

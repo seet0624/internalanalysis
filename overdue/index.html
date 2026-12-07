@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>超期监控 · 国内客服系统</title>
+<script src="../hq/auth.js?v=20261207b" data-nobadge></script>
+<script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
+<style>
+/* 超期监控：周报 / 月报 / 年报，资料是云端 cs_overdue（首页上传），可以导出 Excel、打印给总监 */
+:root{--bg:#F6F1E7;--surface:#FFFDF8;--sunk:#F3ECDF;--ink:#2B2620;--muted:#6F6553;--faint:#7A6F5C;--line:#E8DFCC;--line-soft:#F0E9DB;--field:#DCCFB4;
+  --accent:#9A6B22;--accent-hover:#7E5718;--accent-soft:#F6ECD9;--accent-ink:#6E4B12;--on-accent:#FFFFFF;--crit:#B3261E;--crit-bg:#FBE9E7;--ok:#137333;--ok-bg:#E6F4EA;--warn:#7A4300;--warn-bg:#FFF1DC;
+  --sans:'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif}
+:root[data-theme="dark"]{--bg:#0F1217;--surface:#161A21;--sunk:#12151B;--ink:#E8EAED;--muted:#9AA7BD;--faint:#6B7385;--line:#2A303C;--line-soft:#1E232C;--field:#343B49;
+  --accent:#D4AA5E;--accent-hover:#E2BE7A;--accent-soft:#3A2F1C;--accent-ink:#E9C98A;--on-accent:#1A1916;--crit:#FF8A80;--crit-bg:#3A1C1A;--ok:#7FCC8C;--ok-bg:#183020;--warn:#F2B866;--warn-bg:#33270F;color-scheme:dark}
+.theme svg{flex:none}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background-color:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+h1,h2,h3{margin:0;line-height:1.3}
+p{margin:0}
+.shell{min-height:100vh}
+.side{display:none}
+@media (min-width:1000px){
+  .shell{display:grid;grid-template-columns:240px minmax(0,1fr)}
+  .side{display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow-y:auto;padding:16px 12px}
+}
+.top{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-in{padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px}
+@media (min-width:720px){.top-in{padding:14px 28px}}
+.top .sub{font-size:13px;color:var(--muted)}
+.top-r{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.home{font-size:13px;color:var(--muted);text-decoration:none}
+@media (min-width:1000px){.ph-only{display:none!important}}
+@media (max-width:999px){.desk-only{display:none!important}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--field);border-radius:10px;background:var(--surface);color:var(--ink);font-weight:500;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--faint)}
+.btn.small{min-height:36px;padding:0 12px;font-size:14px;border-radius:8px}
+.btn[disabled]{opacity:.5;cursor:default}
+.page{max-width:1120px;margin:0 auto;padding:24px 16px 80px;display:flex;flex-direction:column;gap:22px}
+@media (min-width:720px){.page{padding:28px 28px 60px}}
+.ov-title{display:flex;align-items:baseline;gap:10px;margin:0 0 12px;font-family:var(--g-brush);font-weight:900;font-size:20px;letter-spacing:3px}
+.ov-title span{font-family:var(--sans);font-weight:500;font-size:13px;letter-spacing:0;color:var(--muted)}
+.ov-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+.ov-seg{display:inline-flex;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--sunk)}
+.ov-seg button{min-height:36px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--muted);font-weight:500}
+.ov-seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.ov-bar select{min-height:38px;padding:0 10px;border:1px solid var(--field);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit}
+.ov-bar .sp{flex:1}
+.ov-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.ov-kpi{padding:16px 18px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 22px -16px rgba(110,75,18,.4)}
+.ov-kpi>span{display:block;font-size:13px;color:var(--muted)}
+.ov-kpi b{display:block;margin-top:2px;font-family:var(--g-brush);font-weight:900;font-size:30px;line-height:1.2;color:var(--accent-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-kpi b small{font-family:var(--sans);font-weight:500;font-size:14px;color:var(--muted)}
+.ov-kpi b.up{color:var(--crit)}.ov-kpi b.down{color:var(--ok)}
+.ov-kpi em{display:block;font-style:normal;font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.ov-card{padding:16px 18px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 24px -18px rgba(110,75,18,.45);min-width:0}
+.ov-card.wide{grid-column:1/-1}
+.ov-card h3{margin:0 0 12px;font-size:15px}
+.ov-card h3 small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.ov-trend{display:flex;align-items:flex-end;gap:6px;height:200px;border-bottom:1px solid var(--field)}
+.ov-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;padding:0;border:0;background:none;color:var(--ink)}
+.ov-col i{display:block;flex:none;width:100%;max-width:44px;min-height:2px;border-radius:4px 4px 0 0;background:var(--field)}
+.ov-col:hover i{background:var(--faint)}
+.ov-col[aria-pressed="true"] i{background:var(--accent)}
+.ov-col .v{flex:none;height:16px;line-height:16px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;visibility:hidden}
+.ov-col .v.on{visibility:visible}
+.ov-xs{display:flex;gap:6px;margin-top:6px}
+.ov-xs span{flex:1 1 0;min-width:0;text-align:center;font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden}
+.ov-xs span.on{color:var(--ink);font-weight:600}
+.ov-rank{list-style:none;margin:0;padding:0}
+.ov-rank li{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 4.5em 4.2em;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:14px}
+.ov-rank li:last-child{border-bottom:0}
+.ov-rank b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-track{height:10px;border-radius:5px;background:var(--line-soft)}
+.ov-track i{display:block;height:100%;min-width:2px;border-radius:5px;background:var(--accent)}
+.ov-n{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ov-d{text-align:right;font-size:12px;color:var(--faint);white-space:nowrap}
+.ov-d.up{color:var(--crit)}.ov-d.down{color:var(--ok)}
+.ov-tablewrap{overflow-x:auto}
+.ov-table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.ov-table th,.ov-table td{padding:7px 10px;border-bottom:1px solid var(--line-soft);text-align:right;white-space:nowrap}
+.ov-table th:first-child,.ov-table td:first-child{text-align:left}
+.ov-table thead th{font-weight:600;color:var(--muted);border-bottom:1px solid var(--field)}
+.ov-table tfoot td{font-weight:600;border-top:1px solid var(--field);border-bottom:0}
+.ov-note{font-size:12.5px;color:var(--faint)}
+.ov-note a,.ov-empty a{color:var(--accent-ink)}
+.ov-empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--field);border-radius:16px}
+.ov-print{display:none}
+@media (max-width:900px){.ov-kpis{grid-template-columns:1fr 1fr}.ov-grid{grid-template-columns:1fr}}
+@media (max-width:480px){.ov-rank li{grid-template-columns:minmax(0,1fr) 4.5em 4.2em}.ov-track{grid-column:1/-1;order:5}.ov-kpi b{font-size:24px}}
+/* 打印 / 存 PDF：只留报表，白底，颜色照印 */
+@media print{
+  @page{size:A4;margin:12mm}
+  :root{--bg:#fff;--surface:#fff;--sunk:#fff}
+  body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:12px}
+  .side,.top,.ov-bar,.no-print{display:none!important}
+  .shell{display:block}
+  .page{padding:0;max-width:none;gap:12px}
+  .ov-print{display:block}
+  .ov-print h1{font-size:20px;margin:0}
+  .ov-print p{color:#555;font-size:12px}
+  .ov-card,.ov-kpi{box-shadow:none;break-inside:avoid}
+  .ov-kpis{grid-template-columns:repeat(4,1fr)}
+  .ov-grid{grid-template-columns:1fr 1fr}
+  .ov-col .v{visibility:visible}
+}
+</style>
+<link rel="stylesheet" href="../hq/gold.css?v=20261206c">
+</head>
+<body class="g-pat">
+<div class="shell">
+  <aside class="side g-side" aria-label="审核总部导航">
+    <a class="g-brand" href="../cs/" title="回到首页"><img src="../hq/brand/shuyi-logo-gold.png" alt="">国内客服系统</a>
+    <a class="g-sys" href="../cs/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg></span>首页</a>
+    <a class="g-sys" href="../name/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15l-3.5-2-3.5 2-3.5-2z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></svg></span>名字审核</a>
+    <a class="g-sys" href="../tech/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="3.5" rx="1"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><path d="M9 13l2 2 4-4"/></svg></span>技术单 · 五行</a>
+    <a class="g-sys" href="../pack/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg></span>文件整理 · 保健品</a>
+    <a class="g-sys" href="./" aria-current="page"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-4M11.5 16V8M16 16v-6"/><path d="M6 7.5l4-3 4 2.5 5-3"/></svg></span>超期监控</a>
+    <div class="g-label">资料</div>
+    <a class="g-sys" href="../manual/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg></span>客服手册</a>
+    <a class="g-sys" href="../repair/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.3 5.3l-6 6a1.6 1.6 0 0 0 2.3 2.3l6-6a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.2-.6-.6-2.2z"/></svg></span>维修价目</a>
+    <a class="g-sys" href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.8v6.4l5-3.2z"/></svg></span>工具启动教程</a>
+    <a class="g-sys" href="../docs/dongfang/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/></svg></span>商城教程</a>
+    <button type="button" class="g-sys g-out" onclick="HQAuth.confirmLogout()"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg></span>退出</button>
+  </aside>
+  <div style="min-width:0">
+    <header class="top g-topbg"><div class="top-in">
+      <div class="g-titlerow"><a class="home ph-only" href="../cs/">← 首页</a><span class="g-tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-4M11.5 16V8M16 16v-6"/><path d="M6 7.5l4-3 4 2.5 5-3"/></svg></span>
+        <div><h1>超期监控</h1><p class="sub">周报 · 月报 · 年报，可以导出给总监</p></div></div>
+      <div class="top-r"><nav class="g-sysnav desk-only" aria-label="切换审核系统"><a class="g-btn3d" href="../name/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>名字审核</a><a class="g-btn3d" href="../tech/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>技术单 · 五行</a><a class="g-btn3d" href="../pack/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg>文件整理 · 保健品</a></nav><button type="button" class="btn small theme" id="theme" aria-pressed="false"></button><span class="g-user" id="gUser"></span><button type="button" class="btn small g-logout" onclick="HQAuth.confirmLogout()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg>退出</button></div>
+    </div></header>
+    <main class="page">
+      <div class="ov-print" id="ovPrintHead"></div>
+      <div class="ov-bar" role="group" aria-label="报表设定">
+        <div class="ov-seg" role="group" aria-label="地区"><button type="button" data-region="全部" aria-pressed="true">全部</button><button type="button" data-region="国内" aria-pressed="false">国内</button><button type="button" data-region="海外" aria-pressed="false">海外</button></div>
+        <div class="ov-seg" role="group" aria-label="报表"><button type="button" data-unit="week" aria-pressed="false">周报</button><button type="button" data-unit="month" aria-pressed="true">月报</button><button type="button" data-unit="year" aria-pressed="false">年报</button></div>
+        <label>期间 <select id="ovPick" aria-label="选期间"></select></label>
+        <span class="sp"></span>
+        <button type="button" class="btn small" id="ovXlsx"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>导出 Excel</button>
+        <button type="button" class="btn small" id="ovPrint"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2"/><path d="M7 14h10v6H7z"/></svg>打印 / 存 PDF</button>
+      </div>
+      <div id="ovBody" aria-live="polite"><p class="ov-empty">载入中…</p></div>
+      <p class="ov-note">超期是每周盘点的「存量」：同一单连续超期几周，每周的文件都会出现。所以月报、年报用<b>平均每周超期笔数</b>（不加总，免得同一单算好几次），另外列出最高的一周。每周的文件在<a href="../cs/#od">国内客服系统首页</a>上传。</p>
+    </main>
+  </div>
+</div>
+<script src="../cs/overdue.js?v=20261207c"></script>
+<script>
+// 超期监控：云端 cs_overdue（只有数字）→ 周 / 月 / 年报表、导出 Excel、打印
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var UNIT = { week: '周报', month: '月报', year: '年报' }, SHOW = 12;   // 走势图放选中的那期和前面 11 期
+  var rows = [], state = 'loading', region = '全部', unit = 'month', sel = null, list = [];
+
+  function label(key, u) {
+    u = u || unit;
+    return u === 'year' ? key + ' 年' : u === 'month' ? key.slice(0, 4) + ' 年 ' + +key.slice(5) + ' 月' : key + ' 那周';
+  }
+  function short(key) { return unit === 'year' ? key : unit === 'month' ? +key.slice(5) + '月' : +key.slice(5, 7) + '/' + +key.slice(8); }
+  var per = function () { return unit === 'week' ? '笔' : '笔 / 周'; };
+  function delta(now, before) {
+    if (before == null) return { cls: '', text: '—', aria: '没有上一期' };
+    var d = Math.round((now - before) * 10) / 10;
+    if (!d) return { cls: '', text: '持平', aria: '跟上一期一样' };
+    return { cls: d > 0 ? 'up' : 'down', text: (d > 0 ? '↑' : '↓') + Math.abs(d), aria: (d > 0 ? '比上一期多 ' : '比上一期少 ') + Math.abs(d) };
+  }
+
+  function load() {
+    HQAuth.cloudRest('cs_overdue?select=period,region,supplier,items,orders,products&order=period.asc')
+      .then(function (r) {
+        if (!r) { state = 'nologin'; return; }
+        if (!r.ok) throw new Error(r.status);
+        return r.json().then(function (j) {
+          rows = (Array.isArray(j) ? j : []).filter(function (x) { return x && /^\d{4}-\d\d-\d\d$/.test(x.period) && isFinite(x.items); });
+          state = 'ok';
+        });
+      })
+      .catch(function () { state = 'fail'; })
+      .then(render);
+  }
+
+  function render() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-region]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-region') === region)); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-unit]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-unit') === unit)); });
+    var body = $('ovBody'), ready = false;
+    $('ovXlsx').disabled = $('ovPrint').disabled = true;
+    if (state === 'loading') return;
+    if (state === 'nologin') { body.innerHTML = '<p class="ov-empty">云端没登入，看不到超期资料。请退出再登入一次。</p>'; $('ovPick').innerHTML = ''; return; }
+    if (state === 'fail') { body.innerHTML = '<p class="ov-empty">读不到云端的超期资料，等一下重新整理看看。</p>'; $('ovPick').innerHTML = ''; return; }
+    list = Overdue.summarize(rows, unit, region);
+    if (!list.length) { body.innerHTML = '<p class="ov-empty">还没有' + (region === '全部' ? '' : esc(region)) + '超期资料。每周在<a href="../cs/#od">首页「超期报告」</a>上传青色系统导出的超期文件，这里就会有周报、月报、年报。</p>'; $('ovPick').innerHTML = ''; return; }
+    var keys = list.map(function (b) { return b.key; });
+    if (keys.indexOf(sel) < 0) sel = keys[keys.length - 1];
+    $('ovPick').innerHTML = keys.slice().reverse().map(function (k) { return '<option value="' + esc(k) + '"' + (k === sel ? ' selected' : '') + '>' + esc(label(k)) + '</option>'; }).join('');
+    var i = keys.indexOf(sel), cur = list[i], prev = list[i - 1] || null;
+    var prevSup = {}; if (prev) prev.suppliers.forEach(function (s) { prevSup[s.name] = s.value; });
+    var top = cur.suppliers[0], dt = delta(cur.value, prev && prev.value);
+    var pct = prev && prev.value ? Math.round((cur.value - prev.value) / prev.value * 100) : null;
+
+    var kpi = function (t, v, note, cls) { return '<div class="ov-kpi"><span>' + t + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b><em>' + note + '</em></div>'; };
+    var kpis = '<section class="ov-kpis" aria-label="重点数字">' +
+      kpi(unit === 'week' ? '这周超期' : '平均每周超期', cur.value + ' <small>' + per() + '</small>', unit === 'week' ? cur.suppliers.length + ' 个供应商' : '有 ' + cur.weeks.length + ' 周的资料') +
+      kpi('比上一期', '<span aria-label="' + esc(dt.aria) + '">' + dt.text + '</span>' + (pct != null && dt.text !== '持平' ? ' <small>' + (pct > 0 ? '+' : '') + pct + '%</small>' : ''), prev ? '上一期：' + esc(label(prev.key)) + ' ' + prev.value + ' ' + per() : '没有上一期的资料', dt.cls) +
+      kpi(unit === 'week' ? '涉及商品' : '最高的一周', unit === 'week' ? cur.products.length + ' <small>种</small>' : cur.peak.total + ' <small>笔</small>', unit === 'week' ? esc((cur.products[0] || {}).name || '—') + ' 最多' : esc(cur.peak.period) + ' 那周') +
+      kpi('超期最多的供应商', esc(top ? top.name : '—'), top ? top.value + ' ' + per() + '，占 ' + Math.round(top.value / (cur.value || 1) * 100) + '%' : '') +
+      '</section>';
+
+    var from = Math.max(0, i - SHOW + 1), shown = list.slice(from, i + 1).concat(list.slice(i + 1, Math.min(list.length, from + SHOW)));
+    shown = shown.slice(0, SHOW);
+    var max = Math.max.apply(null, shown.map(function (b) { return b.value; }).concat(1));
+    var hi = shown.reduce(function (a, b) { return b.value > a.value ? b : a; }, shown[0]);
+    var trend = '<div class="ov-card wide"><h3>' + (unit === 'week' ? '每周超期笔数' : unit === 'month' ? '每月平均每周超期笔数' : '每年平均每周超期笔数') + '<small>点柱子看那一期</small></h3>' +
+      '<div class="ov-trend">' + shown.map(function (b) {
+        var on = b.key === sel;
+        return '<button type="button" class="ov-col" data-k="' + esc(b.key) + '" aria-pressed="' + on + '" title="' + esc(label(b.key)) + '：' + b.value + ' ' + per() + '" aria-label="' + esc(label(b.key)) + ' ' + b.value + ' ' + per() + '">' +
+          '<span class="v' + (on || b === hi ? ' on' : '') + '">' + b.value + '</span><i style="height:calc((100% - 20px) * ' + (b.value / max).toFixed(3) + ')"></i></button>';
+      }).join('') + '</div><div class="ov-xs" aria-hidden="true">' + shown.map(function (b) { return '<span' + (b.key === sel ? ' class="on"' : '') + '>' + esc(short(b.key)) + '</span>'; }).join('') + '</div></div>';
+
+    var gone = prev ? prev.suppliers.filter(function (s) { return !cur.suppliers.some(function (c) { return c.name === s.name; }); }).map(function (s) { return { name: s.name, value: 0 }; }) : [];
+    var supMax = top ? top.value : 1;
+    var sups = '<div class="ov-card"><h3>各供应商<small>' + (unit === 'week' ? '这周笔数' : '平均每周笔数') + ' · 右边是比上一期</small></h3><ol class="ov-rank">' +
+      cur.suppliers.concat(gone).map(function (s) {
+        var d = delta(s.value, prevSup[s.name]);
+        if (prev && prevSup[s.name] == null) d = { cls: '', text: '新', aria: '上一期没有这个供应商' };
+        return '<li><b title="' + esc(s.name) + '">' + esc(s.name) + '</b><span class="ov-track" aria-hidden="true"><i style="width:' + Math.round(s.value / supMax * 100) + '%"></i></span><span class="ov-n">' + s.value + '</span><span class="ov-d ' + d.cls + '" aria-label="' + esc(d.aria) + '">' + d.text + '</span></li>';
+      }).join('') + '</ol></div>';
+
+    var prods = cur.products.slice(0, 10), pMax = prods.length ? prods[0].value : 1;
+    var prod = '<div class="ov-card"><h3>超期最多的商品<small>前 10 名 · ' + (unit === 'week' ? '这周笔数' : '平均每周笔数') + '</small></h3><ol class="ov-rank">' +
+      prods.map(function (p) {
+        return '<li><b title="' + esc(p.name) + '">' + esc(p.name) + '</b><span class="ov-track" aria-hidden="true"><i style="width:' + Math.round(p.value / pMax * 100) + '%"></i></span><span class="ov-n">' + p.value + '</span><span class="ov-d">' + Math.round(p.value / (cur.value || 1) * 100) + '%</span></li>';
+      }).join('') + '</ol></div>';
+
+    var names = cur.suppliers.map(function (s) { return s.name; });
+    var table = '<div class="ov-card wide"><h3>每周明细<small>' + esc(label(cur.key)) + '，每一周各供应商的超期笔数（日期是那周星期五）</small></h3><div class="ov-tablewrap"><table class="ov-table"><thead><tr><th scope="col">周</th>' +
+      names.map(function (n) { return '<th scope="col">' + esc(n) + '</th>'; }).join('') + '<th scope="col">合计</th></tr></thead><tbody>' +
+      cur.weeks.map(function (w) { return '<tr><th scope="row">' + esc(w.period) + '</th>' + names.map(function (n) { return '<td>' + (w.sup[n] || 0) + '</td>'; }).join('') + '<td>' + w.total + '</td></tr>'; }).join('') +
+      '</tbody>' + (cur.weeks.length > 1 ? '<tfoot><tr><td>平均每周</td>' + cur.suppliers.map(function (s) { return '<td>' + s.value + '</td>'; }).join('') + '<td>' + cur.value + '</td></tr></tfoot>' : '') + '</table></div></div>';
+
+    body.innerHTML = kpis + '<div class="ov-grid" style="margin-top:14px">' + trend + sups + prod + table + '</div>';
+    $('ovPrintHead').innerHTML = '<h1>超期监控' + esc(UNIT[unit]) + ' · ' + esc(label(cur.key)) + '</h1><p>地区：' + esc(region) + '　·　印出时间：' + esc(new Date().toLocaleString('zh-CN')) + '</p>';
+    $('ovXlsx').disabled = $('ovPrint').disabled = false;
+  }
+
+  // ---------- 导出 Excel：摘要、走势、供应商、商品、每周明细 ----------
+  function excel() {
+    if (window.ExcelJS) return Promise.resolve();
+    return new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = '../vendor/exceljs.min.js';
+      s.onload = ok; s.onerror = function () { no(new Error('做 Excel 的组件载入失败，请重新整理再试')); };
+      document.head.appendChild(s);
+    });
+  }
+  function exportXlsx() {
+    var btn = $('ovXlsx'); btn.disabled = true;
+    excel().then(function () {
+      var i = list.map(function (b) { return b.key; }).indexOf(sel), cur = list[i], prev = list[i - 1] || null;
+      var wb = new ExcelJS.Workbook(), who = (HQAuth.session() || {}).name || '';
+      wb.creator = '数易 国内客服系统';
+      var sheet = function (name, cols, data) {
+        var ws = wb.addWorksheet(name);
+        ws.columns = cols.map(function (c) { return { header: c[0], width: c[1] }; });
+        data.forEach(function (r) { ws.addRow(r); });
+        var h = ws.getRow(1); h.font = { bold: true }; h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1DDB3' } };
+        ws.views = [{ state: 'frozen', ySplit: 1 }];
+        return ws;
+      };
+      var per2 = unit === 'week' ? '超期笔数' : '平均每周超期笔数';
+      var top = cur.suppliers[0];
+      var sum = sheet('摘要', [['项目', 22], ['内容', 46]], [
+        ['报表', '超期监控' + UNIT[unit]], ['地区', region], ['期间', label(cur.key)],
+        [per2, cur.value], ['上一期', prev ? label(prev.key) + '：' + prev.value : '没有资料'],
+        ['比上一期', prev ? Math.round((cur.value - prev.value) * 10) / 10 : ''],
+        ['资料周数', cur.weeks.length], ['最高的一周', cur.peak.period + '：' + cur.peak.total + ' 笔'],
+        ['超期最多的供应商', top ? top.name + '：' + top.value : ''], ['供应商数', cur.suppliers.length],
+        ['说明', '超期是每周盘点的存量，同一单连续超期会每周出现；月报、年报用平均每周笔数，不加总。'],
+        ['导出', new Date().toLocaleString('zh-CN') + (who ? ' · ' + who : '')]
+      ]);
+      sum.getColumn(2).alignment = { wrapText: true, vertical: 'top' };
+      sheet('走势', [['期间', 18], ['资料周数', 10], [per2, 18], ['最高的一周', 14], ['最高一周笔数', 14]],
+        list.map(function (b) { return [label(b.key), b.weeks.length, b.value, b.peak.period, b.peak.total]; }));
+      var prevSup = {}; if (prev) prev.suppliers.forEach(function (s) { prevSup[s.name] = s.value; });
+      sheet('供应商', [['供应商', 28], ['本期', 10], ['上一期', 10], ['增减', 10], ['占比', 10]],
+        cur.suppliers.map(function (s) { var p = prevSup[s.name]; return [s.name, s.value, p == null ? '' : p, p == null ? '新' : Math.round((s.value - p) * 10) / 10, Math.round(s.value / (cur.value || 1) * 1000) / 1000]; })
+          .concat(prev ? prev.suppliers.filter(function (s) { return !cur.suppliers.some(function (c) { return c.name === s.name; }); }).map(function (s) { return [s.name, 0, s.value, -s.value, 0]; }) : []))
+        .getColumn(5).numFmt = '0%';
+      sheet('商品', [['商品', 28], ['本期', 10], ['占比', 10]],
+        cur.products.map(function (p) { return [p.name, p.value, Math.round(p.value / (cur.value || 1) * 1000) / 1000]; }))
+        .getColumn(3).numFmt = '0%';
+      var names = cur.suppliers.map(function (s) { return s.name; });
+      sheet('每周明细', [['周（星期五）', 14]].concat(names.map(function (n) { return [n, Math.max(10, n.length * 2)]; }), [['合计', 10]]),
+        cur.weeks.map(function (w) { return [w.period].concat(names.map(function (n) { return w.sup[n] || 0; }), [w.total]); }));
+      return wb.xlsx.writeBuffer().then(function (buf) {
+        var a = document.createElement('a'), url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        a.href = url; a.download = '超期监控' + UNIT[unit] + '_' + region + '_' + cur.key + '.xlsx';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      });
+    }).catch(function (e) { HQAuth.say(e.message || '导出失败，请再试一次。', { title: '没有导出' }); })
+      .then(function () { btn.disabled = false; });
+  }
+
+  document.querySelector('.ov-bar').addEventListener('click', function (e) {
+    var r = e.target.closest('[data-region]'), u = e.target.closest('[data-unit]');
+    if (r) { region = r.getAttribute('data-region'); render(); }
+    if (u && u.getAttribute('data-unit') !== unit) {   // 换报表时留在同一段时间（例如 11 月 → 2026 年）
+      var old = sel; unit = u.getAttribute('data-unit');
+      sel = old ? (unit === 'year' ? old.slice(0, 4) : unit === 'month' ? old.slice(0, 7) : null) : null;
+      if (unit === 'week' && old) { var ws = Overdue.summarize(rows, 'week', region).map(function (b) { return b.key; }).filter(function (k) { return k.indexOf(old) === 0; }); sel = ws[ws.length - 1] || null; }
+      render();
+    }
+  });
+  $('ovPick').addEventListener('change', function () { sel = this.value; render(); });
+  $('ovBody').addEventListener('click', function (e) { var c = e.target.closest('.ov-col'); if (c) { sel = c.getAttribute('data-k'); render(); var b = document.querySelector('.ov-col[data-k="' + sel + '"]'); if (b) b.focus(); } });
+  $('ovXlsx').addEventListener('click', exportXlsx);
+  $('ovPrint').addEventListener('click', function () { window.print(); });
+  load();
+})();
+</script>
+</body>
+</html>

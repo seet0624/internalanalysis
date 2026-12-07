@@ -54,9 +54,37 @@ t('括号笔数跟实际不一样、认不出的订单编号：提醒；一笔�
   assert.throws(() => O.parse('【海外超期】供应商E_假_2026-11-13.xls', XLSX.write(wb, { type: 'array', bookType: 'biff8' }), XLSX), /一笔超期都没数到.*订单编号/);
   assert.throws(() => O.parse('【海外超期】供应商E_假_2026-11-13.xls', new Uint8Array([1, 2, 3]), XLSX), /打不开|一笔/);
 });
+t('超期监控：周报加总、月 / 年报用平均每周笔数（存量不能加总），附最高一周', () => {
+  const rows = [
+    { period: '2026-10-30', region: '海外', supplier: 'B 甲', items: 10, products: { 甲手表: 10 } },
+    { period: '2026-11-06', region: '海外', supplier: 'B 甲', items: 6, products: { 甲手表: 6 } },
+    { period: '2026-11-06', region: '海外', supplier: 'D 乙', items: 4, products: { 乙吊坠: 4 } },
+    { period: '2026-11-13', region: '海外', supplier: 'D 乙', items: 5, products: { 乙吊坠: 5 } },
+    { period: '2026-11-13', region: '国内', supplier: 'B 甲', items: 7, products: { 甲手表: 7 } }
+  ];
+  const wk = O.summarize(rows, 'week', '海外');
+  assert.deepStrictEqual(wk.map((b) => [b.key, b.value]), [['2026-10-30', 10], ['2026-11-06', 10], ['2026-11-13', 5]]);
+  const mo = O.summarize(rows, 'month', '海外');
+  assert.deepStrictEqual(mo.map((b) => [b.key, b.value, b.weeks.length]), [['2026-10', 10, 1], ['2026-11', 7.5, 2]]);
+  assert.deepStrictEqual(mo[1].peak, { period: '2026-11-06', total: 10 });
+  assert.deepStrictEqual(mo[1].suppliers, [{ name: 'D 乙', value: 4.5 }, { name: 'B 甲', value: 3 }]);   // 那周没有 = 0，一起平均
+  assert.deepStrictEqual(O.summarize(rows, 'year', '海外')[0].value, 8.3);   // 25 笔 ÷ 3 周
+  const all = O.summarize(rows, 'week', '全部');
+  assert.strictEqual(all[2].value, 12);
+  assert.deepStrictEqual(all[2].suppliers.map((s) => s.name), ['国内 · B 甲', '海外 · D 乙']);   // 合计时分得出国内海外
+  assert.deepStrictEqual(O.summarize([], 'month', '国内'), []);
+});
 t('首页有超期报告：载入 overdue.js、上传按钮、存云端 cs_overdue', () => {
   const html = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
   assert.ok(/<script src="overdue\.js\?v=[^"]+"><\/script>/.test(html));
   assert.ok(html.includes('id="odFile"') && html.includes('cs_overdue'));
+});
+t('超期监控页：载入 overdue.js、周 / 月 / 年、导出 Excel、打印；国内客服进得去', () => {
+  const fs = require('fs'), path = require('path');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'overdue', 'index.html'), 'utf8');
+  assert.ok(/<script src="\.\.\/cs\/overdue\.js\?v=[^"]+"><\/script>/.test(html));
+  ['data-unit="week"', 'data-unit="month"', 'data-unit="year"', 'id="ovXlsx"', 'id="ovPrint"', 'cs_overdue', '@media print'].forEach((k) => assert.ok(html.includes(k), k));
+  assert.ok(!/\b(alert|confirm|prompt)\(/.test(html.replace(/HQAuth\.\w+\(/g, '')));
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'hq', 'auth.js'), 'utf8'), /cs: \[[^\]]*'overdue\/'/);
 });
 console.log(n + ' 题全部通过');
