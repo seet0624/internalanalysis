@@ -1127,7 +1127,7 @@ var FRONT_BR=/^\s*(?:[（(][^）)]*[）)]\s*)+/;
 function leadOf(n){ var m=String(n).match(FRONT_BR); if(!m)return ''; return (m[0].match(/[（(][^）)]*[）)]/g)||[]).filter(function(t){ return !/^[（(]\s*(有问题|H|上传|督导|干净|名正言[顺順]|\d+)\s*[）)]$/i.test(t)&&!/拆分/.test(t); }).join(''); }
 function nameTags(n){ var out=[], b=String(n).replace(/\.(xlsx|xls)$/i,'').replace(FRONT_BR,''), m, re=/[（(]\s*([^）)]+?)\s*[）)]/g;
   while((m=re.exec(b))){ var t=m[1]; if(/^(名正言[顺順]|H|上传|有问题|督导|\d+)$/i.test(t)||/拆分/.test(t))continue; if(out.indexOf(t)<0)out.push(t); }
-  var bare=b.replace(/[（(][^）)]*[）)]/g,''); ['新生儿','特殊加急','单独发'].forEach(function(w){ if(bare.indexOf(w)>=0&&out.indexOf(w)<0)out.push(w); }); // 「新生儿名正言顺技术单 …」没括号也要留，不然跟普通那份同名
+  var bare=b.replace(/[（(][^）)]*[）)]/g,''); ['新生儿','特殊加急','单独发','二次命名'].forEach(function(w){ if(bare.indexOf(w)>=0&&out.indexOf(w)<0)out.push(w); }); // 「新生儿名正言顺技术单 …」没括号也要留，不然跟普通那份同名
   return out; }
 function techBase(x){ return '技术单 '+x.tableDate+'（名正言顺）'+(x.tags||[]).map(function(t){return '（'+t+'）';}).join('')+(x.overseas?'（H）':''); }
 function problemCount(x){ return x.audit.results.filter(function(r){return r.problem;}).length; }
@@ -2095,6 +2095,8 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-07', title:'二次命名的技术单，下载的文件名会写（二次命名）', items:[
+    '原文件名有「二次命名」（没有括号也算），下载的原装、上传、有问题、督导文件名都加（二次命名），例：技术单 2026-11-24（名正言顺）（二次命名）（上传）']},
   {date:'2026-12-05', title:'督导文件：复制给督导的那一格放到最前面', items:[
     '督导文件的 A 栏「复制给督导」就是以前最后一栏的内容（订单、姓名、新名…换行再写店铺和服务中心编号），点 A 栏直接复制',
     '其余栏位往后移一栏（督导在 B 栏、群在 Q 栏），公式照样会跟着改；旧的督导文件照样可以导入']},
