@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>国内客服系统</title>
-<script src="../hq/auth.js?v=20261206d" data-nobadge></script>
+<script src="../hq/auth.js?v=20261207b" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script src="../hq/bus.js?v=20261127a"></script>
 <style>
@@ -99,6 +99,40 @@ p{margin:0}
 :root[data-theme="dark"] .hm-hero h2{background:linear-gradient(180deg,#FFF1C9,#E2BE7A);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
 :root[data-theme="dark"] .hm-search input{background:rgba(22,26,33,.9)}
 :root[data-theme="dark"] .hm-card .ic{color:#E2BE7A;background:linear-gradient(145deg,#2B2416,#1E1A12);box-shadow:inset 0 1px 0 rgba(255,236,190,.12)}
+/* 超期报告：云端 cs_overdue，只有数字 */
+.od.over{outline:2px dashed var(--accent);outline-offset:8px;border-radius:14px}
+.od-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:-2px 0 12px}
+.od-tabs{display:inline-flex;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+.od-tabs button{min-height:38px;padding:0 20px;border:0;border-radius:999px;background:none;color:var(--muted);font:inherit;font-weight:500;cursor:pointer}
+.od-tabs button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.od-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px}
+.od-card{padding:16px 18px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 24px -18px rgba(110,75,18,.45)}
+.od-card h4{margin:0 0 12px;font-size:15px}
+.od-card h4 small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.od-trend{display:flex;align-items:flex-end;gap:6px;height:170px;border-bottom:1px solid var(--field)}
+.od-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;padding:0;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.od-col i{display:block;flex:none;width:100%;max-width:36px;min-height:2px;border-radius:4px 4px 0 0;background:var(--field)}
+.od-col:hover i{background:var(--faint)}
+.od-col[aria-pressed="true"] i{background:var(--accent)}
+.od-col .v{flex:none;height:16px;line-height:16px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;visibility:hidden}
+.od-col .v.on{visibility:visible}
+.od-xs{display:flex;gap:6px;margin-top:6px}
+.od-xs span{flex:1 1 0;min-width:0;text-align:center;font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden}
+.od-xs span.on{color:var(--ink);font-weight:600}
+.od-sup{list-style:none;margin:0;padding:0}
+.od-sup li{padding:10px 0;border-bottom:1px solid var(--line-soft)}
+.od-sup li:last-child{border-bottom:0}
+.od-row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto 3.6em;align-items:center;gap:10px}
+.od-row b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.od-track{height:10px;border-radius:5px;background:var(--line-soft)}
+.od-track i{display:block;height:100%;min-width:2px;border-radius:5px;background:var(--accent)}
+.od-n{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.od-d{font-size:12px;text-align:right;color:var(--faint);white-space:nowrap}
+.od-d.up{color:var(--crit)}.od-d.down{color:var(--ok)}
+.od-p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+.od-foot{margin:10px 0 0;font-size:12px;color:var(--faint)}
+@media (max-width:820px){.od-grid{grid-template-columns:1fr}}
+@media (max-width:480px){.od-row{grid-template-columns:minmax(0,1fr) auto 3.6em}.od-track{grid-column:1/-1;order:5}}
 @media (prefers-reduced-motion:reduce){.hm-card,.hm-card .meta .go{transition:none}.hm-card:hover{transform:none}}
 @media (max-width:640px){.hm-hero{padding:24px 20px;background-image:none}.hm-hero::before{display:none}.hm-count b{font-size:52px}.hm-stats{grid-template-columns:1fr 1fr 1fr;gap:8px}.hm-stat{padding:12px}.hm-stat b{font-size:24px}}
 </style>
@@ -112,6 +146,7 @@ p{margin:0}
     <a class="g-sys" href="../name/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15l-3.5-2-3.5 2-3.5-2z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></svg></span>名字审核</a>
     <a class="g-sys" href="../tech/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="3.5" rx="1"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><path d="M9 13l2 2 4-4"/></svg></span>技术单 · 五行</a>
     <a class="g-sys" href="../pack/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg></span>文件整理 · 保健品</a>
+    <a class="g-sys" href="../overdue/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-4M11.5 16V8M16 16v-6"/><path d="M6 7.5l4-3 4 2.5 5-3"/></svg></span>超期监控</a>
     <div class="g-label">资料</div>
     <a class="g-sys" href="../manual/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg></span>客服手册</a>
     <a class="g-sys" href="../repair/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.3 5.3l-6 6a1.6 1.6 0 0 0 2.3 2.3l6-6a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.2-.6-.6-2.2z"/></svg></span>维修价目</a>
@@ -138,6 +173,16 @@ p{margin:0}
       </section>
       <section aria-labelledby="hmTodayT"><h2 class="vh" id="hmTodayT">今天</h2><div class="hm-stats" id="hmStats"></div></section>
       <p class="hm-note">今天的数字是每个工具今天最新那一批；数字和「上次使用」只算这台电脑（资料存在这个浏览器，不会上传）。</p>
+      <section class="hm-group od" id="od" aria-labelledby="odT">
+        <h3 id="odT">超期报告<span>每周上传 · 存在云端，全组看到同一份</span></h3>
+        <div class="od-bar">
+          <div class="od-tabs" role="group" aria-label="国内或海外"><button type="button" data-r="国内" aria-pressed="true">国内</button><button type="button" data-r="海外" aria-pressed="false">海外</button></div>
+          <span style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn small" href="../overdue/">完整报告（月报 / 年报）→</a>
+          <button type="button" class="btn small" id="odPick"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>上传超期文件</button></span>
+          <input type="file" id="odFile" accept=".xls,.xlsx" multiple hidden>
+        </div>
+        <div id="odBody" aria-live="polite"><p class="hm-empty">载入中…</p></div>
+      </section>
       <div id="hmGroups"></div>
       <section class="hm-group" aria-labelledby="hmFeedT"><h3 id="hmFeedT">最近动态</h3><div class="hm-feed" id="hmFeed"></div></section>
     </main>
@@ -148,7 +193,7 @@ p{margin:0}
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   HQAuth.themeButton($('theme'));
-  var IC = {"name": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15l-3.5-2-3.5 2-3.5-2z\"/><path d=\"M8.5 9h7M8.5 12.5h4.5\"/></svg>", "tech": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"3.5\" rx=\"1\"/><path d=\"M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2\"/><path d=\"M9 13l2 2 4-4\"/></svg>", "wuxing": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"5\" r=\"2.2\"/><circle cx=\"19\" cy=\"10.2\" r=\"2.2\"/><circle cx=\"16.3\" cy=\"18.6\" r=\"2.2\"/><circle cx=\"7.7\" cy=\"18.6\" r=\"2.2\"/><circle cx=\"5\" cy=\"10.2\" r=\"2.2\"/></svg>", "pack": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z\"/><path d=\"M12 11v5M9.5 13.5 12 16l2.5-2.5\"/></svg>", "bjp": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 7l9-4 9 4-9 4z\"/><path d=\"M3 7v10l9 4 9-4V7M12 11v10\"/></svg>", "manual": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z\"/><path d=\"M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z\"/></svg>", "repair": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.7 6.3a4 4 0 0 0-5.3 5.3l-6 6a1.6 1.6 0 0 0 2.3 2.3l6-6a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.2-.6-.6-2.2z\"/></svg>", "guide": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M10 8.8v6.4l5-3.2z\"/></svg>", "docs": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2\"/><path d=\"M11 17.5h2\"/></svg>"};
+  var IC = {"name": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15l-3.5-2-3.5 2-3.5-2z\"/><path d=\"M8.5 9h7M8.5 12.5h4.5\"/></svg>", "tech": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"3.5\" rx=\"1\"/><path d=\"M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2\"/><path d=\"M9 13l2 2 4-4\"/></svg>", "wuxing": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"5\" r=\"2.2\"/><circle cx=\"19\" cy=\"10.2\" r=\"2.2\"/><circle cx=\"16.3\" cy=\"18.6\" r=\"2.2\"/><circle cx=\"7.7\" cy=\"18.6\" r=\"2.2\"/><circle cx=\"5\" cy=\"10.2\" r=\"2.2\"/></svg>", "pack": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z\"/><path d=\"M12 11v5M9.5 13.5 12 16l2.5-2.5\"/></svg>", "bjp": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 7l9-4 9 4-9 4z\"/><path d=\"M3 7v10l9 4 9-4V7M12 11v10\"/></svg>", "manual": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z\"/><path d=\"M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z\"/></svg>", "repair": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14.7 6.3a4 4 0 0 0-5.3 5.3l-6 6a1.6 1.6 0 0 0 2.3 2.3l6-6a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.2-.6-.6-2.2z\"/></svg>", "guide": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M10 8.8v6.4l5-3.2z\"/></svg>", "overdue": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 20h16\"/><path d=\"M7 16v-4M11.5 16V8M16 16v-6\"/><path d=\"M6 7.5l4-3 4 2.5 5-3\"/></svg>", "docs": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2\"/><path d=\"M11 17.5h2\"/></svg>"};
   // 全部功能（数字「N 个功能」就是这张表的长度）；tool = 那个工具记事件用的名字（HQBus）
   var GROUPS = [
     { name: '审核', items: [
@@ -160,6 +205,7 @@ p{margin:0}
       { id: 'bjp', tool: 'bjp', title: '保健品分督导', href: '../bjp/', desc: '每月的保健品发货明细，按督导分开，一个督导一份', kw: '保健品 发货 督导 店铺' }] },
     { name: '资料', items: [
       { id: 'manual', title: '客服手册', href: '../manual/', desc: '业务流程、操作指引、规范说明、常见问题', kw: '手册 流程 规范 常见问题' },
+      { id: 'overdue', title: '超期监控', href: '../overdue/', desc: '超期周报、月报、年报：走势、各供应商、商品，可以导出 Excel、打印给总监', kw: '超期 报告 周报 月报 年报 供应商 总监 导出 监控' },
       { id: 'repair', title: '维修价目', href: '../repair/', desc: '国内维修收费：选产品看价钱、搜问题、同类对比', kw: '维修 价钱 价目 收费' },
       { id: 'guide', title: '工具启动教程', href: 'https://shuyitoolguidance.netlify.app/', ext: true, desc: '工具怎么打开、怎么开始用（新视窗打开）', kw: '教程 启动 工具 视频' },
       { id: 'docs', title: '商城教程', href: '../docs/dongfang/', desc: '东方药林健康商城手机端的使用教程', kw: '商城 东方药林 手机' }] }
@@ -244,6 +290,144 @@ p{margin:0}
   $('hmFeed').innerHTML = feed.length
     ? '<ul>' + feed.map(function (e) { return '<li><time datetime="' + new Date(e.t).toISOString() + '">' + esc(when(e.t)) + '</time><span>' + esc(text(e)) + '</span></li>'; }).join('') + '</ul>'
     : '<p class="hm-empty" style="border:0">这台电脑还没有处理纪录。用审核工具处理完文件，这里会出现一笔。</p>';
+})();
+</script>
+<script src="overdue.js?v=20261207d"></script>
+<script>
+// 超期报告：每周把青色系统导出的超期文件丢上来，只把数字存进云端 cs_overdue（看 overdue.js），全组看到同一份
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var WEEKS = 8;   // 走势图只放最近 8 次，手机上一根柱子才不会太细
+  var data = [], state = 'loading', region = null, sel = null;
+  var short = function (p) { return +p.slice(5, 7) + '/' + +p.slice(8, 10); };
+
+  function load() {
+    return Overdue.fetchAll(HQAuth.cloudRest, 'period,region,supplier,items,orders,products,done_by,at')
+      .then(function (j) {
+        if (!j) { state = 'nologin'; return; }
+        data = j; state = 'ok';
+        var newest = data.reduce(function (a, x) { return !a || x.at > a.at ? x : a; }, null);
+        if (!region) region = newest ? newest.region : '国内';   // 先看最近上传的那边
+      })
+      .catch(function () { state = 'fail'; })
+      .then(render);
+  }
+
+  function render() {
+    Array.prototype.forEach.call(document.querySelectorAll('.od-tabs button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-r') === (region || '国内'))); });
+    var body = $('odBody');
+    if (state === 'loading') return;
+    if (state === 'nologin') { body.innerHTML = '<p class="hm-empty">云端没登入，看不到超期报告。请退出再登入一次。</p>'; return; }
+    if (state === 'fail') { body.innerHTML = '<p class="hm-empty">读不到云端的超期报告，等一下重新整理看看。</p>'; return; }
+    var rows = data.filter(function (x) { return x.region === region; });
+    if (!rows.length) { body.innerHTML = '<p class="hm-empty">还没有' + esc(region) + '的超期报告。按「上传超期文件」，选这周青色系统导出的' + esc(region) + '超期文件（可以一次选很多个）。</p>'; return; }
+
+    var tot = {}, periods = [];
+    rows.forEach(function (x) { if (!(x.period in tot)) { tot[x.period] = 0; periods.push(x.period); } tot[x.period] += x.items; });
+    periods.sort();
+    if (periods.indexOf(sel) < 0) sel = periods[periods.length - 1];
+    var recent = periods.slice(-WEEKS);
+    if (recent.indexOf(sel) < 0) recent = periods.slice(Math.max(0, periods.indexOf(sel) - WEEKS + 1), periods.indexOf(sel) + 1);
+    var max = Math.max.apply(null, recent.map(function (p) { return tot[p]; }).concat(1));
+    var top = recent.reduce(function (a, p) { return tot[p] > tot[a] ? p : a; }, recent[0]);
+    var trend = '<div class="od-trend">' + recent.map(function (p) {
+      var on = p === sel;
+      return '<button type="button" class="od-col" data-p="' + p + '" aria-pressed="' + on + '" title="' + p + ' 那周：' + tot[p] + ' 笔" aria-label="' + p + ' 那周共 ' + tot[p] + ' 笔">' +
+        '<span class="v' + (on || p === top ? ' on' : '') + '">' + tot[p] + '</span><i style="height:calc((100% - 20px) * ' + (tot[p] / max).toFixed(3) + ')"></i></button>';
+    }).join('') + '</div><div class="od-xs" aria-hidden="true">' + recent.map(function (p) { return '<span' + (p === sel ? ' class="on"' : '') + '>' + short(p) + '</span>'; }).join('') + '</div>';
+
+    var cur = rows.filter(function (x) { return x.period === sel; }).sort(function (a, b) { return b.items - a.items; });
+    var prevP = periods[periods.indexOf(sel) - 1], prev = {};
+    rows.forEach(function (x) { if (x.period === prevP) prev[x.supplier] = x.items; });
+    var supMax = cur.length ? cur[0].items : 1, shown = cur.length;
+    Object.keys(prev).forEach(function (k) { if (!cur.some(function (x) { return x.supplier === k; })) cur.push({ supplier: k, items: 0, orders: 0, products: {}, gone: true }); });   // 上次有、这次没有：列出来看得到降到 0
+    var diff = function (now, before) {
+      if (!prevP) return '<span class="od-d"></span>';
+      if (before == null) return '<span class="od-d" title="上次没有这个供应商">新</span>';
+      var d = now - before;
+      return d ? '<span class="od-d ' + (d > 0 ? 'up' : 'down') + '" aria-label="比上次' + (d > 0 ? '多 ' : '少 ') + Math.abs(d) + ' 笔">' + (d > 0 ? '↑' : '↓') + Math.abs(d) + '</span>' : '<span class="od-d">持平</span>';
+    };
+    var sups = '<ol class="od-sup">' + cur.map(function (x) {
+      var prods = Object.keys(x.products || {}).map(function (k) { return [k, +x.products[k] || 0]; }).filter(function (p) { return p[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
+      return '<li><div class="od-row"><b title="' + esc(x.supplier) + '">' + esc(x.supplier) + '</b><span class="od-track" aria-hidden="true"><i style="width:' + Math.round(x.items / supMax * 100) + '%"></i></span>' +
+        '<span class="od-n">' + x.items + ' 笔' + (x.orders && x.orders !== x.items ? '<small style="font-weight:400;color:var(--muted)">（' + x.orders + ' 单）</small>' : '') + '</span>' + diff(x.items, prev[x.supplier]) + '</div>' +
+        (x.gone ? '<p class="od-p">这次没有这个供应商的文件</p>' : '') + (prods.length ? '<p class="od-p">' + prods.map(function (p) { return esc(p[0]) + ' ' + p[1]; }).join(' · ') + '</p>' : '') + '</li>';
+    }).join('') + '</ol>';
+    var d = prevP ? tot[sel] - tot[prevP] : null;
+    var last = cur.reduce(function (a, x) { return !a || x.at > a.at ? x : a; }, null);
+    body.innerHTML = '<div class="od-grid">' +
+      '<div class="od-card"><h4>' + esc(region) + '每周超期笔数<small>每根是一周（记在那周星期五），点柱子看那周的供应商</small></h4>' + trend + '</div>' +
+      '<div class="od-card"><h4>' + sel + ' 那周 · 各供应商<small>共 ' + tot[sel] + ' 笔 · ' + shown + ' 个供应商' +
+        (d == null ? '' : ' · 比上次（' + short(prevP) + '）' + (d > 0 ? '多 ' + d : d < 0 ? '少 ' + -d : '持平') + (d ? ' 笔' : '')) + '</small></h4>' + sups +
+        (last ? '<p class="od-foot">最后上传：' + esc(last.done_by || '—') + ' · ' + esc(new Date(last.at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '。同一周、同一个供应商再上传会取代旧的。</p>' : '') +
+      '</div></div>';
+  }
+
+  function xlsx() {
+    if (window.XLSX) return Promise.resolve();
+    return new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = '../vendor/xlsx.full.min.js';
+      s.onload = ok; s.onerror = function () { no(new Error('读 Excel 的组件载入失败，请重新整理再试')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function upload(files) {
+    var skipped = Array.prototype.filter.call(files || [], function (f) { return !/\.xlsx?$/i.test(f.name); }).map(function (f) { return { file: f.name, error: '不是 Excel 文件，没读' }; });
+    files = Array.prototype.filter.call(files || [], function (f) { return /\.xlsx?$/i.test(f.name); });
+    if (!files.length) { HQAuth.say('请选青色系统导出的超期文件（.xls 或 .xlsx）。'); return; }
+    var btn = $('odPick'); btn.disabled = true;
+    xlsx().then(function () {
+      return Promise.all(files.map(function (f) {
+        return f.arrayBuffer().then(function (b) {
+          try { return Overdue.parse(f.name, new Uint8Array(b), window.XLSX); } catch (e) { return { file: f.name, error: e.message }; }
+        }, function () { return { file: f.name, error: '文件打不开' }; });
+      }));
+    }).then(function (rs) {
+      var bad = skipped.concat(rs.filter(function (r) { return r.error; })), byKey = {};
+      rs.forEach(function (r, i) {
+        if (r.error) return;
+        var k = r.period + '|' + r.region + '|' + r.supplier, had = byKey[k];
+        if (!had) { byKey[k] = r; r.file = files[i].name; return; }
+        if (had.items === r.items && JSON.stringify(had.products) === JSON.stringify(r.products)) return;   // 同一份选了两次：只算一次
+        bad.push({ file: files[i].name, error: '跟「' + had.file + '」是同一周、同一个供应商（' + r.supplier + '），内容却不一样，没存。请确认要用哪一份' });
+      });
+      var good = Object.keys(byKey).map(function (k) { return byKey[k]; });
+      var badText = bad.map(function (b) { return '「' + b.file + '」' + b.error; }).join('；');
+      if (!good.length) return HQAuth.say('没有存任何东西。' + badText, { title: '文件读不懂' });
+      var who = (HQAuth.session() || {}).id || '', now = new Date().toISOString();
+      var replaced = good.filter(function (g) { return data.some(function (x) { return x.period === g.period && x.region === g.region && x.supplier === g.supplier; }); }).length;
+      return HQAuth.cloudRest('cs_overdue?on_conflict=period,region,supplier', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(good.map(function (g) { return { period: g.period, region: g.region, supplier: g.supplier, items: g.items, orders: g.orders, products: g.products, done_by: who, at: now }; }))
+      }).then(function (r) {
+        if (!r) throw new Error('云端没登入（可能登入时连不上）。请退出再登入一次，再上传。');
+        if (!r.ok) throw new Error('云端没存成功（' + r.status + '），请等一下再上传一次。');
+        var g = good[good.length - 1]; region = g.region; sel = g.period;
+        var items = good.reduce(function (n, x) { return n + x.items; }, 0);
+        var warn = [].concat.apply([], good.map(function (x) { return x.warn.map(function (w) { return x.supplier + '：' + w; }); }));
+        return load().then(function () {
+          return HQAuth.say('存好了：' + good.length + ' 个供应商、共 ' + items + ' 笔' + (replaced ? '（' + replaced + ' 个取代之前上传的）' : '') + '。' +
+            (warn.length ? '请看一下：' + warn.join('；') + '。' : '') + (bad.length ? '这些没存：' + badText + '。' : ''), { title: '超期报告', tone: warn.length || bad.length ? '' : 'info' });
+        });
+      });
+    }).catch(function (e) { HQAuth.say(e.message || '上传失败，请再试一次。', { title: '没有存' }); })
+      .then(function () { btn.disabled = false; $('odFile').value = ''; });
+  }
+
+  $('odPick').addEventListener('click', function () { $('odFile').click(); });
+  $('odFile').addEventListener('change', function () { upload(this.files); });
+  $('od').addEventListener('click', function (e) {
+    var tab = e.target.closest('.od-tabs button'), col = e.target.closest('.od-col');
+    if (tab) { region = tab.getAttribute('data-r'); sel = null; render(); }
+    if (col) { sel = col.getAttribute('data-p'); render(); var b = document.querySelector('.od-col[data-p="' + sel + '"]'); if (b) b.focus(); }
+  });
+  var sec = $('od');
+  sec.addEventListener('dragover', function (e) { e.preventDefault(); sec.classList.add('over'); });
+  sec.addEventListener('dragleave', function (e) { if (!sec.contains(e.relatedTarget)) sec.classList.remove('over'); });
+  sec.addEventListener('drop', function (e) { e.preventDefault(); sec.classList.remove('over'); upload(e.dataTransfer.files); });
+  load();
 })();
 </script>
 </body>

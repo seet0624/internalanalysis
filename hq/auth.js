@@ -20,7 +20,7 @@
   // 每个身份能进的页面（网站根目录下的路径开头）
   var ACCESS = {
     boss: ['*'],
-    cs: ['', 'index.html', 'cs/', 'name/', 'tech/', 'bjp/', 'wuxing/', 'manual/', 'repair/', 'pack/', 'guide/', 'numera/', 'docs/'],   // 国内客服不进 3D 办公室（command/），登入直接到国内客服系统首页（cs/）
+    cs: ['', 'index.html', 'cs/', 'name/', 'tech/', 'bjp/', 'wuxing/', 'manual/', 'repair/', 'pack/', 'overdue/', 'guide/', 'numera/', 'docs/'],   // 国内客服不进 3D 办公室（command/），登入直接到国内客服系统首页（cs/）
     os: ['', 'index.html', 'handbook/']   // 海外客服：只有海外客服门户
   };
 
@@ -129,6 +129,15 @@
     if (!tok || !tok.access_token) return Promise.resolve(null);
     var fresh = tok.expires_at && tok.expires_at * 1000 < Date.now() + 60000 ? refreshToken(tok) : Promise.resolve(tok);
     return fresh.then(function (t) { return t ? t.access_token : null; }).catch(function () { return null; });
+  }
+  // 读写云端的表（例如 cs_overdue 超期报告）。path 是 /rest/v1/ 后面那段；没登入云端回传 null，连不上就 reject
+  function cloudRest(path, init) {
+    init = init || {};
+    return cloudAccess().then(function (tok) {
+      if (!tok) return null;
+      var h = init.headers || {}; h.apikey = CLOUD_KEY; h.Authorization = 'Bearer ' + tok;
+      return fetch(CLOUD_URL + '/rest/v1/' + path, { method: init.method || 'GET', headers: h, body: init.body });
+    });
   }
   function cloudLogin(id, pass, timeoutMs) {
     id = String(id || '').trim().toLowerCase();
@@ -390,7 +399,7 @@
     d.addEventListener('close', function () { d.remove(); });
     d.showModal();
   }
-  window.HQAuth = { theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, profile: function () { var s = session(); if (s) mountProfile(s); }, notice: notice, say: say, ask: ask, input: input, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
+  window.HQAuth = { theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, profile: function () { var s = session(); if (s) mountProfile(s); }, notice: notice, say: say, ask: ask, input: input, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudRest: cloudRest, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
 
   if (isHQ) return;
   // 其他页：没登入、或这个身份不能进 → 回首页

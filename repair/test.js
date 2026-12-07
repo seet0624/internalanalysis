@@ -62,7 +62,7 @@ t('免费 / 无法维修也带上备注', () => {
 });
 t('国内每一页的左栏都要有同一套入口（加新页面时漏了哪一页会在这里抓到）', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  const PAGES = ['cs', 'name', 'tech', 'manual', 'repair', 'pack'];   // 保健品分督导在「文件整理」里面、五行审核在「技术单 · 五行」里面，没有自己的入口
+  const PAGES = ['cs', 'name', 'tech', 'manual', 'repair', 'pack', 'overdue'];   // 保健品分督导在「文件整理」里面、五行审核在「技术单 · 五行」里面，没有自己的入口
   for (const page of PAGES.concat('bjp', 'wuxing')) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     for (const want of PAGES) {
