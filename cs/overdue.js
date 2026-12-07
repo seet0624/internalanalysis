@@ -63,22 +63,22 @@
   // 超期是每周盘点的「存量」，同一单连续超期几周就会出现几次，所以月 / 年不加总，用「平均每周笔数」，另外给最高一周
   function summarize(rows, unit, region) {
     var r1 = function (x) { return Math.round(x * 10) / 10; };
-    var weeks = {};
+    var weeks = Object.create(null);
     (rows || []).forEach(function (r) {
       if (region !== '全部' && r.region !== region) return;
       var name = region === '全部' ? r.region + ' · ' + r.supplier : r.supplier;
-      var w = weeks[r.period] || (weeks[r.period] = { period: r.period, total: 0, sup: {}, prod: {} });
+      var w = weeks[r.period] || (weeks[r.period] = { period: r.period, total: 0, sup: Object.create(null), prod: Object.create(null) });
       w.total += r.items; w.sup[name] = (w.sup[name] || 0) + r.items;
       Object.keys(r.products || {}).forEach(function (k) { w.prod[k] = (w.prod[k] || 0) + (+r.products[k] || 0); });
     });
-    var buckets = {};
+    var buckets = Object.create(null);
     Object.keys(weeks).sort().forEach(function (p) {
       var k = unit === 'year' ? p.slice(0, 4) : unit === 'month' ? p.slice(0, 7) : p;
       (buckets[k] || (buckets[k] = [])).push(weeks[p]);
     });
     return Object.keys(buckets).sort().map(function (k) {
       var ws = buckets[k], n = ws.length, avg = function (field) {
-        var m = {}; ws.forEach(function (w) { Object.keys(w[field]).forEach(function (x) { m[x] = (m[x] || 0) + w[field][x]; }); });
+        var m = Object.create(null); ws.forEach(function (w) { Object.keys(w[field]).forEach(function (x) { m[x] = (m[x] || 0) + w[field][x]; }); });
         return Object.keys(m).filter(function (x) { return m[x] > 0; }).map(function (x) { return { name: x, value: r1(m[x] / n) }; }).sort(function (a, b) { return b.value - a.value || (a.name < b.name ? -1 : 1); });
       };
       var total = ws.reduce(function (s, w) { return s + w.total; }, 0);
@@ -87,6 +87,24 @@
     });
   }
 
-  var api = { fromName: fromName, count: count, parse: parse, summarize: summarize };
+  // 读云端全部超期资料。Supabase 一次最多回 max_rows 笔（预设 1000），所以一页一页拿，拿到空的一页才停
+  // rest = HQAuth.cloudRest；回 null 表示云端没登入
+  function fetchAll(rest, select) {
+    var all = [];
+    function page() {
+      return rest('cs_overdue?select=' + select + '&order=period.asc,region.asc,supplier.asc&offset=' + all.length).then(function (r) {
+        if (!r) return null;
+        if (!r.ok) throw new Error(r.status);
+        return r.json().then(function (j) {
+          if (!Array.isArray(j)) throw new Error('bad');
+          all = all.concat(j);
+          return j.length && all.length < 200000 ? page() : all.filter(function (x) { return x && /^\d{4}-\d\d-\d\d$/.test(x.period) && typeof x.items === 'number' && isFinite(x.items); });
+        });
+      });
+    }
+    return page();
+  }
+
+  var api = { fromName: fromName, count: count, parse: parse, summarize: summarize, fetchAll: fetchAll };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Overdue = api;
 })(this);

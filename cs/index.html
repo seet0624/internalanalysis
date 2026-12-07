@@ -292,7 +292,7 @@ p{margin:0}
     : '<p class="hm-empty" style="border:0">这台电脑还没有处理纪录。用审核工具处理完文件，这里会出现一笔。</p>';
 })();
 </script>
-<script src="overdue.js?v=20261207c"></script>
+<script src="overdue.js?v=20261207d"></script>
 <script>
 // 超期报告：每周把青色系统导出的超期文件丢上来，只把数字存进云端 cs_overdue（看 overdue.js），全组看到同一份
 (function () {
@@ -303,16 +303,12 @@ p{margin:0}
   var short = function (p) { return +p.slice(5, 7) + '/' + +p.slice(8, 10); };
 
   function load() {
-    return HQAuth.cloudRest('cs_overdue?select=period,region,supplier,items,orders,products,done_by,at&order=period.asc')
-      .then(function (r) {
-        if (!r) { state = 'nologin'; return; }
-        if (!r.ok) throw new Error(r.status);
-        return r.json().then(function (j) {
-          data = (Array.isArray(j) ? j : []).filter(function (x) { return x && /^\d{4}-\d\d-\d\d$/.test(x.period) && isFinite(x.items); });
-          state = 'ok';
-          var newest = data.reduce(function (a, x) { return !a || x.at > a.at ? x : a; }, null);
-          if (!region) region = newest ? newest.region : '国内';   // 先看最近上传的那边
-        });
+    return Overdue.fetchAll(HQAuth.cloudRest, 'period,region,supplier,items,orders,products,done_by,at')
+      .then(function (j) {
+        if (!j) { state = 'nologin'; return; }
+        data = j; state = 'ok';
+        var newest = data.reduce(function (a, x) { return !a || x.at > a.at ? x : a; }, null);
+        if (!region) region = newest ? newest.region : '国内';   // 先看最近上传的那边
       })
       .catch(function () { state = 'fail'; })
       .then(render);

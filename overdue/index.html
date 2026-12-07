@@ -98,7 +98,8 @@ p{margin:0}
 /* 打印 / 存 PDF：只留报表，白底，颜色照印 */
 @media print{
   @page{size:A4;margin:12mm}
-  :root{--bg:#fff;--surface:#fff;--sunk:#fff}
+  :root,:root[data-theme="dark"]{--bg:#fff;--surface:#fff;--sunk:#fff;--ink:#2B2620;--muted:#6F6553;--faint:#7A6F5C;--line:#E8DFCC;--line-soft:#F0E9DB;--field:#DCCFB4;
+    --accent:#9A6B22;--accent-soft:#F6ECD9;--accent-ink:#6E4B12;--on-accent:#FFFFFF;--crit:#B3261E;--crit-bg:#FBE9E7;--ok:#137333;--ok-bg:#E6F4EA;--warn:#7A4300;--warn-bg:#FFF1DC;color-scheme:light}
   body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:12px}
   .side,.top,.ov-bar,.no-print{display:none!important}
   .shell{display:block}
@@ -151,14 +152,14 @@ p{margin:0}
     </main>
   </div>
 </div>
-<script src="../cs/overdue.js?v=20261207c"></script>
+<script src="../cs/overdue.js?v=20261207d"></script>
 <script>
 // 超期监控：云端 cs_overdue（只有数字）→ 周 / 月 / 年报表、导出 Excel、打印
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var UNIT = { week: '周报', month: '月报', year: '年报' }, SHOW = 12;   // 走势图放选中的那期和前面 11 期
-  var rows = [], state = 'loading', region = '全部', unit = 'month', sel = null, list = [];
+  var rows = [], state = 'loading', region = '全部', unit = 'month', sel = null, list = [], exporting = false;
 
   function label(key, u) {
     u = u || unit;
@@ -174,17 +175,11 @@ p{margin:0}
   }
 
   function load() {
-    HQAuth.cloudRest('cs_overdue?select=period,region,supplier,items,orders,products&order=period.asc')
-      .then(function (r) {
-        if (!r) { state = 'nologin'; return; }
-        if (!r.ok) throw new Error(r.status);
-        return r.json().then(function (j) {
-          rows = (Array.isArray(j) ? j : []).filter(function (x) { return x && /^\d{4}-\d\d-\d\d$/.test(x.period) && isFinite(x.items); });
-          state = 'ok';
-        });
-      })
+    Overdue.fetchAll(HQAuth.cloudRest, 'period,region,supplier,items,products')
+      .then(function (j) { if (j) rows = j; state = j ? 'ok' : 'nologin'; })
       .catch(function () { state = 'fail'; })
-      .then(render);
+      .then(render)
+      .catch(function () { $('ovBody').innerHTML = '<p class="ov-empty">页面出错了，请重新整理再试。</p>'; });
   }
 
   function render() {
@@ -247,7 +242,7 @@ p{margin:0}
 
     body.innerHTML = kpis + '<div class="ov-grid" style="margin-top:14px">' + trend + sups + prod + table + '</div>';
     $('ovPrintHead').innerHTML = '<h1>超期监控' + esc(UNIT[unit]) + ' · ' + esc(label(cur.key)) + '</h1><p>地区：' + esc(region) + '　·　印出时间：' + esc(new Date().toLocaleString('zh-CN')) + '</p>';
-    $('ovXlsx').disabled = $('ovPrint').disabled = false;
+    $('ovXlsx').disabled = exporting; $('ovPrint').disabled = false;
   }
 
   // ---------- 导出 Excel：摘要、走势、供应商、商品、每周明细 ----------
@@ -260,8 +255,15 @@ p{margin:0}
     });
   }
   function exportXlsx() {
-    var btn = $('ovXlsx'); btn.disabled = true;
-    excel().then(function () {
+    if (exporting || !list.length) return;
+    exporting = true; $('ovXlsx').disabled = true;
+    var snap = [list, sel, unit, region];
+    excel().then(function () { return build.apply(null, snap); })
+      .catch(function (e) { HQAuth.say(e.message || '导出失败，请再试一次。', { title: '没有导出' }); })
+      .then(function () { exporting = false; $('ovXlsx').disabled = !list.length; });
+  }
+  function build(list, sel, unit, region) {
+    {
       var i = list.map(function (b) { return b.key; }).indexOf(sel), cur = list[i], prev = list[i - 1] || null;
       var wb = new ExcelJS.Workbook(), who = (HQAuth.session() || {}).name || '';
       wb.creator = '数易 国内客服系统';
@@ -276,8 +278,8 @@ p{margin:0}
       var per2 = unit === 'week' ? '超期笔数' : '平均每周超期笔数';
       var top = cur.suppliers[0];
       var sum = sheet('摘要', [['项目', 22], ['内容', 46]], [
-        ['报表', '超期监控' + UNIT[unit]], ['地区', region], ['期间', label(cur.key)],
-        [per2, cur.value], ['上一期', prev ? label(prev.key) + '：' + prev.value : '没有资料'],
+        ['报表', '超期监控' + UNIT[unit]], ['地区', region], ['期间', label(cur.key, unit)],
+        [per2, cur.value], ['上一期', prev ? label(prev.key, unit) + '：' + prev.value : '没有资料'],
         ['比上一期', prev ? Math.round((cur.value - prev.value) * 10) / 10 : ''],
         ['资料周数', cur.weeks.length], ['最高的一周', cur.peak.period + '：' + cur.peak.total + ' 笔'],
         ['超期最多的供应商', top ? top.name + '：' + top.value : ''], ['供应商数', cur.suppliers.length],
@@ -286,7 +288,7 @@ p{margin:0}
       ]);
       sum.getColumn(2).alignment = { wrapText: true, vertical: 'top' };
       sheet('走势', [['期间', 18], ['资料周数', 10], [per2, 18], ['最高的一周', 14], ['最高一周笔数', 14]],
-        list.map(function (b) { return [label(b.key), b.weeks.length, b.value, b.peak.period, b.peak.total]; }));
+        list.map(function (b) { return [label(b.key, unit), b.weeks.length, b.value, b.peak.period, b.peak.total]; }));
       var prevSup = {}; if (prev) prev.suppliers.forEach(function (s) { prevSup[s.name] = s.value; });
       sheet('供应商', [['供应商', 28], ['本期', 10], ['上一期', 10], ['增减', 10], ['占比', 10]],
         cur.suppliers.map(function (s) { var p = prevSup[s.name]; return [s.name, s.value, p == null ? '' : p, p == null ? '新' : Math.round((s.value - p) * 10) / 10, Math.round(s.value / (cur.value || 1) * 1000) / 1000]; })
@@ -304,8 +306,7 @@ p{margin:0}
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
       });
-    }).catch(function (e) { HQAuth.say(e.message || '导出失败，请再试一次。', { title: '没有导出' }); })
-      .then(function () { btn.disabled = false; });
+    }
   }
 
   document.querySelector('.ov-bar').addEventListener('click', function (e) {
@@ -313,8 +314,8 @@ p{margin:0}
     if (r) { region = r.getAttribute('data-region'); render(); }
     if (u && u.getAttribute('data-unit') !== unit) {   // 换报表时留在同一段时间（例如 11 月 → 2026 年）
       var old = sel; unit = u.getAttribute('data-unit');
-      sel = old ? (unit === 'year' ? old.slice(0, 4) : unit === 'month' ? old.slice(0, 7) : null) : null;
-      if (unit === 'week' && old) { var ws = Overdue.summarize(rows, 'week', region).map(function (b) { return b.key; }).filter(function (k) { return k.indexOf(old) === 0; }); sel = ws[ws.length - 1] || null; }
+      var ks = old ? Overdue.summarize(rows, unit, region).map(function (b) { return b.key; }).filter(function (k) { return k.indexOf(old.slice(0, { year: 4, month: 7, week: 10 }[unit])) === 0; }) : [];
+      sel = ks[ks.length - 1] || null;
       render();
     }
   });

@@ -87,4 +87,38 @@ t('超期监控页：载入 overdue.js、周 / 月 / 年、导出 Excel、打印
   assert.ok(!/\b(alert|confirm|prompt)\(/.test(html.replace(/HQAuth\.\w+\(/g, '')));
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'hq', 'auth.js'), 'utf8'), /cs: \[[^\]]*'overdue\/'/);
 });
-console.log(n + ' 题全部通过');
+t('商品、供应商叫 constructor / __proto__ 也照算，不会被吃掉', () => {
+  const rows = [{ period: '2026-11-06', region: '国内', supplier: '__proto__', items: 3, products: { constructor: 2, toString: 1 } }];
+  const w = O.summarize(rows, 'week', '国内')[0];
+  assert.deepStrictEqual(w.suppliers, [{ name: '__proto__', value: 3 }]);
+  assert.deepStrictEqual(w.products.map((p) => p.name).sort(), ['constructor', 'toString']);
+});
+t('超期监控页深色模式打印也是白纸黑字（深色的颜色要一起盖掉）', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'overdue', 'index.html'), 'utf8');
+  const print = html.slice(html.indexOf('@media print'));
+  const rule = /:root,:root\[data-theme="dark"\]\{([^}]*)\}/.exec(print);
+  assert.ok(rule, '打印要盖掉深色');
+  ['--ink:#2B2620', '--surface:#fff', '--line:#E8DFCC', '--accent-ink:#6E4B12'].forEach((k) => assert.ok(rule[1].includes(k), k));
+});
+
+// 云端一次最多回 1000 笔：要一页一页拿到空的那页，最新的几周才不会被截掉
+const fake = (total, size) => {
+  const all = Array.from({ length: total }, (_, i) => ({ period: '2026-01-02', region: '国内', supplier: 'S' + i, items: 1 }));
+  const urls = [];
+  const rest = (path) => { urls.push(path); const off = +/offset=(\d+)/.exec(path)[1]; return Promise.resolve({ ok: true, json: () => Promise.resolve(all.slice(off, off + size)) }); };
+  return { rest, urls };
+};
+(async () => {
+  const f = fake(2500, 1000);
+  const got = await O.fetchAll(f.rest, 'period,items');
+  assert.strictEqual(got.length, 2500); assert.strictEqual(f.urls.length, 4);
+  assert.ok(f.urls.every((u) => u.includes('order=period.asc,region.asc,supplier.asc')));
+  const small = fake(700, 300);   // max_rows 设得比 1000 小也不会少拿
+  assert.strictEqual((await O.fetchAll(small.rest, 'x')).length, 700);
+  assert.strictEqual(await O.fetchAll(() => Promise.resolve(null), 'x'), null);   // 云端没登入
+  await assert.rejects(O.fetchAll(() => Promise.resolve({ ok: false, status: 500 }), 'x'));
+  const bad = await O.fetchAll((p) => Promise.resolve({ ok: true, json: () => Promise.resolve(/offset=0/.test(p) ? [{ period: '2026-01-02', items: '5' }, { period: 'x', items: 1 }, null] : []) }), 'x');
+  assert.deepStrictEqual(bad, []);   // 笔数不是数字、日期不对的都丢掉
+  n++; console.log('✓ 云端资料一页一页拿完（2500 笔、max_rows 300 都对），没登入回 null，出错会报');
+  console.log(n + ' 题全部通过');
+})().catch((e) => { console.error(e); process.exit(1); });
