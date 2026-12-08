@@ -131,6 +131,9 @@ p{margin:0}
 .od-d.up{color:var(--crit)}.od-d.down{color:var(--ok)}
 .od-p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
 .od-foot{margin:10px 0 0;font-size:12px;color:var(--faint)}
+.od-act{display:flex;align-items:baseline;gap:10px}.od-act .od-p{flex:1;min-width:0}
+.od-del{flex:none;margin:-4px -10px -8px 0;padding:7px 10px;border:0;border-radius:6px;background:none;color:var(--faint);font:inherit;font-size:12px;cursor:pointer}
+.od-del:hover{color:var(--crit);background:var(--crit-bg)}
 @media (max-width:820px){.od-grid{grid-template-columns:1fr}}
 @media (max-width:480px){.od-row{grid-template-columns:minmax(0,1fr) auto 3.6em}.od-track{grid-column:1/-1;order:5}}
 @media (prefers-reduced-motion:reduce){.hm-card,.hm-card .meta .go{transition:none}.hm-card:hover{transform:none}}
@@ -352,7 +355,9 @@ p{margin:0}
       var prods = Object.keys(x.products || {}).map(function (k) { return [k, +x.products[k] || 0]; }).filter(function (p) { return p[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
       return '<li><div class="od-row"><b title="' + esc(x.supplier) + '">' + esc(x.supplier) + '</b><span class="od-track" aria-hidden="true"><i style="width:' + Math.round(x.items / supMax * 100) + '%"></i></span>' +
         '<span class="od-n">' + x.items + ' 笔' + (x.orders && x.orders !== x.items ? '<small style="font-weight:400;color:var(--muted)">（' + x.orders + ' 单）</small>' : '') + '</span>' + diff(x.items, prev[x.supplier]) + '</div>' +
-        (x.gone ? '<p class="od-p">这次没有这个供应商的文件</p>' : '') + (prods.length ? '<p class="od-p">' + prods.map(function (p) { return esc(p[0]) + ' ' + p[1]; }).join(' · ') + '</p>' : '') + '</li>';
+        (x.gone ? '<p class="od-p">这次没有这个供应商的文件</p>' :
+          '<div class="od-act"><p class="od-p">' + prods.map(function (p) { return esc(p[0]) + ' ' + p[1]; }).join(' · ') + '</p>' +
+          '<button type="button" class="od-del" data-del="' + esc(x.supplier) + '" aria-label="删除 ' + esc(sel) + ' 那周 ' + esc(x.supplier) + ' 这一笔">删除</button></div>') + '</li>';
     }).join('') + '</ol>';
     var d = prevP ? tot[sel] - tot[prevP] : null;
     var last = cur.reduce(function (a, x) { return !a || x.at > a.at ? x : a; }, null);
@@ -360,7 +365,7 @@ p{margin:0}
       '<div class="od-card"><h4>' + esc(region) + '每周超期笔数<small>每根是一周（记在那周星期五），点柱子看那周的供应商</small></h4>' + trend + '</div>' +
       '<div class="od-card"><h4>' + sel + ' 那周 · 各供应商<small>共 ' + tot[sel] + ' 笔 · ' + shown + ' 个供应商' +
         (d == null ? '' : ' · 比上次（' + short(prevP) + '）' + (d > 0 ? '多 ' + d : d < 0 ? '少 ' + -d : '持平') + (d ? ' 笔' : '')) + '</small></h4>' + sups +
-        (last ? '<p class="od-foot">最后上传：' + esc(last.done_by || '—') + ' · ' + esc(new Date(last.at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '。同一周、同一个供应商再上传会取代旧的。</p>' : '') +
+        (last ? '<p class="od-foot">最后上传：' + esc(last.done_by || '—') + ' · ' + esc(new Date(last.at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) + '。同一周、同一个供应商再上传会取代旧的；记错了可以按「删除」。</p>' : '') +
       '</div></div>';
   }
 
@@ -433,10 +438,30 @@ p{margin:0}
       .then(function () { btn.disabled = false; $('odFile').value = ''; });
   }
 
+  // 删除一笔（这周、这个地区、这个供应商）。全组共用，先问；用 return=representation 确认云端真的删到（没权限时云端不报错、只是删 0 笔）
+  function del(supplier) {
+    var p = sel, r = region, x = data.filter(function (d) { return d.period === p && d.region === r && d.supplier === supplier; })[0];
+    if (!x) return;
+    HQAuth.ask('会从云端删掉「' + r + ' · ' + p + ' 那周 · ' + supplier + '」这一笔（' + x.items + ' 笔超期），全组都会看不到，没办法复原。要找回来，就再上传一次那个文件。',
+      { title: '删除这笔超期记录？', ok: '删除' }).then(function (yes) {
+      if (!yes) return;
+      return HQAuth.cloudRest('cs_overdue?period=eq.' + encodeURIComponent(p) + '&region=eq.' + encodeURIComponent(r) + '&supplier=eq.' + encodeURIComponent(supplier), { method: 'DELETE', headers: { Prefer: 'return=representation' } })
+        .then(function (res) {
+          if (!res) throw new Error('云端没登入（可能登入时连不上）。请退出再登入一次。');
+          if (!res.ok) throw new Error('云端没删成功（' + res.status + '），请等一下再试。');
+          return res.json();
+        }).then(function (j) {
+          if (!Array.isArray(j) || !j.length) throw new Error('云端没有删到这一笔（可能别人已经删掉，或你的账号不能删）。');
+          return load().then(function () { HQAuth.say('删掉了：' + r + ' · ' + p + ' 那周 · ' + supplier + '。', { title: '超期报告', tone: 'info' }); });
+        });
+    }).catch(function (e) { HQAuth.say(e.message || '删除失败，请再试一次。', { title: '没有删' }); load(); });
+  }
+
   $('odPick').addEventListener('click', function () { $('odFile').click(); });
   $('odFile').addEventListener('change', function () { upload(this.files); });
   $('od').addEventListener('click', function (e) {
-    var tab = e.target.closest('.od-tabs button'), col = e.target.closest('.od-col');
+    var tab = e.target.closest('.od-tabs button'), col = e.target.closest('.od-col'), rm = e.target.closest('[data-del]');
+    if (rm) { del(rm.getAttribute('data-del')); return; }
     if (tab) { region = tab.getAttribute('data-r'); sel = null; render(); }
     if (col) { sel = col.getAttribute('data-p'); render(); var b = document.querySelector('.od-col[data-p="' + sel + '"]'); if (b) b.focus(); }
   });
