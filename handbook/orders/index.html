@@ -237,7 +237,7 @@ h1{margin:0;font-size:24px;line-height:1.3}
     busy = true; var btn = $('dl'), old = btn.textContent; btn.disabled = true; btn.textContent = '打包中…';
     var date = data.date, zip = new JSZip(), used = Object.create(null);
     var noImg = false;
-    loadMenu().catch(function () { noImg = true; return null; }).then(function (img) { return Promise.all(data.centers.map(function (c) {
+    loadMenu().catch(function (e) { console.warn('menu.png 读不到', e); noImg = true; return null; }).then(function (img) { return Promise.all(data.centers.map(function (c) {
       return sheet(c, data.cols, date, img).then(function (buf) {
         var n = Orders.fileName(c, date), k = 2;
         while (used[n]) n = Orders.fileName(c, date).replace(/\.xlsx$/, '（' + (k++) + '）.xlsx');
@@ -248,7 +248,7 @@ h1{margin:0;font-size:24px;line-height:1.3}
       a.href = url; a.download = '订购单提醒_' + date + '.zip';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-      if (noImg) HQAuth.say('文件已经下载，但后台选单图示读不到，这次的 Excel 没有附图。重新整理页面再下载一次就会有。', { title: '没有附上图示', tone: 'warn' });
+      if (noImg) HQAuth.say('文件已经下载，但后台选单图示读不到，这次的 Excel 没有附图。再按一次「下载 zip」就会重新读图。', { title: '没有附上图示', tone: 'warn' });
     }).catch(function (e) {
       HQAuth.say('打包失败：' + ((e && e.message) || e) + '。请重新整理页面再试一次。', { title: '下载失败', tone: 'warn' });
     }).then(function () { busy = false; btn.disabled = false; btn.textContent = old; });
