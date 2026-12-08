@@ -79,6 +79,15 @@ t('首页有超期报告：载入 overdue.js、上传按钮、存云端 cs_overd
   assert.ok(/<script src="overdue\.js\?v=[^"]+"><\/script>/.test(html));
   assert.ok(html.includes('id="odFile"') && html.includes('cs_overdue'));
 });
+t('首页可以删除一笔超期记录：先问、用 DELETE、确认云端真的删到', () => {
+  const html = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  const i = html.indexOf('function del(');
+  assert.ok(i > 0, '要有 del()');
+  const fn = html.slice(i, html.indexOf('\n  }\n', i));
+  assert.ok(fn.includes('HQAuth.ask(') && fn.includes("method: 'DELETE'") && fn.includes('return=representation'), fn.slice(0, 80));
+  ['period=eq.', 'region=eq.', 'supplier=eq.', 'encodeURIComponent'].forEach((k) => assert.ok(fn.includes(k), k));   // 只删这一笔，名字要编码
+  assert.ok(html.includes('data-del='));
+});
 t('超期监控页：载入 overdue.js、周 / 月 / 年、导出 Excel、打印；国内客服进得去', () => {
   const fs = require('fs'), path = require('path');
   const html = fs.readFileSync(path.join(__dirname, '..', 'overdue', 'index.html'), 'utf8');
