@@ -106,7 +106,7 @@ h1{margin:0;font-size:24px;line-height:1.3}
 <script src="../../vendor/xlsx.full.min.js"></script>
 <script src="../../vendor/exceljs.min.js"></script>
 <script src="../../vendor/jszip.min.js"></script>
-<script src="orders.js?v=20261208a"></script>
+<script src="orders.js?v=20261208b"></script>
 <script>
 (function () {
   HQAuth.themeButton(document.getElementById('theme'));
@@ -120,9 +120,11 @@ h1{margin:0;font-size:24px;line-height:1.3}
   function read(f) {
     if (!f) return;
     if (!/\.xlsx?$/i.test(f.name)) { HQAuth.say('请选 .xls 或 .xlsx 文件（后台导出的「学员订购单列表」）。', { tone: 'warn' }); return; }
-    f.arrayBuffer().then(function (buf) {
+    new Response(f).arrayBuffer().then(function (buf) {   // Response：旧 Safari 没有 f.arrayBuffer
       var wb = XLSX.read(buf, { type: 'array' });
-      var ws = wb.Sheets[wb.SheetNames[0]];
+      var ws = Orders.pickSheet(wb, XLSX);
+      if (!ws) throw new Error('找不到「服务中心（团）」这一栏。请确认上传的是后台导出的「学员订购单列表」。');
+      Orders.fixNumbers(ws);
       var g = Orders.group(XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }));
       if (!g.centers.length) throw new Error(g.added ? '这份文件的学员都已经新增了（「是否新增工具」都是「是」），没有要提醒的。' : '文件里没有学员资料。');
       data = g; show(f.name);
@@ -194,6 +196,8 @@ h1{margin:0;font-size:24px;line-height:1.3}
   ['dragenter', 'dragover'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
   ['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
   drop.addEventListener('drop', function (e) { read(e.dataTransfer.files[0]); });
+  // 文件放在虚线框外面：不要让浏览器直接打开它、离开这页
+  ['dragover', 'drop'].forEach(function (t) { window.addEventListener(t, function (e) { e.preventDefault(); }); });
 })();
 </script>
 </body>

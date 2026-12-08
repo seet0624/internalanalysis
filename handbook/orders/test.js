@@ -72,4 +72,22 @@ t('海外门户有入口、页面载入要的组件', function () {
   assert.ok(!/https?:\/\/(?!www\.w3\.org)/.test(pg.replace(/<!--[\s\S]*?-->/g, '')), '不能载入外网资源');
 });
 
+t('长数字不会变成科学记号（像 2.02612E+13）', function () {
+  var X = require('../../vendor/xlsx.full.min.js');
+  var ws = X.utils.aoa_to_sheet([['服务中心（团）', '电话', '金额'], ['中心/A1', 601234567890, 12.5]]);
+  ws.B2.w = '6.01235E+11'; ws.C2.w = '12.5';   // 模拟 SheetJS 用 General 格式写出的显示文字
+  O.fixNumbers(ws);
+  var g = O.group(X.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }));
+  assert.deepStrictEqual(g.centers[0].rows[0], ['中心/A1', '601234567890', '12.5']);
+});
+
+t('有好几个工作表时找有「服务中心」的那个', function () {
+  var X = require('../../vendor/xlsx.full.min.js');
+  var wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['说明']]), '说明');
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['服务中心（团）', '学员'], ['中心/A1', '甲']]), '列表');
+  assert.strictEqual(O.pickSheet(wb, X), wb.Sheets['列表']);
+  assert.strictEqual(O.pickSheet({ SheetNames: [], Sheets: {} }, X), null);
+});
+
 console.log(n + ' tests passed');

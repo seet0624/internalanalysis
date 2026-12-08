@@ -47,5 +47,25 @@
     return '⚠ 提醒：以下 ' + c.rows.length + ' 位学员的订购单已经上传，但服务中心还没在后台新增订单。请尽快到后台新增订单，谢谢！';
   }
 
-  return { group: group, fileName: fileName, notice: notice };
+  // SheetJS 用 General 格式把 12 位以上的数字写成「6.01235E+11」，电话、订单号会坏掉：改回原本的数字
+  function fixNumbers(ws) {
+    Object.keys(ws || {}).forEach(function (k) {
+      var c = ws[k];
+      if (k[0] !== '!' && c && c.t === 'n' && /e[+-]/i.test(c.w || '')) c.w = String(c.v);
+    });
+    return ws;
+  }
+
+  // 找第一个有「服务中心」表头的工作表；都没有就回 null
+  function pickSheet(wb, X) {
+    var names = (wb && wb.SheetNames) || [];
+    for (var i = 0; i < names.length; i++) {
+      var ws = wb.Sheets[names[i]];
+      var rows = X.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }).slice(0, 10);
+      if (rows.some(function (r) { return (r || []).some(function (c) { return s(c).indexOf('服务中心') === 0; }); })) return ws;
+    }
+    return null;
+  }
+
+  return { group: group, fileName: fileName, notice: notice, fixNumbers: fixNumbers, pickSheet: pickSheet };
 });
