@@ -141,7 +141,6 @@ header{padding-right:clamp(16px,2.4vw,24px)!important}
 @media (min-width:701px){header>div:nth-of-type(1){margin-right:250px}}
 .os-acts [hidden]{display:none!important}   /* 深色按钮留着给个人选单的开关按，藏起来 */
 @media (max-width:700px){.os-acts{top:13px}header>div:nth-of-type(1){margin-right:84px}}
-header img[alt="数易"]{display:none!important}
 /* 工具速查：双线珠宝框（米白渐层＋内细金线，图标放金色圆章）＋两行（名字＋一句用途）。主要 = 实心香槟金，当前页 = 金框加粗。工具多了横向滚动 */
 .os-tool{display:inline-flex;align-items:center;gap:9px;flex:0 0 auto;cursor:pointer;padding:5px 15px 5px 5px;border-radius:13px;white-space:nowrap;text-decoration:none;text-align:left;font-family:var(--sans);
   color:var(--ink);background:linear-gradient(180deg,#FFFDF8,#F7EEDC);border:1px solid #D9BF8A;
@@ -162,9 +161,9 @@ header img[alt="数易"]{display:none!important}
 :root[data-theme="dark"] .os-tool.pri{background:linear-gradient(180deg,#E2BE7A,#B8873A);border-color:#A97A2E;color:#1B2233;box-shadow:inset 0 0 0 2px rgba(255,246,222,.3)}
 :root[data-theme="dark"] .os-tool.pri>span:first-child{background:#1B2233;color:#E9C98A}
 @media (max-width:700px){.os-tool small{display:none}.os-tool>span:first-child{width:28px;height:28px}}
-.os-tools{flex:0 0 100%;min-width:0;display:flex;align-items:center;gap:10px;overflow-x:auto;scrollbar-width:thin;padding:2px 0 4px;-webkit-overflow-scrolling:touch}
+.os-tools{flex:0 0 100%;min-width:0;display:flex;align-items:center;gap:10px;overflow-x:auto;scrollbar-width:thin;padding:6px 6px 8px 0;-webkit-overflow-scrolling:touch}
 .os-tools::-webkit-scrollbar{height:6px}
-.os-tools-label{flex:0 0 auto;font-size:12px;font-weight:600;color:var(--gold-deep);padding-right:4px;border-right:1px solid var(--line);margin-right:2px;padding:4px 10px 4px 0}
+.os-tools-label{flex:0 0 auto;font-size:12px;font-weight:600;color:var(--gold-deep);border-right:1px solid var(--line);margin-right:2px;padding:4px 10px 4px 0}
 .os-tool:focus-visible,.os-link:focus-visible,.os-bell:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .os-bell{flex:0 0 auto;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid var(--tool-line);background:var(--card);color:var(--gold-deep);cursor:pointer}
 .os-bell:hover{border-color:var(--gold)}
@@ -440,7 +439,7 @@ input::placeholder{color:var(--ink-faint);}
               </div>
             </section>
 
-            <button class="aibar rise" sc-camel-on-click="{{ openChat }}" aria-label="问数易助手：开始提问" style="animation-delay:.06s;grid-column:span 8;position:relative;overflow:hidden;display:flex;align-items:center;gap:18px;padding:20px 22px;border-radius:20px;border:1px solid rgba(217,182,110,.45);background:radial-gradient(120% 140% at 100% 0,rgba(217,182,110,.22),transparent 55%),#1B2233;cursor:pointer;text-align:left;box-shadow:0 10px 30px rgba(138,100,32,.12);">
+            <button class="aibar" sc-camel-on-click="{{ openChat }}" aria-label="问数易助手：开始提问" style="grid-column:span 8;position:relative;overflow:hidden;display:flex;align-items:center;gap:18px;padding:20px 22px;border-radius:20px;border:1px solid rgba(217,182,110,.45);background:radial-gradient(120% 140% at 100% 0,rgba(217,182,110,.22),transparent 55%),#1B2233;cursor:pointer;text-align:left;box-shadow:0 10px 30px rgba(138,100,32,.12);">
               <span style="flex:0 0 auto;width:56px;height:56px;border-radius:17px;background:#0E1626;border:1px solid rgba(217,182,110,.4);display:flex;align-items:center;justify-content:center;">{{ brandIconHero }}</span>
               <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
                 <span style="display:flex;align-items:center;gap:8px;"><span style="font-family:var(--serif);font-weight:700;font-size:19px;color:#F4EBD8;">问数易助手</span><span style="padding:1px 8px;border-radius:999px;background:rgba(217,182,110,.18);border:1px solid rgba(217,182,110,.5);color:#E9C98A;font-size:11.5px;font-weight:700;">AI</span></span>
@@ -478,7 +477,7 @@ input::placeholder{color:var(--ink-faint);}
 
             <section class="rise" style="animation-delay:.14s;grid-column:span 8;padding:24px 24px 14px;border-radius:22px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px;">
               <h2 style="margin:0 0 4px 6px;font-family:var(--serif);font-weight:600;font-size:18px;color:var(--ink);">我现在要办什么</h2>
-              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;">
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:10px;">
                 <sc-for list="{{ tasks }}" as="t" hint-placeholder-count="8">
                   <button class="hov" sc-camel-on-click="{{ t.onGo }}" style="display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--paper-2);cursor:pointer;text-align:left;color:var(--ink);">
                     <span style="flex:0 0 auto;width:38px;height:38px;border-radius:11px;background:var(--card-2);color:var(--gold-deep);display:flex;align-items:center;justify-content:center;">{{ t.el }}</span>
@@ -677,7 +676,7 @@ input::placeholder{color:var(--ink-faint);}
             </sc-if>
 
             <sc-for list="{{ cur.blocks }}" as="b" hint-placeholder-count="2">
-              <div id="{{ b.anchor }}" style="margin-top:40px;scroll-margin-top:90px;">
+              <div id="{{ b.anchor }}" style="margin-top:40px;scroll-margin-top:150px;">
 
                 <sc-if value="{{ b.isFlow }}" hint-placeholder-val="{{ false }}">
                   <sc-if value="{{ b.hasTitle }}" hint-placeholder-val="{{ false }}"><h3 style="font-family:var(--serif);font-weight:700;font-size:18px;color:var(--ink);margin:0 0 16px;display:flex;align-items:center;gap:12px;"><span style="width:4px;height:18px;border-radius:2px;background:var(--gold);"></span>{{ b.title }}</h3></sc-if>
@@ -1338,7 +1337,7 @@ class Component extends DCLogic {
   weekRing(done, total){
     const off=(188.5*(1-(total?done/total:0))).toFixed(1);
     return React.createElement('svg', { width:72, height:72, viewBox:'0 0 72 72', role:'img', 'aria-label':'已完成 '+done+' / '+total+' 课', style:{display:'block'},
-      dangerouslySetInnerHTML:{ __html:'<circle cx="36" cy="36" r="30" fill="none" stroke="currentColor" stroke-width="7"/>'
+      dangerouslySetInnerHTML:{ __html:'<circle cx="36" cy="36" r="30" fill="none" stroke="#efe2c4" stroke-width="7"/>'
         +'<circle class="ring" cx="36" cy="36" r="30" fill="none" stroke="#8a6420" stroke-width="7" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="'+off+'" transform="rotate(-90 36 36)"/>'
         +'<text x="36" y="42" text-anchor="middle" font-family="Cormorant Garamond, serif" font-weight="600" font-size="20" fill="#1c1917">'+done+'/'+total+'</text>' } });
   }
@@ -1575,7 +1574,7 @@ class Component extends DCLogic {
   go(id){ id=this.ALIAS[id]||id; const m=this.DATA.find(x=>x.sections.some(s=>s.id===id)); this.setState({ route:{type:'section',id}, query:'', nav:false, open:m?[m.id]:[] }); try{ window.scrollTo(0,0); }catch(e){} }
   home(){ this.setState({ route:{type:'home'}, query:'', nav:false }); try{ window.scrollTo(0,0); }catch(e){} }
   // 铃铛：还没有通知功能，先回首页、滑到公告
-  goAnn(){ this.setState({ route:{type:'home'}, query:'', nav:false }, ()=>{ const el=document.getElementById('os-ann'); if(el) el.scrollIntoView({ behavior:'smooth', block:'start' }); }); }
+  goAnn(){ this.setState({ route:{type:'home'}, query:'', nav:false }, ()=>{ const el=document.getElementById('os-ann'); if(el) el.scrollIntoView({ behavior:'smooth', block:'start' }); else try{ window.scrollTo(0,0); }catch(e){} }); }
   toggle(id){ this.setState({ open:(this.state.open||[]).indexOf(id)>=0?[]:[id] }); }
   onSearch(e){ this.setState({ query:e.target.value }); }
   clearSearch(){ this.setState({ query:'' }); }
@@ -1836,7 +1835,7 @@ class Component extends DCLogic {
     const announcements=annAll.slice(0, annExpanded?annAll.length:3).map(a=>{
       const m=String(a.tag||'').match(/^(.*?)\s*[·•]\s*(\d{1,2}\.\d{1,2}\.\d{4})$/);
       const tag=m?m[1]:a.tag, imp=/流程|制度|重要/.test(tag);
-      return { tag, date:m?m[2]:'', text:a.text, onGo:goTo(a.go), clamp:annExpanded?'99':'2',
+      return { tag, date:m?m[2]:'', text:a.text, onGo:goTo(a.go), clamp:(annExpanded||annAll.length<=3)?'99':'2',
         tagStyle:'padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500;background:'+(imp?'var(--bad-bg)':'var(--card-2)')+';color:'+(imp?'var(--bad)':'var(--gold-deep)')+';' };
     });
     const annHasMore=annAll.length>3, annMoreLabel=annExpanded?'收起':'更多（'+annAll.length+'）';
