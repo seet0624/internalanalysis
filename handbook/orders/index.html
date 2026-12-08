@@ -109,7 +109,7 @@ h1{margin:0;font-size:24px;line-height:1.3}
 <script src="../../vendor/xlsx.full.min.js"></script>
 <script src="../../vendor/exceljs.min.js"></script>
 <script src="../../vendor/jszip.min.js"></script>
-<script src="orders.js?v=20261208c"></script>
+<script src="orders.js?v=20261208d"></script>
 <script>
 (function () {
   HQAuth.themeButton(document.getElementById('theme'));
@@ -124,7 +124,7 @@ h1{margin:0;font-size:24px;line-height:1.3}
     if (!f) return;
     if (!/\.xlsx?$/i.test(f.name)) { HQAuth.say('请选 .xls 或 .xlsx 文件（后台导出的「学员订购单列表」）。', { tone: 'warn' }); return; }
     new Response(f).arrayBuffer().then(function (buf) {   // Response：旧 Safari 没有 f.arrayBuffer
-      var wb = XLSX.read(buf, { type: 'array' });
+      var wb = XLSX.read(buf, { type: 'array', cellNF: true })   // cellNF：才知道哪些数字格是日期;
       var ws = Orders.pickSheet(wb, XLSX);
       if (!ws) throw new Error('找不到「服务中心（团）」这一栏。请确认上传的是后台导出的「学员订购单列表」。');
       Orders.fixNumbers(ws, XLSX);
@@ -144,7 +144,8 @@ h1{margin:0;font-size:24px;line-height:1.3}
     $('srcName').textContent = name;
     var m = [];
     if (g.added) m.push('<p class="msg ok">' + g.added + ' 位学员「是否新增工具」已经是「是」，没有放进文件。</p>');
-    if (g.noDate) m.push('<p class="msg warn">' + g.noDate + ' 位学员的「创建时间」看不懂，算不出超期天数（文件里写「—」）。</p>');
+    if (!g.hasDate) m.push('<p class="msg warn">文件里没有「创建时间」这一栏，算不出超期天数（文件里写「—」）。</p>');
+    else if (g.noDate) m.push('<p class="msg warn">' + g.noDate + ' 位学员的「创建时间」看不懂，算不出超期天数（文件里写「—」）。</p>');
     if (none.length) m.push('<p class="msg warn">' + none.length + ' 个服务中心看不到编号（红字那几个），文件名会写「无编号」，请自己确认是哪个服务中心。</p>');
     $('msgs').innerHTML = m.join('');
     $('rows').innerHTML = g.centers.map(function (c) {

@@ -123,4 +123,27 @@ t('有好几个工作表时找有「服务中心」的那个', function () {
   assert.strictEqual(O.pickSheet({ SheetNames: [], Sheets: {} }, X), null);
 });
 
-console.log(n + ' tests passed');
+t('没有「创建时间」这栏：hasDate 是 false', function () {
+  var g = O.group([['服务中心（团）', '学员'], ['中心/A1', '甲']], '2026-12-08');
+  assert.strictEqual(g.hasDate, false);
+  assert.strictEqual(O.group(rows, '2026-12-08').hasDate, true);
+});
+
+// 真的 Excel 日期格（不是文字）：要照页面一样用 cellNF 读，fixNumbers 才认得出来
+(async function () {
+  var X = require('../../vendor/xlsx.full.min.js'), ExcelJS = require('../../vendor/exceljs.min.js');
+  var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('列表');
+  ws.addRow(['服务中心（团）', '创建时间', '学员']);
+  ws.addRow(['中心/A1', new Date(Date.UTC(2026, 11, 1, 13, 0)), '甲']).getCell(2).numFmt = 'm/d/yy h:mm';
+  ws.addRow(['中心/A1', new Date(Date.UTC(2026, 10, 20)), '乙']).getCell(2).numFmt = 'm/d/yy';
+  var buf = await wb.xlsx.writeBuffer();
+  var page = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.ok(/XLSX\.read\(buf, \{ type: 'array', cellNF: true \}\)/.test(page), '页面读文件要开 cellNF');
+  var sh = O.fixNumbers(O.pickSheet(X.read(buf, { type: 'array', cellNF: true }), X), X);
+  var g = O.group(X.utils.sheet_to_json(sh, { header: 1, defval: '', raw: false }), '2026-12-08');
+  assert.deepStrictEqual(g.centers[0].days, [18, 7]);
+  assert.deepStrictEqual(g.centers[0].rows.map(function (r) { return r[0]; }), ['2026-11-20', '2026-12-01 13:00']);
+  n++; console.log('ok 真的 Excel 日期格也算得出超期天数');
+  console.log(n + ' tests passed');
+})().catch(function (e) { console.error(e); process.exit(1); });
+

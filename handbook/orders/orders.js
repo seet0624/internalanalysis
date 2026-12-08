@@ -58,7 +58,7 @@
     });
     // 有编号的照编号排；没有编号的放最后，提醒客服自己看
     list.sort(function (a, b) { return (a.code ? 0 : 1) - (b.code ? 0 : 1) || (a.code + a.name).localeCompare(b.code + b.name); });
-    return { cols: keep.map(function (j) { return head[j]; }), centers: list, total: total, added: added, noDate: noDate, maxDays: maxAll };
+    return { cols: keep.map(function (j) { return head[j]; }), centers: list, total: total, added: added, noDate: noDate, maxDays: maxAll, hasDate: ti >= 0 };
   }
 
   // 文件名：编号_服务中心_未新增订单_日期.xlsx（Windows 不能用的字元换成空白）
@@ -77,7 +77,7 @@
     Object.keys(ws || {}).forEach(function (k) {
       var c = ws[k];
       if (k[0] === '!' || !c || c.t !== 'n') return;
-      if (X && c.z && X.SSF.is_date(c.z)) c.w = X.SSF.format('yyyy-mm-dd hh:mm', c.v);
+      if (X && c.z && X.SSF.is_date(c.z)) c.w = X.SSF.format(c.v % 1 ? 'yyyy-mm-dd hh:mm' : 'yyyy-mm-dd', c.v);   // 只有日期就不写 00:00
       else if (/e[+-]/i.test(c.w || '')) c.w = String(c.v);
     });
     return ws;
