@@ -123,8 +123,11 @@ t('有好几个工作表时找有「服务中心」的那个', function () {
   assert.strictEqual(O.pickSheet({ SheetNames: [], Sheets: {} }, X), null);
 });
 
-t('后台怎么看：服务中心培训 → 学员订购表', function () {
-  assert.ok(/登入后台.*服务中心培训.*学员订购表/.test(O.steps()));
+t('后台怎么新增：照服务中心培训的「学员订购单列表」步骤', function () {
+  var st = O.steps();
+  assert.strictEqual(st.length, 5);
+  assert.ok(/学员管理.*学员订购单列表/.test(st[0]));
+  assert.ok(/未创建/.test(st[1]) && /新增工具/.test(st[3]));
   var page = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.ok(page.indexOf('Orders.steps()') >= 0, 'Excel 要写上后台步骤');
 });
