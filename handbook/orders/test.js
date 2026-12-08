@@ -16,9 +16,10 @@ var rows = [
   ['5', '总部/A000000', '2026-12-05 1:00 PM', '学员戊', 'AD000006', '地区三', '60-100000005', '没写编号的中心', '否', '否']
 ];
 
-t('按服务中心分开、拿掉序号', function () {
-  var g = O.group(rows);
-  assert.deepStrictEqual(g.cols, HEAD.slice(1));
+t('按服务中心分开、拿掉序号和重复的栏', function () {
+  var g = O.group(rows, '2026-12-08');
+  // 每个文件只有一个服务中心：「服务中心（团）」「是否新增工具」（都是「否」）不用再放
+  assert.deepStrictEqual(g.cols, ['上传者', '创建时间', '学员', '会员编号', '课程地区', '电话', '是否曾经打开过新增工具']);
   assert.strictEqual(g.total, 4);
   assert.strictEqual(g.added, 1);
   assert.deepStrictEqual(g.centers.map(function (c) { return [c.code, c.name, c.rows.length]; }), [
@@ -26,12 +27,44 @@ t('按服务中心分开、拿掉序号', function () {
     ['A100002', '测试中心乙（假人一）服务中心', 2],
     ['', '没写编号的中心', 1]
   ]);
-  assert.strictEqual(g.centers[1].rows[1][2], '学员丙');
-  assert.ok(g.centers.every(function (c) { return c.rows.every(function (r) { return r.length === HEAD.length - 1; }); }));
+  assert.ok(g.centers.every(function (c) { return c.rows.every(function (r) { return r.length === g.cols.length; }); }));
+});
+
+t('超期天数：从创建时间算到整理日期，最久的排最上面', function () {
+  var g = O.group(rows, '2026-12-08');
+  var b = g.centers[1];
+  assert.deepStrictEqual(b.days, [7, 5]);                  // 12-01 → 7 天，12-03 → 5 天
+  assert.deepStrictEqual(b.rows.map(function (r) { return r[2]; }), ['学员甲', '学员丙']);
+  assert.strictEqual(b.maxDays, 7);
+  assert.strictEqual(g.maxDays, 7);
+});
+
+t('看得懂各种日期写法；看不懂就是 null', function () {
+  assert.strictEqual(O.overdueDays('2026-12-07 1:16 PM', '2026-12-08'), 1);
+  assert.strictEqual(O.overdueDays('2026/11/8', '2026-12-08'), 30);
+  assert.strictEqual(O.overdueDays('2025-12-31 23:59', '2026-01-01'), 1);
+  assert.strictEqual(O.overdueDays('2026-12-08 9:00 AM', '2026-12-08'), 0);
+  assert.strictEqual(O.overdueDays('2026-12-09', '2026-12-08'), 0);   // 时钟不准也不会变负数
+  assert.strictEqual(O.overdueDays('', '2026-12-08'), null);
+  assert.strictEqual(O.overdueDays('昨天', '2026-12-08'), null);
+  assert.strictEqual(O.overdueDays('2026-13-40', '2026-12-08'), null);
+});
+
+t('没有日期的排最后', function () {
+  var g = O.group([HEAD,
+    ['1', 'x', '', '学员甲', 'A', 'B', 'C', '中心/A1', '否', '否'],
+    ['2', 'x', '2026-12-01', '学员乙', 'A', 'B', 'C', '中心/A1', '否', '否']], '2026-12-08');
+  assert.deepStrictEqual(g.centers[0].days, [7, null]);
+  assert.strictEqual(g.centers[0].rows[1][2], '学员甲');
+  assert.strictEqual(g.noDate, 1);
+});
+
+t('天数分级：3 天内一般、4–7 天橘色、超过 7 天红色', function () {
+  assert.deepStrictEqual([0, 3, 4, 7, 8, 30, null].map(O.level), ['', '', 'warn', 'warn', 'bad', 'bad', '']);
 });
 
 t('已经新增（是）的不放进去', function () {
-  var g = O.group(rows);
+  var g = O.group(rows, '2026-12-08');
   assert.ok(!g.centers.some(function (c) { return c.code === 'A100003'; }));
 });
 
@@ -76,9 +109,9 @@ t('长数字不会变成科学记号（像 2.02612E+13）', function () {
   var X = require('../../vendor/xlsx.full.min.js');
   var ws = X.utils.aoa_to_sheet([['服务中心（团）', '电话', '金额'], ['中心/A1', 601234567890, 12.5]]);
   ws.B2.w = '6.01235E+11'; ws.C2.w = '12.5';   // 模拟 SheetJS 用 General 格式写出的显示文字
-  O.fixNumbers(ws);
+  O.fixNumbers(ws, X);
   var g = O.group(X.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }));
-  assert.deepStrictEqual(g.centers[0].rows[0], ['中心/A1', '601234567890', '12.5']);
+  assert.deepStrictEqual(g.centers[0].rows[0], ['601234567890', '12.5']);
 });
 
 t('有好几个工作表时找有「服务中心」的那个', function () {

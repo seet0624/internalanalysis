@@ -52,6 +52,8 @@ h1{margin:0;font-size:24px;line-height:1.3}
 .tbl th.n{text-align:right;white-space:nowrap}
 .code{font-variant-numeric:tabular-nums;white-space:nowrap}
 .nocode{color:var(--bad)}
+.lv-bad{color:var(--bad);font-weight:700}
+.lv-warn{color:var(--warn);font-weight:700}
 .how{margin:0;padding-left:20px;color:var(--muted);font-size:14px}
 .how li+li{margin-top:4px}
 </style>
@@ -65,7 +67,7 @@ h1{margin:0;font-size:24px;line-height:1.3}
 <main>
   <div>
     <h1>订购单提醒</h1>
-    <p class="lead">上传后台导出的「学员订购单列表」，按服务中心（团）分开：每个服务中心一个 Excel，文件名有服务中心编号，最上面写着「请尽快到后台新增订单」。全部打包成一个 zip 下载。</p>
+    <p class="lead">上传后台导出的「学员订购单列表」，按服务中心（团）分开：每个服务中心一个 Excel，文件名有服务中心编号，最上面写着「请尽快到后台新增订单」，每位学员标出超期几天。全部打包成一个 zip 下载。</p>
   </div>
 
   <section class="card" aria-labelledby="up-h">
@@ -86,7 +88,7 @@ h1{margin:0;font-size:24px;line-height:1.3}
     <div id="msgs" style="display:flex;flex-direction:column;gap:8px;margin-top:14px"></div>
     <div style="overflow-x:auto;margin-top:12px">
       <table class="tbl">
-        <thead><tr><th scope="col">编号</th><th scope="col">服务中心（团）</th><th scope="col" class="n">学员</th></tr></thead>
+        <thead><tr><th scope="col">编号</th><th scope="col">服务中心（团）</th><th scope="col" class="n">学员</th><th scope="col" class="n">最久超期</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
     </div>
@@ -95,9 +97,10 @@ h1{margin:0;font-size:24px;line-height:1.3}
   <section class="card" aria-labelledby="how-h">
     <h2 id="how-h" style="margin:0 0 8px;font-size:16px">每个文件里有什么</h2>
     <ol class="how">
-      <li>最上面一行红字：「以下 N 位学员的订购单已经上传，但服务中心还没在后台新增订单。请尽快到后台新增订单。」</li>
-      <li>第二行：服务中心名称、编号、整理日期。</li>
-      <li>下面是这个服务中心的学员，跟原文件一样的栏位，只拿掉「序号」。</li>
+      <li>最上面金色标题是服务中心名称，下面一行红字：「以下 N 位学员的订购单已经上传，但服务中心还没在后台新增订单。请尽快到后台新增订单。」</li>
+      <li>第三行：服务中心编号、几位学员、最久超期几天、整理日期。</li>
+      <li>学员表第一栏是「超期天数」（从创建时间算到今天），超期最久的排最上面：超过 7 天红色、4–7 天橘色。</li>
+      <li>其他栏位跟原文件一样，拿掉「序号」「服务中心（团）」「是否新增工具」（每个文件只有一个服务中心，留下来的都是「否」）。</li>
       <li>「是否新增工具」已经是「是」的学员不放进去（已经新增，不用提醒）。</li>
     </ol>
   </section>
@@ -106,7 +109,7 @@ h1{margin:0;font-size:24px;line-height:1.3}
 <script src="../../vendor/xlsx.full.min.js"></script>
 <script src="../../vendor/exceljs.min.js"></script>
 <script src="../../vendor/jszip.min.js"></script>
-<script src="orders.js?v=20261208b"></script>
+<script src="orders.js?v=20261208c"></script>
 <script>
 (function () {
   HQAuth.themeButton(document.getElementById('theme'));
@@ -124,8 +127,9 @@ h1{margin:0;font-size:24px;line-height:1.3}
       var wb = XLSX.read(buf, { type: 'array' });
       var ws = Orders.pickSheet(wb, XLSX);
       if (!ws) throw new Error('找不到「服务中心（团）」这一栏。请确认上传的是后台导出的「学员订购单列表」。');
-      Orders.fixNumbers(ws);
-      var g = Orders.group(XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }));
+      Orders.fixNumbers(ws, XLSX);
+      var date = today(), g = Orders.group(XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }), date);
+      g.date = date;
       if (!g.centers.length) throw new Error(g.added ? '这份文件的学员都已经新增了（「是否新增工具」都是「是」），没有要提醒的。' : '文件里没有学员资料。');
       data = g; show(f.name);
     }).catch(function (e) {
@@ -136,37 +140,75 @@ h1{margin:0;font-size:24px;line-height:1.3}
 
   function show(name) {
     var g = data, none = g.centers.filter(function (c) { return !c.code; });
-    $('sumText').textContent = g.total + ' 位学员 · ' + g.centers.length + ' 个服务中心';
+    $('sumText').textContent = g.total + ' 位学员 · ' + g.centers.length + ' 个服务中心' + (g.maxDays == null ? '' : ' · 最久超期 ' + g.maxDays + ' 天');
     $('srcName').textContent = name;
     var m = [];
     if (g.added) m.push('<p class="msg ok">' + g.added + ' 位学员「是否新增工具」已经是「是」，没有放进文件。</p>');
+    if (g.noDate) m.push('<p class="msg warn">' + g.noDate + ' 位学员的「创建时间」看不懂，算不出超期天数（文件里写「—」）。</p>');
     if (none.length) m.push('<p class="msg warn">' + none.length + ' 个服务中心看不到编号（红字那几个），文件名会写「无编号」，请自己确认是哪个服务中心。</p>');
     $('msgs').innerHTML = m.join('');
     $('rows').innerHTML = g.centers.map(function (c) {
-      return '<tr><td class="code' + (c.code ? '' : ' nocode') + '">' + esc(c.code || '无编号') + '</td><td>' + esc(c.name || '（没有写服务中心）') + '</td><td class="n">' + c.rows.length + '</td></tr>';
+      return '<tr><td class="code' + (c.code ? '' : ' nocode') + '">' + esc(c.code || '无编号') + '</td><td>' + esc(c.name || '（没有写服务中心）') + '</td><td class="n">' + c.rows.length + '</td><td class="n' + (Orders.level(c.maxDays) ? ' lv-' + Orders.level(c.maxDays) : '') + '">' + (c.maxDays == null ? '—' : c.maxDays + ' 天') + '</td></tr>';
     }).join('');
     $('result').hidden = false; $('result').focus();
   }
 
+  // 一个服务中心一个 Excel：金色标题、红色提醒、资料摘要、深色表头、超期天数照轻重上色
+  var FONT = '微软雅黑', C = { gold: 'FF8A5E1A', ink: 'FF2B2620', soft: 'FF6F6553', line: 'FFE8DFCC', zebra: 'FFFBF7EF',
+    red: 'FFB3261E', redBg: 'FFFBE9E7', org: 'FF9A4D00', orgBg: 'FFFFEBCC', white: 'FFFFFFFF' };
+  var fill = function (argb) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: argb } }; };
+  var thin = function (argb) { var b = { style: 'thin', color: { argb: argb } }; return { top: b, left: b, bottom: b, right: b }; };
+
   function sheet(c, cols, date) {
-    var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('未新增订单', { views: [{ state: 'frozen', ySplit: 3 }] });
-    var w = cols.length, merge = function (r) { if (w > 1) ws.mergeCells(r, 1, r, w); };
-    ws.addRow([Orders.notice(c)]); merge(1);
-    ws.getRow(1).height = 36;
-    ws.getCell('A1').font = { bold: true, size: 13, color: { argb: 'FFB3261E' } };
-    ws.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFBE9E7' } };
-    ws.getCell('A1').alignment = { vertical: 'middle', wrapText: true };
-    ws.addRow(['服务中心：' + (c.name || '（没有写服务中心）') + '（编号 ' + (c.code || '无') + '）　整理日期：' + date]); merge(2);
-    ws.getCell('A2').font = { color: { argb: 'FF6F6553' } };
-    var hr = ws.addRow(cols);
-    hr.eachCell(function (cell) {
-      cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF6ECD9' } };
-      cell.border = { bottom: { style: 'thin', color: { argb: 'FFDCCFB4' } } };
+    var head = ['超期天数'].concat(cols), w = head.length, HR = 5;
+    var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('未新增订单', {
+      views: [{ state: 'frozen', ySplit: HR, showGridLines: false }],
+      pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
+        margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } }
     });
-    c.rows.forEach(function (r) { ws.addRow(r); });
+    ws.pageSetup.printTitlesRow = HR + ':' + HR;
+    var band = function (r, text, font, bg, height) {
+      var row = ws.getRow(r); row.getCell(1).value = text; if (w > 1) ws.mergeCells(r, 1, r, w);
+      var cell = row.getCell(1); cell.font = Object.assign({ name: FONT }, font);
+      if (bg) cell.fill = fill(bg);
+      cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 1 };
+      row.height = height;
+    };
+    band(1, '未新增订单提醒　·　' + (c.name || '（没有写服务中心）'), { size: 15, bold: true, color: { argb: C.white } }, C.gold, 34);
+    band(2, Orders.notice(c), { size: 12, bold: true, color: { argb: C.red } }, C.redBg, 40);
+    ws.getCell(2, 1).border = { left: { style: 'thick', color: { argb: C.red } } };
+    band(3, '服务中心编号：' + (c.code || '无') + '　　未新增：' + c.rows.length + ' 位学员　　最久超期：' +
+      (c.maxDays == null ? '—' : c.maxDays + ' 天') + '　　整理日期：' + date, { size: 11, color: { argb: C.soft } }, null, 24);
+    ws.getRow(4).height = 6;
+
+    var hr = ws.getRow(HR); hr.values = head; hr.height = 26;
+    hr.eachCell(function (cell) {
+      cell.font = { name: FONT, size: 11, bold: true, color: { argb: C.white } };
+      cell.fill = fill(C.ink); cell.border = thin(C.ink);
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    });
+    c.rows.forEach(function (r, i) {
+      var d = c.days[i], lv = Orders.level(d), row = ws.getRow(HR + 1 + i);
+      row.values = [d == null ? '—' : d].concat(r); row.height = 22;
+      for (var j = 1; j <= w; j++) {
+        var cell = row.getCell(j);
+        cell.font = { name: FONT, size: 11, color: { argb: C.ink } };
+        cell.border = thin(C.line);
+        cell.alignment = j === 1 ? { vertical: 'middle', horizontal: 'center' } : { vertical: 'middle', horizontal: 'left', indent: 1 };
+        if (i % 2) cell.fill = fill(C.zebra);
+      }
+      var dc = row.getCell(1);
+      if (d != null) dc.numFmt = '0" 天"';
+      dc.font = { name: FONT, size: 11, bold: true, color: { argb: lv === 'bad' ? C.red : lv === 'warn' ? C.org : C.ink } };
+      if (lv) dc.fill = fill(lv === 'bad' ? C.redBg : C.orgBg);
+    });
+    var fr = HR + c.rows.length + 2;
+    band(fr, '超期天数＝订购单上传（创建时间）到整理日期过了几天　·　红色：超过 7 天　·　橘色：4–7 天', { size: 10, color: { argb: C.soft } }, null, 20);
+
     ws.columns.forEach(function (col, j) {   // 栏宽照内容（中文一个字算两格）
-      var mx = [cols[j]].concat(c.rows.map(function (r) { return r[j]; })).reduce(function (a, v) { return Math.max(a, String(v || '').replace(/[^\x00-\xff]/g, 'xx').length); }, 6);
-      col.width = Math.min(mx + 2, 48);
+      var vals = [head[j]].concat(c.rows.map(function (r) { return j ? r[j - 1] : '00 天'; }));
+      var mx = vals.reduce(function (a, v) { return Math.max(a, String(v || '').replace(/[^\x00-\xff]/g, 'xx').length); }, 6);
+      col.width = Math.min(mx + 4, 46);
     });
     return wb.xlsx.writeBuffer();
   }
@@ -174,7 +216,7 @@ h1{margin:0;font-size:24px;line-height:1.3}
   $('dl').addEventListener('click', function () {
     if (!data || busy) return;
     busy = true; var btn = $('dl'), old = btn.textContent; btn.disabled = true; btn.textContent = '打包中…';
-    var date = today(), zip = new JSZip(), used = Object.create(null);
+    var date = data.date, zip = new JSZip(), used = Object.create(null);
     Promise.all(data.centers.map(function (c) {
       return sheet(c, data.cols, date).then(function (buf) {
         var n = Orders.fileName(c, date), k = 2;
