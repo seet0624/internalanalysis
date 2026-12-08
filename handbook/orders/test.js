@@ -132,6 +132,13 @@ t('后台怎么新增：照服务中心培训的「学员订购单列表」步�
   assert.ok(page.indexOf('Orders.steps()') >= 0, 'Excel 要写上后台步骤');
 });
 
+t('Excel 附上后台选单图示（menu.png，只有选单、没有服务中心编号）', function () {
+  var png = fs.readFileSync(path.join(__dirname, 'menu.png'));
+  assert.strictEqual(png.readUInt32BE(16), 250);           // 宽 250：只截左边选单
+  var page = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.ok(page.indexOf("'menu.png") >= 0 && page.indexOf('addImage') >= 0, 'Excel 要放图示');
+});
+
 t('没有「创建时间」这栏：hasDate 是 false', function () {
   var g = O.group([['服务中心（团）', '学员'], ['中心/A1', '甲']], '2026-12-08');
   assert.strictEqual(g.hasDate, false);
