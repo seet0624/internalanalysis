@@ -123,6 +123,12 @@ t('有好几个工作表时找有「服务中心」的那个', function () {
   assert.strictEqual(O.pickSheet({ SheetNames: [], Sheets: {} }, X), null);
 });
 
+t('后台怎么看：服务中心培训 → 学员订购表', function () {
+  assert.ok(/登入后台.*服务中心培训.*学员订购表/.test(O.steps()));
+  var page = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.ok(page.indexOf('Orders.steps()') >= 0, 'Excel 要写上后台步骤');
+});
+
 t('没有「创建时间」这栏：hasDate 是 false', function () {
   var g = O.group([['服务中心（团）', '学员'], ['中心/A1', '甲']], '2026-12-08');
   assert.strictEqual(g.hasDate, false);

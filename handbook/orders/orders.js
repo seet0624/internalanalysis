@@ -71,6 +71,11 @@
     return '⚠ 提醒：以下 ' + c.rows.length + ' 位学员的订购单已经上传，但服务中心还没在后台新增订单。请尽快到后台新增订单，谢谢！';
   }
 
+  // 服务中心在后台哪里看得到这些学员（照客服说的路径，按钮名称一改这里就要改）
+  function steps() {
+    return '后台怎么看：① 登入后台　→　② 点「服务中心培训」　→　③ 点「学员订购表」，就看得到下面这些学员，逐一新增订单';
+  }
+
   // SheetJS 用 General 格式把 12 位以上的数字写成「6.01235E+11」，电话、订单号会坏掉：改回原本的数字
   // 日期格（Excel 存成数字）一律写成 2026-12-08 13:16，超期天数才算得出来
   function fixNumbers(ws, X) {
@@ -94,5 +99,5 @@
     return null;
   }
 
-  return { group: group, fileName: fileName, notice: notice, fixNumbers: fixNumbers, pickSheet: pickSheet, overdueDays: overdueDays, level: level };
+  return { group: group, fileName: fileName, notice: notice, fixNumbers: fixNumbers, pickSheet: pickSheet, overdueDays: overdueDays, level: level, steps: steps };
 });
