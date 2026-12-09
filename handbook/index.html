@@ -1191,11 +1191,14 @@ input::placeholder{color:var(--ink-faint);}
               <sc-if value="{{ m.hasFoot }}" hint-placeholder-val="{{ false }}">
                 <span style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:10px;border-top:1px solid var(--paper-2);">
                   <sc-if value="{{ m.hasSources }}" hint-placeholder-val="{{ false }}">
-                    <span style="font-size:12px;color:var(--ink-faint);">出处</span>
+                    <span style="font-size:12px;color:var(--ink-faint);">{{ m.srcLabel }}</span>
                   </sc-if>
                   <sc-for list="{{ m.sources }}" as="src" hint-placeholder-count="1">
                     <button class="chip" sc-camel-on-click="{{ src.onGo }}" style="display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 10px;border-radius:999px;border:0;background:var(--card-2);color:var(--gold-deep);font-size:12.5px;font-weight:500;cursor:pointer;"><span style="display:inline-flex;">{{ src.icon }}</span>{{ src.label }}</button>
                   </sc-for>
+                  <sc-if value="{{ m.canRetry }}" hint-placeholder-val="{{ false }}">
+                    <button class="chip" sc-camel-on-click="{{ m.onRetry }}" style="margin-left:auto;min-height:30px;padding:0 12px;border-radius:8px;border:0;background:var(--gold-deep);color:#fff;font-size:12.5px;font-weight:500;cursor:pointer;">再问一次</button>
+                  </sc-if>
                   <sc-if value="{{ m.canCopy }}" hint-placeholder-val="{{ false }}">
                     <button class="chip" sc-camel-on-click="{{ m.onCopy }}" style="margin-left:auto;min-height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink-soft);font-size:12.5px;cursor:pointer;">{{ m.copyLabel }}</button>
                   </sc-if>
@@ -1392,16 +1395,27 @@ class Component extends DCLogic {
     this.KB.forEach(e=>{ const s=e.k.filter(w=>q.includes(w)).length; if(s>score){ score=s; best=e; } });
     if(best) return { text:best.a, reply:best.reply, sources:best.src };
     // 关键词库没有，就用全站搜索找最相关的几节
-    const words=q.replace(/[？?！!，,。.、\s]+/g,' ').split(' ').filter(w=>w.length>=2);
+    const hits=this.sectionHits(q);
+    if(hits.length) return { text:'关键词库里没有现成答案，下面这几节最可能写到了，点开看看。\n拿不准的话请问主管。', sources:hits };
+    return { text:'手册里没找到这个问题的确切答案。\n可以换个说法试试，比如加上「工期」「邮费」「清零」这类关键词；拿不准的话请问主管。', sources:[] };
+  }
+
+  sectionHits(q){
+    const words=String(q).replace(/[？?！!，,。.、\s]+/g,' ').split(' ').filter(w=>w.length>=2);
     const hits=[];
     this.flat().forEach(x=>{
       const t=this.sectionText(x.s); let n=0;
       words.forEach(w=>{ if(t.includes(w)) n+=w.length; });
       if(n) hits.push({ id:x.s.id, n });
     });
-    hits.sort((a,b)=>b.n-a.n);
-    if(hits.length) return { text:'关键词库里没有现成答案，下面这几节最可能写到了，点开看看。\n拿不准的话请问主管。', sources:hits.slice(0,3).map(h=>h.id) };
-    return { text:'手册里没找到这个问题的确切答案。\n可以换个说法试试，比如加上「工期」「邮费」「清零」这类关键词；拿不准的话请问主管。', sources:[] };
+    return hits.sort((a,b)=>b.n-a.n).slice(0,3).map(h=>h.id);
+  }
+
+  // AI 没回答时：老实说没问到，不拿关键词库的现成答案充数（一个词对上就给整段，常常答非所问）
+  aiFailed(text, why){
+    const hits=this.sectionHits(text);
+    return { role:'bot', local:true, retry:text, sources:hits,
+      text:'抱歉，这次没问到 AI（'+why+'），所以还没有答案。\n按下面「再问一次」重试'+(hits.length?'；我先找到这几节可能写到了，可以先看看。':'，或换个说法再问。') };
   }
 
   scrollChat(){ setTimeout(()=>{ try{ const el=document.getElementById('chat-log'); if(el) el.scrollTop=el.scrollHeight; }catch(e){} }, 40); }
@@ -1425,23 +1439,24 @@ class Component extends DCLogic {
       try{
         this._abort=new AbortController();
         const timer=setTimeout(()=>this._abort.abort(), 45000);
-        const history=prior.slice(-8).map(m=>({ role:m.role==='user'?'user':'assistant', content:m.text }));
+        const history=prior.filter(m=>!m.local).slice(-8).map(m=>({ role:m.role==='user'?'user':'assistant', content:m.text }));
         const tok=(window.HQAuth && HQAuth.cloudAccess) ? await HQAuth.cloudAccess() : null;   // 助手只回答海外账号和老板：带上云端登入凭证给后端核对
         const res=await fetch(endpoint,{ method:'POST', headers:Object.assign({ 'Content-Type':'application/json' }, tok ? { Authorization:'Bearer '+tok } : {}), body:JSON.stringify({ question:text, history }), signal:this._abort.signal });
         clearTimeout(timer);
         const data=await res.json().catch(()=>({}));
         if(res.ok && data && typeof data.answer==='string'){
           msg={ role:'bot', text:data.answer, askBack:typeof data.askBack==='string'?data.askBack:'', reply:typeof data.reply==='string'?data.reply:'', sources:Array.isArray(data.sources)?data.sources:[] };
-        } else if(data && data.error){
-          msg=Object.assign(this.localAnswer(text),{ role:'bot', note:String(data.error).slice(0,80)+' 以下按关键词查到。' });
+        } else {
+          msg=this.aiFailed(text, (data && data.error) ? String(data.error).slice(0,80) : '服务回了错误 '+res.status);
         }
-      }catch(e){}
+      }catch(e){
+        msg=this.aiFailed(text, e && e.name==='AbortError' ? '等了 45 秒还没回应' : '网络连不上助手');
+      }
     } else {
       await new Promise(r=>setTimeout(r,700));
     }
     if(!msg){
       msg=Object.assign({ role:'bot' }, this.localAnswer(text));
-      if(endpoint) msg.note='AI 暂时连不上，以下按关键词查到。';
     }
     this.setState({ chatMsgs:[...(this.state.chatMsgs||[]), msg], chatBusy:false });
     this.scrollChat();
@@ -1456,10 +1471,12 @@ class Component extends DCLogic {
       const sources=(m.sources||[]).filter(id=>byId[id]).slice(0,4).map(id=>({
         label:(byId[id].num?byId[id].num+' ':'')+byId[id].title, icon:this.ic('book-open',13,2),
         onGo:()=>{ this.go(id); if(S.isMobile) this.setState({ chatOpen:false }); } }));
-      const canCopy=m.role==='bot' && i>0 && !!(m.reply||m.text);
+      const canCopy=m.role==='bot' && i>0 && !m.local && !!(m.reply||m.text);
+      const canRetry=!!m.retry && i===list.length-1 && !S.chatBusy;
       return { isUser:m.role==='user', isBot:m.role!=='user',
         text:(m.note?m.note+'\n':'')+m.text, hasReply:!!m.reply, reply:m.reply||'', hasAsk:!!m.askBack, askBack:m.askBack||'',
-        sources, hasSources:sources.length>0, canCopy, hasFoot:sources.length>0||canCopy,
+        sources, hasSources:sources.length>0, srcLabel:m.local?'可能相关':'出处', canCopy, canRetry, hasFoot:sources.length>0||canCopy||canRetry,
+        onRetry:()=>{ const ms=(this.state.chatMsgs||[]).slice(0,-2); this.setState({ chatMsgs:ms }, ()=>this.askAssistant(m.retry)); },
         copyLabel:S.chatCopied===i?'已复制':(m.reply?'复制回复学员':'复制'),
         onCopy:()=>{ this.copy('chat-'+i, m.reply||m.text); this.setState({ chatCopied:i }); if(this._cc) clearTimeout(this._cc); this._cc=setTimeout(()=>this.setState({ chatCopied:-1 }),1800); } };
     });
