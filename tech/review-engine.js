@@ -1082,7 +1082,10 @@
             redCell('新名字姓氏'); keepRed = true;
             add({ kind: 'surname-change', level: 'mid', text: '学员更换姓氏（使用人姓名「' + ok2.own + '」→ 新名字姓氏「' + sn + '」）— 已标红' });
           }
-          if (ok2.kind === 'same' && !keepRed && snCell) unRed(snCell);
+          if (ok2.kind === 'same' && !keepRed && snCell) {
+            unRed(snCell);
+            if (filledCells[snCell.address]) add({ kind: 'surname-ok', level: 'info', text: '新名字姓氏「' + sn + '」原本有颜色，姓氏和使用人姓名、父亲一样 — 不标红' });
+          }
         }
       }
 

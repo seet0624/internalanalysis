@@ -37,6 +37,12 @@ test('中文姓氏一样：不标红', async () => {
 test('中文姓氏一样，格子原本有颜色：也不标红', async () => {
   const r = await run({}, ['新名字姓氏']);
   assert.ok(!r.red('新名字姓氏'));
+  assert.ok(r.kinds.includes('surname-ok'));
+});
+
+test('使用人还没取名（宝宝），格子原本有颜色：还是标红', async () => {
+  const r = await run({ 使用人姓名: '宝宝' }, ['新名字姓氏']);
+  assert.ok(r.red('新名字姓氏'));
 });
 
 test('姓氏跟父亲不一样，格子原本有颜色：还是标红', async () => {
