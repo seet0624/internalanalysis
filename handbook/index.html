@@ -361,7 +361,7 @@ input::placeholder{color:var(--ink-faint);}
     </header>
 
     <main style="flex:1;min-height:0;">
-      <div style="max-width:1180px;margin:0 auto;padding:clamp(22px,3.5vw,44px) clamp(18px,4vw,48px) 90px;">
+      <div style="{{ mainWrapStyle }}">
 
         <sc-if value="{{ isSearch }}" hint-placeholder-val="{{ false }}">
           <div style="animation:fadeIn .3s;max-width:900px;">
@@ -1539,6 +1539,16 @@ class Component extends DCLogic {
     });
   }
 
+  // 常问块应是 {groups:[{t,items:[{q,a}]}]}；写成 {items} 或缺字段时照样画，不让整页白掉
+  qaGroups(b){
+    const raw=Array.isArray(b.groups)?b.groups:(Array.isArray(b.items)?[{ t:b.title||'常问与回复', items:b.items }]:[]);
+    let dropped=0;
+    const gs=raw.filter(g=>(g&&typeof g==='object')||(dropped++,false)).map(g=>({ t:g.t||'', items:(Array.isArray(g.items)?g.items:[]).filter(qa=>(qa&&typeof qa==='object')||(dropped++,false)).map(qa=>({ q:qa.q||'', a:qa.a||'' })) }));
+    const why=!Array.isArray(b.groups)?(Array.isArray(b.items)?'缺少 groups，已改用 items 显示':'没有内容'):'';
+    if(why||dropped){ this._qaWarned=this._qaWarned||new Set(); if(!this._qaWarned.has(b)){ this._qaWarned.add(b); try{ console.warn('[知行堂] 常问块'+(why||'格式有误')+(dropped?'，略过 '+dropped+' 条格式不对的项目':'')+'：', b.title||''); }catch(e){} } }
+    return gs;
+  }
+
   flat(){ const f=[]; this.DATA.forEach(m=>m.sections.forEach(s=>f.push({s,m}))); return f; }
 
   sectionText(s){
@@ -1552,7 +1562,7 @@ class Component extends DCLogic {
       if(b.paras) t+=' '+b.paras.join(' ');
       if(b.tips) b.tips.forEach(x=>{ t+=' '+x.t; });
       if(b.d) t+=' '+b.d;
-      if(b.groups) b.groups.forEach(g=>{ t+=' '+g.t; g.items.forEach(qa=>{ t+=' '+qa.q+' '+qa.a; }); });
+      if(b.k==='qa') this.qaGroups(b).forEach(g=>{ t+=' '+g.t; g.items.forEach(qa=>{ t+=' '+qa.q+' '+qa.a; }); });
       if(b.rows) b.rows.forEach(r=>{
         if(r.c){ t+=' '+r.c.join(' '); return; }
         if(r.g){ t+=' '+r.g; return; }
@@ -1755,7 +1765,7 @@ class Component extends DCLogic {
     if(b.k==='roles') return Object.assign(base,{ isRoles:true, items:b.items.map(it=>({ n:it.n, t:it.t, d:it.d, el:this.ic(it.i,42,1.5) })) });
     if(b.k==='team') return Object.assign(base,{ isTeam:true, items:b.items });
     if(b.k==='qa'){
-      const groups=b.groups.map((g,gi)=>({ t:g.t, items:g.items.map((qa,ii)=>{
+      const groups=this.qaGroups(b).map((g,gi)=>({ t:g.t, items:g.items.map((qa,ii)=>{
         const key=sec.id+'-'+bi+'-'+gi+'-'+ii; const copied=this.state.copied===key;
         return { q:qa.q, a:qa.a, canCopy:enableCopy, copyIcon:this.ic(copied?'check':'copy',15,2), copyLabel:copied?'已复制':'复制', copyStyle:this.copyBtnStyle(copied), onCopy:()=>this.copy(key,qa.a) };
       }) }));
@@ -1779,7 +1789,7 @@ class Component extends DCLogic {
     this.flat().forEach(x=>{
       (x.s.blocks||[]).forEach((b,bi)=>{
         if(b.k!=='qa') return;
-        (b.groups||[]).forEach((g,gi)=>{
+        this.qaGroups(b).forEach((g,gi)=>{
           out.push({
             crumb:x.m.title+(x.s.num?' · '+x.s.num:''), t:g.t, section:x.s.title,
             onGo:()=>this.go(x.s.id),
@@ -1927,6 +1937,7 @@ class Component extends DCLogic {
       onSearch:(e)=>this.onSearch(e), clearSearch:()=>this.clearSearch(),
       toggleNav:()=>this.toggleNav(), closeNav:()=>this.closeNav(), home:()=>this.home(),
       isHome, isSection, isSearch, isPhrases,
+      mainWrapStyle:'max-width:'+(isHome?'1440px':'1180px')+';margin:0 auto;padding:clamp(22px,3.5vw,44px) clamp(18px,4vw,48px) 90px;',
       showAnn, showQL, announcements, annHasMore, annMoreLabel, annExpanded:annExpanded?'true':'false', toggleAnn:()=>this.setState({ annAll:!S.annAll }), quicklinks, moduleCards,
       cur, searchResults, searchCount, noResults,
       hasToc: !!(cur && cur.toc && cur.toc.length>1),
