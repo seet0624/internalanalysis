@@ -30,4 +30,7 @@ const TARGET = { big: ['君', '大', '王', '冠', '首', '令', '长', '長', '
 const out = {};
 for (const k of [...TARGET.big, ...TARGET.small]) out[k] = '';
 for (const ch of have) { const ps = parts(ch); for (const k in out) if (ps.has(k)) out[k] += ch; }
+// 专家确认可以用、不算字根的个别字（郅：属狗可以用）
+const NOT = { '至': '郅' };
+for (const k in NOT) out[k] = Array.from(out[k]).filter(c => NOT[k].indexOf(c) < 0).join('');
 console.log(JSON.stringify(out));
