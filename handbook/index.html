@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>数易 · 海外客服门户</title>
 <script>window.__resources = {
+ "assistant": "assets/img/assistant.png?v=20261209",
  "flag_us": "assets/img/flags/us.png",
  "screws": "assets/img/screws.jpg",
  "flag_my": "assets/img/flags/my.png",
@@ -201,8 +202,6 @@ input::placeholder{color:var(--ink-faint);}
 .halo{animation:halo 2.6s ease-out infinite;}
 .halo2{animation-delay:1.3s;}
 @keyframes halo{from{transform:scale(1);opacity:.7;}to{transform:scale(1.7);opacity:0;}}
-.twinkle{transform-box:fill-box;transform-origin:center;animation:twinkle 2.2s ease-in-out infinite;}
-@keyframes twinkle{0%,100%{transform:scale(.6);opacity:.4;}50%{transform:scale(1.15);opacity:1;}}
 .bob{animation:bob 3s ease-in-out infinite;}
 @keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-5px);}}
 .fab{transition:transform .2s ease;}
@@ -261,7 +260,7 @@ input::placeholder{color:var(--ink-faint);}
   .fabtext,.bob{display:none !important;}
 }
 @media (prefers-reduced-motion: reduce){
-  .rise,.pulse,.halo,.twinkle,.bob,.chatpop,.msg,.dot{animation:none !important;}
+  .rise,.pulse,.halo,.bob,.chatpop,.msg,.dot{animation:none !important;}
   .hov,.lift,.aibar,.ring,.now,.fab,.chip{transition:none !important;}
   .lift:hover,.aibar:hover,.fab:hover{transform:none;}
   .os-tool,.os-tool:hover{transition:none;transform:none;}
@@ -1301,15 +1300,10 @@ class Component extends DCLogic {
   componentWillUnmount(){ window.removeEventListener('resize', this._onR); window.removeEventListener('keydown', this._onKey); clearInterval(this._tick); if(this._ct) clearTimeout(this._ct); if(this._cc) clearTimeout(this._cc); const a=this._abort; this._abort=null; if(a) a.abort(); }
 
   // ═══ 首页 ═══
-  brandIcon(size, id){
-    const g='url(#'+id+')';
-    return React.createElement('svg', { width:size, height:size, viewBox:'0 0 48 48', 'aria-hidden':'true', style:{display:'block',flex:'0 0 auto',overflow:'visible'},
-      dangerouslySetInnerHTML:{ __html:'<defs><linearGradient id="'+id+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3dc9f"/><stop offset=".55" stop-color="#c99a3b"/><stop offset="1" stop-color="#8a6420"/></linearGradient></defs>'
-        +'<path d="M11 5h26a7 7 0 0 1 7 7v17a7 7 0 0 1-7 7H23l-9 7.5V36h-3a7 7 0 0 1-7-7V12a7 7 0 0 1 7-7z" fill="'+g+'"/>'
-        +'<path d="M19.5 13.5h9l5 6-9.5 11.5-9.5-11.5z" fill="#1c1917"/>'
-        +'<path d="M14.5 19.5h19M19.5 13.5l-2 6 6.5 11.5 6.5-11.5-2-6" fill="none" stroke="#e2b35a" stroke-width="1.1" stroke-linejoin="round"/>'
-        +'<path class="twinkle" d="M43.5 0.5l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1z" fill="#fff4d6"/>' } });
+  brandIcon(size){
+    return React.createElement('img', { src:this.res('assistant','assets/img/assistant.png'), width:size, height:size, alt:'', 'aria-hidden':'true', draggable:false, style:{display:'block',flex:'0 0 auto'} });
   }
+
 
   // 今日作业节奏：按访客电脑的本地时间显示
   rhythm(now){
@@ -1351,7 +1345,7 @@ class Component extends DCLogic {
     const amt=parseFloat(String(S.fxqAmt==null?'':S.fxqAmt).replace(/,/g,''));
     return {
       rhythm:this.rhythm(S.now||Date.now()),
-      brandIconHero:this.brandIcon(38,'syg-hero'),
+      brandIconHero:this.brandIcon(38),
       fxq:{ amt:S.fxqAmt, cur:cur.c, rate:this.fxNum(cur.r),
         usd:isFinite(amt)&&cur.r ? this.fxNum(amt/cur.r) : '—',
         opts:list.filter(x=>x.c!=='USD').map(x=>({ c:x.c, label:x.c+' '+x.n })),
@@ -1497,7 +1491,7 @@ class Component extends DCLogic {
       openChat:()=>this.openChat(), closeChat:()=>this.setState({ chatOpen:false }),
       toggleChat:()=>S.chatOpen?this.setState({ chatOpen:false }):this.openChat(),
       fabTextDisplay:((S.route||{}).type==='home' && !(S.query||'').trim())?'display:none;':'display:flex;',
-      brandIconFab:this.brandIcon(28,'syg-fab'), brandIconHead:this.brandIcon(32,'syg-head'),
+      brandIconFab:this.brandIcon(28), brandIconHead:this.brandIcon(32),
       refreshIcon:this.ic('refresh-ccw',17,1.8), sendIcon:this.ic('send',18,2)
     };
   }
