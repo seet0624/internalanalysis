@@ -9,13 +9,14 @@ let seq = 0;
 const no = () => '2612' + String(3000000000 + ++seq);
 const NAME = '天祥手表技术单 6.11.2026（1）.xlsx';
 
-async function run(o) {
+async function run(o, fill = []) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('技术单');
   ws.addRow(['技术单']);
   ws.addRow(HEAD);
   const r = { 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 新名字姓氏: '陈', 公历生日: '1980年1月1日', 父亲名字: '陈一', 备注: '', ...o };
   ws.addRow(HEAD.map((h) => (h === '序号' ? 1 : r[h])));
+  fill.forEach((h) => { ws.getRow(3).getCell(HEAD.indexOf(h) + 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } }; });
   const [res] = await E.processFiles([{ name: NAME, buffer: Buffer.from(await wb.xlsx.writeBuffer()) }], {});
   const out = new ExcelJS.Workbook();
   await out.xlsx.load(res.outputs[0].buffer);
@@ -31,6 +32,16 @@ test('英文姓氏：跟使用人姓名、父亲一样也要标红', async () =>
 test('中文姓氏一样：不标红', async () => {
   const r = await run({});
   assert.ok(!r.red('新名字姓氏'));
+});
+
+test('中文姓氏一样，格子原本有颜色：也不标红', async () => {
+  const r = await run({}, ['新名字姓氏']);
+  assert.ok(!r.red('新名字姓氏'));
+});
+
+test('姓氏跟父亲不一样，格子原本有颜色：还是标红', async () => {
+  const r = await run({ 父亲名字: '林一' }, ['新名字姓氏']);
+  assert.ok(r.red('新名字姓氏'));
 });
 
 for (const note of [

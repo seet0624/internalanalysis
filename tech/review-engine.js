@@ -1054,7 +1054,8 @@
         var sn = get('新名字姓氏').trim();
         var snCell = cell('新名字姓氏');
         var rz = /认祖归宗|認祖歸宗|认祖歸宗|認祖归宗/.test(remarks + get('订单状态备注'));
-        var keepRed = !!(originals[key] && '新名字姓氏' in originals[key]) || !!(snCell && filledCells[snCell.address]);
+        // 原本有颜色也不算：姓氏对就不红（跟生肖一样）
+        var keepRed = !!(originals[key] && '新名字姓氏' in originals[key]);
         if (/\d/.test(sn)) {
           redCell('新名字姓氏'); keepRed = true;
           ask('新名字姓氏写的是「' + sn + '」，不像姓氏（像编号）', '下单者');
