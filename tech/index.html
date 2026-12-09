@@ -410,7 +410,7 @@ table.dl .fn{overflow-wrap:anywhere}
 <!-- 读 Excel / zip 的组件很大，上传时才用到：defer 不挡住画面先出来（review-engine 是用到时才去拿） -->
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
-<script src="review-engine.js?v=29f8aaaec7"></script>
+<script src="review-engine.js?v=89aa8a2c26"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -686,7 +686,7 @@ table.dl .fn{overflow-wrap:anywhere}
     { g: '名正言顺', rows: [
       ['名册展示', '繁体', ['red'], '—'],
       ['是否双胞胎', '双胞胎 / 三胞胎；老大父亲生日也红，老二母亲生日也红，老三两个都红', ['red'], '「老二」→ 母亲生日红'],
-      ['新名字姓氏', '和使用人姓名的姓简繁不同，或换了姓（中文一样就不红）；英文姓氏一律红', ['red'], '「陳」对「陈」、「TESTO」'],
+      ['新名字姓氏', '和使用人姓名的姓简繁不同，或换了姓（中文一样就不红，格子原本有颜色也不红）；英文姓氏一律红', ['red'], '「陳」对「陈」、「TESTO」'],
       ['新名字姓氏', '和父亲不同：备注有认祖归宗 → 红字；没有 → 问下单者', ['red', 'problem'], '—'],
       ['父亲 / 母亲名字', '两个一样', ['red', 'problem'], '—'],
       ['生肖', '按立春算不对（见 ④）', ['problem'], '1988-02-01 填龙，应为兔'],
