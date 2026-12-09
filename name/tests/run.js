@@ -226,6 +226,8 @@ const CASES = require('./naming-cases.json');
     ws.addRow(['14', 'T0000000000086', '胡（随母）', '胡乙', '马', '无', '无', '无', '无', '无', '付安宇', 'fù ān yǔ', '']); // 括号拿掉再比
     ws.addRow(['15', 'T0000000000087', '刘', '刘乙', '马', '无', '无', '无', '无', '无', '劉安宇', 'liú ān yǔ', '']); // 繁简同姓不算错
     ws.addRow(['16', 'T0000000000088', '林', '林甲', '龙', '无', '无', '无', '无', '无', '林朔霄', 'shuò xiāo', '']); // 霄（肖）上面是⺌不是小，属龙可以用
+    ws.addRow(['17', 'T0000000000089', '黄', '黄乙', '狗', '无', '无', '无', '无', '无', '黄郅朔', 'zhì shuò', '']); // 郅 专家确认属狗可以用（不算至字根）
+    ws.addRow(['18', 'T0000000000090', '黄', '黄丙', '狗', '无', '无', '无', '无', '无', '黄致朔', 'zhì shuò', '']); // 致 还是算至字根
     const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
     await loadWithBuffers([{ name: '生肖字根 2026-10-01.xlsx', arrayBuffer: async () => buf }]);
     const rs = parsedFiles[0].audit.results;
@@ -241,7 +243,7 @@ const CASES = require('./naming-cases.json');
     ok(vd === 'true|false|1', '旧的自动「通过」不能盖掉新抓到的问题；手动按通过要记住；只记手动改的那一位，实际 ' + vd); }
   { const sc = await p.evaluate(() => { selectSid(parsedFiles[0].audit.results[10].sid); return Array.from(document.querySelectorAll('#main .han.clash .hz')).map(e => e.textContent).join('') + '|' + document.querySelector('#main .ncard .nh .lbl').textContent.trim() + '|' + Array.from(document.querySelectorAll('#main .nnote')).map(e => e.textContent).join(''); }); ok(sc === '付|·　姓「胡」|✕ 姓「付」和订单的姓氏「胡」不一样', '姓氏不对：名字卡写订单的姓、错的姓标红，实际 ' + sc); }
   { const sr = await p.evaluate(() => window._surReason); ok(sr === '新下来的名字（付安宇）的姓「付」和订单的新名字姓氏「胡」不一样', '新名的姓和订单姓氏不一样要写原因，实际 ' + sr); }
-  ok(zg === '佘甲:有问题 周甲:有问题 王甲:通过 周乙:通过 周丙:通过 周丁:有问题 吴甲:通过 吴乙:通过 吴丙:有问题 吴丁:通过 胡甲:有问题 刘甲:通过 方甲:通过 胡乙:有问题 刘乙:通过 林甲:通过 | 新下来的名字（佘珮帆）的「珮」有大字根「王」，属牛（小生肖）不能用 | 红字:珮 | 勾:1 | 勾后:名字需要重新调整/true/新下来的名字', '大小生肖字根（名字卡上不能用的字要标红），实际 ' + zg);
+  ok(zg === '佘甲:有问题 周甲:有问题 王甲:通过 周乙:通过 周丙:通过 周丁:有问题 吴甲:通过 吴乙:通过 吴丙:有问题 吴丁:通过 胡甲:有问题 刘甲:通过 方甲:通过 胡乙:有问题 刘乙:通过 林甲:通过 黄乙:通过 黄丙:有问题 | 新下来的名字（佘珮帆）的「珮」有大字根「王」，属牛（小生肖）不能用 | 红字:珮 | 勾:1 | 勾后:名字需要重新调整/true/新下来的名字', '大小生肖字根（名字卡上不能用的字要标红），实际 ' + zg);
 
   // 专家规则：姓邓罗郑谭关薛庞，名字最后一个字要 4 笔（简体笔画）；「之」专家认可算 4 笔；规则设定可以改
   const four = await p.evaluate(async () => {
