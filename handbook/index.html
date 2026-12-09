@@ -1541,9 +1541,12 @@ class Component extends DCLogic {
 
   // 常问块应是 {groups:[{t,items:[{q,a}]}]}；写成 {items} 或缺字段时照样画，不让整页白掉
   qaGroups(b){
-    let gs=Array.isArray(b.groups)?b.groups:(Array.isArray(b.items)?[{ t:b.title||'常问与回复', items:b.items }]:[]);
-    if(!Array.isArray(b.groups)){ this._qaWarned=this._qaWarned||new Set(); if(!this._qaWarned.has(b)){ this._qaWarned.add(b); try{ console.warn('[知行堂] 常问块缺少 groups，已改用 items 显示：', b.title||''); }catch(e){} } }
-    return gs.filter(g=>g&&typeof g==='object').map(g=>({ t:g.t||'', items:(Array.isArray(g.items)?g.items:[]).filter(qa=>qa&&typeof qa==='object').map(qa=>({ q:qa.q||'', a:qa.a||'' })) }));
+    const raw=Array.isArray(b.groups)?b.groups:(Array.isArray(b.items)?[{ t:b.title||'常问与回复', items:b.items }]:[]);
+    let dropped=0;
+    const gs=raw.filter(g=>(g&&typeof g==='object')||(dropped++,false)).map(g=>({ t:g.t||'', items:(Array.isArray(g.items)?g.items:[]).filter(qa=>(qa&&typeof qa==='object')||(dropped++,false)).map(qa=>({ q:qa.q||'', a:qa.a||'' })) }));
+    const why=!Array.isArray(b.groups)?(Array.isArray(b.items)?'缺少 groups，已改用 items 显示':'没有内容'):'';
+    if(why||dropped){ this._qaWarned=this._qaWarned||new Set(); if(!this._qaWarned.has(b)){ this._qaWarned.add(b); try{ console.warn('[知行堂] 常问块'+(why||'格式有误')+(dropped?'，略过 '+dropped+' 条格式不对的项目':'')+'：', b.title||''); }catch(e){} } }
+    return gs;
   }
 
   flat(){ const f=[]; this.DATA.forEach(m=>m.sections.forEach(s=>f.push({s,m}))); return f; }
