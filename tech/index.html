@@ -410,7 +410,7 @@ table.dl .fn{overflow-wrap:anywhere}
 <!-- 读 Excel / zip 的组件很大，上传时才用到：defer 不挡住画面先出来（review-engine 是用到时才去拿） -->
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
-<script src="review-engine.js?v=89aa8a2c26"></script>
+<script src="review-engine.js?v=7ca0642e7b"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -675,7 +675,7 @@ table.dl .fn{overflow-wrap:anywhere}
       ['备注 / 总备注', '有人名：家人、学员本人（只写名也算）、同一个文件里的其他学员', ['red'], '「女儿陈小美」「宛蓉服务中心」'],
       ['备注 / 总备注', '曾用名、原来的名字、后来改名；总备注说到名字', ['red'], '「原来的名字林（佩）如」'],
       ['备注 / 总备注', '别的订单号、出生时间、起名要求（名二一定要是「某字」、跟回原本的字、名字一定要有「某字」）、要保留某个字、提到简体 / 繁体、某个字的写法 / 字形', ['red'], '「出生时间：0300am」「崎用右上方为立的字形」'],
-      ['备注 / 总备注', '学员要急着拿到：加急、急件、尽快、催单、马上寄、明天要用、来不及……（「效果快」「马上发财」「今天要开心」这类祝福、「不急」「没那么急」「慢慢来」不算）', ['red', 'urgent'], '「请加急」「客户在催」「这几天要带出国」'],
+      ['备注 / 总备注', '学员要急着拿到：加急、急件、尽快、催单、马上寄、明天要用、来不及……（「效果快」「马上发财」「今天要开心」「尽快康复」「快点长大」这类祝福、「不急」「没那么急」「慢慢来」不算）', ['red', 'urgent'], '「请加急」「客户在催」「这几天要带出国」'],
       ['备注 / 总备注', '任何日期（交期、改资料的日期都一样）：只标红，不加急；要加急得写出来', ['red'], '「10 月 20 日前要」「明年 3 月」'],
       ['备注', '繁体或子时的单，备注只写祝福语', ['choice'], '「五福临门，越来越好」'],
       ['订单状态备注', '有任何内容；写了加急一样加急', ['red'], '「客户要求加急」→ 红 + 加急'],
@@ -884,10 +884,10 @@ table.dl .fn{overflow-wrap:anywhere}
     r.errors.forEach(function (e) { (/^页脚/.test(e) ? grp['页脚'] : /^(文件名|这个文件应该分成|这份是国内|这份不分男女款|工作表「|订单 \S+（.*）在《)/.test(e) ? grp['文件'] : grp['内容与行数']).push(e.replace(/^页脚：/, '')); });
     h += '<div class="ck-body">';
     Object.keys(grp).forEach(function (k) { if (grp[k].length) h += '<div class="ck-grp"><h3>' + k + '</h3><ul class="ck-list">' + grp[k].map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></div>'; });
-    if (r.red.length) h += '<div class="ck-grp"><h3>红字（' + r.red.length + ' 格）</h3><div class="tbl"><table><thead><tr><th scope="col">学员</th><th scope="col">栏</th><th scope="col">内容</th><th scope="col">应该</th></tr></thead><tbody>' +
+    if (r.red.length) h += '<div class="ck-grp"><h3>红字（' + r.red.length + ' 格）</h3><div class="tbl"><table><thead><tr><th scope="col">学员</th><th scope="col">栏</th><th scope="col">内容</th><th scope="col">应该</th><th scope="col">为什么</th></tr></thead><tbody>' +
       r.red.map(function (x) {
         return '<tr><td>' + esc(x.person) + (x.row > 1 ? '<span class="small">（第' + x.row + '行）</span>' : '') + '</td><td>' + esc(x.h) + '</td><td style="overflow-wrap:anywhere;max-width:420px">' + esc(x.value) + '</td>' +
-          '<td>' + (x.want ? '<b style="color:var(--crit)">要红字（你没红）</b>' : '<b>不要红（你红了）</b>') + '</td></tr>';
+          '<td>' + (x.want ? '<b style="color:var(--crit)">要红字（你没红）</b>' : '<b>不要红（你红了）</b>') + '</td><td class="small" style="overflow-wrap:anywhere;max-width:360px">' + esc(x.why || '') + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
     if (r.confirms.length) h += '<div class="ck-grp"><h3>请确认（不一定是错）</h3><ul class="ck-list ck-list-ask">' + r.confirms.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>';
     return h + '</div></section>';

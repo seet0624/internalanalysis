@@ -258,3 +258,16 @@ test('整行底色、但有一格是别的颜色：主要颜色拿掉，那一�
   const [r] = await E.checkFiles([bad], {});
   assert.strictEqual(r.red.length, 1, JSON.stringify(r.red));
 });
+
+test('红字要写为什么', async () => {
+  const [f] = await perfect([row('乙二', { 订单状态备注: '已付款' })]);
+  const bad = await edit(f, (ws) => { const c = cellOf(ws, '订单状态备注', '乙二'); c.font = Object.assign({}, c.font, { color: { argb: 'FF000000' } }); });
+  const [r] = await E.checkFiles([bad], {});
+  assert.ok(r.red.length && /订单状态备注有内容/.test(r.red[0].why), JSON.stringify(r.red));
+});
+
+test('请确认的加急要写出是哪几个字', async () => {
+  const [f] = await perfect([row('甲一', { 备注: '麻烦尽快' })]);
+  const [r] = await E.checkFiles([{ name: f.name.replace(/[（(]特殊加急[）)]/, ''), buffer: f.buffer }], {});
+  assert.ok(r.confirms.some((c) => /特殊加急（加急（尽快）/.test(c)), r.confirms.join(' / '));
+});
