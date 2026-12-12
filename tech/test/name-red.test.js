@@ -101,8 +101,19 @@ test('本人名字的祝福不用红；本人名字 + 别的内容照样红', as
     const r = await run({ 备注: note });
     assert.ok(!r.red('备注'), note);
   }
-  for (const note of ['寄给陈大文', '祝陈大文早日康复，李小明']) {
+  for (const note of ['寄给陈大文', '祝陈大文早日康复，李小明', '寄给陈大文，地址平安路', '陈大文的父母离婚了', '陈大文是领养的，家人知道', '陈大文工作在新加坡', '陈大文身体不好', '陈大文不愿意用这个', '请把手表交给大文就好', '大文的家庭']) {
     const r = await run({ 备注: note });
     assert.ok(r.red('备注'), note);
+  }
+});
+
+test('本人名字 + 别的规则让备注红了：不说「是祝福，不标红」', async () => {
+  for (const note of ['陈大文要求名二一定要是明，祝平安', '陈大文出生时间0300am，祝平安']) {
+    const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('技术单'); ws.addRow(['技术单']); ws.addRow(HEAD);
+    const r = { 订单编号: no(), 使用人姓名: '陈大文', 会员姓名: '陈大文', 商品标题: '天祥手表', 新名字姓氏: '陈', 公历生日: '1980年1月1日', 父亲名字: '陈一', 备注: note };
+    ws.addRow(HEAD.map((h) => (h === '序号' ? 1 : r[h])));
+    const [res] = await E.processFiles([{ name: NAME, buffer: Buffer.from(await wb.xlsx.writeBuffer()) }], {});
+    const f = res.orders[0].flags.find((x) => x.kind === 'selfname');
+    assert.ok(!f || !/不标红/.test(f.text), note + ' ' + (f && f.text));
   }
 });
