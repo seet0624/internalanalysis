@@ -729,6 +729,8 @@
       var get = function (h) { return C[h] ? cellText(row.getCell(C[h])) : ''; };
       var cell = function (h) { return C[h] ? row.getCell(C[h]) : null; };
       var key = get('订单编号') || ('row' + r);
+      // 同一个订单号、不同使用人（一单两个人）→ 各算一单
+      if (byOrder[key] && !isBlank(get('使用人姓名')) && byOrder[key].person.trim() !== get('使用人姓名').trim()) key += '（' + get('使用人姓名').trim() + '）';
       var o = byOrder[key];
       if (!o) {
         o = byOrder[key] = { key: key, seq: get('序号'), person: get('使用人姓名'), surname: (String(get('新名字姓氏') || '').replace(/[（(][^）)]*[）)]/g, '').match(/[\u4e00-\u9fff]+/) || [''])[0].slice(0, 2), title: get('商品标题'),
@@ -1470,6 +1472,8 @@
     for (var r = range.first; r <= range.last; r++) {
       var row = ws.getRow(r), key = cellText(row.getCell(C['订单编号']));
       if (isBlank(key)) continue;
+      var per = C['使用人姓名'] ? cellText(row.getCell(C['使用人姓名'])).trim() : '';
+      if (orders[key] && per && orders[key].person !== per) key += '（' + per + '）';   // 跟审核那边一样：一单两个人各算一单
       var o = orders[key];
       if (!o) { o = orders[key] = { key: key, rows: 0, person: ((C['使用人姓名'] ? cellText(row.getCell(C['使用人姓名'])) : '').trim() || (C['会员姓名'] ? cellText(row.getCell(C['会员姓名'])) : '').trim()) }; list.push(o); }
       var n = ++o.rows;

@@ -271,3 +271,12 @@ test('请确认的加急要写出是哪几个字', async () => {
   const [r] = await E.checkFiles([{ name: f.name.replace(/[（(]特殊加急[）)]/, ''), buffer: f.buffer }], {});
   assert.ok(r.confirms.some((c) => /特殊加急（加急（尽快）/.test(c)), r.confirms.join(' / '));
 });
+
+test('同一个订单号有两个使用人：各算一单（单数要算 2）', async () => {
+  const n = no();
+  const files = await perfect([row('甲一', { 订单编号: n }), row('乙二', { 订单编号: n })]);
+  assert.match(files[0].name, /（2）/);
+  const [r] = await E.checkFiles(files, {});
+  assert.strictEqual(r.orders, 2);
+  assert.deepStrictEqual(r.errors, [], r.errors.join(' / '));
+});
