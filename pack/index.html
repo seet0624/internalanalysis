@@ -178,7 +178,7 @@ p{margin:0}
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
-<script src="../tech/merge.js?v=fac2834693"></script>
+<script src="../tech/merge.js?v=b6b6a79440"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -231,20 +231,25 @@ p{margin:0}
     MG.files = TechMerge.order(MG.files); MG.names = {};
     var gen = MG.gen + 1; await refresh();
     if (!fl.length || gen !== MG.gen) return;   // 没加到东西、或已经有更新的一轮：不回报
-    var people = MG.groups.reduce(function (n, g) { return n + (g.result ? g.result.count : 0); }, 0);
+    var people = MG.groups.reduce(function (n, g) { return n + ((g.result && g.result.count) || 0); }, 0);
     window.HQBus && HQBus.emit({ tool: 'pack', kind: 'processed', files: MG.files.length, items: people, problem: MG.groups.filter(function (g) { return g.error; }).length });
   }
   function push(name, buffer) { if (!MG.files.some(function (x) { return x.name === name; })) MG.files.push({ name: name, buffer: buffer }); }
   async function refresh() {
     var gen = ++MG.gen;   // 合并中又改了顺序 / 分类：旧的那一轮结果不要
     MG.cls = TechMerge.classify(MG.files, MG.kinds);
-    MG.groups = TechMerge.groupByDate(MG.cls.rename).map(function (g) { return { date: TechMerge.iso(g.date), files: g.files, result: null, error: '' }; })
+    // 已经合成好的（总）表照原样放进 zip，不再合一次；其他二次命名同一天的合成一份
+    var totals = MG.cls.rename.filter(function (f) { return TechMerge.isTotal(f.name); });
+    MG.groups = TechMerge.groupByDate(MG.cls.rename.filter(function (f) { return !TechMerge.isTotal(f.name); }))
+      .map(function (g) { return { date: TechMerge.iso(g.date), files: g.files, result: null, error: '' }; })
+      .concat(totals.map(function (f) { return { date: TechMerge.iso(TechMerge.fileDate(f.name)), files: [f], total: true, error: '', result: { name: f.name, buffer: f.buffer, count: TechMerge.totalCount(f.name), notes: [] } }; }))
       .sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : 1; });   // 日期先后
-    MG.busy = MG.groups.length > 0;
-    if (MG.groups.length) {
+    MG.busy = MG.groups.some(function (g) { return !g.result; });
+    if (MG.busy) {
       MG.busy = true; render();
       var gs = MG.groups;
       for (var i = 0; i < gs.length; i++) {
+        if (gs[i].result) continue;
         try { var res = await TechMerge.merge(gs[i].files, { label: '二次命名' }); if (gen !== MG.gen) return; gs[i].result = res; }
         catch (e) { if (gen !== MG.gen) return; gs[i].error = e && e.message || String(e); }
       }
@@ -277,7 +282,7 @@ p{margin:0}
   function guide() {
     var it = function (ic, cls, t, d) { return '<section class="pk-dossier ' + cls + '"><div class="pk-dh"><span class="pk-dic">' + ic + '</span><div><h3 class="pk-brush">' + t + '</h3><p>' + d + '</p></div></div></section>'; };
     return '<div class="pk-outs" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">' +
-      it(IC.stack, '', '二次命名', '同一天合成「（总）二次命名 日期（人数）」，再全部包成「（总）二次命名 2026-12-01020304.zip」') +
+      it(IC.stack, '', '二次命名', '同一天合成「（总）二次命名 日期（人数）」，再全部包成「（总）二次命名 2026-12-01&02&03&04.zip」；已经合好的（总）表照原样放进去') +
       it(IC.photo, 'roster', '名册（图）', '照原样包成「名册（图）日期.zip」') +
       it(IC.box, 'other', '其他文件', '分不出来的放这里，可以另外包成一个 zip') + '</div>';
   }
@@ -306,7 +311,7 @@ p{margin:0}
         var r = g.result;
         if (g.error) { h += '<li class="pk-doc err">' + esc((g.date || '没写日期') + '：' + g.error) + '</li>'; return; }
         if (!r) return;
-        h += '<li class="pk-doc"><span class="pk-di">' + IC.sheet + '</span><div><b>' + esc(r.name) + '</b><small>' + esc(g.date || '没写日期') + ' · ' + g.files.length + ' 份合成 · ' + r.count + ' 位学员</small></div>' +
+        h += '<li class="pk-doc"><span class="pk-di">' + IC.sheet + '</span><div><b>' + esc(r.name) + '</b><small>' + esc(g.date || '没写日期') + ' · ' + (g.total ? '原本的（总）表' : g.files.length + ' 份合成') + (r.count != null ? ' · ' + r.count + ' 位学员' : '') + '</small></div>' +
           '<button type="button" class="pk-mini" data-one="' + i + '">' + IC.dl + '这份</button></li>';
         r.notes.forEach(function (x) { h += '<li class="pk-note">' + esc(x) + '</li>'; });
       });

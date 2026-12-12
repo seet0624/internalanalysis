@@ -80,13 +80,24 @@ test('按文件的日期分组：同一天（写法不同也算）合成一份�
 
 test('一次丢进来的文件分类：二次命名合成总表、名册（图）照原样打包、其他另外放；zip 名跟日期', () => {
   const c = M.classify([{ name: '测试甲（国内）名册（图）2026-11-25（1）.xls' }, { name: '测试乙名正言顺技术单（二次命名）2026-12-01（1）.xlsx' }, { name: '（总）二次命名 2026-12-01（7）.xlsx' }, { name: '天祥手表技术单 1.12.2026（2）.xlsx' }]);
-  assert.deepStrictEqual([c.roster.length, c.rename.length, c.other.length], [1, 1, 2]);
+  assert.deepStrictEqual([c.roster.length, c.rename.length, c.other.length], [1, 2, 1]);   // 已合成的（总）二次命名也算二次命名，照原样打包
   assert.strictEqual(M.kindOf('测试丙名正言顺技术单（特殊加急）2026-12-3（1）.xlsx'), 'rename');   // 加急的二次命名单档名没写「二次命名」
   const o = M.classify([{ name: '天祥手表技术单 1.12.2026（2）.xlsx' }], { '天祥手表技术单 1.12.2026（2）.xlsx': 'rename' });   // 员工自己改分类
   assert.strictEqual(o.rename.length, 1);
   assert.strictEqual(M.rosterZipName([{ name: '甲（国内）名册（图）2026-11-25（1）.xls' }, { name: '乙（国内）名册（图）2026-11-25（1）.xls' }]), '名册（图）2026-11-25.zip');
-  assert.strictEqual(M.renameZipName(['2026-12-01', '2026-12-2', '3.12.2026', '2026-12-04', '2026-12-01'].map((d) => ({ name: '甲（二次命名）' + d + '（1）.xlsx' }))), '（总）二次命名 2026-12-01020304.zip');
+  assert.strictEqual(M.renameZipName(['2026-12-01', '2026-12-2', '3.12.2026', '2026-12-04', '2026-12-01'].map((d) => ({ name: '甲（二次命名）' + d + '（1）.xlsx' }))), '（总）二次命名 2026-12-01&02&03&04.zip');
+  assert.strictEqual(M.renameZipName([{ name: '甲（二次命名）2026-11-30（1）.xlsx' }, { name: '乙（二次命名）2026-12-01（1）.xlsx' }]), '（总）二次命名 2026-11-30&2026-12-01.zip');
   assert.strictEqual(M.dateSpan(['30.11.2026', '1.12.2026']), '2026-11-30、2026-12-01');
+});
+
+test('已合成的（总）二次命名再丢进来：认得出、人数照档名、包成「（总）二次命名 日期&日期.zip」', () => {
+  const names = ['（总）二次命名 2026-12-07（2）.xlsx', '（总）二次命名 2026-12-08（4）.xlsx', '（总）二次命名 2026-12-09（2）.xlsx', '（总）二次命名 2026-12-10（2）H.xlsx'];
+  const c = M.classify(names.map((name) => ({ name })));
+  assert.deepStrictEqual([c.rename.length, c.other.length], [4, 0]);
+  assert.deepStrictEqual(names.map(M.isTotal), [true, true, true, true]);
+  assert.strictEqual(M.isTotal('测试乙名正言顺技术单（二次命名）2026-12-01（1）.xlsx'), false);
+  assert.deepStrictEqual(names.map(M.totalCount), [2, 4, 2, 2]);
+  assert.strictEqual(M.renameZipName(c.rename), '（总）二次命名 2026-12-07&08&09&10.zip');
 });
 
 test('只有特殊加急那份也叫（总）二次命名；公式照算好的值抄；打印范围不跟着抄', async () => {
