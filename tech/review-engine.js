@@ -695,10 +695,11 @@
 
     // Reviewer edits (opts.edits["file|订单编号"] = {表头: 新值}) go in first, in red, so every check sees them.
     var reds = opts.reds || {};
-    var edits = opts.edits || {}, keyCol = C['订单编号'], originals = {};
+    var edits = opts.edits || {}, keyCol = C['订单编号'], originals = {}, eseen = {};
     for (var er = range.first; er <= range.last; er++) {
       var erow = ws.getRow(er);
       var ekey = keyCol ? cellText(erow.getCell(keyCol)) : 'row' + er;
+      if (keyCol && ekey && C['使用人姓名']) ekey = orderKey(ekey, cellText(erow.getCell(C['使用人姓名'])), eseen);
       var ed = edits[file.name + '|' + ekey];
       if (!ed) continue;
       Object.keys(ed).forEach(function (h) {
@@ -723,12 +724,12 @@
     }
     var headerOrder = Object.keys(C).sort(function (a, b) { return C[a] - C[b]; });
 
-    var byOrder = {}, orderList = [];
+    var byOrder = {}, orderList = [], kseen = {};
     for (var r = range.first; r <= range.last; r++) {
       var row = ws.getRow(r);
       var get = function (h) { return C[h] ? cellText(row.getCell(C[h])) : ''; };
       var cell = function (h) { return C[h] ? row.getCell(C[h]) : null; };
-      var key = get('订单编号') || ('row' + r);
+      var key = get('订单编号') ? orderKey(get('订单编号'), get('使用人姓名'), kseen) : 'row' + r;
       var o = byOrder[key];
       if (!o) {
         o = byOrder[key] = { key: key, seq: get('序号'), person: get('使用人姓名'), surname: (String(get('新名字姓氏') || '').replace(/[（(][^）)]*[）)]/g, '').match(/[\u4e00-\u9fff]+/) || [''])[0].slice(0, 2), title: get('商品标题'),
@@ -1297,6 +1298,14 @@
     var f = cell.fill, c = f && f.fgColor && f.fgColor.argb;
     return !!c && FAMILY_COLORS.some(function (x) { return x.argb === String(c).toUpperCase(); });
   }
+  // 同一个订单号、不同使用人（一单两个人）→ 各算一单：第二个人的 key 是「订单号（名字）」。
+  // seen 记每个订单号第一个不空的使用人；空的、只差空格的算同一个人。审核、改格子、检查三处都用这个。
+  function orderKey(no, person, seen) {
+    var p = String(person || '').replace(/\s/g, '');
+    if (!p) return no;
+    if (!seen[no]) { seen[no] = p; return no; }
+    return seen[no] === p ? no : no + '（' + p + '）';
+  }
   function orderNo14(x) { var m = String(x || '').match(/\d{14}/); return m ? m[0] : ''; }
   // names in 父亲名字 / 母亲名字 / 兄弟姐妹 / 子女: "兄弟姐妹:林鼎伦 （名正言顺订单号：A…）;伴侣:NIL" → 林鼎伦
   // (3+ characters only: a 2-character name is too easily part of ordinary words)
@@ -1466,10 +1475,11 @@
     var wb = await load(buffer), ws = wb.worksheets[0], header = findHeader(ws);
     if (!header || !header.cols['订单编号']) return null;
     var range = dataRowRange(ws, header), C = header.cols, heads = Object.keys(C).filter(function (h) { return h !== '序号'; });
-    var cells = {}, orders = {}, list = [];
+    var cells = {}, orders = {}, list = [], kseen = {};
     for (var r = range.first; r <= range.last; r++) {
       var row = ws.getRow(r), key = cellText(row.getCell(C['订单编号']));
       if (isBlank(key)) continue;
+      if (C['使用人姓名']) key = orderKey(key, cellText(row.getCell(C['使用人姓名'])), kseen);   // 跟审核那边一样
       var o = orders[key];
       if (!o) { o = orders[key] = { key: key, rows: 0, person: ((C['使用人姓名'] ? cellText(row.getCell(C['使用人姓名'])) : '').trim() || (C['会员姓名'] ? cellText(row.getCell(C['会员姓名'])) : '').trim()) }; list.push(o); }
       var n = ++o.rows;
