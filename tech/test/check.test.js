@@ -280,3 +280,18 @@ test('同一个订单号有两个使用人：各算一单（单数要算 2）', 
   assert.strictEqual(r.orders, 2);
   assert.deepStrictEqual(r.errors, [], r.errors.join(' / '));
 });
+
+test('一单两个人：改第二个人的格子只改他那一行；第一行使用人空着不算两个人', async () => {
+  const n = no();
+  const file = await raw('天祥手表技术单 20.11.2026（2）.xlsx', [row('甲一', { 订单编号: n, 备注: '甲' }), row('乙二', { 订单编号: n, 备注: '乙' })]);
+  const [r] = await E.processFiles([file], { date: '20.11.2026', edits: { [file.name + '|' + n + '（乙二）']: { 备注: '乙改' } } });
+  const b = r.orders.find((o) => o.person === '乙二'), a = r.orders.find((o) => o.person === '甲一');
+  assert.strictEqual(b.fields.find((f) => f.h === '备注').value, '乙改');
+  assert.strictEqual(a.fields.find((f) => f.h === '备注').value, '甲');
+  const m = no();
+  const f2 = await raw('天祥手表技术单 20.11.2026（1）.xlsx', [row('', { 订单编号: m, 会员姓名: '丙三' }), row('丙三', { 订单编号: m })]);
+  const [r2] = await E.processFiles([f2], { date: '20.11.2026' });
+  assert.strictEqual(r2.orders.length, 1);
+  const [c2] = await E.checkFiles(r2.outputs.map((o) => ({ name: o.name, buffer: Buffer.from(o.buffer) })), {});
+  assert.strictEqual(c2.orders, 1);
+});
