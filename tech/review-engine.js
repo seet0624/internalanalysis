@@ -311,6 +311,12 @@
     for (var i = 0; i < n.length - 1; i++) if (WISH_WORDS.indexOf(n.substr(i, 2)) >= 0) return true;
     return /[好强強佳棒]$/.test(n);
   }
+  // 拿掉祝福字眼后什么都不剩 = 只是祝福（「陈大文身体不好」「大文的家庭」剩下字 → 不是）
+  function onlyWish(t) {
+    t = String(t || '').replace(/祝福|祝愿|祝願|祝|愿(?!意)|願(?!意)|保佑|希望|早日|康复|康復|痊愈|痊癒|生日|越来越|越來越|一切|天天|每天|永远|永遠|快快/g, '');
+    WISH_WORDS.forEach(function (w) { if (w) t = t.split(w).join(''); });
+    return !t.replace(/[\s,，。、；;：:！!？?~～…·.\-—]+/g, '').length;
+  }
   function possibleNames(text, skip) {
     var out = [];
     String(text || '').split(/[\s,，。、；;：:！!？?（）()【】"“”'‘’\-—…·.\/＇]+/).forEach(function (seg) {
@@ -872,7 +878,7 @@
       }
 
       // Any person's name in 备注 / 总备注 → red; family listed neatly for the reviewer.
-      var fam = familyNames(get), famHits = [], otherHits = [];
+      var fam = familyNames(get), famHits = [], otherHits = [], selfWish = [];
       var own = {};
       [get('使用人姓名'), get('会员姓名')].join(' ').replace(/[（(][^）)]*[）)]/g, ' ').split(/[\s\/／]+/).forEach(function (x) { if (x && !noNameYet(x)) own[x] = true; });
       // the student's own name, or only the given name (葉宛蓉 → 宛蓉)
@@ -889,12 +895,16 @@
         p.forEach(function (n) { if (otherHits.indexOf(n) < 0 && famHits.indexOf(n) < 0) otherHits.push(n); });
         var me = selfForms.filter(function (n) { return txt.indexOf(n) >= 0; });
         me.forEach(function (n) { if (otherHits.indexOf(n) < 0) otherHits.push(n); own[n] = true; });
+        // 只写了学员本人名字的祝福（祝陈大文早日康复）→ 不红
+        var rest = me.reduce(function (t, n) { return t.split(n).join(''); }, txt);
+        if (me.length && !f.length && !p.length && onlyWish(rest)) { selfWish.push(h); me = []; }
         if (f.length || p.length || me.length) redCell(h);
       });
       if (famHits.length) add({ kind: 'family', level: 'high', text: '备注提到家人姓名（' + famHits.join('、') + '）— 已标红' });
       var selfHits = otherHits.filter(function (n) { return own[n]; });
       otherHits = otherHits.filter(function (n) { return !own[n]; });
-      if (selfHits.length) add({ kind: 'selfname', level: 'info', text: '备注写了学员本人名字（' + selfHits.join('、') + '）— 已标红' });
+      var selfFlag = null;
+      if (selfHits.length) add(selfFlag = { kind: 'selfname', level: 'info', who: selfHits.join('、'), text: '备注写了学员本人名字（' + selfHits.join('、') + '）— 已标红' });
       if (otherHits.length) add({ kind: 'name', level: 'high', text: '备注有人名（' + otherHits.join('、') + '）— 已标红，请核对是谁' });
       if (famHits.length || otherHits.length) o.family = familyTable(get, famHits.concat(otherHits));
 
@@ -1109,6 +1119,9 @@
 
       }
 
+      // 只有本人名字的祝福：其他规则都跑完了还没红，才说「不标红」
+      if (selfFlag && selfWish.length && selfWish.every(function (h) { return !redHeads[h]; }))
+        selfFlag.text = '备注写了学员本人名字（' + selfFlag.who + '）— 是祝福，不标红';
       // 待确认的备注 + the reviewer's own 标红 / 不标红 per cell (opts.reds wins over every rule)
       var choice = reds[file.name + '|' + key] || {};
       pend.forEach(function (p) {
