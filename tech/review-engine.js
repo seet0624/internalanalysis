@@ -110,6 +110,8 @@
     // 「不急 / 不用加急 / 不赶时间 / 慢慢来」 say the opposite: take them out first
     var hay = texts.join('\n').toLowerCase()
       .replace(/(?<!等)(?:不是(?:很|太|那么|那麼)?|不太|没(?:那么|有)?|沒(?:那麼|有)?|不用|不需要?|无需|無需|不必|不要|并不|並不|不)\s*(?:加急|着急|著急|赶时间|趕時間|急|赶|趕)|慢慢来|慢慢來/g, '');
+    // 尽快康复 / 快点长大 / 尽快找到工作 are wishes, not 加急
+    hay = hay.replace(/(?:尽快|盡快|尽早|盡早|快点|快點|快些|早点|早點)(?:的|地)?(?:好起来|好起來|好转|好轉|康复|康復|痊愈|痊癒|恢复健康|恢復健康|长大|長大|长高|長高|怀孕|懷孕|怀上|懷上|找到|脱单|脫單|结婚|結婚|升职|升職|升官|升学|升學|赚钱|賺錢|赚到|賺到|还清|還清|成功|发财|發財|出院|健康|平安|顺利|順利|考上|上岸|生子|生孩子|生宝宝|生寶寶|嫁|娶|走出|摆脱|擺脫|遇到|转运|轉運|醒来|醒來|开心|開心)/g, '');
     var found = words.filter(function (w) {
       var k = w.toLowerCase();
       if (/^[a-z]+$/.test(k)) return new RegExp('\\b' + k + '\\b').test(hay);
@@ -312,7 +314,7 @@
   function possibleNames(text, skip) {
     var out = [];
     String(text || '').split(/[\s,，。、；;：:！!？?（）()【】"“”'‘’\-—…·.\/＇]+/).forEach(function (seg) {
-      if (/^[\u4e00-\u9fff]{3}$/.test(seg) && SURNAMES.indexOf(seg[0]) >= 0 && !skip[seg] && !NOT_NAMES[seg] && out.indexOf(seg) < 0 && !wishPhrase(seg)) out.push(seg);
+      if (/^[\u4e00-\u9fff]{3}$/.test(seg) && SURNAMES.indexOf(seg[0]) >= 0 && !skip[seg] && !NOT_NAMES[seg] && !/^祝(?:福|愿|願|贺|賀|你|您)|^祝(?:大家|全家)$/.test(seg) && out.indexOf(seg) < 0 && !wishPhrase(seg)) out.push(seg);
     });
     return out;
   }
@@ -1542,7 +1544,8 @@
           if (o.problem && !tagP) rep.confirms.push(who(o.key) + '：规则会放「有问题」（' + why + '），你放在普通文件 — 问过了吗？');
           if (!o.problem && tagP) rep.confirms.push(who(o.key) + '：规则看不出有问题，你放了「有问题」— 原因要写清楚');
           var u = o.newborn ? !!o.babyUrgent : !!o.urgent;
-          if (u && !tagU && !o.newborn) rep.confirms.push(who(o.key) + '：规则会设特殊加急（备注 / 订单状态备注写了要急着拿），你没有加急 — 确认不用加急？');
+          var uf = o.flags.filter(function (x) { return x.kind === 'urgent'; })[0];
+          if (u && !tagU && !o.newborn) rep.confirms.push(who(o.key) + '：规则会设特殊加急（' + (uf ? uf.text.replace(/ — [^—]*$/, '') : '备注 / 订单状态备注写了要急着拿') + '），你没有加急 — 确认不用加急？');
           if (!u && tagU && !o.newborn) rep.confirms.push(who(o.key) + '：规则看不出要加急，你设了特殊加急 — 确认要加急？');
         });
         // 2) file name and split, as the rules would make it with the staff member's own choices
@@ -1589,11 +1592,19 @@
           if (a && a.rows < b.rows) rep.errors.push(who(k) + '：少了 ' + (b.rows - a.rows) + ' 行（应该有 ' + b.rows + ' 行）');
           if (a && a.rows > b.rows) rep.errors.push(who(k) + '：多了 ' + (a.rows - b.rows) + ' 行');
         });
+        // why the rules want a cell red: the order's flags that name that column (else all its notes)
+        var redWhy = function (key, h) {
+          var o = asMade.orders.filter(function (x) { return x.key === key; })[0];
+          var fs = o ? o.flags.filter(function (x) { return x.text && x.kind !== 'famgroup' && x.level !== 'info'; }) : [];
+          var mine = fs.filter(function (x) { return x.text.indexOf(h) >= 0 || (/备注/.test(h) && x.kind === 'urgent'); });
+          if (!mine.length) mine = fs.filter(function (x) { return /红/.test(x.text); });
+          return mine.length ? mine.map(function (x) { return x.text; }).join('；') : '规则要红（详情看审核台的订单）';
+        };
         Object.keys(exp.cells).forEach(function (k) {
           var want = exp.cells[k], got = staff.cells[k], p = k.split('|');
           if (!got) return;
           if (want.v !== got.v) rep.errors.push(who(p[0]) + ' 的「' + p[2] + '」应该是「' + (want.v || '（空）') + '」，你写「' + (got.v || '（空）') + '」');
-          if (want.red !== got.red) rep.red.push({ key: p[0], person: who(p[0]), row: +p[1], h: p[2], value: got.v, want: want.red });
+          if (want.red !== got.red) rep.red.push({ key: p[0], person: who(p[0]), row: +p[1], h: p[2], value: got.v, want: want.red, why: want.red ? redWhy(p[0], p[2]) : '规则看不出这一格要红' });
         });
       } catch (err) { rep.errors.push('检查失败：' + (err && err.message || err)); }
     }

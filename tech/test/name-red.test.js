@@ -73,3 +73,25 @@ for (const note of ['姓名一定要写对', '一定要加急', '身体健康', 
     assert.ok(!r.kinds.includes('namewish'), note);
   });
 }
+
+// 祝福语：… 不是人名（祝 也是姓）；尽快康复 / 快点长大 是祝福，不是加急
+for (const note of ['祝福语：平安喜乐', '祝福語：身体健康', '祝愿你：万事如意', '希望尽快康复', '快点长大', '希望尽快找到工作', '尽快好起来']) {
+  test('祝福不用红、不加急：' + note, async () => {
+    const r = await run({ 备注: note });
+    assert.ok(!r.red('备注'), note);
+    assert.ok(!r.kinds.includes('urgent') && !r.kinds.includes('name'), r.kinds.join(','));
+  });
+}
+for (const note of ['请尽快寄出', '麻烦尽快', '越快越好', '尽快发货', '希望尽快收到', '尽快好吗', '快点好吗', '尽快生产', '尽快升级', '尽快好不好']) {
+  test('真的要快：照样加急、标红：' + note, async () => {
+    const r = await run({ 备注: note });
+    assert.ok(r.red('备注') && r.kinds.includes('urgent'), r.kinds.join(','));
+  });
+}
+
+test('祝 也是姓：祝大伟、祝全华照样当人名', async () => {
+  for (const note of ['祝大伟', '祝全华']) {
+    const r = await run({ 备注: note });
+    assert.ok(r.red('备注') && r.kinds.includes('name'), note + ' ' + r.kinds.join(','));
+  }
+});
