@@ -101,7 +101,7 @@
   }
   // 已经合成好的（总）表（例如前一天做的又丢进来）：不再合一次，照原样打包；人数是档名最后的（N）
   function isTotal(name) { return /^[（(]总[）)]/.test(name) && /二次命名|名正言顺/.test(name); }
-  function totalCount(name) { var m = /[（(](\d+)[）)]\s*H?\s*\.xlsx$/i.exec(name); return m ? +m[1] : null; }
+  function totalCount(name) { var m = /(?:20\d{2}-\d{1,2}-\d{1,2}|\d{1,2}\.\d{1,2}\.20\d{2})\s*[（(](\d+)[）)]/.exec(name); return m ? +m[1] : null; }   // 只认日期后面紧接的（N），重复下载的 (1) 不算
 
   // 档名里的日期（2026-12-3、2026-12-03、3.12.2026 都算同一天）→ 3.12.2026；没有日期 → ''
   function fileDate(name) {

@@ -178,7 +178,7 @@ p{margin:0}
 <div class="toast" id="toast" role="status" hidden></div>
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
-<script src="../tech/merge.js?v=b6b6a79440"></script>
+<script src="../tech/merge.js?v=94e5986460"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -244,6 +244,8 @@ p{margin:0}
       .map(function (g) { return { date: TechMerge.iso(g.date), files: g.files, result: null, error: '' }; })
       .concat(totals.map(function (f) { return { date: TechMerge.iso(TechMerge.fileDate(f.name)), files: [f], total: true, error: '', result: { name: f.name, buffer: f.buffer, count: TechMerge.totalCount(f.name), notes: [] } }; }))
       .sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : 1; });   // 日期先后
+    var totalDays = totals.map(function (f) { return TechMerge.iso(TechMerge.fileDate(f.name)); });
+    MG.groups.forEach(function (g) { if (!g.total && totalDays.indexOf(g.date) >= 0) g.dup = true; });
     MG.busy = MG.groups.some(function (g) { return !g.result; });
     if (MG.busy) {
       MG.busy = true; render();
@@ -313,6 +315,7 @@ p{margin:0}
         if (!r) return;
         h += '<li class="pk-doc"><span class="pk-di">' + IC.sheet + '</span><div><b>' + esc(r.name) + '</b><small>' + esc(g.date || '没写日期') + ' · ' + (g.total ? '原本的（总）表' : g.files.length + ' 份合成') + (r.count != null ? ' · ' + r.count + ' 位学员' : '') + '</small></div>' +
           '<button type="button" class="pk-mini" data-one="' + i + '">' + IC.dl + '这份</button></li>';
+        if (g.dup) h += '<li class="pk-note">' + esc('这天已经有放进来的（总）表，又合了一份新的；两份都会放进 zip，请确认学员没有重复') + '</li>';
         r.notes.forEach(function (x) { h += '<li class="pk-note">' + esc(x) + '</li>'; });
       });
       h += '</ul>' + zipBox('rename') + '</section>';
@@ -328,7 +331,11 @@ p{margin:0}
     if (zipping) return; zipping = true;
     try {
       var zip = new JSZip();
-      if (k === 'rename') MG.groups.forEach(function (g) { if (g.result) zip.file(g.result.name, g.result.buffer); });
+      if (k === 'rename') MG.groups.forEach(function (g) {
+        if (!g.result) return;
+        var n = g.result.name; while (zip.file(n)) n = n.replace(/(\.xlsx?)$/i, '（另一份）$1');   // 同名不要互相盖掉
+        zip.file(n, g.result.buffer);
+      });
       else MG.cls[k].forEach(function (f) { zip.file(f.name, f.buffer); });
       var inp = document.querySelector('[data-zname="' + k + '"]'), name = (inp && inp.value || '').trim() || zipName(k);
       save(/\.zip$/i.test(name) ? name : name + '.zip', await zip.generateAsync({ type: 'blob' }));

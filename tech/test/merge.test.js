@@ -97,6 +97,8 @@ test('已合成的（总）二次命名再丢进来：认得出、人数照档�
   assert.deepStrictEqual(names.map(M.isTotal), [true, true, true, true]);
   assert.strictEqual(M.isTotal('测试乙名正言顺技术单（二次命名）2026-12-01（1）.xlsx'), false);
   assert.deepStrictEqual(names.map(M.totalCount), [2, 4, 2, 2]);
+  assert.strictEqual(M.totalCount('（总）二次命名 2026-12-07（2） (1).xlsx'), 2);   // 浏览器重复下载加的 (1) 不是人数
+  assert.strictEqual(M.totalCount('（总）二次命名 2026-12-07 - 副本.xlsx'), null);
   assert.strictEqual(M.renameZipName(c.rename), '（总）二次命名 2026-12-07&08&09&10.zip');
 });
 
