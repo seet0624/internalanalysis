@@ -872,7 +872,7 @@
       }
 
       // Any person's name in 备注 / 总备注 → red; family listed neatly for the reviewer.
-      var fam = familyNames(get), famHits = [], otherHits = [];
+      var fam = familyNames(get), famHits = [], otherHits = [], selfWish = false;
       var own = {};
       [get('使用人姓名'), get('会员姓名')].join(' ').replace(/[（(][^）)]*[）)]/g, ' ').split(/[\s\/／]+/).forEach(function (x) { if (x && !noNameYet(x)) own[x] = true; });
       // the student's own name, or only the given name (葉宛蓉 → 宛蓉)
@@ -889,12 +889,15 @@
         p.forEach(function (n) { if (otherHits.indexOf(n) < 0 && famHits.indexOf(n) < 0) otherHits.push(n); });
         var me = selfForms.filter(function (n) { return txt.indexOf(n) >= 0; });
         me.forEach(function (n) { if (otherHits.indexOf(n) < 0) otherHits.push(n); own[n] = true; });
+        // 只写了学员本人名字的祝福（祝陈大文早日康复）→ 不红
+        var rest = me.reduce(function (t, n) { return t.split(n).join(''); }, txt);
+        if (me.length && !f.length && !p.length && (/祝|愿|願|保佑|早日/.test(rest) || wishPhrase(rest))) { selfWish = true; me = []; }
         if (f.length || p.length || me.length) redCell(h);
       });
       if (famHits.length) add({ kind: 'family', level: 'high', text: '备注提到家人姓名（' + famHits.join('、') + '）— 已标红' });
       var selfHits = otherHits.filter(function (n) { return own[n]; });
       otherHits = otherHits.filter(function (n) { return !own[n]; });
-      if (selfHits.length) add({ kind: 'selfname', level: 'info', text: '备注写了学员本人名字（' + selfHits.join('、') + '）— 已标红' });
+      if (selfHits.length) add({ kind: 'selfname', level: 'info', text: '备注写了学员本人名字（' + selfHits.join('、') + '）— ' + (selfWish && !redHeads['备注'] && !redHeads['总备注'] ? '是祝福，不标红' : '已标红') });
       if (otherHits.length) add({ kind: 'name', level: 'high', text: '备注有人名（' + otherHits.join('、') + '）— 已标红，请核对是谁' });
       if (famHits.length || otherHits.length) o.family = familyTable(get, famHits.concat(otherHits));
 

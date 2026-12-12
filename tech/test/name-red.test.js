@@ -95,3 +95,14 @@ test('祝 也是姓：祝大伟、祝全华照样当人名', async () => {
     assert.ok(r.red('备注') && r.kinds.includes('name'), note + ' ' + r.kinds.join(','));
   }
 });
+
+test('本人名字的祝福不用红；本人名字 + 别的内容照样红', async () => {
+  for (const note of ['祝陈大文早日康复', '愿大文平安喜乐', '陈大文身体健康，万事如意']) {
+    const r = await run({ 备注: note });
+    assert.ok(!r.red('备注'), note);
+  }
+  for (const note of ['寄给陈大文', '祝陈大文早日康复，李小明']) {
+    const r = await run({ 备注: note });
+    assert.ok(r.red('备注'), note);
+  }
+});
