@@ -71,9 +71,11 @@
     return best;
   }
   function toolOf(ws, rows) {
-    return safe(mostCommon(rows.map(function (x) { return x.tool; }))) ||
-      safe(ws.name.replace(/[（(]\d+[）)]$/, '')) ||
-      safe(text(ws.getRow(1).getCell(1).value).replace(/生产表$/, ''));
+    var title = safe(text(ws.getRow(1).getCell(1).value).replace(/生产表$/, ''));
+    var name = safe(mostCommon(rows.map(function (x) { return x.tool; }))) || safe(ws.name.replace(/[（(]\d+[）)]$/, '')) || title;
+    // 套餐送的赠品（X1 鲟鱼肽健康套餐 - 赠品（数字幸福手链））：只写工具名称，不写套餐
+    if (/套餐|赠品/.test(name)) { var m = name.match(/[（(]([^（）()]+)[）)]\s*$/); name = (m && safe(m[1])) || title || name; }
+    return name;
   }
   function fileName(tool, persons, date, count, overseas) {
     var who = persons.length === 1 ? safe(persons[0]) : '';

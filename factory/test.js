@@ -17,7 +17,7 @@ async function book(sheets) {
     COLS.forEach((h, i) => { ws.getRow(4).getCell(i + 1).value = h; });
     rows.forEach((r, i) => {
       const row = ws.getRow(5 + i);
-      [String(i + 1), r.order, 'A100001', '测试吊坠', r.name, '女', '白', '1', r.note || '', ''].forEach((v, j) => { row.getCell(j + 1).value = v; });
+      [String(i + 1), r.order, 'A100001', r.product || '测试吊坠', r.name, '女', '白', '1', r.note || '', ''].forEach((v, j) => { row.getCell(j + 1).value = v; });
     });
     const foot = 5 + rows.length + 1;
     // 页尾照真的单子：审核人后面空一格给人填，签收人、制单日期的标签各合并两格，日期那格合并三格
@@ -130,4 +130,14 @@ test('同名的第二份：写「（第2份）」在工厂单前面，最后还�
   const src = await book([['测试吊坠（1）', [{ order: 'D2600000000001', name: '王小明' }]], ['测试吊坠（2）', [{ order: 'D2600000000002', name: '王小明' }]]]);
   const r = await F.processFile(src, { reviewer: '测试员', today: TODAY });
   assert.deepStrictEqual(r.outputs.map((o) => o.name), ['王小明测试吊坠工厂单（特殊加急）2026-12-14（1）H.xlsx', '王小明测试吊坠（第2份）工厂单（特殊加急）2026-12-14（1）H.xlsx']);
+});
+
+test('套餐送的赠品：文件名只写工具名称（括号里的赠品），不写健康套餐', async () => {
+  const r = await run([['X1 测试健康套餐 - 赠品（测试手链）（2）', [{ order: '2611000000001', name: '王小明', product: 'X1 测试健康套餐 - 赠品（测试手链）' }, { order: '2611000000002', name: '李小红', product: 'X1 测试健康套餐 - 赠品（测试手链）' }]]]);
+  assert.deepStrictEqual(r.outputs.map((o) => o.name), ['测试手链工厂单（特殊加急）2026-12-14（2）.xlsx']);
+});
+
+test('套餐名字没有括号：用第一行「XX生产表」的工具名称', async () => {
+  const r = await run([['测试吊坠（1）', [{ order: '2611000000001', name: '王小明', product: 'B6 测试健康套餐' }]]]);
+  assert.deepStrictEqual(r.outputs.map((o) => o.name), ['王小明测试吊坠工厂单（特殊加急）2026-12-14（1）.xlsx']);
 });
