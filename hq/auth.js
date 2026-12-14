@@ -70,7 +70,7 @@
   function session() {
     var s = read();
     if (!s || !ACCOUNTS[s.id] || s.exp < Date.now()) {
-      if (s) { try { localStorage.removeItem(KEY); localStorage.removeItem(CLOUD_TOKEN); } catch (e) {} }   // 过期：网站和云端一起登出
+      if (s) { try { localStorage.removeItem(KEY); localStorage.removeItem(CLOUD_TOKEN); localStorage.removeItem(OS_CACHE); } catch (e) {} }   // 过期：网站和云端一起登出，海外手册存的那份也删
       return null;
     }
     return { id: s.id, role: ACCOUNTS[s.id].role, name: ACCOUNTS[s.id].name };
@@ -89,7 +89,7 @@
       // scope=local：账号是大家共用的，只登出这个浏览器；不加的话会把同账号所有人一起踢掉
       if (tok && tok.access_token) fetch(CLOUD_URL + '/auth/v1/logout?scope=local', { method: 'POST', keepalive: true, headers: { apikey: CLOUD_KEY, Authorization: 'Bearer ' + tok.access_token } }).catch(function () {});
     } catch (e) {}
-    try { localStorage.removeItem(KEY); localStorage.removeItem(CLOUD_TOKEN); } catch (e) {}
+    try { localStorage.removeItem(KEY); localStorage.removeItem(CLOUD_TOKEN); localStorage.removeItem(OS_CACHE); } catch (e) {}
   }
 
   // ---------- 云端（Supabase）：网站密码对了，顺便登入云端资料库 ----------
@@ -97,6 +97,7 @@
   // 云端资料谁能看什么由后端权限把关（客服账号只看得到 2F），跟网页里的检查无关。
   var CLOUD_URL = 'https://xmtljgxdzhrptsazklls.supabase.co';
   var CLOUD_KEY = 'sb_publishable_Z9It450THGdFoj_FItrJOQ_HcWYA0lJ';
+  var OS_CACHE = 'os-handbook-cache';   // 海外手册存在这台电脑的那份（handbook/index.html）
   var CLOUD_TOKEN = 'sb-xmtljgxdzhrptsazklls-auth-token';   // 跟 supabase-js 预设的存法一样，指挥中心直接接着用
   function post(path, body) {
     return fetch(CLOUD_URL + path, { method: 'POST', headers: { apikey: CLOUD_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
