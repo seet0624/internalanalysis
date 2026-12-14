@@ -272,7 +272,8 @@ p{margin:0}
   var KIND = { rename: '二次命名', roster: '名册（图）', other: '其他' };
   function add(fl) { return add0(fl).catch(function (e) { toast('处理失败：' + (e && e.message || e)); }); }
   async function add0(fl) {
-    if (!window.ExcelJS || !window.JSZip) { toast('读 Excel 的组件还没载入，请稍等几秒再放一次'); return; }
+    if (document.readyState !== 'complete') await new Promise(function (r) { addEventListener('load', r, { once: true }); });   // 组件是 defer：load 才保证都载完
+    if (!window.ExcelJS || !window.JSZip) { toast('读 Excel 的组件没载入，请重新整理页面'); return; }
     var skip = []; fl = Array.prototype.slice.call(fl || []); MG.error = '';   // 先抄下来：选择框会马上被清空
     try {
       for (var i = 0; i < fl.length; i++) {
@@ -443,7 +444,12 @@ p{margin:0}
   addEventListener('hashchange', function () { show(location.hash.slice(1)); });
   show(location.hash.slice(1));
   // 文件没放到框里：别让浏览器直接打开它（会离开这一页）
-  ['dragover', 'drop'].forEach(function (t) { addEventListener(t, function (e) { e.preventDefault(); }); });
+  addEventListener('dragover', function (e) { e.preventDefault(); });
+  addEventListener('drop', function (e) {
+    if (e.defaultPrevented) return;   // 放进框里了，那个工具自己处理
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files.length) { var t = document.getElementById('toast'); t.textContent = '请把文件放进上面的框里'; t.hidden = false; setTimeout(function () { t.hidden = true; }, 3200); }
+  });
 })();
 </script>
 <!-- 保健品分督导：店铺资料和读 .xls 的组件很大，defer 不挡住画面 -->
@@ -482,7 +488,7 @@ p{margin:0}
     var s = state, qty = s.groups.reduce(function (a, g) { return a + g.qty; }, 0);
     var h = '<section class="card pad facts"><span>文件 <b>' + esc(s.file) + '</b></span><span>工作表 <b>' + esc(s.sheet) + '</b>（第一个）</span>' +
       '<span>共 <b>' + s.rows.length + '</b> 单 · 保健品 <b>' + qty + '</b> 盒 · 分成 <b>' + s.groups.length + '</b> 份</span>' +
-      '<label>月份 <input id="month" inputmode="numeric" value="' + esc(s.month) + '" aria-label="文件名的月份"> 月</label>' +
+      '<label>月份 <input id="bjp-month" inputmode="numeric" value="' + esc(s.month) + '" aria-label="文件名的月份"> 月</label>' +
       '<span class="small">店铺表 ' + esc((window.SHOP_DATA && SHOP_DATA.updated) || '') + ' 版</span></section>';
     if (s.problems.length) h += '<section class="warn" role="alert"><b>有 ' + s.problems.length + ' 单分不到督导，没有放进任何文件：</b><ul>' +
       s.problems.map(function (x) { return '<li>第 ' + x.row.line + ' 行 ' + esc(x.row.order || '') + ' ' + esc(x.row.name || '') + '：' + esc(x.why) + '</li>'; }).join('') + '</ul></section>';

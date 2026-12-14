@@ -104,6 +104,18 @@ t('文件整理 · 保健品是一页：三张卡片切换三个工具；旧网�
   }
   assert.doesNotMatch(html, /class="g-sys" href="[^"]*bjp\/"/, '左栏不该再有保健品分督导');
 });
+t('文件整理 · 保健品：搬进来的工具找的每个元素都在页面上（id 都加了 bjp- / factory- 前缀）', () => {
+  const fs = require('fs'), path = require('path');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'pack', 'index.html'), 'utf8');
+  for (const pre of ['bjp', 'factory']) {
+    const start = html.indexOf("getElementById('" + pre + "-' + id)");
+    assert.ok(start > 0, pre + ' 的 $ 没有加前缀');
+    const js = html.slice(start, html.indexOf('</script>', start));
+    const ids = [...new Set([...js.matchAll(/\$\('([\w-]+)'\)/g)].map((m) => m[1]))];
+    assert.ok(ids.length >= 3, pre + ' 找不到 $() 呼叫');
+    for (const id of ids) assert.ok(html.includes('id="' + pre + '-' + id + '"'), pre + ' 程序要找 ' + pre + '-' + id + '，页面上没有');
+  }
+});
 t('技术单和五行审核两页都有同一组分页标签；每一页的左栏、上方按钮都只剩「技术单 · 五行」一个入口', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
   for (const [page, here] of [['tech', '技术单审核'], ['wuxing', '五行审核']]) {
