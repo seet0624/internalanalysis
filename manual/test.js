@@ -69,4 +69,20 @@ t('搜索：每个词都要在同一章；结果照分类顺序；摘要有关�
 t('首页数字：章节、分类、步骤、表格、话术', () => {
   assert.deepStrictEqual(M.stats(HB), { chapters: 5, groups: 4, steps: 2, tables: 2, scripts: 1 });
 });
+t('新人教学：放第一个分类；截图的说明也搜得到', () => {
+  const hb = { chapters: HB.chapters.concat([{ no: 19, title: '教学 1 · 假流程', blocks: [{ type: 'ol', items: ['打开系统'] }, { type: 'img', key: 'newbie-01', alt: '委外加工的按钮' }] }]) };
+  assert.deepStrictEqual(M.groups(hb).map(g => g.name)[0], '新人教学');
+  assert.deepStrictEqual(M.search(hb, '委外加工'), [19]);
+  assert.ok(M.snippet(hb.chapters[5], '委外').includes('委外加工'));
+});
+t('截图：名字和图片格式不对就不显示', () => {
+  assert.strictEqual(M.imgKey({ key: 'newbie-04' }), 'img:newbie-04');
+  ['', 'Newbie', 'a/b', 'x?y', '../handbook', 'a'.repeat(41)].forEach(k => assert.strictEqual(M.imgKey({ key: k }), null, k));
+  assert.strictEqual(M.imgKey(null), null);
+  assert.strictEqual(M.imgSrc({ mime: 'image/jpeg', b64: 'QUJD' }), 'data:image/jpeg;base64,QUJD');
+  assert.strictEqual(M.imgSrc({ mime: 'image/svg+xml', b64: 'QUJD' }), null);
+  assert.strictEqual(M.imgSrc({ mime: 'image/png', b64: 'QU"><script>' }), null);
+  assert.strictEqual(M.imgSrc({ mime: 'image/png' }), null);
+  assert.strictEqual(M.imgSrc(null), null);
+});
 console.log(`全部通过（${n} 项）`);

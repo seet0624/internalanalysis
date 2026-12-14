@@ -145,6 +145,14 @@ p{margin:0}
 .sect-h:first-child{margin-top:22px}
 .sect-h .date{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:8px;background:var(--cat);color:#fff;font-size:13px}
 .para{margin:8px 0;line-height:1.75}
+/* 教学截图：登入后才从云端拿；点一下放大 */
+.shot{margin:4px 0 18px;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--sunk)}
+.shot button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.shot img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:var(--sunk)}
+.shot figcaption{padding:8px 12px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+.shot .wait{display:grid;place-items:center;aspect-ratio:16/9;color:var(--faint);font-size:13px}
+.zoom{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.82);cursor:zoom-out}
+.zoom img{width:auto;height:auto;max-width:100%;max-height:100%;border-radius:8px}
 .bul{margin:8px 0;padding-left:22px;display:flex;flex-direction:column;gap:6px;line-height:1.7}
 .bul li::marker{color:var(--cat)}
 /* 步骤：小圆圈编号 + 一条细线连下去 */
@@ -295,7 +303,7 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
     <main class="page" id="out"><div class="status" role="status">正在从云端载入客服手册……</div></main>
   </div>
 </div>
-<script src="manual.js?v=20261127a"></script>
+<script src="manual.js?v=20261214a"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -313,6 +321,7 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
     product: SV + '<path d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>',
     transfer: SV + '<ellipse cx="9" cy="6.5" rx="6" ry="2.5"/><path d="M3 6.5v4c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-4M3 10.5v4c0 1.4 2.7 2.5 6 2.5"/><ellipse cx="16" cy="15.5" rx="5" ry="2.2"/><path d="M11 15.5v3c0 1.2 2.2 2.2 5 2.2s5-1 5-2.2v-3"/></svg>',
     system: SV + '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>',
+    newbie: SV + '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6"/></svg>',
     other: SV + '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>',
     clock: SV + '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
     bolt: SV + '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></svg>',
@@ -332,7 +341,7 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
   var ICON_OF = function (g) { return ICON[g && g.id] || ICON.other; };
 
   // 每个业务分类一个颜色（东方色：金、玉、朱、靛、紫）
-  var COLOR = { tech: '#A87224', name: '#2F7D6D', product: '#A3492F', transfer: '#2F5E86', system: '#6D4E8C', other: '#6F6553' };
+  var COLOR = { newbie: '#9C3D6B', tech: '#A87224', name: '#2F7D6D', product: '#A3492F', transfer: '#2F5E86', system: '#6D4E8C', other: '#6F6553' };
   var IMG = { tech: 1, name: 1, product: 1, transfer: 1, system: 1 };   // hq/brand/manual/cat-*.webp（Krea 生成的东方静物）
   var colorOf = function (g) { return COLOR[g && g.id] || COLOR.other; };
   // ---------- 文章内容：照原文排，只换排法 ----------
@@ -454,6 +463,7 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
   function blockHtml(b) {
     if (b.type === 'h') return '<h4>' + hl(b.text) + '</h4>';
     if (b.type === 'p') return '<p class="para">' + hl(b.text) + '</p>';
+    if (b.type === 'img') { var k = MANUAL.imgKey(b); return k ? '<figure class="shot"><div class="wait" data-img="' + esc(k) + '" data-alt="' + esc(b.alt || '') + '">图片载入中…</div>' + (b.alt ? '<figcaption>' + hl(b.alt) + '</figcaption>' : '') + '</figure>' : ''; }
     if (b.type === 'ul') return '<ul class="bul">' + b.items.map(function (x) { return '<li>' + itemHtml(x) + '</li>'; }).join('') + '</ul>';
     if (b.type === 'ol') return '<ol class="steps">' + b.items.map(stepHtml).join('') + '</ol>';
     if (b.type === 'table') {
@@ -538,11 +548,41 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
     otpIO = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) links.forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-goto') === e.target.id); }); }); }, { rootMargin: '-90px 0px -70% 0px' });
     document.querySelectorAll('.sect-h').forEach(function (h) { otpIO.observe(h); });
   }
+  // 截图快到画面才去云端拿，拿过的记着，换章节回来不用再拿
+  var shotCache = {}, shotIO = null;
+  function loadShot(el) {
+    var k = el.getAttribute('data-img'), alt = el.getAttribute('data-alt');
+    if (!shotCache[k]) shotCache[k] = HQAuth.cloudGet(k).then(MANUAL.imgSrc, function () { return null; });
+    shotCache[k].then(function (src) {
+      if (!el.isConnected) return;
+      if (!src) { delete shotCache[k]; el.textContent = '这张图拿不到，请重新整理；还是不行就找组长。'; return; }
+      var b = document.createElement('button'), im = new Image(); b.type = 'button'; b.setAttribute('aria-label', '放大图片：' + alt);
+      im.src = src; im.alt = alt; im.width = 1400; im.height = 787; b.appendChild(im); el.replaceWith(b);
+    });
+  }
+  function watchShots() {
+    if (shotIO) shotIO.disconnect(); shotIO = null;
+    var els = document.querySelectorAll('.shot [data-img]'); if (!els.length) return;
+    if (!('IntersectionObserver' in window)) { els.forEach(loadShot); return; }
+    shotIO = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { shotIO.unobserve(e.target); loadShot(e.target); } }); }, { rootMargin: '600px 0px' });
+    els.forEach(function (el) { shotIO.observe(el); });
+  }
+  function closeZoom() { var z = document.querySelector('.zoom'); if (z) { z.remove(); if (zoomFrom) zoomFrom.focus(); zoomFrom = null; } }
+  var zoomFrom = null;
+  document.addEventListener('click', function (e) {
+    var z = e.target.closest('.zoom'); if (z) { closeZoom(); return; }
+    var b = e.target.closest('.shot button'); if (!b) return;
+    var im = b.querySelector('img'), d = document.createElement('div'); zoomFrom = b;
+    d.className = 'zoom'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', im.alt + '（点一下或按 Esc 关闭）'); d.tabIndex = -1;
+    d.appendChild(im.cloneNode()); document.body.appendChild(d); d.focus();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeZoom(); });
   // ---------- 切换页面 ----------
   function route() {
     if (!HB) return;
     var m = location.hash.match(/^#ch(\d+)$/), no = m ? Number(m[1]) : null;
-    if (no && chap(no)) { $('out').innerHTML = article(no); visit(no); updateHelpers(); watchOtp(); window.scrollTo(0, 0); var h = $('artH'); h.tabIndex = -1; h.focus({ preventScroll: true }); document.title = chap(no).title + ' · 客服手册'; }
+    closeZoom();
+    if (no && chap(no)) { $('out').innerHTML = article(no); visit(no); updateHelpers(); watchOtp(); watchShots(); window.scrollTo(0, 0); var h = $('artH'); h.tabIndex = -1; h.focus({ preventScroll: true }); document.title = chap(no).title + ' · 客服手册'; }
     else { $('out').innerHTML = home(); results(); watchOtp(); document.title = '客服手册'; }
   }
   window.addEventListener('hashchange', route);
