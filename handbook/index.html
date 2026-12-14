@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html><head>
-<script src="../hq/auth.js?v=20261207b" data-nobadge></script>
+<script src="../hq/auth.js?v=20261214b" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <style>x-dc{display:none!important}/* 载入中：接着登入过场的金光和金色 logo，logo 呼吸发光；载好就淡出 */body::before,body::after{content:"";position:fixed;z-index:9999;pointer-events:none;transition:opacity .5s ease,visibility 0s .5s}body::before{inset:0;background:radial-gradient(circle at 50% 50%,#FFF6DD 0,#F7D58C 38%,#E2AE55 75%,#C98E3A 100%)}body::after{inset:0;margin:auto;width:110px;height:105px;background:url(../hq/brand/shuyi-logo-gold.png) center/contain no-repeat;filter:drop-shadow(0 4px 14px rgba(120,70,10,.35));animation:osBreath 1.8s ease-in-out infinite}html[data-theme=dark] body::before{background:radial-gradient(circle at 50% 50%,#4A3716 0,#241B10 40%,#0F1217 100%)}html[data-theme=dark] body::after{filter:drop-shadow(0 0 18px rgba(233,194,122,.45))}html.os-ready body::before,html.os-ready body::after{opacity:0;visibility:hidden}@keyframes osBreath{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.07);opacity:1;filter:drop-shadow(0 0 30px rgba(255,236,180,.95))}}@media (prefers-reduced-motion:reduce){body::after{animation:none}}</style>
 
@@ -44,16 +44,17 @@
 };</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- 海外手册的内容（章节、公告、汇率、两个判定器）锁在云端 cs_docs.os_handbook：只有海外账号和老板读得到，网站档案里没有。
-     拿到内容才启动页面。改内容：老板账号登入后照 README「海外客服门户」一节更新云端。 -->
+<!-- 海外手册的内容（章节、公告、汇率、两个判定器）锁在云端 cs_docs.os_handbook：只有海外账号和老板读得到，网站档案里没有（仓库是公开的，不能放进来）。
+     第一次从云端拿；之后用这台电脑存的那份马上打开，云端在背景对一次。改内容：老板账号登入后照 README「海外客服门户」一节更新云端。 -->
 <script>
 window.CS = {};
 (function () {
   // 保底：15 秒还没载好（云端一直不回、网络挡住），在动画上面加一句说明；之后载好照常淡出
   setTimeout(function () { if (!document.documentElement.classList.contains('os-ready')) bar('载入比较久：可能网络挡住了云端。可以再等一下，或重新整理、换网络试试。'); }, 15000);
-  function bar(msg) {
+  function bar(msg, onClick) {   // 有 onClick 的是提醒（绿色，按了就做），没有的是错误
     var show = function () {
-      var d = document.createElement('div'); d.setAttribute('role', 'alert'); d.className = 'os-alert'; d.textContent = msg;
+      var d = document.createElement('div'); d.setAttribute('role', onClick ? 'status' : 'alert'); d.className = onClick ? 'os-alert os-note' : 'os-alert'; d.textContent = msg;
+      if (onClick) { d.tabIndex = 0; d.addEventListener('click', onClick); d.addEventListener('keydown', function (e) { if (e.key === 'Enter') onClick(); }); }
       document.body.appendChild(d);
     };
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
@@ -77,27 +78,47 @@ window.CS = {};
     bar(MSG[code] || MSG.cloud);
   }
   if (typeof DecompressionStream !== 'function' || typeof Response !== 'function') { fail('browser'); return; }
-  HQAuth.cloudGet('os_handbook').then(function (d) {
-    if (!d) return fail('cloud', 'cloudGet 拿不到资料（没有云端凭证、凭证过期、权限不对或网络）');
-    if (typeof d.gz !== 'string') return fail('data', 'os_handbook 没有 gz 栏位');
-    return gunzip(d.gz).then(function (txt) {
-      var o; try { o = JSON.parse(txt); } catch (e) { return fail('data', e); }
-      window.CS = o.CS || {};
-      window.__resourceBlobs = window.__resourceBlobs || {};
-      Object.keys(o.tools || {}).forEach(function (n) {
-        var id = 'cloud:' + n;   // 判定器从云端来：runtime 照 __resources 找到 id，再从 __resourceBlobs 拿内容
-        window.__resources['./' + encodeURIComponent(n) + '.dc.html'] = id;
-        window.__resourceBlobs[id] = new Blob([String(o.tools[n])], { type: 'text/html' });
-      });
-      var need = ['announcements', 'quicklinks', 'tasks', 'week', 'modules', 'fx', 'leadRegions', 'leadTools'];
-      var miss = need.filter(function (k) { return !Array.isArray(window.CS[k]); });
-      if (miss.length) bar('云端的海外手册少了：' + miss.join('、') + '。请老板检查最近一次更新。');
-      var sc = document.createElement('script'); sc.src = 'assets/vendor/dc-runtime.js';
-      sc.onload = function () { document.documentElement.classList.add('os-ready'); };
-      sc.onerror = function (e) { fail('runtime', e); };
-      document.head.appendChild(sc);
-    }, function (e) { fail('data', e); });
-  }).catch(function (e) { fail('cloud', e); });
+  function decode(gz) { return gunzip(gz).then(function (txt) { var o = JSON.parse(txt); if (!o || typeof o !== 'object') throw new Error('内容不是物件'); return o; }); }
+  function start(o) {
+    window.CS = o.CS || {};
+    window.__resourceBlobs = window.__resourceBlobs || {};
+    Object.keys(o.tools || {}).forEach(function (n) {
+      var id = 'cloud:' + n;   // 判定器从云端来：runtime 照 __resources 找到 id，再从 __resourceBlobs 拿内容
+      window.__resources['./' + encodeURIComponent(n) + '.dc.html'] = id;
+      window.__resourceBlobs[id] = new Blob([String(o.tools[n])], { type: 'text/html' });
+    });
+    var need = ['announcements', 'quicklinks', 'tasks', 'week', 'modules', 'fx', 'leadRegions', 'leadTools'];
+    var miss = need.filter(function (k) { return !Array.isArray(window.CS[k]); });
+    if (miss.length) bar('云端的海外手册少了：' + miss.join('、') + '。请老板检查最近一次更新。');
+    var sc = document.createElement('script'); sc.src = 'assets/vendor/dc-runtime.js';
+    sc.onload = function () { document.documentElement.classList.add('os-ready'); };
+    sc.onerror = function (e) { fail('runtime', e); };
+    document.head.appendChild(sc);
+  }
+  // 这台电脑留一份（只给同一个账号用；换账号、退出登入、登入过期就删，见 hq/auth.js）：打开先用这份，不等云端；云端在背景对一次
+  var CACHE = 'os-handbook-cache', me = HQAuth.session(), mine = null;
+  function drop(why, e) { console.warn('[海外手册]', why, e || ''); try { localStorage.removeItem(CACHE); } catch (x) {} }
+  try { mine = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (e) {}
+  if (!me || !mine || mine.id !== me.id || typeof mine.gz !== 'string') { mine = null; try { localStorage.removeItem(CACHE); } catch (e) {} }
+  var shown = mine ? decode(mine.gz).then(function (o) { start(o); return mine.gz; }).catch(function (e) { drop('这台电脑存的那份坏了，改从云端拿', e); return null; }) : Promise.resolve(null);
+  shown.then(function (have) {
+    return HQAuth.cloudRead('os_handbook').then(function (r) {
+      if (r.status === 'denied') {   // 没凭证、被拒或权限拿掉了：存的那份也不能再看
+        if (have) { drop('云端说这个账号看不到海外手册，删掉这台电脑存的那份'); location.reload(); return; }
+        return fail('cloud', 'cloudRead: denied（没有云端凭证、凭证被拒或没有权限）');
+      }
+      if (r.status !== 'ok') { if (have) console.warn('[海外手册] 云端连不上，先用这台电脑存的那份'); else fail('cloud', 'cloudRead: offline（网络或云端出错）'); return; }
+      var d = r.data;
+      if (!d || typeof d.gz !== 'string') { if (have) console.warn('[海外手册] 云端的 os_handbook 没有 gz 栏位，先用这台电脑存的那份'); else fail('data', 'os_handbook 没有 gz 栏位'); return; }
+      if (d.gz === have) return;
+      return decode(d.gz).then(function (o) {
+        if (!have) start(o);
+        var now = HQAuth.session();   // 背景对的时候可能已经在别的分页退出了：退出了就不存
+        if (now && me && now.id === me.id) try { localStorage.setItem(CACHE, JSON.stringify({ id: me.id, gz: d.gz })); } catch (e) { drop('存不进这台电脑，下次改从云端拿', e); }
+        if (have) bar('海外手册有新内容了，按这里重新整理就会看到。', function () { location.reload(); });
+      }, function (e) { if (have) console.warn('[海外手册] 云端的资料解不开，先用这台电脑存的那份', e); else fail('data', e); });
+    });
+  }).catch(function (e) { fail('runtime', e); });
 })();
 </script>
 <!-- 数易助手后端地址（Netlify 部署后填入，例如 https://xxx.netlify.app/api/ask）；留空则只用本地关键词回答 -->
@@ -174,6 +195,7 @@ header{padding-right:clamp(16px,2.4vw,24px)!important}
 .os-gi{flex:none;width:20px;height:20px;display:grid;place-items:center;color:var(--gold-deep)}
 .os-arrow{margin-left:auto;opacity:.6}
 .os-alert{position:fixed;top:0;left:0;right:0;z-index:99999;padding:12px 16px;background:var(--bad-bg);color:var(--bad);font:14px/1.6 var(--sans);white-space:pre-wrap;border-bottom:1px solid var(--bad)}
+.os-note{background:var(--ok-bg);color:var(--ok);border-bottom-color:var(--ok);cursor:pointer}
 *{box-sizing:border-box;}
 html,body{margin:0;padding:0;}
 body{background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;text-wrap:pretty;}

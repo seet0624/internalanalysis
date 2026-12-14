@@ -297,7 +297,7 @@ deploy/             上传到阿里云 OSS 的程序和上线步骤（不会放�
 
 - 网页这边：`hq/auth.js` 的 `ACCOUNTS`、`ACCESS`。走错页会被带回自己的首页。
 - 云端这边：`cs_docs.audience`（`cs` / `os`）+ 读取权限 `cs_docs_read`；`hq_accounts` 加了 `os` 身份。
-- 海外门户的内容存在 `cs_docs.os_handbook`：`{ v: 1, gz: base64(gzip(JSON)) }`，JSON 是 `{ CS: {announcements, quicklinks, tasks, week, modules, fx, leadRegions, leadTools}, tools: { 改线判定器: html, 服务中心判定器: html } }`。页面用浏览器内建的 `DecompressionStream` 解开。
+- 海外门户的内容存在 `cs_docs.os_handbook`：`{ v: 1, gz: base64(gzip(JSON)) }`，JSON 是 `{ CS: {announcements, quicklinks, tasks, week, modules, fx, leadRegions, leadTools}, tools: { 改线判定器: html, 服务中心判定器: html } }`。页面用浏览器内建的 `DecompressionStream` 解开。第一次打开从云端拿，同时存一份在那台电脑（`localStorage` 的 `os-handbook-cache`，记着是哪个账号）；之后打开先用这份，不等云端，云端在背景对一次，有新内容就存起来并提示「按这里重新整理」。云端连不上就先照用这份；云端说这个账号看不到（没凭证、被拒、权限拿掉，`HQAuth.cloudRead` 回 `denied`）就删掉这份并重新整理。换账号、退出登入、登入过期也删（`hq/auth.js`；过期要等下一次打开任何一页才删）。
 - 改海外内容：请 Claude 照上面的格式重新上传（只有老板身份写得进去）。「数易助手」的参考资料还是 Netlify 从 `seet0624/cshandbook` 的 `content/` 生成，两边要一起改。
 - 网页的登入检查写在公开的程式里，挡得住一般人；真正锁住资料的是云端权限。密码太短（例如 `123`）的话，懂技术的人可以试出来，建议换长一点的密码。
 
