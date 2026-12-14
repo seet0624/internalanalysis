@@ -568,7 +568,7 @@
       putRow(ws, range.first + i, sn);
       if (seqCol && seqs) ws.getRow(range.first + i).getCell(seqCol).value = String(seqs[i]);
     });
-    if (delta) refs.forEach(function (m) { ws.mergeCells(m.c1 + (m.r1 + delta) + ':' + m.c2 + (m.r2 + delta)); });
+    refs.forEach(function (m) { ws.mergeCells(m.c1 + (m.r1 + delta) + ':' + m.c2 + (m.r2 + delta)); });   // 行数没变也要合回去
   }
   function shiftDown(ws, from, n) {
     for (var r = ws.rowCount; r >= from; r--) putRow(ws, r + n, snapRow(ws, r));
@@ -1634,5 +1634,5 @@
     return out;
   }
 
-  return { processFiles: processFiles, checkFiles: checkFiles, DEFAULTS: DEFAULTS, todayStr: todayStr, isOverseasName: isOverseasName, dateFromName: dateFromName, _mentionedFamily: mentionedFamily, _zodiacFor: zodiacFor, _surnameVsOwn: surnameVsOwn, _surnameCheck: surnameCheck, _ziShi: ziShi };
+  return { processFiles: processFiles, checkFiles: checkFiles, DEFAULTS: DEFAULTS, todayStr: todayStr, isOverseasName: isOverseasName, dateFromName: dateFromName, _mentionedFamily: mentionedFamily, _zodiacFor: zodiacFor, _surnameVsOwn: surnameVsOwn, _surnameCheck: surnameCheck, _ziShi: ziShi, _load: load, _keepRows: keepRows };
 });

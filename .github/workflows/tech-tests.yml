@@ -3,10 +3,10 @@ name: 技术单审核考题
 
 on:
   pull_request:
-    paths: ['tech/**']
+    paths: ['tech/**', 'factory/**']
   push:
     branches: [main]
-    paths: ['tech/**']
+    paths: ['tech/**', 'factory/**']
 
 permissions:
   contents: read
@@ -24,3 +24,7 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm test
+      # 工厂单加急用同一个引擎（keepRows），一起考
+      - run: node --test ../factory/test.js
+        env:
+          NODE_PATH: ${{ github.workspace }}/tech/node_modules
