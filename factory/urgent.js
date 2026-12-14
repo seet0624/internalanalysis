@@ -70,11 +70,16 @@
     list.forEach(function (x) { if (x && (n[x] = (n[x] || 0) + 1) > top) { top = n[x]; best = x; } });
     return best;
   }
-  function toolOf(ws, rows) {
+  function toolOf(ws, rows, say) {
     var title = safe(text(ws.getRow(1).getCell(1).value).replace(/生产表$/, ''));
-    var name = safe(mostCommon(rows.map(function (x) { return x.tool; }))) || safe(ws.name.replace(/[（(]\d+[）)]$/, '')) || title;
-    // 套餐送的赠品（X1 鲟鱼肽健康套餐 - 赠品（数字幸福手链））：只写工具名称，不写套餐
-    if (/套餐|赠品/.test(name)) { var m = name.match(/[（(]([^（）()]+)[）)]\s*$/); name = (m && safe(m[1])) || title || name; }
+    var name = safe(mostCommon(rows.map(function (x) { return x.tool; }))) || safe(ws.name.replace(/[（(]\d+[）)]\s*$/, '')) || title;
+    // 套餐送的赠品（X1 鲟鱼肽健康套餐 - 赠品（数字幸福手链））：只写赠品的工具名称，不写套餐
+    if (/套餐|赠品/.test(name)) {
+      var m = name.match(/赠品[^（(]*[（(]([^（）()]+)[）)]/), gift = m && !/^\d+$/.test(m[1].trim()) ? safe(m[1]) : '';
+      name = gift || (title && !/套餐/.test(title) ? title : name);
+    }
+    if (!name) say('工作表「' + ws.name + '」找不到工具名称，文件名里没有工具，请自己改');
+    else if (/套餐/.test(name)) say('工作表「' + ws.name + '」找不到赠品的工具名称，文件名还写着「' + name + '」，请自己改');
     return name;
   }
   function fileName(tool, persons, date, count, overseas) {
@@ -125,7 +130,7 @@
         else say(why('制单日期', dc));
         if (/[（(]\d+[）)]$/.test(ws.name)) ws.name = ws.name.replace(/[（(]\d+[）)]$/, '（' + keep.length + '）');
         var persons = keep.map(function (x) { return x.person; }).filter(function (p, j, a) { return p && a.indexOf(p) === j; });
-        var name = fileName(toolOf(ws0, keep), persons, date, keep.length, overseas);
+        var name = fileName(toolOf(ws0, keep, say), persons, date, keep.length, overseas);
         var base = name, k = 1; while (used[name]) name = dupName(base, ++k); used[name] = 1;
         outputs.push({ name: name, buffer: await wb.xlsx.writeBuffer(), sheet: ws0.name, count: keep.length, overseas: overseas });
       }

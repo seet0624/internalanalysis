@@ -141,3 +141,22 @@ test('套餐名字没有括号：用第一行「XX生产表」的工具名称', 
   const r = await run([['测试吊坠（1）', [{ order: '2611000000001', name: '王小明', product: 'B6 测试健康套餐' }]]]);
   assert.deepStrictEqual(r.outputs.map((o) => o.name), ['王小明测试吊坠工厂单（特殊加急）2026-12-14（1）.xlsx']);
 });
+
+test('套餐的款式括号不是工具：「健康套餐（男款）」不会变成「男款」，用第一行的工具名称', async () => {
+  const r = await run([['测试吊坠（1）', [{ order: '2611000000001', name: '王小明', product: 'X1 测试健康套餐（男款）' }]]]);
+  assert.deepStrictEqual(r.outputs.map((o) => o.name), ['王小明测试吊坠工厂单（特殊加急）2026-12-14（1）.xlsx']);
+});
+
+test('赠品后面有两个括号：取赠品那个；括号里只有数字不算', async () => {
+  const a = await run([['测试吊坠（1）', [{ order: '2611000000001', name: '王小明', product: '测试健康套餐 - 赠品（测试手链）（女款）' }]]]);
+  assert.deepStrictEqual(a.outputs.map((o) => o.name), ['王小明测试手链工厂单（特殊加急）2026-12-14（1）.xlsx']);
+  const b = await run([['测试吊坠（1）', [{ order: '2611000000001', name: '王小明', product: '测试健康套餐 - 赠品（2）' }]]]);
+  assert.deepStrictEqual(b.outputs.map((o) => o.name), ['王小明测试吊坠工厂单（特殊加急）2026-12-14（1）.xlsx']);
+});
+
+test('找不到赠品、第一行也是套餐：文件名照写，但要列出来请人改', async () => {
+  const src = await book([['测试吊坠（1）', [{ order: '2611000000001', name: '王小明', product: 'X1 测试健康套餐' }]]]);
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(src.buffer); wb.worksheets[0].getCell('A1').value = 'X1 测试健康套餐生产表';
+  const r = await F.processFile({ name: 'x.xlsx', buffer: Buffer.from(await wb.xlsx.writeBuffer()) }, { reviewer: '测试员', today: TODAY });
+  assert.deepStrictEqual(r.problems, ['工作表「测试吊坠（1）」找不到赠品的工具名称，文件名还写着「X1 测试健康套餐」，请自己改']);
+});
