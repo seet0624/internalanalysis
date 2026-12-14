@@ -126,7 +126,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var KEY = 'fac-reviewer', files = [], state = null, run = 0;
+  var KEY = 'fac-reviewer', files = [], state = null, run = 0, picks = 0;
   HQAuth.themeButton($('theme'));
   var stored = null; try { stored = localStorage.getItem(KEY); } catch (e) {}
   $('reviewer').value = stored == null ? 'martin' : stored;
@@ -134,6 +134,10 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   function dayOf() { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('day').value); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 
   async function processAll() {
+    try { await processRun(); }
+    catch (e) { $('out').innerHTML = '<div class="error" role="alert">整理失败：' + esc(e.message || e) + '</div>'; }
+  }
+  async function processRun() {
     if (!files.length) return;
     var me = ++run, day = dayOf();
     if (!day) { $('out').innerHTML = '<div class="error" role="alert">请先选制单日期</div>'; return; }
@@ -152,8 +156,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       if (me !== run) return;   // 中途又改了审核人或日期：这一轮作废
     }
     // 不同文件出来同名：后面的加（2）（3）
-    var seen = {};
-    outputs.forEach(function (o) { var n = o.name; if (seen[n]) o.name = n.replace(/\.xlsx$/, '（' + (++seen[n]) + '）.xlsx'); else seen[n] = 1; });
+    var taken = {};
+    outputs.forEach(function (o) { var n = o.name, k = 1; while (taken[n]) n = o.name.replace(/\.xlsx$/, '（' + (++k) + '）.xlsx'); taken[n] = 1; o.name = n; });
     state = { outputs: outputs, problems: problems, day: $('day').value };
     render();
     window.HQBus && HQBus.emit({ tool: 'factory', kind: 'processed', files: files.length, items: orders, outputs: outputs.length, problem: problems.length });
@@ -168,7 +172,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
           return '<tr><td class="grp">' + esc(o.name) + '</td><td class="fn">' + esc(o.file) + ' · ' + esc(o.sheet) + '</td><td>' + (o.overseas ? '海外' : '国内') + '</td><td class="num">' + o.count + '</td>' +
             '<td><button type="button" class="btn small" data-dl="' + i + '">下载</button></td></tr>';
         }).join('') + '</tbody></table></div></section>';
-      h += '<div class="acts"><span class="small">备注全部改成红字「加急」，序列重新编号，审核人、制单日期已填好；其他格式照原本的。</span>' +
+      h += '<div class="acts"><span class="small">备注全部改成红字「加急」，序列重新编号，审核人、制单日期填进页尾的空格（填不进去的列在上面）；其他格式照原本的。</span>' +
         '<button type="button" class="btn g-btn3d" data-zip>全部打包下载（' + s.outputs.length + ' 份）</button></div>';
     }
     $('out').innerHTML = h || '<div class="error" role="alert">没有整理出任何工厂单</div>';
@@ -193,7 +197,11 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   async function take(list) {
     list = Array.prototype.filter.call(list || [], function (f) { return /\.xlsx$/i.test(f.name); });
     if (!list.length) { $('out').innerHTML = '<div class="error" role="alert">只收 .xlsx 文件</div>'; return; }
-    files = await Promise.all(list.map(async function (f) { return { name: f.name, buffer: await f.arrayBuffer() }; }));
+    var me = ++picks;
+    try { var got = await Promise.all(list.map(async function (f) { return { name: f.name, buffer: await f.arrayBuffer() }; })); }
+    catch (e) { $('out').innerHTML = '<div class="error" role="alert">读不到文件：' + esc(e.message || e) + '</div>'; return; }
+    if (me !== picks) return;   // 读的时候又放了别的文件：以后放的为准
+    files = got;
     processAll();
   }
   $('reviewer').addEventListener('change', function () { try { localStorage.setItem(KEY, this.value.trim()); } catch (e) {} processAll(); });

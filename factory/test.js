@@ -92,5 +92,31 @@ test('审核人后面那格已经有字：不盖掉，列出来请人手填', as
   wb.worksheets[0].getCell('F7').value = '别人写的';
   const r = await F.processFile({ name: 'x.xlsx', buffer: Buffer.from(await wb.xlsx.writeBuffer()) }, { reviewer: '测试员', today: TODAY });
   assert.strictEqual((await open(r.outputs[0])).getCell('F7').value, '别人写的');
-  assert.deepStrictEqual(r.problems, ['工作表「测试吊坠（1）」找不到可以填审核人的空格，请自己填']);
+  assert.deepStrictEqual(r.problems, ['工作表「测试吊坠（1）」「审核人」后面原本写了「别人写的」，没有改']);
+});
+
+test('两份（海外、国内）同一个问题只说一次；没填审核人要说', async () => {
+  const r = await run([['测试吊坠（2）', [{ order: 'D2600000000001', name: '王小明' }, { order: '2611000000001', name: '李小红' }]]], { reviewer: '' });
+  assert.strictEqual(r.outputs.length, 2);
+  assert.deepStrictEqual(r.problems, ['没有填审核人，工厂单上的审核人是空的']);
+});
+
+test('资料中间有一行没订单也没使用人：会被拿掉，要列出来', async () => {
+  const src = await book([['测试吊坠（3）', [{ order: 'D2600000000001', name: '王小明' }, { order: '', name: '' }, { order: 'D2600000000002', name: '王小明' }]]]);
+  const r = await F.processFile(src, { reviewer: '测试员', today: TODAY });
+  assert.strictEqual(r.outputs[0].count, 2);
+  assert.deepStrictEqual(r.problems, ['工作表「测试吊坠（3）」第 6 行没有订单编号也没有使用人，没有放进工厂单']);
+});
+
+test('资料行里有合并格子：不处理，列出来（不然内容会跑到别的单）', async () => {
+  const src = await book([['测试吊坠（2）', [{ order: 'D2600000000001', name: '王小明' }, { order: 'D2600000000002', name: '王小明' }]]]);
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(src.buffer);
+  wb.worksheets[0].mergeCells('G5:G6');
+  const r = await F.processFile({ name: 'x.xlsx', buffer: Buffer.from(await wb.xlsx.writeBuffer()) }, { reviewer: '测试员', today: TODAY });
+  assert.strictEqual(r.outputs.length, 0);
+  assert.deepStrictEqual(r.problems, ['工作表「测试吊坠（2）」资料行里有合并的格子（G5:G6），没有处理，请拆开再放进来']);
+});
+
+test('文件名去掉控制字元和头尾的点', () => {
+  assert.strictEqual(F.fileName('测试吊坠', [' .王\x01小明. '], '2026-12-14', 1, true), '王小明测试吊坠工厂单_特殊加急_2026-12-14_1_H.xlsx');
 });

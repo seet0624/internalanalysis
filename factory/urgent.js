@@ -21,7 +21,7 @@
   }
   function isOverseas(order) { return /^[AD]/i.test(text(order)); }
   function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-  function safe(s) { return text(s).replace(/[\\/:*?"<>|]/g, '').trim(); }
+  function safe(s) { return text(s).replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g, '').replace(/^[.\s]+|[.\s]+$/g, ''); }   // 文件名：去掉 Windows 不收的字、头尾的点和空格
 
   // 表头那一行：同时有「订单编号」和「备注」（不是「订单状态备注」）
   function findHeader(ws) {
@@ -41,20 +41,22 @@
   }
   // 资料行：表头下面到「生产编号 / 审核人」那一行之前，有订单编号或使用人的才算
   function dataRows(ws, h) {
-    var rows = [];
+    var rows = [], skipped = [];
     for (var r = h.row + 1; r <= ws.rowCount; r++) {
       var row = ws.getRow(r), line = [];
       row.eachCell(function (c) { line.push(text(c.value)); });
       if (line.some(function (t) { return /^(生产编号|审核人|签收人|制单日期)/.test(t); })) break;
       var order = text(row.getCell(h.order).value), person = h.person ? text(row.getCell(h.person).value) : '';
       if (order || person) rows.push({ r: r, order: order, person: person, tool: h.tool ? text(row.getCell(h.tool).value) : '' });
+      else if (line.some(Boolean)) skipped.push(r);
     }
+    rows.skipped = skipped;
     return rows;
   }
   // 「审核人：」「制单日期：」后面那一格（标签合并了几格就跳过几格）
-  function valueCellAfter(ws, label) {
+  function valueCellAfter(ws, label, from) {
     var hit = null;
-    ws.eachRow(function (row, r) { row.eachCell(function (c, col) { if (!hit && text(c.value).replace(/[:：\s]/g, '') === label) hit = { r: r, col: col }; }); });
+    ws.eachRow(function (row, r) { if (r >= from) row.eachCell(function (c, col) { if (!hit && text(c.value).replace(/[:：\s]/g, '') === label) hit = { r: r, col: col }; }); });
     if (!hit) return null;
     var end = hit.col;
     (ws.model.merges || []).forEach(function (ref) {
@@ -84,12 +86,18 @@
     opts = opts || {};
     var today = opts.today || new Date(), date = ymd(today), reviewer = text(opts.reviewer);
     var first = await E._load(file.buffer), outputs = [], problems = [], used = {};
+    var say = function (m) { if (problems.indexOf(m) < 0) problems.push(m); };   // 海外、国内两份同一个问题只说一次
+    if (!reviewer) say('没有填审核人，工厂单上的审核人是空的');
     for (var i = 0; i < first.worksheets.length; i++) {
       var ws0 = first.worksheets[i], h0 = findHeader(ws0);
-      if (!h0) { if (ws0.rowCount) problems.push('工作表「' + ws0.name + '」找不到「订单编号」「备注」这两栏，没有处理'); continue; }
+      if (!h0) { if (ws0.rowCount) say('工作表「' + ws0.name + '」找不到「订单编号」「备注」这两栏，没有处理'); continue; }
       var all = dataRows(ws0, h0);
-      if (!all.length) { problems.push('工作表「' + ws0.name + '」没有订单'); continue; }
-      all.filter(function (x) { return !x.order; }).forEach(function (x) { problems.push('工作表「' + ws0.name + '」第 ' + x.r + ' 行没有订单编号，当国内处理'); });
+      if (!all.length) { say('工作表「' + ws0.name + '」没有订单'); continue; }
+      var lo = all[0].r, hi = all[all.length - 1].r;
+      var mergedIn = (ws0.model.merges || []).filter(function (ref) { var m = ref.match(/(\d+):[A-Z]+(\d+)$/); return m && +m[2] >= lo && +m[1] <= hi; });
+      if (mergedIn.length) { say('工作表「' + ws0.name + '」资料行里有合并的格子（' + mergedIn.join('、') + '），没有处理，请拆开再放进来'); continue; }
+      all.skipped.filter(function (r) { return r > lo && r < hi; }).forEach(function (r) { say('工作表「' + ws0.name + '」第 ' + r + ' 行没有订单编号也没有使用人，没有放进工厂单'); });
+      all.filter(function (x) { return !x.order; }).forEach(function (x) { say('工作表「' + ws0.name + '」第 ' + x.r + ' 行没有订单编号，当国内处理'); });
       var groups = [all.filter(function (x) { return isOverseas(x.order); }), all.filter(function (x) { return !isOverseas(x.order); })];
       for (var g = 0; g < 2; g++) {
         var keep = groups[g]; if (!keep.length) continue;
@@ -105,10 +113,11 @@
           c.font = Object.assign({}, c.font || {}, { color: { argb: RED } });
         }
         // 只写进空格子：标签后面已经有别的字（例如紧接着「签收人：」）就不盖掉，列出来请人手填
-        var rc = valueCellAfter(ws, '审核人'), dc = valueCellAfter(ws, '制单日期');
-        if (reviewer) { if (rc && !text(rc.value)) rc.value = reviewer; else problems.push('工作表「' + ws0.name + '」找不到可以填审核人的空格，请自己填'); }
+        var rc = valueCellAfter(ws, '审核人', h.row + 1), dc = valueCellAfter(ws, '制单日期', h.row + 1);
+        var why = function (label, c) { return '工作表「' + ws0.name + '」' + (c ? '「' + label + '」后面原本写了「' + text(c.value) + '」，没有改' : '找不到「' + label + '：」，请自己填'); };
+        if (reviewer) { if (rc && !text(rc.value)) rc.value = reviewer; else say(why('审核人', rc)); }
         if (dc && !text(dc.value)) { dc.value = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())); dc.numFmt = 'yyyy/m/d'; }
-        else problems.push('工作表「' + ws0.name + '」找不到可以填制单日期的空格，请自己填');
+        else say(why('制单日期', dc));
         if (/[（(]\d+[）)]$/.test(ws.name)) ws.name = ws.name.replace(/[（(]\d+[）)]$/, '（' + keep.length + '）');
         var persons = keep.map(function (x) { return x.person; }).filter(function (p, j, a) { return p && a.indexOf(p) === j; });
         var name = fileName(toolOf(ws0, keep), persons, date, keep.length, overseas);
