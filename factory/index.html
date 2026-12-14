@@ -121,7 +121,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
 <script src="../tech/review-engine.js?v=e0c1816964"></script>
-<script src="urgent.js?v=20261214a"></script>
+<script src="urgent.js?v=20261214b"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -188,7 +188,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       else {
         var zip = new JSZip();
         state.outputs.forEach(function (o) { zip.file(o.name, o.buffer); });
-        save(await zip.generateAsync({ type: 'blob' }), '工厂单_特殊加急_' + state.day + '.zip');
+        save(await zip.generateAsync({ type: 'blob' }), '工厂单（特殊加急）' + state.day + '.zip');
       }
     } catch (err) { HQAuth.say('下载失败：' + (err.message || err), { title: '下载失败' }); }
     b.disabled = false;

@@ -33,10 +33,10 @@ async function open(o) { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(o
 const run = async (sheets, opts) => F.processFile(await book(sheets), Object.assign({ reviewer: '测试员', today: TODAY }, opts));
 const col = (ws, h) => COLS.indexOf(h) + 1;
 
-test('一位海外学员：文件名写学员名、_H；备注改红字加急；填审核人和制单日期', async () => {
+test('一位海外学员：文件名写学员名、（单数）H；备注改红字加急；填审核人和制单日期', async () => {
   const r = await run([['测试吊坠（1）', [{ order: 'D2600000000001', name: '王小明' }]]]);
   assert.deepStrictEqual(r.problems, []);
-  assert.deepStrictEqual(r.outputs.map((o) => o.name), ['王小明测试吊坠工厂单_特殊加急_2026-12-14_1_H.xlsx']);
+  assert.deepStrictEqual(r.outputs.map((o) => o.name), ['王小明测试吊坠工厂单（特殊加急）2026-12-14（1）H.xlsx']);
   const ws = await open(r.outputs[0]);
   const note = ws.getRow(5).getCell(col(ws, '备注'));
   assert.strictEqual(note.value, '加急');
@@ -53,7 +53,7 @@ test('海外、国内分开；海外有两位学员→文件名写工具名；�
     { order: '2611000000001', name: '李小红' },
     { order: 'A2600000000002', name: '陈大文' }
   ]]]);
-  assert.deepStrictEqual(r.outputs.map((o) => o.name), ['测试吊坠工厂单_特殊加急_2026-12-14_2_H.xlsx', '李小红测试吊坠工厂单_特殊加急_2026-12-14_1.xlsx']);
+  assert.deepStrictEqual(r.outputs.map((o) => o.name), ['测试吊坠工厂单（特殊加急）2026-12-14（2）H.xlsx', '李小红测试吊坠工厂单（特殊加急）2026-12-14（1）.xlsx']);
   const h = await open(r.outputs[0]);
   assert.strictEqual(h.name, '测试吊坠（2）');
   assert.deepStrictEqual([5, 6].map((n) => h.getRow(n).getCell(2).value), ['D2600000000001', 'A2600000000002']);
@@ -69,7 +69,7 @@ test('海外、国内分开；海外有两位学员→文件名写工具名；�
 
 test('同一位学员两单：还是只有一个人，文件名写学员名', async () => {
   const r = await run([['测试吊坠（2）', [{ order: 'D2600000000001', name: '王小明' }, { order: 'D2600000000002', name: '王小明' }]]]);
-  assert.deepStrictEqual(r.outputs.map((o) => o.name), ['王小明测试吊坠工厂单_特殊加急_2026-12-14_2_H.xlsx']);
+  assert.deepStrictEqual(r.outputs.map((o) => o.name), ['王小明测试吊坠工厂单（特殊加急）2026-12-14（2）H.xlsx']);
 });
 
 test('几个工作表：一个工作表一份；看不懂的工作表列出来，不处理', async () => {
@@ -77,7 +77,7 @@ test('几个工作表：一个工作表一份；看不懂的工作表列出来�
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(src.buffer);
   wb.addWorksheet('说明').getCell('A1').value = '这里没有表头';
   const r = await F.processFile({ name: 'x.xlsx', buffer: Buffer.from(await wb.xlsx.writeBuffer()) }, { reviewer: '测试员', today: TODAY });
-  assert.deepStrictEqual(r.outputs.map((o) => o.name), ['赵六测试吊坠工厂单_特殊加急_2026-12-14_1_H.xlsx', '钱七测试吊坠工厂单_特殊加急_2026-12-14_1.xlsx']);
+  assert.deepStrictEqual(r.outputs.map((o) => o.name), ['赵六测试吊坠工厂单（特殊加急）2026-12-14（1）H.xlsx', '钱七测试吊坠工厂单（特殊加急）2026-12-14（1）.xlsx']);
   assert.strictEqual((await open(r.outputs[1])).name, '另一种（1）', '每份只留自己那个工作表');
   assert.deepStrictEqual(r.problems, ['工作表「说明」找不到「订单编号」「备注」这两栏，没有处理']);
 });
@@ -118,5 +118,10 @@ test('资料行里有合并格子：不处理，列出来（不然内容会跑�
 });
 
 test('文件名去掉控制字元和头尾的点', () => {
-  assert.strictEqual(F.fileName('测试吊坠', [' .王\x01小明. '], '2026-12-14', 1, true), '王小明测试吊坠工厂单_特殊加急_2026-12-14_1_H.xlsx');
+  assert.strictEqual(F.fileName('测试吊坠', [' .王\x01小明. '], '2026-12-14', 1, true), '王小明测试吊坠工厂单（特殊加急）2026-12-14（1）H.xlsx');
+});
+
+test('文件名格式：工厂单（特殊加急）日期（单数）H，国内没有 H、没有底线', () => {
+  assert.strictEqual(F.fileName('测试手表（男款）', ['王小明'], '2026-12-14', 1, true), '王小明测试手表（男款）工厂单（特殊加急）2026-12-14（1）H.xlsx');
+  assert.strictEqual(F.fileName('测试手表（女款）', ['李小红', '陈大文'], '2026-12-14', 3, false), '测试手表（女款）工厂单（特殊加急）2026-12-14（3）.xlsx');
 });

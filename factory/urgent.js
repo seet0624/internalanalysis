@@ -1,6 +1,6 @@
 /* 工厂单加急：外加工单据 → 每个工作表、海外 / 国内各一份「特殊加急」工厂单。
  * 备注一律写「加急」（红字）、填审核人和制单日期、序列重新编号；表格样式和合并格子照原本的。
- * 文件名：[使用人（只有一位时）]工具名称工厂单_特殊加急_YYYY-MM-DD_单数[_H].xlsx（H = 海外：订单编号 A 或 D 开头）
+ * 文件名：[使用人（只有一位时）]工具名称工厂单（特殊加急）YYYY-MM-DD（单数）[H].xlsx（H = 海外：订单编号 A 或 D 开头）
  * 浏览器和 node 测试共用（测试只用假资料）。 */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('../tech/review-engine.js'));
@@ -77,7 +77,7 @@
   }
   function fileName(tool, persons, date, count, overseas) {
     var who = persons.length === 1 ? safe(persons[0]) : '';
-    return who + tool + '工厂单_特殊加急_' + date + '_' + count + (overseas ? '_H' : '') + '.xlsx';
+    return who + tool + '工厂单（特殊加急）' + date + '（' + count + '）' + (overseas ? 'H' : '') + '.xlsx';
   }
 
   // file = { name, buffer }；opts = { reviewer: '审核人', today: Date }
