@@ -121,7 +121,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
 <script src="../tech/review-engine.js?v=e0c1816964"></script>
-<script src="urgent.js?v=20261214b"></script>
+<script src="urgent.js?v=20261214c"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -157,7 +157,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     }
     // 不同文件出来同名：后面的加（2）（3）
     var taken = {};
-    outputs.forEach(function (o) { var n = o.name, k = 1; while (taken[n]) n = o.name.replace(/\.xlsx$/, '（' + (++k) + '）.xlsx'); taken[n] = 1; o.name = n; });
+    outputs.forEach(function (o) { var n = o.name, k = 1; while (taken[n]) n = FactoryUrgent.dupName(o.name, ++k); taken[n] = 1; o.name = n; });
     state = { outputs: outputs, problems: problems, day: $('day').value };
     render();
     window.HQBus && HQBus.emit({ tool: 'factory', kind: 'processed', files: files.length, items: orders, outputs: outputs.length, problem: problems.length });

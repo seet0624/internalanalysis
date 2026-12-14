@@ -80,6 +80,9 @@
     return who + tool + '工厂单（特殊加急）' + date + '（' + count + '）' + (overseas ? 'H' : '') + '.xlsx';
   }
 
+  // 同名的第 k 份：「（第k份）」放在「工厂单」前面，不会被看成单数，H 也还是在最后
+  function dupName(name, k) { return name.replace('工厂单（特殊加急）', '（第' + k + '份）工厂单（特殊加急）'); }
+
   // file = { name, buffer }；opts = { reviewer: '审核人', today: Date }
   // → { outputs: [{ name, buffer, sheet, count, overseas }], problems: [文字] }
   async function processFile(file, opts) {
@@ -121,12 +124,12 @@
         if (/[（(]\d+[）)]$/.test(ws.name)) ws.name = ws.name.replace(/[（(]\d+[）)]$/, '（' + keep.length + '）');
         var persons = keep.map(function (x) { return x.person; }).filter(function (p, j, a) { return p && a.indexOf(p) === j; });
         var name = fileName(toolOf(ws0, keep), persons, date, keep.length, overseas);
-        if (used[name]) name = name.replace(/\.xlsx$/, '（' + (++used[name]) + '）.xlsx'); else used[name] = 1;
+        var base = name, k = 1; while (used[name]) name = dupName(base, ++k); used[name] = 1;
         outputs.push({ name: name, buffer: await wb.xlsx.writeBuffer(), sheet: ws0.name, count: keep.length, overseas: overseas });
       }
     }
     return { outputs: outputs, problems: problems };
   }
 
-  return { processFile: processFile, fileName: fileName, isOverseas: isOverseas };
+  return { processFile: processFile, fileName: fileName, dupName: dupName, isOverseas: isOverseas };
 });

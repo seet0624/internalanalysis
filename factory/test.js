@@ -125,3 +125,9 @@ test('文件名格式：工厂单（特殊加急）日期（单数）H，国内�
   assert.strictEqual(F.fileName('测试手表（男款）', ['王小明'], '2026-12-14', 1, true), '王小明测试手表（男款）工厂单（特殊加急）2026-12-14（1）H.xlsx');
   assert.strictEqual(F.fileName('测试手表（女款）', ['李小红', '陈大文'], '2026-12-14', 3, false), '测试手表（女款）工厂单（特殊加急）2026-12-14（3）.xlsx');
 });
+
+test('同名的第二份：写「（第2份）」在工厂单前面，最后还是（单数）H', async () => {
+  const src = await book([['测试吊坠（1）', [{ order: 'D2600000000001', name: '王小明' }]], ['测试吊坠（2）', [{ order: 'D2600000000002', name: '王小明' }]]]);
+  const r = await F.processFile(src, { reviewer: '测试员', today: TODAY });
+  assert.deepStrictEqual(r.outputs.map((o) => o.name), ['王小明测试吊坠工厂单（特殊加急）2026-12-14（1）H.xlsx', '王小明测试吊坠（第2份）工厂单（特殊加急）2026-12-14（1）H.xlsx']);
+});
