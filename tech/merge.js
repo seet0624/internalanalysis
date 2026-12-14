@@ -73,12 +73,12 @@
 
   // 3.12.2026 → 2026-12-03（国内档名的写法）
   function iso(dmy) { var p = String(dmy || '').split('.'); return p.length === 3 ? p[2] + '-' + ('0' + p[1]).slice(-2) + '-' + ('0' + p[0]).slice(-2) : ''; }
-  // 几天合在一个 zip 名：同年同月写 2026-12-01020304；跨月就把日期用「、」接起来
+  // 几天合在一个 zip 名，日期都用 & 接：同年同月写 2026-12-07&08&09&10；跨月写完整日期 2026-11-30&2026-12-01
   function dateSpan(dmys) {
     var d = dmys.filter(Boolean).map(iso).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort();
     if (!d.length) return '';
     var ym = d[0].slice(0, 8);
-    return d.every(function (x) { return x.slice(0, 8) === ym; }) ? ym + d.map(function (x) { return x.slice(8); }).join('') : d.join('、');
+    return d.every(function (x) { return x.slice(0, 8) === ym; }) ? ym + d.map(function (x) { return x.slice(8); }).join('&') : d.join('&');
   }
   // 一次丢进来的文件分类：二次命名（要合成总表）、名册（图）（照原样打包）、其他
   // 名正言顺的单（例如（特殊加急）的）也算二次命名；kinds = { 档名: 'rename' | 'roster' | 'other' } 是员工自己改的分类
@@ -93,12 +93,7 @@
     return out;
   }
   function rosterZipName(files) { return '名册（图）' + dateSpan(files.map(function (f) { return fileDate(f.name); })) + '.zip'; }
-  // 二次命名 zip 的日期用 & 接：2026-12-07&08&09&10；跨月就写完整日期 2026-11-30&2026-12-01
-  function renameZipName(files) {
-    var d = files.map(function (f) { return iso(fileDate(f.name)); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort();
-    var same = d.length && d.every(function (x) { return x.slice(0, 8) === d[0].slice(0, 8); });
-    return '（总）二次命名' + (d.length ? ' ' + (same ? d[0].slice(0, 8) + d.map(function (x) { return x.slice(8); }).join('&') : d.join('&')) : '') + '.zip';
-  }
+  function renameZipName(files) { var sp = dateSpan(files.map(function (f) { return fileDate(f.name); })); return '（总）二次命名' + (sp ? ' ' + sp : '') + '.zip'; }
   // 已经合成好的（总）表（例如前一天做的又丢进来）：不再合一次，照原样打包；人数是档名最后的（N）
   function isTotal(name) { return /^[（(]总[）)]/.test(name) && /二次命名|名正言顺/.test(name); }
   function totalCount(name) { var m = /(?:20\d{2}-\d{1,2}-\d{1,2}|\d{1,2}\.\d{1,2}\.20\d{2})\s*[（(](\d+)[）)]/.exec(name); return m ? +m[1] : null; }   // 只认日期后面紧接的（N），重复下载的 (1) 不算
