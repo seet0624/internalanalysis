@@ -79,7 +79,7 @@
     id = String(id || '').trim().toLowerCase();
     var acc = ACCOUNTS[id];
     if (!acc || sha256(SALT + id + ':' + String(pass || '')) !== acc.hash) return null;
-    try { localStorage.setItem(KEY, JSON.stringify({ id: id, exp: Date.now() + TTL })); } catch (e) {}
+    try { var was = read(); if (!was || was.id !== id) localStorage.removeItem(OS_CACHE); localStorage.setItem(KEY, JSON.stringify({ id: id, exp: Date.now() + TTL })); } catch (e) {}   // 换账号：前一个账号存的海外手册也删
     return session();
   }
   function logout() {
@@ -107,23 +107,30 @@
   function cloudToken() { try { return JSON.parse(localStorage.getItem(CLOUD_TOKEN) || 'null'); } catch (e) { return null; } }
   function refreshToken(tok) {
     return post('/auth/v1/token?grant_type=refresh_token', { refresh_token: tok.refresh_token }).then(function (r) {
-      if (!r.ok || !r.body || !r.body.access_token) return null;
+      if (!r.ok || !r.body || !r.body.access_token) return false;   // 云端拒绝换新（false），跟网络不通（null）分开
       var sess = r.body; if (!sess.expires_at) sess.expires_at = Math.floor(Date.now() / 1000) + (sess.expires_in || 3600);
       try { localStorage.setItem(CLOUD_TOKEN, JSON.stringify(sess)); } catch (e) {}
       return sess;
     }).catch(function () { return null; });
   }
-  function cloudGet(key) {
+  // 读云端并说清楚结果：ok（拿到 data）、denied（没凭证、凭证被拒、没权限或没这一行）、offline（网络或云端出错）
+  function cloudRead(key) {
     var tok = cloudToken();
-    if (!tok || !tok.access_token) return Promise.resolve(null);
+    if (!tok || !tok.access_token) return Promise.resolve({ status: 'denied' });
     var fresh = tok.expires_at && tok.expires_at * 1000 < Date.now() + 60000 ? refreshToken(tok) : Promise.resolve(tok);
     return fresh.then(function (t) {
-      if (!t) return null;
+      if (t === false) return { status: 'denied' };
+      if (!t) return { status: 'offline' };
       return fetch(CLOUD_URL + '/rest/v1/cs_docs?select=data&key=eq.' + encodeURIComponent(key), { headers: { apikey: CLOUD_KEY, Authorization: 'Bearer ' + t.access_token } })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (rows) { return rows && rows[0] ? rows[0].data : null; });
-    }).catch(function () { return null; });
+        .then(function (r) {
+          if (r.status === 401 || r.status === 403) return { status: 'denied' };
+          if (!r.ok) return { status: 'offline' };
+          return r.json().then(function (rows) { return rows && rows[0] ? { status: 'ok', data: rows[0].data } : { status: 'denied' }; });   // 权限挡掉的行读起来是空的
+        });
+    }).catch(function () { return { status: 'offline' }; });
   }
+  // 读云端的内部资料（cs_docs 表：业务手册、店铺名单…）。拿不到回传 null
+  function cloudGet(key) { return cloudRead(key).then(function (r) { return r.status === 'ok' ? r.data : null; }); }
   // 拿一个有效的云端登入凭证（快过期就先换新），给要证明身份的后端用（例如数易助手）。拿不到回传 null
   function cloudAccess() {
     var tok = cloudToken();
@@ -204,7 +211,7 @@
     // 照画面上的来翻，存不进去也能来回切
     btn.addEventListener('click', function () { var n = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; theme(n); window.gSwap(function () { apply(n); }); });
   }
-  window.HQAuth = { theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
+  window.HQAuth = { theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudRead: cloudRead, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
 
   if (isHQ) return;
   // 其他页：没登入、或这个身份不能进 → 回首页

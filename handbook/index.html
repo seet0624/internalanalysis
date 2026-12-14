@@ -2,7 +2,7 @@
 <html><head>
 <script src="../hq/auth.js?v=20261214a" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
-<style>x-dc{display:none!important}html:not(.os-ready) body::after{content:"正在从云端载入海外手册……";position:fixed;inset:0;display:grid;place-items:center;font:15px/1.6 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:#8A7F6C;background:#F6F1E7}html[data-theme=dark]:not(.os-ready) body::after{background:#0F1217;color:#9AA7BD}</style>
+<style>x-dc{display:none!important}html:not(.os-ready) body::after{content:"正在载入海外手册……";position:fixed;inset:0;display:grid;place-items:center;font:15px/1.6 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;color:#8A7F6C;background:#F6F1E7}html[data-theme=dark]:not(.os-ready) body::after{background:#0F1217;color:#9AA7BD}</style>
 
 <meta name="robots" content="noindex, nofollow">
 <title>数易 · 海外客服门户</title>
@@ -75,7 +75,7 @@ window.CS = {};
     bar(MSG[code] || MSG.cloud);
   }
   if (typeof DecompressionStream !== 'function' || typeof Response !== 'function') { fail('browser'); return; }
-  function decode(gz) { return gunzip(gz).then(function (txt) { return JSON.parse(txt); }); }
+  function decode(gz) { return gunzip(gz).then(function (txt) { var o = JSON.parse(txt); if (!o || typeof o !== 'object') throw new Error('内容不是物件'); return o; }); }
   function start(o) {
     window.CS = o.CS || {};
     window.__resourceBlobs = window.__resourceBlobs || {};
@@ -92,22 +92,30 @@ window.CS = {};
     sc.onerror = function (e) { fail('runtime', e); };
     document.head.appendChild(sc);
   }
-  // 这台电脑留一份（只给同一个账号用，退出登入就删，见 hq/auth.js）：打开先用这份，不等云端；云端在背景对一次，有新的就存起来
+  // 这台电脑留一份（只给同一个账号用；换账号、退出登入、登入过期就删，见 hq/auth.js）：打开先用这份，不等云端；云端在背景对一次
   var CACHE = 'os-handbook-cache', me = HQAuth.session(), mine = null;
+  function drop(why, e) { console.warn('[海外手册]', why, e || ''); try { localStorage.removeItem(CACHE); } catch (x) {} }
   try { mine = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (e) {}
   if (!me || !mine || mine.id !== me.id || typeof mine.gz !== 'string') { mine = null; try { localStorage.removeItem(CACHE); } catch (e) {} }
-  var shown = mine ? decode(mine.gz).then(function (o) { start(o); return mine.gz; }, function () { try { localStorage.removeItem(CACHE); } catch (e) {} return null; }) : Promise.resolve(null);
+  var shown = mine ? decode(mine.gz).then(function (o) { start(o); return mine.gz; }).catch(function (e) { drop('这台电脑存的那份坏了，改从云端拿', e); return null; }) : Promise.resolve(null);
   shown.then(function (have) {
-    return HQAuth.cloudGet('os_handbook').then(function (d) {
-      if (!d) { if (!have) fail('cloud', 'cloudGet 拿不到资料（没有云端凭证、凭证过期、权限不对或网络）'); return; }   // 已经用这台电脑的那份打开了：云端连不上就先照用
-      if (typeof d.gz !== 'string') { if (!have) fail('data', 'os_handbook 没有 gz 栏位'); return; }
+    return HQAuth.cloudRead('os_handbook').then(function (r) {
+      if (r.status === 'denied') {   // 没凭证、被拒或权限拿掉了：存的那份也不能再看
+        if (have) { drop('云端说这个账号看不到海外手册，删掉这台电脑存的那份'); location.reload(); return; }
+        return fail('cloud', 'cloudRead: denied（没有云端凭证、凭证被拒或没有权限）');
+      }
+      if (r.status !== 'ok') { if (have) console.warn('[海外手册] 云端连不上，先用这台电脑存的那份'); else fail('cloud', 'cloudRead: offline（网络或云端出错）'); return; }
+      var d = r.data;
+      if (!d || typeof d.gz !== 'string') { if (have) console.warn('[海外手册] 云端的 os_handbook 没有 gz 栏位，先用这台电脑存的那份'); else fail('data', 'os_handbook 没有 gz 栏位'); return; }
       if (d.gz === have) return;
       return decode(d.gz).then(function (o) {
-        if (me) try { localStorage.setItem(CACHE, JSON.stringify({ id: me.id, gz: d.gz })); } catch (e) {}
-        if (!have) start(o); else bar('海外手册有新内容了，按这里重新整理就会看到。', function () { location.reload(); });
-      }, function (e) { if (!have) fail('data', e); });
+        if (!have) start(o);
+        var now = HQAuth.session();   // 背景对的时候可能已经在别的分页退出了：退出了就不存
+        if (now && me && now.id === me.id) try { localStorage.setItem(CACHE, JSON.stringify({ id: me.id, gz: d.gz })); } catch (e) { drop('存不进这台电脑，下次改从云端拿', e); }
+        if (have) bar('海外手册有新内容了，按这里重新整理就会看到。', function () { location.reload(); });
+      }, function (e) { if (have) console.warn('[海外手册] 云端的资料解不开，先用这台电脑存的那份', e); else fail('data', e); });
     });
-  }).catch(function (e) { fail('cloud', e); });
+  }).catch(function (e) { fail('runtime', e); });
 })();
 </script>
 <!-- 数易助手后端地址（Netlify 部署后填入，例如 https://xxx.netlify.app/api/ask）；留空则只用本地关键词回答 -->
