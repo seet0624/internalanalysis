@@ -463,7 +463,7 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
   function blockHtml(b) {
     if (b.type === 'h') return '<h4>' + hl(b.text) + '</h4>';
     if (b.type === 'p') return '<p class="para">' + hl(b.text) + '</p>';
-    if (b.type === 'img') { var k = MANUAL.imgKey(b); return k ? '<figure class="shot"><div class="wait" data-img="' + esc(k) + '" data-alt="' + esc(b.alt || '') + '">图片载入中…</div>' + (b.alt ? '<figcaption>' + hl(b.alt) + '</figcaption>' : '') + '</figure>' : ''; }
+    if (b.type === 'img') { var k = MANUAL.imgKey(b); if (!k) console.warn('教学截图名字不对', b && b.key); return k ? '<figure class="shot"><div class="wait" data-img="' + esc(k) + '" data-alt="' + esc(b.alt || '') + '">图片载入中…</div>' + (b.alt ? '<figcaption>' + hl(b.alt) + '</figcaption>' : '') + '</figure>' : '<figure class="shot"><div class="wait" role="alert">这里少一张图（图片名字不对），请告诉组长。</div></figure>'; }
     if (b.type === 'ul') return '<ul class="bul">' + b.items.map(function (x) { return '<li>' + itemHtml(x) + '</li>'; }).join('') + '</ul>';
     if (b.type === 'ol') return '<ol class="steps">' + b.items.map(stepHtml).join('') + '</ol>';
     if (b.type === 'table') {
@@ -550,15 +550,29 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
   }
   // 截图快到画面才去云端拿，拿过的记着，换章节回来不用再拿
   var shotCache = {}, shotIO = null;
+  // 15 秒没回就当拿不到；拿不到的不留快取，下次再拿。console 记哪一张、为什么
+  function fetchShot(k) {
+    var late = new Promise(function (r) { setTimeout(function () { r({ status: 'timeout' }); }, 15000); });
+    return Promise.race([HQAuth.cloudRead(k), late]).then(function (r) {
+      var st = r && r.status, src = st === 'ok' ? MANUAL.imgSrc(r.data) : null;
+      if (!src) { delete shotCache[k]; console.warn('教学截图拿不到', k, st === 'ok' ? '格式不对' : st); }
+      return { src: src, status: st };
+    });
+  }
+  function shotFail(node, status) {
+    var d = document.createElement('div'); d.className = 'wait'; d.setAttribute('role', 'alert');
+    d.textContent = status === 'denied' ? '这张图看不到：登入可能过期了，请退出再登入一次；还是不行就找组长。' : '这张图拿不到，请重新整理；还是不行就找组长。';
+    node.replaceWith(d);
+  }
   function loadShot(el) {
     var k = el.getAttribute('data-img'), alt = el.getAttribute('data-alt');
-    if (!shotCache[k]) shotCache[k] = HQAuth.cloudGet(k).then(MANUAL.imgSrc, function () { return null; });
-    shotCache[k].then(function (src) {
-      if (!src) delete shotCache[k];   // 失败的不留着，下次再拿
+    if (!shotCache[k]) shotCache[k] = fetchShot(k);
+    shotCache[k].then(function (r) {
       if (!el.isConnected) return;
-      if (!src) { el.textContent = '这张图拿不到，请重新整理；还是不行就找组长。'; return; }
+      if (!r.src) { shotFail(el, r.status); return; }
       var b = document.createElement('button'), im = new Image(); b.type = 'button'; b.setAttribute('aria-label', '放大图片：' + alt);
-      im.src = src; im.alt = alt; im.width = 1400; im.height = 787; b.appendChild(im); el.replaceWith(b);
+      im.onerror = function () { delete shotCache[k]; console.warn('教学截图坏掉', k); if (b.isConnected) shotFail(b, 'bad'); };
+      im.src = r.src; im.alt = alt; im.width = 1400; im.height = 787; b.appendChild(im); el.replaceWith(b);
     });
   }
   function watchShots() {
