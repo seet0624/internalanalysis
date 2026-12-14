@@ -146,11 +146,12 @@ p{margin:0}
 .sect-h .date{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:8px;background:var(--cat);color:#fff;font-size:13px}
 .para{margin:8px 0;line-height:1.75}
 /* 教学截图：登入后才从云端拿；点一下放大 */
-.shot{margin:4px 0 18px;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--sunk)}
-.shot button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
-.shot img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:var(--sunk)}
+.shot{margin:4px 0 18px;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.shot button{display:block;width:100%;padding:8px;border:0;background:#fff;cursor:zoom-in}
+/* 截图照自己的比例，不撑大小图 */
+.shot img{display:block;max-width:100%;height:auto;margin:0 auto}
 .shot figcaption{padding:8px 12px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
-.shot .wait{display:grid;place-items:center;aspect-ratio:16/9;color:var(--faint);font-size:13px}
+.shot .wait{display:grid;place-items:center;aspect-ratio:16/9;color:var(--faint);font-size:13px;background:var(--sunk)}
 .zoom{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.82);cursor:zoom-out}
 .zoom img{width:auto;height:auto;max-width:100%;max-height:100%;border-radius:8px}
 .bul{margin:8px 0;padding-left:22px;display:flex;flex-direction:column;gap:6px;line-height:1.7}
@@ -572,7 +573,7 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
       if (!r.src) { shotFail(el, r.status); return; }
       var b = document.createElement('button'), im = new Image(); b.type = 'button'; b.setAttribute('aria-label', '放大图片：' + alt);
       im.onerror = function () { delete shotCache[k]; console.warn('教学截图坏掉', k); if (b.isConnected) shotFail(b, 'bad'); };
-      im.src = r.src; im.alt = alt; im.width = 1400; im.height = 787; b.appendChild(im); el.replaceWith(b);
+      im.src = r.src; im.alt = alt; b.appendChild(im); el.replaceWith(b);
     });
   }
   function watchShots() {
