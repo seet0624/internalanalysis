@@ -10,6 +10,7 @@
 
   // 业务分类：只是把原本 18 章排进去，不改内容；手册以后多了章节、没列到的放「其他业务」
   var GROUPS = [
+    { id: 'newbie', name: '新人教学', nos: [19, 20, 21, 22, 23, 24, 25, 26, 27] },
     { id: 'tech', name: '技术单处理', nos: [1, 9, 10, 7, 11] },
     { id: 'name', name: '新名字业务', nos: [3, 2, 6, 13, 15] },
     { id: 'product', name: '产品与维修', nos: [4, 14, 5] },
@@ -77,6 +78,7 @@
   function blockText(b) {
     if (b.type === 'table') return rowsOf(b).head.concat([].concat.apply([], rowsOf(b).rows)).join(' ');
     if (b.type === 'ol' || b.type === 'ul') return b.items.join(' ');
+    if (b.type === 'img') return b.alt || '';
     return b.text || '';
   }
   function terms(q) { return String(q || '').toLowerCase().split(/\s+/).filter(Boolean); }
@@ -94,6 +96,7 @@
     var lines = [].concat.apply([], c.blocks.map(function (b) {
       if (b.type === 'table') return rowsOf(b).rows.map(function (r) { return r.filter(Boolean).join('　'); });
       if (b.type === 'ol' || b.type === 'ul') return b.items;
+      if (b.type === 'img') return [b.alt || ''];
       return [b.text || ''];
     }));
     for (var i = 0; i < lines.length; i++) {
@@ -114,6 +117,15 @@
     return s;
   }
 
-  var api = { rowsOf: rowsOf, groups: groups, ordered: ordered, groupOf: groupOf, prevNext: prevNext, kind: kind, flow: flow, days: days, deadline: deadline, fillScript: fillScript, techName: techName, urlOf: urlOf, search: search, snippet: snippet, iso: iso, stats: stats };
+  // 教学截图：图放在云端 cs_docs 的「img:名字」那一行（{ mime, b64 }），登入后才拿得到。
+  // 名字只收小写英数和 -，图只收 jpeg/png/webp 的 base64；不对就当没有图
+  function imgKey(b) { var k = b ? String(b.key || '') : ''; return /^[a-z0-9-]{1,40}$/.test(k) ? 'img:' + k : null; }
+  function imgSrc(d) {
+    var b = d && typeof d.b64 === 'string' ? d.b64.replace(/\s+/g, '') : '';   // base64 指令预设每 76 字换行
+    if (!/^image\/(jpeg|png|webp)$/.test(d && d.mime) || !/^[A-Za-z0-9+/]+={0,2}$/.test(b)) return null;
+    return 'data:' + d.mime + ';base64,' + b;
+  }
+
+  var api = { imgKey: imgKey, imgSrc: imgSrc, rowsOf: rowsOf, groups: groups, ordered: ordered, groupOf: groupOf, prevNext: prevNext, kind: kind, flow: flow, days: days, deadline: deadline, fillScript: fillScript, techName: techName, urlOf: urlOf, search: search, snippet: snippet, iso: iso, stats: stats };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MANUAL = api;
 })(this);
