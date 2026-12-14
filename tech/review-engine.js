@@ -18,7 +18,7 @@
     askFirstProducts: ['天解手表', '天泽手表', '福运戒指', '天恒手表'],
     urgentWords: ['加急', '急件', '特急', '紧急', '緊急', '急需', '急用', '急要', '赶急', '趕急', '赶件', '趕件', '赶时间', '趕時間',
       '尽快', '盡快', '尽早', '盡早', '越快越好', '快点', '快點', '快些', '速办', '速辦', '优先处理', '優先處理', '优先', '優先',
-      'urgent', 'asap', 'rush', 'express']
+      'urgent', 'asap'] // express、rush 在英文备注里常是普通字（express gratitude、no rush），不算
   };
 
   // Simplified ↔ traditional forms of common surnames, so 劉 matches 刘.
@@ -107,7 +107,11 @@
   }
 
   function urgentHits(texts, words) {
-    var hay = texts.join('\n').toLowerCase();
+    // 「不急 / 不用加急 / 不赶时间 / 慢慢来」 say the opposite: take them out first
+    var hay = texts.join('\n').toLowerCase()
+      .replace(/(?<!等)(?:不是(?:很|太|那么|那麼)?|不太|没(?:那么|有)?|沒(?:那麼|有)?|不用|不需要?|无需|無需|不必|不要|并不|並不|不)\s*(?:加急|着急|著急|赶时间|趕時間|急|赶|趕)|慢慢来|慢慢來/g, '');
+    // 尽快康复 / 快点长大 / 尽快找到工作 are wishes, not 加急
+    hay = hay.replace(/(?:尽快|盡快|尽早|盡早|快点|快點|快些|早点|早點)(?:的|地)?(?:好起来|好起來|好转|好轉|康复|康復|痊愈|痊癒|恢复健康|恢復健康|长大|長大|长高|長高|怀孕|懷孕|怀上|懷上|找到|脱单|脫單|结婚|結婚|升职|升職|升官|升学|升學|赚钱|賺錢|赚到|賺到|还清|還清|成功|发财|發財|出院|健康|平安|顺利|順利|考上|上岸|生子|生孩子|生宝宝|生寶寶|嫁|娶|走出|摆脱|擺脫|遇到|转运|轉運|醒来|醒來|开心|開心)/g, '');
     var found = words.filter(function (w) {
       var k = w.toLowerCase();
       if (/^[a-z]+$/.test(k)) return new RegExp('\\b' + k + '\\b').test(hay);
@@ -120,6 +124,14 @@
     // (赶快好起来 / 加快进步 are wishes, so they don't count)
     var FAST = /快(?:点|點|些|一点|一點|处理|處理|做|寄|发|發|给|給|出货|出貨|安排|完成)|(?:要|请|請)快/;
     if (!found.some(function (w) { return /快/.test(w); }) && FAST.test(rest)) found.push('快');
+    // the student wants it soon, said other ways (老板：要急着拿到就是加急). 「马上有福」 is a blessing, not urgency.
+    // a time word counts only with a delivery action after it: 马上寄 / 立刻发货 yes, 马上发财 / 立刻好起来 no
+    var ACT = '(?:寄出|寄|发货|發貨|发出|發出|出货|出貨|处理|處理|安排|制作|製作|拿到|收到)';
+    var SOON = new RegExp('催单|催單|催货|催貨|在催|催了|着急要|著急要|急着要|急著要|着急用|急着用|急著用|很着急|很著急|非常着急|等不及|等不急' +
+      '|(?:马上|馬上|立刻|立即|赶紧|趕緊|第一时间|第一時間|提前|早点|早點)(?:帮我|幫我|给我|給我)?' + ACT +
+      '|(?:今天|明天|后天|後天|这几天|這幾天|这两天|這兩天|这周|這週|本周|本週)就?(?:要用|需要用?|要带|要帶|要' + ACT + '|' + ACT + ')' +
+      '|(?:就|会|會|怕|要)?(?:来不及|來不及)了?(?![说說讲講做])|时间(?:很|太|比较|有点|非常)?(?:紧迫|緊迫|紧|緊)(?![张張])', 'g');
+    (hay.match(SOON) || []).forEach(function (w) { if (found.indexOf(w) < 0) found.push(w); });
     return found;
   }
 
@@ -299,10 +311,16 @@
     for (var i = 0; i < n.length - 1; i++) if (WISH_WORDS.indexOf(n.substr(i, 2)) >= 0) return true;
     return /[好强強佳棒]$/.test(n);
   }
+  // 拿掉祝福字眼后什么都不剩 = 只是祝福（「陈大文身体不好」「大文的家庭」剩下字 → 不是）
+  function onlyWish(t) {
+    t = String(t || '').replace(/祝福|祝愿|祝願|祝|愿(?!意)|願(?!意)|保佑|希望|早日|康复|康復|痊愈|痊癒|生日|越来越|越來越|一切|天天|每天|永远|永遠|快快/g, '');
+    WISH_WORDS.forEach(function (w) { if (w) t = t.split(w).join(''); });
+    return !t.replace(/[\s,，。、；;：:！!？?~～…·.\-—]+/g, '').length;
+  }
   function possibleNames(text, skip) {
     var out = [];
     String(text || '').split(/[\s,，。、；;：:！!？?（）()【】"“”'‘’\-—…·.\/＇]+/).forEach(function (seg) {
-      if (/^[\u4e00-\u9fff]{3}$/.test(seg) && SURNAMES.indexOf(seg[0]) >= 0 && !skip[seg] && !NOT_NAMES[seg] && out.indexOf(seg) < 0 && !wishPhrase(seg)) out.push(seg);
+      if (/^[\u4e00-\u9fff]{3}$/.test(seg) && SURNAMES.indexOf(seg[0]) >= 0 && !skip[seg] && !NOT_NAMES[seg] && !/^祝(?:福|愿|願|贺|賀|你|您)|^祝(?:大家|全家)$/.test(seg) && out.indexOf(seg) < 0 && !wishPhrase(seg)) out.push(seg);
     });
     return out;
   }
@@ -443,8 +461,14 @@
       if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 1900 || y > 2100) return;
       // 预产日期 / 出生日期 next to the date: a birth, not a deadline
       var ctx = s.slice(Math.max(0, at - 8), at + txt.length + 8);
-      out.push({ text: txt.trim(), days: Math.round((Date.UTC(y, mo - 1, d) - base) / 864e5), monthDays: monthDays,
-        birth: /预产|預產|产期|產期|出生|生日|出世|诞生|誕生|生于|生於/.test(ctx) });
+      var days = Math.round((Date.UTC(y, mo - 1, d) - base) / 864e5);
+      out.push({ text: txt.trim(), days: days, monthDays: monthDays,
+        birth: /预产|預產|产期|產期|出生|生日|出世|诞生|誕生|生于|生於/.test(ctx),
+        // 「2026-12-3，更改母亲的名称…」: the day something was changed, not a deadline
+        // (only up to the day the sheet is made: a later date is a deadline, 「12月10日已经要了」)
+        // …also when the change word comes later in the same sentence: 「2026-12-3 母亲名称改为…」
+        log: days <= 0 && !/^\s*(?:之?前|以前|要|须|需)/.test(s.slice(at + txt.length)) && (/^[\s，,、:：。.;；)）]*(更改|修改|更正|改为|改成|改了|已经|已|补充|补上|新增|删除|记录|登记|变更|更新)/.test(s.slice(at + txt.length)) ||
+          /更改|修改|更正|改为|改成|改名|改了|变更|补充|新增|删除|记录|登记/.test(s.slice(at + txt.length).split(/[。；;！!\n]/)[0].slice(0, 40))) });
     };
     var used = [];
     var re1 = /(\d{4})\s*[年\-\/.]\s*(\d{1,2})\s*[月\-\/.]\s*(\d{1,2})\s*[日号號]?/g;
@@ -671,10 +695,11 @@
 
     // Reviewer edits (opts.edits["file|订单编号"] = {表头: 新值}) go in first, in red, so every check sees them.
     var reds = opts.reds || {};
-    var edits = opts.edits || {}, keyCol = C['订单编号'], originals = {};
+    var edits = opts.edits || {}, keyCol = C['订单编号'], originals = {}, eseen = {};
     for (var er = range.first; er <= range.last; er++) {
       var erow = ws.getRow(er);
       var ekey = keyCol ? cellText(erow.getCell(keyCol)) : 'row' + er;
+      if (keyCol && ekey && C['使用人姓名']) ekey = orderKey(ekey, cellText(erow.getCell(C['使用人姓名'])), eseen);
       var ed = edits[file.name + '|' + ekey];
       if (!ed) continue;
       Object.keys(ed).forEach(function (h) {
@@ -699,12 +724,12 @@
     }
     var headerOrder = Object.keys(C).sort(function (a, b) { return C[a] - C[b]; });
 
-    var byOrder = {}, orderList = [];
+    var byOrder = {}, orderList = [], kseen = {};
     for (var r = range.first; r <= range.last; r++) {
       var row = ws.getRow(r);
       var get = function (h) { return C[h] ? cellText(row.getCell(C[h])) : ''; };
       var cell = function (h) { return C[h] ? row.getCell(C[h]) : null; };
-      var key = get('订单编号') || ('row' + r);
+      var key = get('订单编号') ? orderKey(get('订单编号'), get('使用人姓名'), kseen) : 'row' + r;
       var o = byOrder[key];
       if (!o) {
         o = byOrder[key] = { key: key, seq: get('序号'), person: get('使用人姓名'), surname: (String(get('新名字姓氏') || '').replace(/[（(][^）)]*[）)]/g, '').match(/[\u4e00-\u9fff]+/) || [''])[0].slice(0, 2), title: get('商品标题'),
@@ -713,6 +738,14 @@
       }
       o.rows.push(r);
       var first = o.rows.length === 1;
+      // 同一个文件里同一单整行一模一样又出现一次（序号除外、不计空格）→ 重复了；名正言顺本来一人两行，第三行才算
+      // （双胞胎 / 三胞胎同一单，是否双胞胎、备注、生日不同，不会一样）
+      var sig = headerOrder.filter(function (h) { return h !== '序号'; }).map(function (h) { return get(h).replace(/\s/g, ''); }).join('\u0001');
+      if (first) { o.sig = sig; o.sameRows = [r]; } else if (sig === o.sig) o.sameRows.push(r);
+      if (o.sameRows.length >= (isNaming ? 3 : 2)) {
+        if (!o.dupRow) o.flags.push(o.dupRow = { kind: 'dup-row', level: 'high', problem: true, who: '审核人' });
+        o.dupRow.text = '这一单在这个文件里有 ' + o.sameRows.length + ' 行一模一样（第 ' + o.sameRows.join('、') + ' 行）— 重复了，请删掉多的那行' + (isNaming ? '（名正言顺留两行）' : '');
+      }
       var add = function (f) { if (first) o.flags.push(f); };
       if (first) {
         var orig = originals[key] || {};
@@ -846,7 +879,7 @@
       }
 
       // Any person's name in 备注 / 总备注 → red; family listed neatly for the reviewer.
-      var fam = familyNames(get), famHits = [], otherHits = [];
+      var fam = familyNames(get), famHits = [], otherHits = [], selfWish = [];
       var own = {};
       [get('使用人姓名'), get('会员姓名')].join(' ').replace(/[（(][^）)]*[）)]/g, ' ').split(/[\s\/／]+/).forEach(function (x) { if (x && !noNameYet(x)) own[x] = true; });
       // the student's own name, or only the given name (葉宛蓉 → 宛蓉)
@@ -863,12 +896,16 @@
         p.forEach(function (n) { if (otherHits.indexOf(n) < 0 && famHits.indexOf(n) < 0) otherHits.push(n); });
         var me = selfForms.filter(function (n) { return txt.indexOf(n) >= 0; });
         me.forEach(function (n) { if (otherHits.indexOf(n) < 0) otherHits.push(n); own[n] = true; });
+        // 只写了学员本人名字的祝福（祝陈大文早日康复）→ 不红
+        var rest = me.reduce(function (t, n) { return t.split(n).join(''); }, txt);
+        if (me.length && !f.length && !p.length && onlyWish(rest)) { selfWish.push(h); me = []; }
         if (f.length || p.length || me.length) redCell(h);
       });
       if (famHits.length) add({ kind: 'family', level: 'high', text: '备注提到家人姓名（' + famHits.join('、') + '）— 已标红' });
       var selfHits = otherHits.filter(function (n) { return own[n]; });
       otherHits = otherHits.filter(function (n) { return !own[n]; });
-      if (selfHits.length) add({ kind: 'selfname', level: 'info', text: '备注写了学员本人名字（' + selfHits.join('、') + '）— 已标红' });
+      var selfFlag = null;
+      if (selfHits.length) add(selfFlag = { kind: 'selfname', level: 'info', who: selfHits.join('、'), text: '备注写了学员本人名字（' + selfHits.join('、') + '）— 已标红' });
       if (otherHits.length) add({ kind: 'name', level: 'high', text: '备注有人名（' + otherHits.join('、') + '）— 已标红，请核对是谁' });
       if (famHits.length || otherHits.length) o.family = familyTable(get, famHits.concat(otherHits));
 
@@ -918,7 +955,7 @@
       }
 
       // 起名要求（名字尽量少笔画 / 好写 / 不要用某字 …）→ red so the expert sees it
-      var NAMEWISH = /同音|谐音|諧音|笔画|筆畫|筆劃|笔划|好写|好寫|好读|好讀|好念|好唸|易写|易寫|简单的字|簡單的字|名字(?:要|尽量|盡量|最好|希望|不要|别|別)|不要用.{0,6}字|避免.{0,6}字|不用.{0,4}(?:字|偏旁)|偏旁/;
+      var NAMEWISH = /同音|谐音|諧音|笔画|筆畫|筆劃|笔划|好写|好寫|好读|好讀|好念|好唸|易写|易寫|简单的字|簡單的字|名字(?:要|尽量|盡量|最好|希望|不要|别|別)|不要用.{0,6}字|避免.{0,6}字|不用.{0,4}(?:字|偏旁)|偏旁|名[一二三四1-4]\s*(?:字\s*)?(?:一定|必须|必需|务必|務必|要是|要用|要有|要\s*[“"「『‘'＂]|用\s*[“"「『‘'＂])|(?<!姓)名字(?:里|裡|中)?\s*(?:一定|必须|必需|务必|務必|要)|(?:一定|必须|必需|务必|務必)要?(?:是|有|用|带|帶)\s*[“"「『‘'＂]\s*[\u4e00-\u9fff]\s*[”"」』’'＂]|(?:跟回|用回|改回|换回|換回|恢复|恢復)(?:原本|原来|原來|之前|以前|本来|本來)的?\s*(?:[“"「『‘'＂]\s*[\u4e00-\u9fff]{1,2}\s*[”"」』’'＂]|字|名)/;
       if (NAMEWISH.test(remarks)) {
         redRemarksMatching(function (x) { return NAMEWISH.test(x); });
         var nw = remarks.split(/[，。；;\n,]/).filter(function (x) { return NAMEWISH.test(x); })[0] || '';
@@ -947,24 +984,27 @@
           copy: get('订单编号').trim() + ' ' + (get('使用人姓名').trim() || get('会员姓名').trim()) + ' ' + get('商品标题').trim() + '，刻名字：' + get('刻名字').trim() + '，这个要和服务中心确认' });
       }
 
-      // 加急 words (加急 / 急 / 快 …) → red + own file; dates in 备注: within a month → 加急, later/earlier → red only.
+      // 加急 only when someone wrote it (加急 / 急 / 快 …) → red + own file. Dates in 备注 are only marked red:
+      // the boss's rule — a date alone never makes an order 加急.
       var hits = urgentHits([get('备注'), get('总备注')], opts.urgentWords);
       remarkHeads.forEach(function (h) {
         var u = urgentHits([get(h)], opts.urgentWords);
         if (u.length) redCell(h);
       });
-      var near = [], far = [], births = [];
+      var near = [], far = [], births = [], logs = [];
       remarkHeads.forEach(function (h) {
         var ds = datesIn(get(h), made);
         if (!ds.length) return;
         redCell(h);
-        ds.forEach(function (d) { (d.birth ? births : d.days >= 0 && d.days <= d.monthDays ? near : far).push(d.text); });
+        ds.forEach(function (d) { (d.birth ? births : d.log ? logs : d.days >= 0 && d.days <= d.monthDays ? near : far).push(d.text); });
       });
-      if (hits.length || near.length || statusUrgent.length) {
+      if (hits.length || statusUrgent.length) {
         o.urgent = true;
-        add({ kind: 'urgent', level: 'high', text: '加急（' + hits.concat(statusUrgent.map(function (x) { return '订单状态备注：' + x; }), near.map(function (x) { return x + ' 在一个月内'; })).join('、') + '）— 已标红，单独开文件' });
+        add({ kind: 'urgent', level: 'high', text: '加急（' + hits.concat(statusUrgent.map(function (x) { return '订单状态备注：' + x; })).join('、') + '）— 已标红，单独开文件' });
       }
+      if (near.length) add({ kind: 'date', level: 'mid', text: '备注有日期（' + near.join('、') + '）在一个月内 — 只标红；没写加急就不加急' });
       if (births.length) add({ kind: 'date', level: 'mid', text: '备注有预产 / 出生日期（' + births.join('、') + '）— 只标红，不加急' });
+      if (logs.length) add({ kind: 'date', level: 'mid', text: '备注的日期（' + logs.join('、') + '）是哪天改了资料的记录，不是交期 — 只标红，不加急' });
       if (far.length) add({ kind: 'date', level: 'mid', text: '备注有日期（' + far.join('、') + '）不在一个月内 — 只标红，不加急' });
 
       // 使用人姓名 still says 新生儿 / 宝宝 / BB … (no real name yet) → red, and the order is a 新生儿 order
@@ -1027,11 +1067,17 @@
         var sn = get('新名字姓氏').trim();
         var snCell = cell('新名字姓氏');
         var rz = /认祖归宗|認祖歸宗|认祖歸宗|認祖归宗/.test(remarks + get('订单状态备注'));
-        var keepRed = !!(originals[key] && '新名字姓氏' in originals[key]) || !!(snCell && filledCells[snCell.address]);
+        // 原本有颜色也不算：姓氏对就不红（跟生肖一样）
+        var keepRed = !!(originals[key] && '新名字姓氏' in originals[key]);
         if (/\d/.test(sn)) {
           redCell('新名字姓氏'); keepRed = true;
           ask('新名字姓氏写的是「' + sn + '」，不像姓氏（像编号）', '下单者');
         } else if (!isBlank(sn)) {
+          // 英文姓氏专家要特别处理：跟使用人 / 父亲一样也标红
+          if (/[A-Za-z]/.test(sn)) {
+            redCell('新名字姓氏'); keepRed = true;
+            add({ kind: 'surname-en', level: 'mid', text: '新名字姓氏是英文「' + sn + '」— 已标红' });
+          }
           var chk = surnameCheck(sn, get('父亲名字'));
           if (!chk.ok) {
             redCell('新名字姓氏'); keepRed = true;
@@ -1049,7 +1095,10 @@
             redCell('新名字姓氏'); keepRed = true;
             add({ kind: 'surname-change', level: 'mid', text: '学员更换姓氏（使用人姓名「' + ok2.own + '」→ 新名字姓氏「' + sn + '」）— 已标红' });
           }
-          if (ok2.kind === 'same' && !keepRed && snCell) unRed(snCell);
+          if (ok2.kind === 'same' && !keepRed && snCell) {
+            unRed(snCell);
+            if (filledCells[snCell.address]) add({ kind: 'surname-ok', level: 'info', text: '新名字姓氏「' + sn + '」原本有颜色，姓氏和使用人姓名、父亲一样 — 不标红' });
+          }
         }
       }
 
@@ -1071,6 +1120,9 @@
 
       }
 
+      // 只有本人名字的祝福：其他规则都跑完了还没红，才说「不标红」
+      if (selfFlag && selfWish.length && selfWish.every(function (h) { return !redHeads[h]; }))
+        selfFlag.text = '备注写了学员本人名字（' + selfFlag.who + '）— 是祝福，不标红';
       // 待确认的备注 + the reviewer's own 标红 / 不标红 per cell (opts.reds wins over every rule)
       var choice = reds[file.name + '|' + key] || {};
       pend.forEach(function (p) {
@@ -1179,7 +1231,7 @@
       var ps = Object.keys(gp.persons);
       var person = ps.length === 1 ? ps[0] : '';
       var sns = Object.keys(gp.surnames);
-      result.outputs.push({ back: fmtDate(gBack), nameDate: nameDate, name: outName(gp.product, gender, gp.urgent, nameDate, gp.count, person, gp.problem, gp.newborn, overseas, gp.solo, sns.length === 1 ? sns[0] : ''), overseas: overseas, tags: gp.tags, urgent: gp.urgent, solo: !!gp.solo, problem: gp.problem, newborn: !!gp.newborn, gender: gender, orders: gp.count, buffer: buf });
+      result.outputs.push({ back: fmtDate(gBack), nameDate: nameDate, name: outName(gp.product, gender, gp.urgent, nameDate, gp.count, person, gp.problem, gp.newborn, overseas, gp.solo, sns.length === 1 ? sns[0] : ''), overseas: overseas, tool: gp.product, tags: gp.tags, urgent: gp.urgent, solo: !!gp.solo, problem: gp.problem, newborn: !!gp.newborn, gender: gender, orders: gp.count, buffer: buf });
     }
     return result;
   }
@@ -1245,6 +1297,14 @@
   function isFamilyFill(cell) {
     var f = cell.fill, c = f && f.fgColor && f.fgColor.argb;
     return !!c && FAMILY_COLORS.some(function (x) { return x.argb === String(c).toUpperCase(); });
+  }
+  // 同一个订单号、不同使用人（一单两个人）→ 各算一单：第二个人的 key 是「订单号（名字）」。
+  // seen 记每个订单号第一个不空的使用人；空的、只差空格的算同一个人。审核、改格子、检查三处都用这个。
+  function orderKey(no, person, seen) {
+    var p = String(person || '').replace(/\s/g, '');
+    if (!p) return no;
+    if (!seen[no]) { seen[no] = p; return no; }
+    return seen[no] === p ? no : no + '（' + p + '）';
   }
   function orderNo14(x) { var m = String(x || '').match(/\d{14}/); return m ? m[0] : ''; }
   // names in 父亲名字 / 母亲名字 / 兄弟姐妹 / 子女: "兄弟姐妹:林鼎伦 （名正言顺订单号：A…）;伴侣:NIL" → 林鼎伦
@@ -1387,7 +1447,12 @@
     if (f.color && STAFF_RED.test(String(f.color.argb || ''))) { delete f.color; cell.style = Object.assign({}, cell.style, { font: f }); }
   }
   // 制表时间 20/11/2026 or 2026/11/20 → the same as 20.11.2026
-  function footerDate(t) { return dateFromName(String(t || '').replace(/\//g, '-')); }
+  function footerDate(t) {
+    var s = String(t || '').trim();
+    // Excel 把日期存成「1899-12-30 起第几天」（46358 = 2.12.2026）；格式没被认出来时读到的就是这个数字
+    if (/^\d{5}(\.\d+)?$/.test(s) && +s > 36525 && +s < 73051) { var d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * 864e5); return d.getUTCDate() + '.' + (d.getUTCMonth() + 1) + '.' + d.getUTCFullYear(); }
+    return dateFromName(s.replace(/\//g, '-'));
+  }
   // 页脚三格：审核人 / 制表时间 / 回传时间（值写在同一格冒号后，或右边的格子）
   // (only below the data: the header row has its own 审核人 column)
   function readFooter(ws, fromRow) {
@@ -1410,12 +1475,13 @@
     var wb = await load(buffer), ws = wb.worksheets[0], header = findHeader(ws);
     if (!header || !header.cols['订单编号']) return null;
     var range = dataRowRange(ws, header), C = header.cols, heads = Object.keys(C).filter(function (h) { return h !== '序号'; });
-    var cells = {}, orders = {}, list = [];
+    var cells = {}, orders = {}, list = [], kseen = {};
     for (var r = range.first; r <= range.last; r++) {
       var row = ws.getRow(r), key = cellText(row.getCell(C['订单编号']));
       if (isBlank(key)) continue;
+      if (C['使用人姓名']) key = orderKey(key, cellText(row.getCell(C['使用人姓名'])), kseen);   // 跟审核那边一样
       var o = orders[key];
-      if (!o) { o = orders[key] = { key: key, rows: 0, person: (cellText(row.getCell(C['使用人姓名'] || 1)).trim() || cellText(row.getCell(C['会员姓名'] || 1)).trim()) }; list.push(o); }
+      if (!o) { o = orders[key] = { key: key, rows: 0, person: ((C['使用人姓名'] ? cellText(row.getCell(C['使用人姓名'])) : '').trim() || (C['会员姓名'] ? cellText(row.getCell(C['会员姓名'])) : '').trim()) }; list.push(o); }
       var n = ++o.rows;
       heads.forEach(function (h) {
         var c = row.getCell(C[h]); if (isSlave(c)) c = c.master;
@@ -1448,15 +1514,48 @@
         rep.orders = staff.list.length;
         if (!rep.orders) { rep.errors.push('读不到任何订单：表头下面第一行的订单编号是空的？'); continue; }
         if (staff.lost) rep.errors.push('有 ' + staff.lost + ' 单在空行下面，审核读不到 — 把中间的空行删掉');
+        staff.list.forEach(function (o) { if (!o.person) rep.errors.push('订单 ' + o.key + '：没有使用人姓名（会员姓名也空）'); });
         var who = function (k) { return (staff.orders[k] && staff.orders[k].person) || k; };
         Object.keys(dups[i] || {}).forEach(function (k) { rep.errors.push('订单 ' + k.split('|')[0] + '（' + k.split('|')[1] + '）在《' + dups[i][k].file + '》也有 — 交了两次'); });
         // the copy the rules start from: no red at all
-        var wb = await load(f.buffer);
-        wb.worksheets[0].eachRow(function (row) { row.eachCell({ includeEmpty: false }, function (c) { if (!isSlave(c)) stripRed(c); }); });
+        var wb = await load(f.buffer), hidden = [], bad = [];
+        // 只审第一张：别的工作表有资料（尤其有订单编号）就说
+        wb.worksheets.slice(1).filter(function (ws) { return ws.name !== '说明' && ws.state !== 'hidden' && ws.state !== 'veryHidden'; }).forEach(function (ws) {   // 说明 是审核台自己加的
+          var t = []; ws.eachRow(function (row) { row.eachCell({ includeEmpty: false }, function (c) { t.push(cellText(c)); }); });
+          t = t.join(' ');
+          if (/订单编号/.test(t)) rep.errors.push('工作表「' + ws.name + '」也有资料，里面有订单编号 — 审核只看第一张，订单要放在同一张');
+          else if (t.trim()) rep.confirms.push('工作表「' + ws.name + '」也有资料，审核只看第一张 — 确认里面没有订单？');
+        });
+        var noCol = 0, sci = [];
+        wb.worksheets[0].eachRow(function (row, r) {
+          if (row.hidden) hidden.push(r);
+          // 订单编号：存成数字（超过 15 位后几位会变 0）或科学记号，订单就对不上了
+          if (noCol) { var nv = row.getCell(noCol).value; if ((typeof nv === 'number' && nv >= 1e15) || /^\d(\.\d+)?E\+\d+$/i.test(String(nv == null ? '' : nv).trim())) sci.push('第 ' + r + ' 行「' + String(nv) + '」'); }
+          else row.eachCell({ includeEmpty: false }, function (c, col) { if (!noCol && cellText(c).trim() === '订单编号') noCol = col; });
+          // 员工自己把整行涂成同一个底色 = 家人颜色（不是客人标记的格子）→ 拿掉，不然规则会要每一格都红
+          // （整行已经是红字 = 客人整行标记、员工已改红 → 不动；只拿掉主要那个颜色，单格别的颜色照样要红）
+          var by = {}, cells = 0, filled = 0, reds = 0;
+          row.eachCell({ includeEmpty: false }, function (c) {
+            if (isSlave(c)) return; cells++;
+            if (!hasFill(c)) return; filled++; if (staffRed(c)) reds++;
+            var k = JSON.stringify(c.fill.fgColor || {}); by[k] = (by[k] || 0) + 1;
+          });
+          var main = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; })[0];
+          if (main && by[main] >= 3 && by[main] >= cells * 0.8 && reds < filled / 2)
+            row.eachCell(function (c) { if (!isSlave(c) && hasFill(c) && JSON.stringify(c.fill.fgColor || {}) === main) c.style = Object.assign({}, c.style, { fill: { type: 'pattern', pattern: 'none' } }); });
+          row.eachCell({ includeEmpty: false }, function (c) {
+            var v = c.value, er = v && typeof v === 'object' && (v.error || (v.result && v.result.error));
+            if (er && !isSlave(c)) bad.push(c.address + '「' + er + '」');
+            if (!isSlave(c)) stripRed(c);
+          });
+        });
+        if (hidden.length) rep.confirms.push('第 ' + hidden.slice(0, 8).join('、') + (hidden.length > 8 ? ' 等 ' + hidden.length + ' 行' : ' 行') + '被隐藏了 — 打开看看里面是不是订单');
+        if (sci.length) rep.errors.push('订单编号被 Excel 改成数字 / 科学记号：' + sci.slice(0, 5).join('、') + (sci.length > 5 ? ' 等 ' + sci.length + ' 格' : '') + ' — 后几位会变 0，订单对不上；先把栏位设成「文字」再贴');
+        if (bad.length) rep.errors.push('有格子是 Excel 错误值：' + bad.slice(0, 5).join('、') + (bad.length > 5 ? ' 等 ' + bad.length + ' 格' : '') + ' — 公式坏了，改成文字');
         var clean = Object.assign({}, f, { buffer: await wb.xlsx.writeBuffer() }); // keeps a zip's H / date
         var made = footerDate(staff.footer.made), base = { date: made || opts.date, reviewer: staff.footer.reviewer || opts.reviewer, region: 'auto' };
         // the staff member's own choices, read from the file name
-        var tagP = /（有问题）/.test(f.name), tagU = /（特殊加急）/.test(f.name), solo = /^（单独发）/.test(f.name);
+        var tagP = /[（(]有问题[）)]/.test(f.name), tagU = /[（(]特殊加急[）)]/.test(f.name), solo = /^（单独发）/.test(f.name);
         var mine = { problems: {}, urgents: {}, solos: {} };
         staff.list.forEach(function (o) { var mk = f.name + '|' + o.key; mine.problems[mk] = tagP; mine.urgents[mk] = tagU; if (solo) mine.solos[mk] = true; });
         var rules = (await processFiles([clean], Object.assign({}, opts, base, { solos: mine.solos })))[0];
@@ -1468,18 +1567,37 @@
           if (o.problem && !tagP) rep.confirms.push(who(o.key) + '：规则会放「有问题」（' + why + '），你放在普通文件 — 问过了吗？');
           if (!o.problem && tagP) rep.confirms.push(who(o.key) + '：规则看不出有问题，你放了「有问题」— 原因要写清楚');
           var u = o.newborn ? !!o.babyUrgent : !!o.urgent;
-          if (u && !tagU && !o.newborn) rep.confirms.push(who(o.key) + '：规则会设特殊加急（备注 / 日期），你没有加急 — 确认不用加急？');
+          var uf = o.flags.filter(function (x) { return x.kind === 'urgent'; })[0];
+          if (u && !tagU && !o.newborn) rep.confirms.push(who(o.key) + '：规则会设特殊加急（' + (uf ? uf.text.replace(/ — [^—]*$/, '') : '备注 / 订单状态备注写了要急着拿') + '），你没有加急 — 确认不用加急？');
           if (!u && tagU && !o.newborn) rep.confirms.push(who(o.key) + '：规则看不出要加急，你设了特殊加急 — 确认要加急？');
         });
         // 2) file name and split, as the rules would make it with the staff member's own choices
         rep.expected = asMade.outputs.map(function (o) { return o.name; });
         if (asMade.outputs.length > 1) rep.errors.push('这个文件应该分成 ' + asMade.outputs.length + ' 个：' + rep.expected.join('、'));
-        else if (asMade.outputs.length === 1 && rep.expected[0] !== f.name) rep.errors.push('文件名应该是「' + rep.expected[0] + '」');
+        else if (asMade.outputs.length === 1) {
+          // 文件名不是重点：有日期、单数对、新生儿有写就好（工具名、空格、日期写法不管）
+          var want1 = rep.expected[0], nd = dateFromName(f.name), wd = dateFromName(want1);
+          var nc = ((f.name.match(/（\s*(\d+)\s*）/g) || f.name.match(/\(\s*(\d+)\s*\)/g) || []).pop() || '').replace(/\D/g, ''), wc = (want1.match(/（(\d+)）H?\.xlsx$/) || [])[1];
+          if (!nd) rep.errors.push('文件名没有日期（例如 ' + wd + '）');
+          if (!nc) rep.errors.push('文件名没有单数，最后要写（' + wc + '）');
+          else if (wc && +nc !== +wc) rep.errors.push('文件名的单数写（' + nc + '），这份有（' + wc + '）');
+          var out0 = asMade.outputs[0], ng = (f.name.split(out0.tool || '\u0000').join('').match(/男款|女款/) || [])[0];   // 工具名本身带「女款」不算
+          if (out0.gender && ng !== out0.gender) rep.errors.push(ng ? '文件名写了（' + ng + '），这份是（' + out0.gender + '）' : '文件名要写（' + out0.gender + '）');
+          if (!out0.gender && ng && !/男女款/.test(f.name)) rep.errors.push('这份不分男女款，文件名不要写（' + ng + '）');
+          if (out0.tool && f.name.indexOf(out0.tool) < 0) rep.confirms.push('文件名没看到工具名「' + out0.tool + '」— 确认是这个工具的单？');
+          if (/H\.xlsx$/.test(want1) !== isOverseasName(f.name)) rep.errors.push(/H\.xlsx$/.test(want1) ? '文件名最后要有 H（海外）' : '这份是国内，文件名不要有 H');
+          if (/新生儿/.test(want1) !== /新生儿/.test(f.name)) rep.errors.push(/新生儿/.test(want1) ? '文件名要写「新生儿」' : '这份不是新生儿单，文件名不要写「新生儿」');
+        }
         // 3) footer
         var ft = staff.footer, want = { back: asMade.outputs[0] && asMade.outputs[0].back || (asMade.footer || {}).back };
         if (!ft.reviewer) rep.errors.push('页脚：审核人没写');
         if (!ft.made) rep.errors.push('页脚：制表时间没写');
         else if (!made) rep.errors.push('页脚：制表时间「' + ft.made + '」看不懂，请写成 日.月.年');
+        else if (options && options.date) {
+          var dt = function (x) { var p = x.split('.'); return Date.UTC(+p[2], +p[1] - 1, +p[0]); }, ago = Math.round((dt(options.date) - dt(made)) / 864e5);
+          if (ago < 0) rep.confirms.push('页脚：制表时间 ' + made + ' 比今天还晚 — 写错日期？');
+          else if (ago > 30) rep.confirms.push('页脚：制表时间 ' + made + ' 是 ' + ago + ' 天前 — 是旧单吗？');
+        }
         if (!ft.back) rep.errors.push('页脚：回传时间没写' + (want.back ? '，应该是 ' + want.back : ''));
         else if (made && !want.back) rep.errors.push('页脚：回传时间无法核对');
         else if (made && footerDate(ft.back) !== want.back) rep.errors.push('页脚：回传时间应该是 ' + want.back + '，你写「' + ft.back + '」');
@@ -1497,11 +1615,19 @@
           if (a && a.rows < b.rows) rep.errors.push(who(k) + '：少了 ' + (b.rows - a.rows) + ' 行（应该有 ' + b.rows + ' 行）');
           if (a && a.rows > b.rows) rep.errors.push(who(k) + '：多了 ' + (a.rows - b.rows) + ' 行');
         });
+        // why the rules want a cell red: the order's flags that name that column (else all its notes)
+        var redWhy = function (key, h) {
+          var o = asMade.orders.filter(function (x) { return x.key === key; })[0];
+          var fs = o ? o.flags.filter(function (x) { return x.text && x.kind !== 'famgroup' && x.level !== 'info'; }) : [];
+          var mine = fs.filter(function (x) { return x.text.indexOf(h) >= 0 || (/备注/.test(h) && x.kind === 'urgent'); });
+          if (!mine.length) mine = fs.filter(function (x) { return /红/.test(x.text); });
+          return mine.length ? mine.map(function (x) { return x.text; }).join('；') : '规则要红（详情看审核台的订单）';
+        };
         Object.keys(exp.cells).forEach(function (k) {
           var want = exp.cells[k], got = staff.cells[k], p = k.split('|');
           if (!got) return;
           if (want.v !== got.v) rep.errors.push(who(p[0]) + ' 的「' + p[2] + '」应该是「' + (want.v || '（空）') + '」，你写「' + (got.v || '（空）') + '」');
-          if (want.red !== got.red) rep.red.push({ key: p[0], person: who(p[0]), row: +p[1], h: p[2], value: got.v, want: want.red });
+          if (want.red !== got.red) rep.red.push({ key: p[0], person: who(p[0]), row: +p[1], h: p[2], value: got.v, want: want.red, why: want.red ? redWhy(p[0], p[2]) : '规则看不出这一格要红' });
         });
       } catch (err) { rep.errors.push('检查失败：' + (err && err.message || err)); }
     }

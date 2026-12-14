@@ -36,7 +36,8 @@ const CASES = require('./naming-cases.json');
   ok(JSON.stringify(await p.$$eval('#homeWho option', o => o.map(x => x.textContent).slice(-5))) === '["Anna","yulun","ning","martin","其他…"]', '首页审核人要有 Anna / yulun / ning / martin / 其他… 可以选');
   await p.selectOption('#homeWho', 'ning');
   ok(await p.evaluate(() => reviewerName()) === 'ning', '首页选审核人要记住');
-  await p.evaluate(() => { window._pr = window.prompt; window.prompt = () => '测试员甲'; }); await p.selectOption('#homeWho', '__other'); await p.evaluate(() => { window.prompt = window._pr; });
+  await p.selectOption('#homeWho', '__other'); await p.fill('dialog.g-notice .gn-input', '测试员甲'); await p.press('dialog.g-notice .gn-input', 'Enter');   // 系统输入框，按 Enter 等于按「确定」
+  await p.waitForFunction(() => !document.querySelector('dialog[open]') && reviewerName() === '测试员甲', null, { timeout: 2000 }).catch(() => {});
   ok(await p.evaluate(() => reviewerName()) === '测试员甲' && await p.$eval('#homeWho', s => s.value) === '测试员甲', '选「其他…」输入的名字要记住并显示');
 
   // 单独下载：整份是海外（文件名带 H、表里没有名册展示）的，单独下载也要带 H
@@ -58,7 +59,7 @@ const CASES = require('./naming-cases.json');
       set('父亲名字', s[3]); set('母亲名字', '无'); set('禁忌字', '无'); set('是否双胞胎', '否'); set('兄弟姐妹', '无'); set('子女', '无'); set('新名', nm[0]); set('新名拼音', nm[1]); set('名册展示', s[8]); ws.addRow(r); }));
     [4, 5, 6, 7].forEach(rn => [1, 12].forEach(c => { ws.getRow(rn).getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { theme: 5, tint: 0.8 } }; })); // 王小明、李丽涂同色（一家人）
     ws.addRow([]); const f = ws.addRow(['审核人：测试', '', '制表时间：', 46297, '回传时间：', 46327]); // 制表时间 10-02，跟文件名 10-01 不同：照文件原本的，不改
-    const buf = await wb.xlsx.writeBuffer();
+    const buf = await wb.xlsx.writeBuffer(); window._supBuf = buf;   // 后面「督导文件下载前的提醒」那题再用
     parsedFiles.length = 0; await loadWithBuffers([{ name: '技术单 2026-10-01（名正言顺）.xlsx', arrayBuffer: async () => buf }]);
     const x = parsedFiles[0], R = {};
     R.py = {}; x.audit.results.forEach(r => r.rows.forEach(w => { R.py[w.neu] = w.warns.filter(m => /技术单拼音/.test(m)).length; }));
@@ -125,6 +126,27 @@ const CASES = require('./naming-cases.json');
   ok(inv.duan === '新下来的名字（段冠宏）和弟弟新下来的名字（段冠羽）撞同一个字「冠」', '称呼要写「弟弟」（备注写的），不能写「字」或「姐妹」，实际 ' + inv.duan);
   ok(inv.once[0] === inv.once[1] && (String(inv.once[0]).match(/撞同/g) || []).length === 1, '同一单兄弟互撞只写一次，实际 ' + JSON.stringify(inv.once));
   ok(inv.req === '兄弟姐妹', '备注「客户要求：」不是称呼，应该写兄弟姐妹，实际 ' + inv.req);
+  { const zx = await p.evaluate(() => [relWord({ sib: '兄弟姐妹:唐甲乙（名正言顺中： A26000000000009）;伴侣:na' }, 'A26000000000009'), relWord({ sib: '兄弟姐妹：唐甲丙（名正言顺进行中：A26000000000010）' }, 'A26000000000010'), relWord({ note1: '弟弟（已提交名正言顺中：A26000000000011）' }, 'A26000000000011'), relWord({ sib: '哥哥：李新名；弟弟：A26000000000012' }, 'A26000000000012'), relWord({ note1: '已改名，爸爸：张三；订单编号：A26000000000013' }, 'A26000000000013')].join(' / '));
+    ok(zx === '兄弟姐妹 / 兄弟姐妹 / 弟弟 / 弟弟 / 爸爸', '「名正言顺中：A…」的「正言顺中」不是称呼，要写兄弟姐妹，实际 ' + zx); }
+  // 撞到家人一模一样的名字（繁简算一样）：直接说撞同一个名字，网页也合成一条「撞名」
+  { const sn = await p.evaluate(() => {
+      const h = (ni, fc) => ({ kind: '撞字', ni, pos: ni, fc, fname: '唐若語', full: '唐若語', member: '关联订单 A26000000000020 的新名', soft: false });
+      const r = { sid: 1, hide: [], rows: [{ neu: '唐若语', given: '若语', hits: [h(1, '若'), h(2, '語')], msgs: [], warns: [], tones: [], detail: { sib: '兄弟姐妹:唐甲（名正言顺中： A26000000000020）' } }] };
+      const why = outReason(r), it = issuesOf(r).filter(x => x.tier === 'must');
+      r.hide = [it[0].key]; const hid = outReason(r);
+      return [why, it.length, /撞名/.test(it[0].html) && /撞名/.test(it[0].short), hid].join(' | ');
+    });
+    ok(sn === '新下来的名字（唐若语）和兄弟姐妹新下来的名字（唐若語）撞同一个名字 | 1 | true | 名字需要重新调整', '撞到家人一模一样的名字要直接写撞同一个名字、网页一条撞名、勾下载不放也有用，实际 ' + sn); }
+  { const sn2 = await p.evaluate(async () => {
+      const H = ['序号','订单编号','新名字姓氏','使用人姓名','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+      ws.addRow(['1', 'T0000000000085', '唐', '唐甲', '马', '无', '无', '兄弟姐妹:唐乙（名正言顺中： A26000000000021）', '无', '无', '唐若语', 'táng ruò yǔ', '']);
+      importedDB['A26000000000021'] = ['唐若語']; const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+      await loadWithBuffers([{ name: '撞名 2026-12-05.xlsx', arrayBuffer: async () => buf }]);
+      const r = parsedFiles[0].audit.results[0]; delete importedDB['A26000000000021'];
+      return [r.problem, outReason(r), r.rows[0].warns.some(w => /整个名字连读/.test(w))].join(' | ');
+    });
+    ok(sn2 === 'true | 新下来的名字（唐若语）和兄弟姐妹新下来的名字（唐若語）撞同一个名字 | false', '关联订单新名跟新名一模一样：整份流程写撞同一个名字、不再提醒连读像，实际 ' + sn2); }
   ok(!/人工|人手/.test(inv.manual), '有问题文件的原因不能写「人工」，实际 ' + inv.manual);
   // 备注写「老婆已提交名正言顺，订单编号：A…」：关系是老婆，不是「订单编号」
   const ordRel = await p.evaluate(() => {
@@ -203,6 +225,9 @@ const CASES = require('./naming-cases.json');
     ws.addRow(['13', 'T0000000000085', '无', '方甲', '马', '无', '无', '无', '无', '无', '方安宇', 'ān yǔ', '']); // 姓氏栏写「无」不查
     ws.addRow(['14', 'T0000000000086', '胡（随母）', '胡乙', '马', '无', '无', '无', '无', '无', '付安宇', 'fù ān yǔ', '']); // 括号拿掉再比
     ws.addRow(['15', 'T0000000000087', '刘', '刘乙', '马', '无', '无', '无', '无', '无', '劉安宇', 'liú ān yǔ', '']); // 繁简同姓不算错
+    ws.addRow(['16', 'T0000000000088', '林', '林甲', '龙', '无', '无', '无', '无', '无', '林朔霄', 'shuò xiāo', '']); // 霄（肖）上面是⺌不是小，属龙可以用
+    ws.addRow(['17', 'T0000000000089', '黄', '黄乙', '狗', '无', '无', '无', '无', '无', '黄郅朔', 'zhì shuò', '']); // 郅 专家确认属狗可以用（不算至字根）
+    ws.addRow(['18', 'T0000000000090', '黄', '黄丙', '狗', '无', '无', '无', '无', '无', '黄致朔', 'zhì shuò', '']); // 致 还是算至字根
     const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
     await loadWithBuffers([{ name: '生肖字根 2026-10-01.xlsx', arrayBuffer: async () => buf }]);
     const rs = parsedFiles[0].audit.results;
@@ -210,8 +235,89 @@ const CASES = require('./naming-cases.json');
     window._surReason = outReason(rs[10]);
     return rs.map(r => baseName(r.disp) + ':' + (r.problem ? '有问题' : '通过')).join(' ') + ' | ' + outReason(rs[0]) + ' | 红字:' + red + ' | 勾:' + document.querySelectorAll('#main .hideChk').length + (() => { document.querySelector('#main .hideChk').click(); const t = outReason(rs[0]) + '/' + (JSON.stringify(load('mzys_hide', {})).indexOf('佘珮帆') >= 0); document.querySelector('#main .hideChk').click(); return ' | 勾后:' + t + '/' + outReason(rs[0]).slice(0, 6); })();
   });
+  { const vd = await p.evaluate(() => { const x = parsedFiles[0], sid = x.audit.results[10].sid, k = x.name + '#' + sid;
+      const m = load('mzys_verdicts', {}); m[k] = { v: '通过', p: false }; store('mzys_verdicts', m); rebuild(); // 旧格式（新规则上线前自动存的「通过」）
+      const r1 = parsedFiles[0].audit.results[10].problem; activeFile = 0; changeVerdict(sid, '通过'); rebuild();
+      const r2 = parsedFiles[0].audit.results[10].problem, saved = load('mzys_verdicts', {}), n = Object.keys(saved).filter(kk => kk.indexOf(x.name + '#') === 0).length;
+      delete saved[k]; store('mzys_verdicts', saved); rebuild(); return [r1, r2, n].join('|'); });
+    ok(vd === 'true|false|1', '旧的自动「通过」不能盖掉新抓到的问题；手动按通过要记住；只记手动改的那一位，实际 ' + vd); }
+  { const sc = await p.evaluate(() => { selectSid(parsedFiles[0].audit.results[10].sid); return Array.from(document.querySelectorAll('#main .han.clash .hz')).map(e => e.textContent).join('') + '|' + document.querySelector('#main .ncard .nh .lbl').textContent.trim() + '|' + Array.from(document.querySelectorAll('#main .nnote')).map(e => e.textContent).join(''); }); ok(sc === '付|·　姓「胡」|✕ 姓「付」和订单的姓氏「胡」不一样', '姓氏不对：名字卡写订单的姓、错的姓标红，实际 ' + sc); }
   { const sr = await p.evaluate(() => window._surReason); ok(sr === '新下来的名字（付安宇）的姓「付」和订单的新名字姓氏「胡」不一样', '新名的姓和订单姓氏不一样要写原因，实际 ' + sr); }
-  ok(zg === '佘甲:有问题 周甲:有问题 王甲:通过 周乙:通过 周丙:通过 周丁:有问题 吴甲:通过 吴乙:通过 吴丙:有问题 吴丁:通过 胡甲:有问题 刘甲:通过 方甲:通过 胡乙:有问题 刘乙:通过 | 新下来的名字（佘珮帆）的「珮」有大字根「王」，属牛（小生肖）不能用 | 红字:珮 | 勾:1 | 勾后:名字需要重新调整/true/新下来的名字', '大小生肖字根（名字卡上不能用的字要标红），实际 ' + zg);
+  ok(zg === '佘甲:有问题 周甲:有问题 王甲:通过 周乙:通过 周丙:通过 周丁:有问题 吴甲:通过 吴乙:通过 吴丙:有问题 吴丁:通过 胡甲:有问题 刘甲:通过 方甲:通过 胡乙:有问题 刘乙:通过 林甲:通过 黄乙:通过 黄丙:有问题 | 新下来的名字（佘珮帆）的「珮」有大字根「王」，属牛（小生肖）不能用 | 红字:珮 | 勾:1 | 勾后:名字需要重新调整/true/新下来的名字', '大小生肖字根（名字卡上不能用的字要标红），实际 ' + zg);
+
+  // 专家规则：姓邓罗郑谭关薛庞，名字最后一个字要 4 笔（简体笔画）；「之」专家认可算 4 笔；规则设定可以改
+  const four = await p.evaluate(async () => {
+    const H = ['序号','订单编号','新名字姓氏','使用人姓名','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+    ws.addRow(['1', 'T0000000000091', '邓', '邓甲', '马', '无', '无', '无', '无', '无', '邓子方', 'zǐ fāng', '']); // 方 4 笔
+    ws.addRow(['2', 'T0000000000092', '郑', '郑甲', '马', '无', '无', '无', '无', '无', '郑子华', 'zǐ huá', '']); // 华 6 笔 → 有问题
+    ws.addRow(['3', 'T0000000000093', '薛', '薛甲', '马', '无', '无', '无', '无', '无', '薛子之', 'zǐ zhī', '']); // 之 专家认可
+    ws.addRow(['4', 'T0000000000094', '罗', '罗甲', '马', '无', '无', '无', '无', '无', '罗子风', 'zǐ fēng', '']); // 风 简体 4 笔
+    ws.addRow(['5', 'T0000000000095', '刘', '刘丙', '马', '无', '无', '无', '无', '无', '刘子华', 'zǐ huá', '']); // 别的姓不查
+    ws.addRow(['6', 'T0000000000096', '鄧', '鄧甲', '马', '无', '无', '无', '无', '无', '鄧子宇', 'zǐ yǔ', '']); // 繁体姓也算；宇 6 笔
+    const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+    await loadWithBuffers([{ name: '尾字四笔 2026-12-01.xlsx', arrayBuffer: async () => buf }]);
+    const st = () => parsedFiles[0].audit.results.map(r => baseName(r.disp) + ':' + (r.problem ? '有问题' : '通过')).join(' ');
+    const a = st(), why = outReason(parsedFiles[0].audit.results[1]);
+    selectSid(parsedFiles[0].audit.results[1].sid); const red = Array.from(document.querySelectorAll('#main .han.clash .hz')).map(e => e.textContent).join('');
+    buildSettings(); document.getElementById('fourOk').value = '之 华'; document.getElementById('reRun').click();
+    const b = st(), kept = JSON.stringify(load('mzys_four', {}));
+    buildSettings(); document.getElementById('fourOk').value = '之'; document.getElementById('reRun').click(); document.getElementById('setModal').style.display = 'none';
+    return [a, why, red, b, kept, localStorage.getItem('mzys_four')].join(' | ');
+  });
+  ok(four === '邓甲:通过 郑甲:有问题 薛甲:通过 罗甲:通过 刘丙:通过 鄧甲:有问题 | 姓「郑」的名字最后一个字要 4 笔：「郑子华」的「华」不是 4 笔 | 华 | 邓甲:通过 郑甲:通过 薛甲:通过 罗甲:通过 刘丙:通过 鄧甲:有问题 | {"sur":"邓罗郑谭关薛庞","ok":"之华"} | ', '姓邓罗郑谭关薛庞尾字要 4 笔、例外字可在规则设定改，实际 ' + four);
+
+  // 不能上清单：之前加急已经下了的单，规则设定登记订单编号或新名＋原因，以后每次审核都自动说不能上
+  const blk = await p.evaluate(async () => {
+    const H = ['序号','订单编号','新名字姓氏','使用人姓名','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+    ws.addRow(['1', 'T0000000000081', '王', '王甲', '马', '无', '无', '无', '无', '无', '王子安', 'zǐ ān', '']);
+    ws.addRow(['2', 'T0000000000082', '王', '王乙', '马', '无', '无', '无', '无', '无', '王子宁', 'zǐ níng', '']);
+    ws.addRow(['3', 'T0000000000083', '王', '王丙', '马', '无', '无', '无', '无', '无', '王子康', 'zǐ kāng', '']);
+    const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+    await loadWithBuffers([{ name: '不能上 2026-12-05.xlsx', arrayBuffer: async () => buf }]);
+    const st = () => parsedFiles[0].audit.results.map(r => baseName(r.disp) + ':' + (r.problem ? '有问题' : '通过')).join(' ');
+    const a = st();
+    buildSettings(); document.getElementById('blockEdit').value = 't0000000000081 | 之前加急，已经下了\n王子宁：已经上过系统'; document.getElementById('reRun').click();
+    const b = st(), w1 = outReason(parsedFiles[0].audit.results[0]), w2 = outReason(parsedFiles[0].audit.results[1]), kept = load('mzys_block', '');
+    buildSettings(); const shown = document.getElementById('blockEdit').value;
+    document.getElementById('blockEdit').value = ''; document.getElementById('reRun').click(); document.getElementById('setModal').style.display = 'none';
+    const cleared = localStorage.getItem('mzys_block');
+    // 以前手动按过「通过」，之后才登记不能上：还是要判有问题
+    const mv = load('mzys_verdicts', {}); mv['不能上 2026-12-05.xlsx#' + parsedFiles[0].audit.results[2].sid] = { v: '通过', p: false, m: 1 }; store('mzys_verdicts', mv);
+    RULES.BLOCK = 'T0000000000083 之前加急'; rebuild(); const manual = st(); RULES.BLOCK = '';
+    // 读同事存档要真的把清单加进来（走 importSession）
+    const realCreate = document.createElement.bind(document); let fakeInp = null;
+    document.createElement = (tag) => { const el = realCreate(tag); if (tag === 'input') { fakeInp = el; el.click = () => {}; } return el; };
+    importSession(); document.createElement = realCreate;
+    Object.defineProperty(fakeInp, 'files', { value: [{ text: async () => JSON.stringify({ rules: { BLOCK: 'C3 存档里的' } }) }] });
+    await fakeInp.onchange(); const imported = RULES.BLOCK; RULES.BLOCK = ''; localStorage.removeItem('mzys_block'); localStorage.removeItem('mzys_verdicts'); document.querySelectorAll('dialog.g-notice').forEach(d => d.remove()); // 关掉「存档已还原」提醒框
+    RULES.BLOCK = 'A1 我的原因'; mergeBlock('a1 同事的原因\nB2 同事登记\nB2 重复'); const merged = RULES.BLOCK.replace(/\n/g, '/');
+    RULES.BLOCK = ''; localStorage.removeItem('mzys_block');
+    return [a, b, w1, w2, kept === shown, st(), cleared, merged, manual, imported].join(' | ');
+  });
+  ok(blk === '王甲:通过 王乙:通过 王丙:通过 | 王甲:有问题 王乙:有问题 王丙:通过 | 🚫 这个不能上：之前加急，已经下了 | 🚫 这个不能上：已经上过系统 | true | 王甲:通过 王乙:通过 王丙:通过 |  | A1 我的原因/B2 同事登记 | 王甲:通过 王乙:通过 王丙:有问题 | C3 存档里的', '不能上清单（订单编号或新名＋原因）每次审核自动说不能上、记住、清空就不卡、读同事存档只加没有的、手动通过盖不掉，实际 ' + blk);
+
+  // 公历生日写成 Excel 日期数字（24439）要提醒，可以在学员资料按「改」改正；下载用改过的；同一个文件再开自动套用
+  const bd = await p.evaluate(async () => {
+    localStorage.removeItem('mzys_fix');
+    const H = ['序号','订单编号','新名字姓氏','使用人姓名','公历生日','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+    ws.addRow(['1', 'T0000000000097', '周', '周戊', '24439', '马', '无', '无', '无', '无', '无', '周子宇', 'zǐ yǔ', '']);
+    ws.addRow(['2', 'T0000000000098', '周', '周己', '1990-01-02', '马', '无', '无', '无', '无', '无', '周子安', 'zǐ ān', '']);
+    const buf = await wb.xlsx.writeBuffer(), file = [{ name: '生日数字 2026-12-01.xlsx', arrayBuffer: async () => buf }];
+    parsedFiles.length = 0; await loadWithBuffers(file);
+    const w = (i) => parsedFiles[0].audit.results[i].rows[0].warns.filter(t => /公历生日/.test(t)).join('');
+    const a = w(0), b = w(1);
+    selectSid(parsedFiles[0].audit.results[0].sid); document.querySelector('#main .bdedit').click();
+    const inp = document.querySelector('#main .bdin'); inp.value = '1966-11-28'; document.querySelector('#main .bdok').click();
+    const c = w(0) + '|' + document.querySelector('#main .kv').textContent.indexOf('原本写 24439');
+    const rd = async (buf) => { const w2 = new ExcelJS.Workbook(); await w2.xlsx.load(buf); return w2.worksheets[0].getRow(2).getCell(5).value; };
+    const dl = [await rd(await origBuffer(parsedFiles[0])), await rd(await (await buildSplitWorkbook(parsedFiles[0], 'all')).xlsx.writeBuffer())].join(',');
+    parsedFiles.length = 0; await loadWithBuffers(file); const d = w(0) + '|' + String(parsedFiles[0].parsed.data.map(r => r[4]).join(','));
+    localStorage.removeItem('mzys_fix'); return [a, b, c, d, dl].join(' || ');
+  });
+  ok(/^🗓 公历生日写的是「24439」，不是日期（像是 Excel 的日期数字，换算是 1966-11-28）/.test(bd) && / \|\|  \|\| \|\d+ \|\| \|.* \|\| 1966-11-28,1966-11-28$/.test(bd), '生日写成数字要提醒、可在网页改（原件和有问题文件下载也用新的）、再开同一个文件自动套用，实际 ' + bd);
 
   // 老板规则：同辈兄弟姐妹同字同音不算问题（客户写了「家人不同音不同字」才照查）；「訂單編號」不是名字；申请加急不卡；同一个订单号是自己
   const gen = await p.evaluate(async () => {
@@ -265,6 +371,43 @@ const CASES = require('./naming-cases.json');
   { const nn = await p.evaluate(() => [extractNoteNames('家和万事兴，祝万事如意，心想事成，谢谢', '叶', {}), extractNoteNames('爷爷万大山，家和万事兴', '叶', {})]);
     ok(!nn[0].length, '备注只有吉祥话，不应该抓出人名，实际 ' + JSON.stringify(nn[0]));
     ok(nn[1].indexOf('万大山') >= 0 && nn[1].indexOf('万事兴') < 0, '备注写了爷爷万大山要抓到、万事兴不要，实际 ' + JSON.stringify(nn[1])); }
+  // ---------- 督导文件：有人没填督导 / 店铺 / 群，下载前用系统的提醒框（不是浏览器的 confirm） ----------
+  { const step = (js) => p.evaluate(js);
+    await step(async () => {
+      parsedFiles.length = 0; await loadWithBuffers([{ name: '技术单 2026-10-01（名正言顺）.xlsx', arrayBuffer: async () => window._supBuf }]); activeFile = 0;
+      window._nat = 0; window._oc = window.confirm; window.confirm = () => { window._nat++; return true; };   // 用到浏览器的 confirm 就记下来
+      window._dls = []; window._dl0 = dl; dl = async (blob, name) => { window._dls.push(name); };
+      window._sup1 = downloadSup();
+    });
+    const shown = await p.waitForSelector('dialog.g-notice[open]', { timeout: 3000 }).then(() => true, () => false);
+    ok(shown, '有人没填督导，下载前要出现系统的提醒框（dialog.g-notice）');
+    if (shown) {
+      const info = await step(() => { const d = document.querySelector('dialog.g-notice'); return { text: d.textContent, listHidden: d.querySelector('.gn-list').offsetHeight === 0 }; });   // 真的看不到，不只是 hidden 属性
+      ok(/位学员资料不完整/.test(info.text) && /李丽/.test(info.text), '提醒框要写几位学员不完整、列出名字，实际 ' + info.text.slice(0, 80));
+      ok(info.listHidden, '完整名单一开始收起来');
+      await p.click('dialog.g-notice .gn-more');
+      const list = await step(() => { const l = document.querySelector('dialog.g-notice .gn-list'); return { hidden: l.offsetHeight === 0, text: l.textContent }; });
+      ok(!list.hidden && /李丽/.test(list.text) && /督导/.test(list.text), '按「查看完整名单」要展开每位缺什么，实际 ' + JSON.stringify(list));
+      await p.keyboard.press('?');   // 提醒框开着时，页面快捷键（? 说明、Ctrl+Z 复原、j/k）不能动到后面的页面
+      const keys = await step(() => ({ help: document.getElementById('help').style.display === 'flex', open: !!document.querySelector('dialog.g-notice[open]') }));
+      ok(!keys.help && keys.open, '提醒框开着按快捷键不能开后面的说明页，实际 ' + JSON.stringify(keys));
+      await p.click('dialog.g-notice [value="back"]');
+      const back = await step(async () => { try { await window._sup1; } catch (e) {} return { open: !!document.querySelector('dialog.g-notice[open]'), table: !!document.querySelector('#modalBox .suptblwrap'), dls: window._dls.length }; });
+      ok(!back.open && back.table && back.dls === 0, '按「返回补充资料」要关掉提醒、打开督导表、不下载，实际 ' + JSON.stringify(back));
+      await step(() => { closeModals(); window._sup2 = downloadSup(); });
+      await p.waitForSelector('dialog.g-notice[open]', { timeout: 3000 }).catch(() => {});
+      await p.click('dialog.g-notice [value="ok"]').catch(() => {});
+      const go = await step(async () => { try { await window._sup2; } catch (e) {} return window._dls; });
+      ok(go.length === 1 && /督导/.test(go[0]), '按「继续下载」要照原本的流程下载督导文件，实际 ' + JSON.stringify(go));
+    }
+    const nat = await step(() => { const n = window._nat; window.confirm = window._oc; dl = window._dl0; return n; });
+    ok(nat === 0, '督导文件下载前不能再用浏览器的 confirm，实际用了 ' + nat + ' 次'); }
+  // 督导文件：可以直接复制给督导的那一格放最前面（A 栏），其余往后移一栏，公式跟着移
+  { const sw = await p.evaluate(async () => { const x = parsedFiles[activeFile]; const ws = (await buildSupWorkbook(x)).worksheets[0];
+      const a1 = ws.getCell('A1').value, b1 = ws.getCell('B1').value, q1 = ws.getCell('Q1').value, a2 = ws.getCell('A2').value || {}, p2 = ws.getCell('P2').value || {};
+      const want = p2.result + '\n' + (String(ws.getCell('D2').value).indexOf('（') >= 0 ? String(ws.getCell('D2').value).slice(String(ws.getCell('D2').value).indexOf('（')) : ws.getCell('D2').value) + ' ' + ws.getCell('E2').value;
+      return [a1, b1, q1, a2.formula, p2.formula, a2.result === want, ws.getColumn(1).width, ws.getColumn(2).width].join(' | '); });
+    ok(sw === '复制给督导 | 督导 | 群 | P2&"\n"&IFERROR(MID(D2,FIND("（",D2),LEN(D2)),D2)&" "&E2 | _xlfn.TEXTJOIN(" ",TRUE,F2:O2) | true | 123.9 | 8', '督导文件要把复制给督导的那一格放 A 栏，实际 ' + sw); }
   ok(!errs.length, '网页有 JS 错误：' + errs.join(' / '));
   console.log(`${fail ? '✗ 有 ' + fail + ' 项失败' : '✓ 全部通过'}（${pass} 项通过）`);
   await b.close(); process.exit(fail ? 1 : 0);

@@ -9,7 +9,10 @@ const have = new Set(); for (const s in PY) for (const c of PY[s]) have.add(c);
 const ids = {};
 for (const line of fs.readFileSync(process.argv[2], 'utf8').split('\n')) {
   const f = line.split('\t'); if (f.length < 3) continue;
-  ids[f[1]] = f.slice(2).map(x => x.replace(/\[[^\]]*\]/g, ''));
+  // 只标韩国写法 [K] 的拆法不算（「肖」大陆/台湾/日本是 ⺌月，只有韩国写成 小月）
+  // 只拿掉韩国写法：标签有 K、没有 G/T/J 的（[X] 这类按字形的拆法照旧算）
+  const v = f.slice(2), keep = v.filter(x => { const t = (x.match(/\[([^\]]*)\]$/) || [])[1]; return !t || !/K/.test(t) || /[GTJ]/.test(t); });
+  ids[f[1]] = (keep.length ? keep : v).map(x => x.replace(/\[[^\]]*\]/g, ''));
 }
 // 手动补正：壴 上面是士（喜、嘉、鼓、彭…）；寺 上面是土不是士
 ids['壴'] = ['⿱士豆']; ids['寺'] = ['⿱土寸'];
@@ -27,4 +30,7 @@ const TARGET = { big: ['君', '大', '王', '冠', '首', '令', '长', '長', '
 const out = {};
 for (const k of [...TARGET.big, ...TARGET.small]) out[k] = '';
 for (const ch of have) { const ps = parts(ch); for (const k in out) if (ps.has(k)) out[k] += ch; }
+// 专家确认可以用、不算字根的个别字（郅：属狗可以用）
+const NOT = { '至': '郅' };
+for (const k in NOT) out[k] = Array.from(out[k]).filter(c => NOT[k].indexOf(c) < 0).join('');
 console.log(JSON.stringify(out));

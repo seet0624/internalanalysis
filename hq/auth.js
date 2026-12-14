@@ -20,7 +20,7 @@
   // 每个身份能进的页面（网站根目录下的路径开头）
   var ACCESS = {
     boss: ['*'],
-    cs: ['', 'index.html', 'name/', 'tech/', 'bjp/', 'manual/', 'guide/', 'numera/', 'docs/'],   // 国内客服不进 3D 办公室（command/），登入直接到名字审核
+    cs: ['', 'index.html', 'cs/', 'name/', 'tech/', 'bjp/', 'wuxing/', 'manual/', 'repair/', 'pack/', 'overdue/', 'guide/', 'numera/', 'docs/'],   // 国内客服不进 3D 办公室（command/），登入直接到国内客服系统首页（cs/）
     os: ['', 'index.html', 'handbook/']   // 海外客服：只有海外客服门户
   };
 
@@ -138,6 +138,15 @@
     var fresh = tok.expires_at && tok.expires_at * 1000 < Date.now() + 60000 ? refreshToken(tok) : Promise.resolve(tok);
     return fresh.then(function (t) { return t ? t.access_token : null; }).catch(function () { return null; });
   }
+  // 读写云端的表（例如 cs_overdue 超期报告）。path 是 /rest/v1/ 后面那段；没登入云端回传 null，连不上就 reject
+  function cloudRest(path, init) {
+    init = init || {};
+    return cloudAccess().then(function (tok) {
+      if (!tok) return null;
+      var h = init.headers || {}; h.apikey = CLOUD_KEY; h.Authorization = 'Bearer ' + tok;
+      return fetch(CLOUD_URL + '/rest/v1/' + path, { method: init.method || 'GET', headers: h, body: init.body });
+    });
+  }
   function cloudLogin(id, pass, timeoutMs) {
     id = String(id || '').trim().toLowerCase();
     var email = id + '@shuyi-hq.app';
@@ -170,6 +179,10 @@
 
   // 退出前先跳一个确认窗口；按「退出」才登出回首页（Esc、取消都不会登出）
   function confirmLogout() {
+    if (document.querySelector('link[href*="gold.css"]')) {
+      ask('退出后要重新输入账号和密码才能使用。', { title: '确定要退出吗？', ok: '退出' }).then(function (yes) { if (yes) { logout(); location.href = ROOT + '?bye=1'; } });
+      return;
+    }
     var d = document.createElement('dialog');
     d.className = 'g-confirm';
     d.innerHTML = '<form method="dialog"><h2>确定要退出吗？</h2><p>退出后要重新输入账号和密码才能使用。</p>' +
@@ -178,6 +191,57 @@
     d.addEventListener('close', function () { var yes = d.returnValue === 'yes'; d.remove(); if (yes) { logout(); location.href = ROOT + '?bye=1'; } });   // ?bye：回到登入页时播退出过场
     d.showModal();
   }
+  // 系统提醒框（取代浏览器的 alert / confirm）：回传 Promise，'ok' 继续、'back' 返回、'close' 关掉。所有文字都会 esc
+  // o = { badge, title, sub, tone:'info', count, countText, desc, peopleTitle, people: [{ name, miss }], peopleNote, impactTitle, impact, ok, download, back, backSub, input }
+  // 有 input（输入框的预设字）时，按确定回传输入的字，其他回传 null
+  function notice(o) {
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var svg = function (d, w) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 1.8) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+    var people = o.people || [];
+    var id = 'gn' + (notice.n = (notice.n || 0) + 1);   // 同时开两个也不会撞 id
+    var d = document.createElement('dialog');
+    d.className = 'g-notice' + (people.length || o.count != null ? '' : ' gn-sm');
+    d.setAttribute('aria-labelledby', id + 'T');
+    d.innerHTML = '<form method="dialog" class="gn-in">' +
+      '<svg class="gn-lines" viewBox="0 0 900 120" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="' + id + 'G" x1="0" x2="1"><stop offset="0" stop-color="#E8C77F" stop-opacity="0"/><stop offset=".45" stop-color="#C9923A"/><stop offset="1" stop-color="#E8C77F" stop-opacity="0"/></linearGradient></defs>' +
+      '<path d="M0 92 C180 62 330 118 520 86 S800 58 900 84" fill="none" stroke="url(#' + id + 'G)" stroke-width="1.6"/><path d="M0 108 C200 82 360 126 560 100 S820 80 900 98" fill="none" stroke="url(#' + id + 'G)" stroke-width="1" opacity=".7"/></svg>' +
+      '<button type="button" class="gn-x" aria-label="关闭">×</button>' +
+      (o.badge ? '<span class="gn-badge">' + esc(o.badge) + '</span>' : '') +
+      '<div class="gn-head"><span class="gn-ic">' + (o.input != null ? svg('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', 1.9) : o.tone === 'info' ? svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.8"/>', 1.9) : svg('<path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5M12 17h.01"/>', 1.9)) + '</span>' +
+        '<div><h2 id="' + id + 'T">' + esc(o.title) + '</h2>' + (o.sub ? '<p>' + esc(o.sub) + '</p>' : '') + '</div></div>' +
+      '<hr class="gn-rule">' +
+      (o.count != null ? '<p class="gn-count"><b>' + esc(o.count) + '</b>' + esc(o.countText || '') + '</p>' : '') +
+      (o.desc ? '<p class="gn-desc">' + esc(o.desc) + '</p>' : '') +
+      (o.input != null ? '<input class="gn-input" aria-labelledby="' + id + 'T" value="' + esc(o.input) + '">' : '') +
+      (people.length ? '<section class="gn-card gn-people"><span class="gn-cardic">' + svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 5.4"/>') + '</span>' +
+        '<div class="gn-body"><h3>' + esc(o.peopleTitle || '涉及名单') + '</h3><p class="gn-names">' + esc(people.slice(0, 5).map(function (x) { return x.name; }).join('、') + (people.length > 5 ? '……' : '')) + '</p>' +
+        (o.peopleNote ? '<p class="gn-small">' + esc(o.peopleNote) + '</p>' : '') + '</div>' +
+        '<button type="button" class="gn-more" aria-expanded="false" aria-controls="' + id + 'L">查看完整名单 <span class="gn-chev" aria-hidden="true">〉</span></button>' +
+        '<ul class="gn-list" id="' + id + 'L" hidden>' + people.map(function (x) { return '<li><b>' + esc(x.name) + '</b>' + (x.miss ? '<span>缺：' + esc(x.miss) + '</span>' : '') + '</li>'; }).join('') + '</ul></section>' : '') +
+      (o.impact ? '<section class="gn-card gn-impact"><span class="gn-cardic">' + svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>') + '</span><div><h3>' + esc(o.impactTitle || '') + '</h3><p>' + esc(o.impact) + '</p></div></section>' : '') +
+      '<div class="gn-acts"><button type="submit" value="ok" class="gn-ok"' + (o.input != null ? '' : ' autofocus') + '><span>' + (o.download ? svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', 2) : '') + esc(o.ok || '继续') + '</span></button>' +
+        (o.back ? '<button type="submit" value="back" class="gn-back"><span>' + (o.backSub ? svg('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', 2) : '') + esc(o.back) + '</span>' + (o.backSub ? '<small>' + esc(o.backSub) + '</small>' : '') + '</button>' : '') +
+      '</div></form>';
+    document.body.appendChild(d);
+    d.querySelector('.gn-x').addEventListener('click', function () { d.close('close'); });   // 不是 submit：输入框按 Enter 才会按到「确定」
+    var more = d.querySelector('.gn-more');
+    if (more) more.addEventListener('click', function () { var l = d.querySelector('.gn-list'); l.hidden = !l.hidden; more.setAttribute('aria-expanded', String(!l.hidden)); });
+    return new Promise(function (done) {
+      var inp = d.querySelector('.gn-input');
+      d.addEventListener('close', function () {
+        var v = d.returnValue || 'close'; d.remove();   // Esc 也算关掉
+        done(inp ? (v === 'ok' ? inp.value : null) : v === 'ok' || v === 'back' ? v : 'close');
+      });
+      d.showModal();
+      if (inp) inp.select();
+    });
+  }
+  // 取代 alert：只有一个「知道了」
+  function say(msg, o) { o = o || {}; return notice({ title: o.title || '提示', tone: o.tone, desc: msg, ok: o.ok || '知道了' }); }
+  // 取代 confirm：回传 true / false
+  function ask(msg, o) { o = o || {}; return notice({ title: o.title || '请确认', desc: msg, ok: o.ok || '确定', back: o.cancel || '取消' }).then(function (a) { return a === 'ok'; }); }
+  // 取代 prompt：回传输入的字，取消回传 null
+  function input(title, value, o) { o = o || {}; return notice({ title: title, desc: o.desc, input: value == null ? '' : String(value), ok: o.ok || '确定', back: '取消' }); }
   // 换深浅色：浏览器支援就慢慢淡过去（像天黑 / 天亮），不支援或设了减少动态就直接换
   window.gSwap = function (fn) {
     var de = document.documentElement;
@@ -211,7 +275,139 @@
     // 照画面上的来翻，存不进去也能来回切
     btn.addEventListener('click', function () { var n = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; theme(n); window.gSwap(function () { apply(n); }); });
   }
-  window.HQAuth = { theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudRead: cloudRead, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
+  // ---------- 个人选单 ----------
+  var AVA_KEY = 'hq-avatar', NICK_KEY = 'hq-nick';
+  var AVA_CH = ['福', '和', '静', '禾', '月', '山', '竹', '鹤'];   // 预设头像：一个字，跟页面的书法字体同一套
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function nick(s) { var n = (lsGet(NICK_KEY) || '').trim(); return n || s.name; }
+  function avatar(s) {
+    var a = null; try { a = JSON.parse(lsGet(AVA_KEY) || 'null'); } catch (e) {}
+    if (a && a.t === 'img' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.v)) return a;   // 只收自己裁好的照片
+    if (a && a.t === 'ch' && AVA_CH.indexOf(a.v) >= 0) return a;
+    return { t: 'ch', v: Array.from(nick(s))[0] || '客', dflt: true };
+  }
+  // 头像放进 el（只用 textContent / src 属性，不拼 HTML）
+  function paintAva(el, a) {
+    el.textContent = ''; el.className = el.className.replace(/\s*g-ava-(img|c\d)/g, '');
+    if (a.t === 'img') { var im = new Image(); im.alt = ''; im.src = a.v; el.appendChild(im); el.className += ' g-ava-img'; }
+    else { el.textContent = a.v; el.className += ' g-ava-c' + (Math.max(0, AVA_CH.indexOf(a.v)) % 4); }
+  }
+  // 照片：中间裁成正方形、缩成 160×160 的 jpeg（约 10–20 KB）
+  function cropPhoto(file) {
+    return new Promise(function (done, fail) {
+      if (!file || !/^image\//.test(file.type)) { fail(new Error('请选一张图片（jpg、png、webp）')); return; }
+      if (file.size > 15 * 1024 * 1024) { fail(new Error('图片太大了（超过 15 MB），换一张小一点的')); return; }
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var n = Math.min(im.naturalWidth, im.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 160;
+        c.getContext('2d').drawImage(im, (im.naturalWidth - n) / 2, (im.naturalHeight - n) / 2, n, n, 0, 0, 160, 160);
+        URL.revokeObjectURL(url); done(c.toDataURL('image/jpeg', 0.85));
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); fail(new Error('这张图片读不出来，换一张试试')); };
+      im.src = url;
+    });
+  }
+  // 页面原本的深色按钮（名字审核是 #themeBtn，其他页是 #theme）：选单里的开关按它，各页自己的换色程序照跑
+  function themeBtnOf() { return document.getElementById('theme') || document.getElementById('themeBtn'); }
+  function isDark() { var b = themeBtnOf(); return b ? b.getAttribute('aria-pressed') === 'true' : document.documentElement.getAttribute('data-theme') === 'dark'; }
+  function mountProfile(s) {
+    var old = document.getElementById('gUser');
+    if (!old || document.querySelector('.g-prof')) return;
+    var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var ic = function (d) { return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+    var w = document.createElement('div'); w.className = 'g-prof';
+    w.innerHTML = '<button type="button" class="g-prof-btn" aria-haspopup="true" aria-expanded="false" aria-controls="gProfMenu" aria-label="个人选单"><span class="g-ava"></span><span class="g-prof-n"></span>' + ic('<path d="M7 10l5 5 5-5"/>') + '</button>' +
+      '<div class="g-pm" id="gProfMenu" hidden>' +
+        '<div class="g-pm-head"><span class="g-ava g-ava-lg"></span><div><b class="g-pm-n"></b><small>' + esc(s.id) + ' · ' + esc(s.name) + '</small></div></div>' +
+        '<button type="button" class="g-pm-i" data-pm="ava">' + ic('<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5"/><path d="M17.5 3.5v4M15.5 5.5h4"/>') + '更换头像</button>' +
+        '<button type="button" class="g-pm-i" data-pm="nick">' + ic('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>') + '修改显示名称</button>' +
+        '<div class="g-pm-label">设置</div>' +
+        '<button type="button" class="g-pm-i" data-pm="theme" role="switch" aria-checked="false">' + ic('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>') + '深色模式<span class="g-sw" aria-hidden="true"></span></button>' +
+        (s.role === 'cs' ? '<a class="g-pm-i" href="' + ROOT + 'cs/">' + ic('<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>') + '回到首页</a>' : '') +
+        '<hr><button type="button" class="g-pm-i g-pm-out" data-pm="out">' + ic('<path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/>') + '退出</button>' +
+      '</div>';
+    old.replaceWith(w);
+    // 顶栏原本的深色、退出按钮收进选单（按钮留着但藏起来：页面自己的换色程序还要用）
+    var tb = themeBtnOf(); if (tb && tb.closest('header')) tb.hidden = true;
+    Array.prototype.forEach.call(document.querySelectorAll('header .g-logout'), function (b) { b.hidden = true; });
+    var btn = w.querySelector('.g-prof-btn'), menu = w.querySelector('.g-pm'), sw = w.querySelector('[data-pm="theme"]');
+    function paint() {
+      var a = avatar(s), n = nick(s);
+      Array.prototype.forEach.call(w.querySelectorAll('.g-ava'), function (el) { paintAva(el, a); });
+      w.querySelector('.g-prof-n').textContent = n; w.querySelector('.g-pm-n').textContent = n;
+      btn.setAttribute('title', n + '（' + s.id + '）');
+    }
+    function open(on) {
+      menu.hidden = !on; btn.setAttribute('aria-expanded', String(on));
+      if (on) { sw.setAttribute('aria-checked', String(isDark())); menu.querySelector('.g-pm-i').focus(); }
+    }
+    paint();
+    btn.addEventListener('click', function () { open(menu.hidden); });
+    document.addEventListener('click', function (e) { if (!menu.hidden && !w.contains(e.target)) open(false); });
+    // 按到别的按钮（有的按钮会挡住 click 往上传）或 Tab 出去也关掉
+    w.addEventListener('focusout', function (e) { if (!menu.hidden && e.relatedTarget && !w.contains(e.relatedTarget)) open(false); });
+    w.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !menu.hidden) { e.stopPropagation(); open(false); btn.focus(); }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !menu.hidden) {   // 上下键在选项之间移动
+        var items = Array.prototype.slice.call(menu.querySelectorAll('.g-pm-i')), i = items.indexOf(document.activeElement);
+        e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+      }
+    });
+    window.addEventListener('storage', function (e) { if (e.key === AVA_KEY || e.key === NICK_KEY) paint(); });   // 别的分页换了头像
+    menu.addEventListener('click', function (e) {
+      var it = e.target.closest('[data-pm]'); if (!it) return;
+      var k = it.getAttribute('data-pm');
+      if (k === 'theme') {
+        var b = themeBtnOf(), want = !isDark();   // 换色有过场时按钮状态晚一点才变：开关直接照要换成的显示
+        if (b) b.click();
+        else { theme(want ? 'dark' : 'light'); window.gSwap(function () { document.documentElement.setAttribute('data-theme', want ? 'dark' : 'light'); }); }
+        sw.setAttribute('aria-checked', String(want));
+        return;
+      }
+      open(false); btn.focus();   // 窗口关掉后焦点回到头像按钮
+      if (k === 'out') { confirmLogout(); return; }
+      if (k === 'nick') {
+        input('显示名称', nick(s), { desc: '只改这台电脑上看到的名字（例如自己的名字），账号不变。留空就用回「' + s.name + '」。' }).then(function (v) {
+          if (v == null) return;
+          v = v.trim().slice(0, 20);
+          if (!lsSet(NICK_KEY, v || null)) { say('这个浏览器不让存设定（可能是无痕模式），名字没有改到。'); return; }
+          paint();
+        });
+        return;
+      }
+      if (k === 'ava') pickAvatar(s, paint);
+    });
+  }
+  // 换头像的窗口：八个预设字、上传照片、用回预设
+  function pickAvatar(s, paint) {
+    var cur = avatar(s);
+    var d = document.createElement('dialog'); d.className = 'g-notice gn-sm g-avadlg'; d.setAttribute('aria-labelledby', 'gAvaT');
+    d.innerHTML = '<form method="dialog" class="gn-in"><button type="button" class="gn-x" aria-label="关闭">×</button>' +
+      '<div class="gn-head"><span class="g-ava g-ava-lg g-avaprev"></span><div><h2 id="gAvaT">更换头像</h2><p>选一个字，或者上传自己的照片（只存在这台电脑）</p></div></div><hr class="gn-rule">' +
+      '<div class="g-avagrid" role="group" aria-label="预设头像">' + AVA_CH.map(function (c, i) { return '<button type="button" class="g-ava g-ava-c' + (i % 4) + '" data-ch="' + c + '" aria-pressed="' + (cur.t === 'ch' && !cur.dflt && cur.v === c) + '" aria-label="头像：' + c + '">' + c + '</button>'; }).join('') + '</div>' +
+      '<p class="g-avaerr" role="alert" hidden></p>' +
+      '<div class="gn-acts"><button type="button" class="gn-ok" data-up><span>上传照片</span></button><input type="file" accept="image/*" hidden>' +
+        '<button type="button" class="gn-back" data-reset><span>用回预设</span></button></div></form>';
+    document.body.appendChild(d);
+    var prev = d.querySelector('.g-avaprev'), err = d.querySelector('.g-avaerr');
+    paintAva(prev, cur);
+    function save(a) {
+      if (!lsSet(AVA_KEY, a ? JSON.stringify(a) : null)) { err.textContent = '这个浏览器不让存设定（可能是无痕模式），头像没有换到。'; err.hidden = false; return; }
+      paint(); d.close();
+    }
+    d.querySelector('.gn-x').addEventListener('click', function () { d.close(); });
+    d.querySelector('.g-avagrid').addEventListener('click', function (e) { var b = e.target.closest('[data-ch]'); if (b) save({ t: 'ch', v: b.getAttribute('data-ch') }); });
+    d.querySelector('[data-reset]').addEventListener('click', function () { save(null); });
+    d.querySelector('[data-up]').addEventListener('click', function () { d.querySelector('input[type=file]').click(); });
+    d.querySelector('input[type=file]').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0]; e.target.value = '';
+      cropPhoto(f).then(function (url) { save({ t: 'img', v: url }); }, function (x) { err.textContent = x.message; err.hidden = false; });
+    });
+    d.addEventListener('close', function () { d.remove(); });
+    d.showModal();
+  }
+  window.HQAuth = { theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, profile: function () { var s = session(); if (s) mountProfile(s); }, notice: notice, say: say, ask: ask, input: input, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudRead: cloudRead, cloudRest: cloudRest, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
 
   if (isHQ) return;
   // 其他页：没登入、或这个身份不能进 → 回首页
@@ -220,20 +416,23 @@
     location.replace(ROOT + (s ? '?denied=' : '?next=') + encodeURIComponent(here()));
     return;
   }
-  // 只有老板能看办公室（首页）：其他人点「国内客服系统 / 审核总部」直接回自己的首页（国内：名字审核；海外：海外门户），不经过首页
+  // 只有老板能看办公室（首页）：其他人点「国内客服系统 / 审核总部」直接回自己的首页（国内：国内客服系统首页 cs/；海外：海外门户），不经过首页
   if (s.role !== 'boss') {
     document.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('a[href]');
       if (!a) return;
       var to = new URL(a.getAttribute('href'), location.href), home = new URL(ROOT).pathname;
       if (to.origin === location.origin && (to.pathname === home || to.pathname === home + 'index.html')) {
-        e.preventDefault(); location.href = ROOT + (s.role === 'os' ? 'handbook/' : 'name/');
+        e.preventDefault(); location.href = ROOT + (s.role === 'os' ? 'handbook/' : 'cs/');
       }
     }, true);
   }
   // 进入动画：刚打开页面时才播（gold.css 的 .g-enter），1.6 秒后拿掉，之后画面重画不会再播
   document.documentElement.classList.add('g-enter');
   setTimeout(function () { document.documentElement.classList.remove('g-enter'); }, 1600);
+  // 顶栏右上角的个人选单（像手机软件）：头像 + 名字，点开有更换头像、显示名称、深色模式、退出
+  // 头像、名字只存在这台电脑（localStorage），同一个账号几个人共用时各自的电脑可以不一样
+  document.addEventListener('DOMContentLoaded', function () { mountProfile(s); });
   // 左下角小标签：回审核总部、目前身份
   if (noBadge) return;
   document.addEventListener('DOMContentLoaded', function () {

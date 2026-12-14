@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>技术单审核台</title>
-<script src="../hq/auth.js?v=20261214a" data-nobadge></script>
+<title>技术单 · 五行</title>
+<script src="../hq/auth.js?v=20261214b" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
-<script src="../hq/tool-kit.js?v=20261126a"></script>
-<script src="../hq/bus.js?v=20261126a"></script>
+<script src="../hq/tool-kit.js?v=20261127a"></script>
+<script src="../hq/bus.js?v=20261127a"></script>
 
 <style>
 /* Dashboard 版：水墨左栏、上面标题、数字卡、工作区 + 右边摘要；米色底、金色重点（深色模式墨黑底）。
@@ -92,7 +92,7 @@ p{margin:0}
 .page{max-width:1440px;margin:0 auto;padding:20px 16px 110px;display:flex;flex-direction:column;gap:20px}
 @media (min-width:720px){.page{padding:24px 28px 110px}}
 @media (min-width:1000px){.page{padding-bottom:48px}}
-.narrow{max-width:960px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+.narrow{max-width:1064px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:24px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px}
 .pad{padding:20px 22px}
 .lead{color:var(--muted);font-size:16px}
@@ -290,6 +290,41 @@ table.dl .fn{overflow-wrap:anywhere}
 .recon ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px}
 .recon .bad{color:var(--crit)}.recon .good{color:var(--ok)}
 .inline-in{min-height:44px;padding:0 12px;border:1px solid var(--field);border-radius:10px;background:var(--surface);font-size:18px;font-weight:700;width:100%;max-width:200px;min-width:0;flex:1 1 140px}
+/* 检查员工的单 */
+.drop.ck-drop{overflow:hidden;align-items:flex-start;text-align:left;padding:44px 48px;min-height:230px;justify-content:center;isolation:isolate}
+.drop.ck-drop::after{content:"";position:absolute;z-index:-1;inset:0 0 0 auto;aspect-ratio:3/2;background:url(check-art.webp) center/cover no-repeat;mix-blend-mode:multiply;-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)}
+.ck-dt{display:flex;flex-direction:column;gap:6px;max-width:52%}
+.drop.ck-mini{flex-direction:row;align-items:center;min-height:0;padding:12px 16px;gap:14px;border-width:1.5px}
+.drop.ck-mini::after{display:none}
+.drop.ck-mini .ck-dt{max-width:none;gap:2px}.drop.ck-mini .big{font-size:15px}.drop.ck-mini .fake{margin-left:auto;min-height:40px;padding:0 18px;font-size:14px}
+.ck-sum{padding:16px 18px;display:grid;gap:12px}
+.ck-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ck-stat{padding:12px 14px;border-radius:12px;background:var(--sunk);display:flex;align-items:baseline;gap:6px}
+.ck-stat b{font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.ck-stat span{font-size:13px;color:var(--muted)}
+.ck-stat.crit b{color:var(--crit)}.ck-stat.warn b{color:var(--warn)}.ck-stat.ok b{color:var(--ok)}
+.ck-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ck-how summary{cursor:pointer;color:var(--muted);font-size:13px;min-height:32px;display:flex;align-items:center}
+.ck-how p{margin:4px 0 0;max-width:760px}
+.ck-card{overflow:hidden;border-left:4px solid var(--line)}
+.ck-bad{border-left-color:var(--crit)}.ck-ask{border-left-color:var(--warn)}.ck-ok{border-left-color:var(--ok)}
+.ck-head{display:flex;align-items:center;gap:12px;padding:14px 18px}
+.ck-ic{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center}
+.ck-bad .ck-ic{background:var(--crit-bg);color:var(--crit)}.ck-ask .ck-ic{background:var(--warn-bg);color:var(--warn)}.ck-ok .ck-ic{background:var(--ok-bg);color:var(--ok)}
+.ck-ic svg{width:17px;height:17px}
+.ck-tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ck-tt h2{margin:0;font-size:15.5px;line-height:1.4;overflow-wrap:anywhere}
+.ck-tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ck-tag-ask{background:var(--warn-bg);color:var(--warn)}
+.ck-body{border-top:1px solid var(--line-soft);padding:14px 18px 16px;display:grid;gap:14px}
+.ck-grp h3{margin:0 0 6px;font-size:12.5px;letter-spacing:1px;color:var(--muted);font-weight:700}
+.ck-list{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.ck-list li{position:relative;padding:8px 12px 8px 28px;border-radius:10px;background:var(--crit-bg);color:var(--crit-ink);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.ck-list li::before{content:"";position:absolute;left:12px;top:15px;width:6px;height:6px;border-radius:50%;background:currentColor}
+.ck-list-ask li{background:var(--warn-bg);color:var(--warn)}
+:root[data-theme="dark"] .drop.ck-drop::after{mix-blend-mode:luminosity;opacity:.12}
+@media (max-width:640px){.ck-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.drop.ck-drop:not(.ck-mini){padding:28px 20px}.ck-dt{max-width:none}.drop.ck-drop::after{opacity:.22}
+  .drop.ck-mini{justify-content:space-between}.drop.ck-mini .ico,.drop.ck-mini .small{display:none}.drop.ck-mini .ck-dt{flex:1;min-width:0}.ck-head{flex-wrap:wrap}.ck-tags{justify-content:flex-start;padding-left:46px}}
 .warnbox{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-radius:14px;background:var(--warn-bg);color:var(--warn)}
 .warnbox ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
 .go{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
@@ -356,7 +391,7 @@ table.dl .fn{overflow-wrap:anywhere}
 .g-note h2,.summary h2{display:flex;align-items:center;gap:8px}
 .g-note h2 svg{width:20px;height:20px;color:var(--accent)}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261126a">
+<link rel="stylesheet" href="../hq/gold.css?v=20261206c">
 </head>
 <body class="g-pat">
 
@@ -365,7 +400,7 @@ table.dl .fn{overflow-wrap:anywhere}
   <aside class="side g-side" id="side" aria-label="主要导航"></aside>
   <div style="min-width:0">
     <header class="top g-topbg"><div class="top-in"><div id="toph" style="min-width:0"></div>
-      <div class="top-r"><nav class="g-sysnav desk-only" aria-label="切换审核系统"><a class="g-btn3d" href="../name/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>名字审核</a><a class="g-btn3d" href="./" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>技术单审核</a><a class="g-btn3d" href="../bjp/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>保健品分督导</a></nav><div class="top-r" id="topacts"></div><button type="button" class="btn small theme" id="theme" aria-pressed="false"></button><span class="g-user desk-only" id="gUser"></span><button type="button" class="btn small g-logout" onclick="HQAuth.confirmLogout()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg>退出</button></div></div></header>
+      <div class="top-r"><nav class="g-sysnav desk-only" aria-label="切换审核系统"><a class="g-btn3d" href="../name/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>名字审核</a><a class="g-btn3d" href="./" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>技术单 · 五行</a><a class="g-btn3d" href="../pack/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg>文件整理 · 保健品</a></nav><div class="top-r" id="topacts"></div><button type="button" class="btn small theme" id="theme" aria-pressed="false"></button><span class="g-user desk-only" id="gUser"></span><button type="button" class="btn small g-logout" onclick="HQAuth.confirmLogout()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg>退出</button></div></div></header>
     <div id="app"></div>
   </div>
 </div>
@@ -375,13 +410,12 @@ table.dl .fn{overflow-wrap:anywhere}
 <!-- 读 Excel / zip 的组件很大，上传时才用到：defer 不挡住画面先出来（review-engine 是用到时才去拿） -->
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
-<script src="review-engine.js?v=dd0e73139d"></script>
+<script src="review-engine.js?v=d7a41dc9b5"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var E = window.ReviewEngine;
 
-  try { var _s = window.HQAuth && HQAuth.session(); if (_s) $('gUser').innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>' + esc(_s.id); } catch (e) {}
   HQAuth.themeButton($('theme'));
   var state = {
     inputs: [], results: null, problems: {}, urgents: {}, solos: {}, skips: {}, notDups: {}, edits: {}, reds: {}, uploadNotes: [],
@@ -592,8 +626,8 @@ table.dl .fn{overflow-wrap:anywhere}
   function productNameOf(o) { return String(o.title || '').replace(/[（(][^）)]*[）)]/g, '').replace(/命名$/, '').trim() || '?'; }
   // 新生儿 count as 特殊加急 only when the reviewer pressed 加急; 加急 words keep them in the 新生儿 file
   function isUrg(o) { return o.newborn ? !!o.babyUrgent : !!o.urgent; }
-  var PROB_LABEL = { hold: '暂缓 / 暂停', product: '先问能不能做', exchange: '换购要原单号', ask: '要问下单者', zodiac: '要问下单者', 'engrave-no': '刻名字要确认', 'dup-order': '重复的单' };
-  var OK_LABEL = { hold: '已恢复，放回普通文件', product: '可以做，放回普通文件', exchange: '已有原单号，放回普通文件', ask: '已问过，没问题', zodiac: '已问过，没问题', 'engrave-no': '已确认，放回普通文件', 'dup-order': '不是重复，保留' };
+  var PROB_LABEL = { hold: '暂缓 / 暂停', product: '先问能不能做', exchange: '换购要原单号', ask: '要问下单者', zodiac: '要问下单者', 'engrave-no': '刻名字要确认', 'dup-order': '重复的单', 'dup-row': '文件里重复' };
+  var OK_LABEL = { hold: '已恢复，放回普通文件', product: '可以做，放回普通文件', exchange: '已有原单号，放回普通文件', ask: '已问过，没问题', zodiac: '已问过，没问题', 'engrave-no': '已确认，放回普通文件', 'dup-order': '不是重复，保留', 'dup-row': '不是重复，保留' };
   // Things only the reviewer can decide: orders the rules sent to 有问题, and 备注 that may or may not turn red.
   function todos() {
     var out = [];
@@ -612,7 +646,7 @@ table.dl .fn{overflow-wrap:anywhere}
     });
     return out;
   }
-  var SHORT = { holdsize: '尺寸暂缓', charform: '字形', hold: '暂缓/暂停', 'engrave-no': '刻名字是单号', zishi: '子时', urgent: '加急', engrave: '刻名字空', family: '家人姓名', name: '人名', zodiac: '生肖', ask: '要问人', newborn: '新生儿', product: '先问能不能做', exchange: '换购没原单号', keepname: '保留字', namewish: '起名要求', orderno: '订单号', trad: '繁体', twin: '双胞胎', status: '状态备注', dup: '总备注已清空', birthnote: '出生时间', oldname: '曾用名', date: '日期', pending: '备注待定', 'surname-change': '换姓', 'surname-variant': '简繁姓', 'surname-rz': '认祖归宗', edited: '已修改', 'status-urgent': '状态备注写加急', selfname: '本人名字', 'zishi-note': '子时？', 'dup-order': '重复的单', 'wrong-file': '放错文件？' };
+  var SHORT = { holdsize: '尺寸暂缓', charform: '字形', hold: '暂缓/暂停', 'engrave-no': '刻名字是单号', zishi: '子时', urgent: '加急', engrave: '刻名字空', family: '家人姓名', name: '人名', zodiac: '生肖', ask: '要问人', newborn: '新生儿', product: '先问能不能做', exchange: '换购没原单号', keepname: '保留字', namewish: '起名要求', orderno: '订单号', trad: '繁体', twin: '双胞胎', status: '状态备注', dup: '总备注已清空', birthnote: '出生时间', oldname: '曾用名', date: '日期', pending: '备注待定', 'surname-change': '换姓', 'surname-variant': '简繁姓', 'surname-rz': '认祖归宗', edited: '已修改', 'status-urgent': '状态备注写加急', selfname: '本人名字', 'zishi-note': '子时？', 'dup-order': '重复的单', 'wrong-file': '放错文件？', 'surname-en': '英文姓', 'dup-row': '文件里重复' };
   var ATTENTION = { engrave: 1, name: 1, family: 1, namewish: 1, keepname: 1, 'status-urgent': 1, zishi: 1, 'surname-rz': 1, twin: 1, 'wrong-file': 1 };
   var FILTERS = [
     { k: 'all', t: '全部订单', test: function () { return true; } },
@@ -634,17 +668,17 @@ table.dl .fn{overflow-wrap:anywhere}
   var RB_FLOW = [
     { q: '要问人？或你按了「标为有问题」？', d: '暂缓 / 暂停、先问能不能做、换购没原单号、生肖不对、姓氏要问、刻名字是单号', to: '有问题文件', toD: '另一个 zip，先别发专家', tone: 'prob' },
     { q: '新生儿？', d: '未满一岁或还没出生（生日也认 日.月.年）；使用人姓名写新生儿 / 宝宝 / BB / baby / 婴儿 / 待产 / 未取名；或名字空、备注写预产期（备注写加急的也算这里；你按了「加急」的才另开特殊加急文件）', to: '新生儿文件', toD: '不写学员名；名正言顺回传 +7 天', tone: 'baby' },
-    { q: '加急？', d: '备注 / 总备注有加急字眼，或一个月内的日期；你也可以按「设为特殊加急 / 不加急」自己决定', to: '特殊加急', toD: '不进 zip，一个个下载', tone: 'urg' }
+    { q: '加急？', d: '备注 / 总备注 / 订单状态备注写了加急字眼（只有日期不算）；你也可以按「设为特殊加急 / 不加急」自己决定', to: '特殊加急', toD: '不进 zip，一个个下载', tone: 'urg' }
   ];
   var RB_RED = [
     { g: '备注 / 总备注', rows: [
-      ['备注 / 总备注', '有人名：家人、学员本人（只写名也算）、同一个文件里的其他学员', ['red'], '「女儿陈小美」「宛蓉服务中心」'],
+      ['备注 / 总备注', '有人名：家人、学员本人（只写名也算；只是祝福本人就不红，例如「祝陈大文早日康复」）、同一个文件里的其他学员', ['red'], '「女儿陈小美」「宛蓉服务中心」'],
       ['备注 / 总备注', '曾用名、原来的名字、后来改名；总备注说到名字', ['red'], '「原来的名字林（佩）如」'],
-      ['备注 / 总备注', '别的订单号、出生时间、起名要求、要保留某个字、提到简体 / 繁体、某个字的写法 / 字形', ['red'], '「出生时间：0300am」「崎用右上方为立的字形」'],
-      ['备注 / 总备注', '加急字眼，或一个月内的日期（「效果快」这类祝福、预产 / 出生日期不算）', ['red', 'urgent'], '「请加急」「10 月 20 日前要」'],
-      ['备注 / 总备注', '一个月以后的日期', ['red'], '「明年 3 月」'],
+      ['备注 / 总备注', '别的订单号、出生时间、起名要求（名二一定要是「某字」、跟回原本的字、名字一定要有「某字」）、要保留某个字、提到简体 / 繁体、某个字的写法 / 字形', ['red'], '「出生时间：0300am」「崎用右上方为立的字形」'],
+      ['备注 / 总备注', '学员要急着拿到：加急、急件、尽快、催单、马上寄、明天要用、来不及……（「效果快」「马上发财」「今天要开心」「尽快康复」「快点长大」这类祝福、「不急」「没那么急」「慢慢来」不算）', ['red', 'urgent'], '「请加急」「客户在催」「这几天要带出国」'],
+      ['备注 / 总备注', '任何日期（交期、改资料的日期都一样）：只标红，不加急；要加急得写出来', ['red'], '「10 月 20 日前要」「明年 3 月」'],
       ['备注', '繁体或子时的单，备注只写祝福语', ['choice'], '「五福临门，越来越好」'],
-      ['订单状态备注', '有任何内容', ['red'], '—'],
+      ['订单状态备注', '有任何内容；写了加急一样加急', ['red'], '「客户要求加急」→ 红 + 加急'],
       ['任何一格', '写了暂缓 / 暂停', ['red', 'problem'], '「暂缓制作」「先暂停」'],
       ['指环尺寸', '写了暂缓（尺寸晚点给）', ['red'], '照常导出，不算有问题'],
       ['总备注', '和备注一字不差', '清空总备注', '—']
@@ -652,7 +686,7 @@ table.dl .fn{overflow-wrap:anywhere}
     { g: '名正言顺', rows: [
       ['名册展示', '繁体', ['red'], '—'],
       ['是否双胞胎', '双胞胎 / 三胞胎；老大父亲生日也红，老二母亲生日也红，老三两个都红', ['red'], '「老二」→ 母亲生日红'],
-      ['新名字姓氏', '和使用人姓名的姓简繁不同，或换了姓（一样就不红）', ['red'], '「陳」对「陈」'],
+      ['新名字姓氏', '和使用人姓名的姓简繁不同，或换了姓（中文一样就不红，格子原本有颜色也不红）；英文姓氏一律红', ['red'], '「陳」对「陈」、「TESTO」'],
       ['新名字姓氏', '和父亲不同：备注有认祖归宗 → 红字；没有 → 问下单者', ['red', 'problem'], '—'],
       ['父亲 / 母亲名字', '两个一样', ['red', 'problem'], '—'],
       ['生肖', '按立春算不对（见 ④）', ['problem'], '1988-02-01 填龙，应为兔'],
@@ -812,41 +846,51 @@ table.dl .fn{overflow-wrap:anywhere}
     state.checkBusy = false; render();
   }
   function viewCheck() {
-    var h = '<div class="page"><div class="narrow" style="max-width:1100px">';
-    h += '<label class="drop" id="cdrop"><span class="ico">' + ICON.audit + '</span><span class="big">把员工做好的技术单拖到这里</span><span class="small">一个或多个 .xlsx，或整包 .zip。只在你的电脑里检查，不会上传</span>' +
+    var res = state.check, h = '<div class="page"><div class="narrow" style="max-width:1100px">';
+    // 有结果时上传框缩成一条，结果往上
+    h += '<label class="drop ck-drop' + (res ? ' ck-mini' : '') + '" id="cdrop"><span class="ico">' + ICON.audit + '</span><span class="ck-dt"><span class="big">' + (res ? '再拖一批进来' : '把员工做好的技术单拖到这里') + '</span>' +
+      '<span class="small">一个或多个 .xlsx，或整包 .zip。只在你的电脑里检查，不会上传</span></span>' +
       '<span class="fake">选择文件</span><input id="cpick" type="file" multiple accept=".xlsx,.zip"></label>';
     if (state.checkBusy) h += '<div class="status" role="status"><span class="spin" aria-hidden="true"></span>正在检查……</div>';
     if (state.checkError) h += '<div class="error" role="alert">' + esc(state.checkError) + '</div>';
     if ((state.checkNotes || []).length) h += '<div class="warnbox"><ul>' + state.checkNotes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
-    var res = state.check;
     if (res) {
-      var bad = checkBad(), conf = res.filter(function (r) { return r.confirms.length; }).length;
-      h += '<section class="card pad" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
-        '<div><b style="font-size:18px">' + res.length + ' 个文件：' + (bad ? '<span style="color:var(--crit)">' + bad + ' 个有错</span>' : '<span style="color:var(--ok)">全部对</span>') + (conf ? '，' + conf + ' 个有事要确认' : '') + '</b>' +
-        '<div class="small">只交做好的文件时，系统看不出员工有没有漏掉整张单、或改了客人写的内容；它照规则检查红字、行数、文件名和页脚。在审核台手动改过的格子、手动选的红字或国内 / 海外，这里也会显示成差别。</div></div>' +
-        '<button type="button" class="btn small" data-checkreset>清空</button></section>';
-      h += res.map(checkCard).join('');
+      var bad = checkBad(), conf = res.filter(function (r) { return !(r.errors.length || r.red.length) && r.confirms.length; }).length, good = res.length - bad - conf;
+      var tile = function (cls, n, t) { return '<div class="ck-stat ' + cls + '"><b>' + n + '</b><span>' + t + '</span></div>'; };
+      h += '<section class="card ck-sum" aria-label="检查结果总览"><div class="ck-stats">' + tile('', res.length, '个文件') + tile('crit', bad, '个有错') + tile('warn', conf, '个要确认') + tile('ok', good, '个全对') + '</div>' +
+        '<div class="ck-bar"><details class="ck-how"><summary>系统怎么检查？</summary><p class="small">只交做好的文件时，系统看不出员工有没有漏掉整张单、或改了客人写的内容；它照规则检查红字、行数、文件名和页脚。在审核台手动改过的格子、手动选的红字或国内 / 海外，这里也会显示成差别。</p></details>' +
+        '<button type="button" class="btn small" data-checkreset>清空</button></div></section>';
+      var rank = function (r) { return r.errors.length || r.red.length ? 0 : r.confirms.length ? 1 : 2; };   // 有错的排最前
+      h += res.slice().sort(function (x, y) { return rank(x) - rank(y); }).map(checkCard).join('');
     } else {
       h += '<section class="card pad"><b>会检查</b><ul class="notes" style="margin-top:6px">' +
         '<li>红字：该红的没红、不该红的红了（逐格列出）</li><li>行数和内容：名正言顺每人两行、总备注和备注一样要清空……</li>' +
-        '<li>文件名：工具、日期、单数、H、（特殊加急）（有问题）；一个文件该不该分开</li><li>页脚：审核人、制表时间、回传时间</li>' +
+        '<li>文件名：日期、单数、H（海外）、新生儿、（男款）/（女款）要对；工具名没写全放「请确认」；空格、日期写法不管；一个文件该不该分开</li>' +
+        '<li>页脚：审核人、制表时间、回传时间（Excel 存成数字的日期也认得）；制表时间比今天晚或超过 30 天放「请确认」</li>' +
+        '<li>订单编号被 Excel 改成数字 / 科学记号（后几位变 0）、没有使用人姓名</li><li>第二张工作表也有资料、有隐藏的行、格子是 #N/A 这类错误值</li>' +
         '<li>同一单交了两次</li><li>有问题、加急和规则不一样的，放在「请确认」（员工可能问过人）</li></ul></section>';
     }
     return h + '</div></div>';
   }
+  var CK_OK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   function checkCard(r) {
-    var n = r.errors.length + r.red.length;
-    var h = '<section class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="main-h"><h2 style="font-size:16px;overflow-wrap:anywhere">' + esc(r.name) + '</h2>' +
-      (n ? '<span class="tag crit">' + n + ' 个错</span>' : '<span class="tag ok">✓ 全对</span>') + '</div>' +
-      '<span class="small">' + r.orders + ' 单</span>';
-    if (r.errors.length) h += '<ul class="notes" style="color:var(--crit-ink)">' + r.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
-    if (r.red.length) h += '<div class="tbl"><table><thead><tr><th scope="col">学员</th><th scope="col">栏</th><th scope="col">内容</th><th scope="col">应该</th></tr></thead><tbody>' +
+    var n = r.errors.length + r.red.length, st = n ? 'bad' : r.confirms.length ? 'ask' : 'ok';
+    var h = '<section class="card ck-card ck-' + st + '"><div class="ck-head"><span class="ck-ic">' + (st === 'bad' ? ICON.x : st === 'ask' ? ICON.warn : CK_OK) + '</span>' +
+      '<div class="ck-tt"><h2>' + esc(r.name) + '</h2><span class="small">' + r.orders + ' 单</span></div><div class="ck-tags">' +
+      (n ? '<span class="tag crit">' + n + ' 个错</span>' : '') + (r.confirms.length ? '<span class="tag ck-tag-ask">' + r.confirms.length + ' 个要确认</span>' : '') + (st === 'ok' ? '<span class="tag ok">✓ 全对</span>' : '') + '</div></div>';
+    if (st === 'ok') return h + '</section>';
+    // 错误分成 文件 / 页脚 / 内容，一眼看出是哪一类
+    var grp = { '文件': [], '页脚': [], '内容与行数': [] };
+    r.errors.forEach(function (e) { (/^页脚/.test(e) ? grp['页脚'] : /^(文件名|这个文件应该分成|这份是国内|这份不分男女款|工作表「|订单 \S+（.*）在《)/.test(e) ? grp['文件'] : grp['内容与行数']).push(e.replace(/^页脚：/, '')); });
+    h += '<div class="ck-body">';
+    Object.keys(grp).forEach(function (k) { if (grp[k].length) h += '<div class="ck-grp"><h3>' + k + '</h3><ul class="ck-list">' + grp[k].map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></div>'; });
+    if (r.red.length) h += '<div class="ck-grp"><h3>红字（' + r.red.length + ' 格）</h3><div class="tbl"><table><thead><tr><th scope="col">学员</th><th scope="col">栏</th><th scope="col">内容</th><th scope="col">应该</th><th scope="col">为什么</th></tr></thead><tbody>' +
       r.red.map(function (x) {
         return '<tr><td>' + esc(x.person) + (x.row > 1 ? '<span class="small">（第' + x.row + '行）</span>' : '') + '</td><td>' + esc(x.h) + '</td><td style="overflow-wrap:anywhere;max-width:420px">' + esc(x.value) + '</td>' +
-          '<td>' + (x.want ? '<b style="color:var(--crit)">要红字（你没红）</b>' : '<b>不要红（你红了）</b>') + '</td></tr>';
-      }).join('') + '</tbody></table></div>';
-    if (r.confirms.length) h += '<div class="warnbox"><b>请确认（不一定是错）</b><ul>' + r.confirms.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>';
-    return h + '</section>';
+          '<td>' + (x.want ? '<b style="color:var(--crit)">要红字（你没红）</b>' : '<b>不要红（你红了）</b>') + '</td><td class="small" style="overflow-wrap:anywhere;max-width:360px">' + esc(x.why || '') + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+    if (r.confirms.length) h += '<div class="ck-grp"><h3>请确认（不一定是错）</h3><ul class="ck-list ck-list-ask">' + r.confirms.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>';
+    return h + '</div></section>';
   }
   function viewRules() {
     return '<div class="page"><section class="rules-box" aria-label="审核规则手册">' + rulesBody(false) + '</section></div>' + rulesPreview();
@@ -860,10 +904,14 @@ table.dl .fn{overflow-wrap:anywhere}
 
   // ---------- render ----------
   (function () { var st = document.createElement('style'); st.textContent = rulesCss('.rules-box'); document.head.appendChild(st); })();
+  var SUBTABS = '<nav class="g-subtabs" aria-label="技术单 · 五行"><a href="./" aria-current="page">技术单审核</a><a href="../wuxing/">五行审核</a></nav>';
   function render() {
     renderTop();
     var v = state.view === 'rules' || state.view === 'check' ? state.view : state.results ? state.view : 'upload';
-    $('app').innerHTML = v === 'upload' ? viewUpload() : v === 'review' ? viewReview() : v === 'rules' ? viewRules() : v === 'check' ? viewCheck() : viewDownload();
+    var html = v === 'upload' ? viewUpload() : v === 'review' ? viewReview() : v === 'rules' ? viewRules() : v === 'check' ? viewCheck() : viewDownload();
+    // 分页标签放进这一页的内容栏最上面：跟下面的横幅、卡片对齐（跟文件整理 · 保健品、五行审核一样）
+    var withTabs = html.replace(/^<div class="page">(<div class="narrow"[^>]*>)?/, function (m) { return m + SUBTABS; });
+    $('app').innerHTML = withTabs === html ? SUBTABS + html : withTabs;   // 画面开头不是 .page 也不会让分页标签不见
   }
   // which nav item is "here": 工作台 = review on 待你决定, 全部订单 = review on any other filter
   function navKey() {
@@ -890,10 +938,10 @@ table.dl .fn{overflow-wrap:anywhere}
       return '<button type="button" class="' + cls + '" ' + n[3] + (here === n[0] ? ' aria-current="page"' : '') + (n[5] ? ' disabled' : '') + '>' + (cls === 'nav' ? '<span class="gi">' + n[2] + '</span>' : n[2]) + (short || n[1]) + n[4] + '</button>';
     };
     var date = state.date || state.set.date, rev = state.reviewer || state.set.reviewer || 'martin';
-    $('side').innerHTML = '<a class="g-brand" href="../" title="回到审核总部"><img src="../hq/brand/shuyi-logo-gold.png" alt="">国内客服系统</a>' +
-      '<a class="g-sys" href="../name/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15l-3.5-2-3.5 2-3.5-2z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></svg></span>名字审核</a><a class="g-sys" href="./" aria-current="page"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="3.5" rx="1"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><path d="M9 13l2 2 4-4"/></svg></span>技术单审核</a><a class="g-sys" href="../bjp/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg></span>保健品分督导</a><div class="g-label">技术单</div>' +
+    $('side').innerHTML = '<a class="g-brand" href="../" title="回到首页"><img src="../hq/brand/shuyi-logo-gold.png" alt="">国内客服系统</a>' +
+      '<a class="g-sys" href="../cs/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg></span>首页</a><a class="g-sys" href="../name/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15l-3.5-2-3.5 2-3.5-2z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></svg></span>名字审核</a><a class="g-sys" href="./" aria-current="page"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="3.5" rx="1"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><path d="M9 13l2 2 4-4"/></svg></span>技术单 · 五行</a><a class="g-sys" href="../pack/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg></span>文件整理 · 保健品</a><a class="g-sys" href="../overdue/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-4M11.5 16V8M16 16v-6"/><path d="M6 7.5l4-3 4 2.5 5-3"/></svg></span>超期监控</a><div class="g-label">技术单</div>' +
       NAV.map(function (n) { return btn('nav', n); }).join('') +
-      '<div class="g-label">资料</div><a class="g-sys" href="../manual/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg></span>客服手册</a><a class="g-sys" href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.8v6.4l5-3.2z"/></svg></span>工具启动教程</a><a class="g-sys" href="../docs/dongfang/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/></svg></span>商城教程</a>' +
+      '<div class="g-label">资料</div><a class="g-sys" href="../manual/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg></span>客服手册</a><a class="g-sys" href="../repair/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.3 5.3l-6 6a1.6 1.6 0 0 0 2.3 2.3l6-6a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.2-.6-.6-2.2z"/></svg></span>维修价目</a><a class="g-sys" href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.8v6.4l5-3.2z"/></svg></span>工具启动教程</a><a class="g-sys" href="../docs/dongfang/"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/></svg></span>商城教程</a>' +
       '<div class="today"><span>今日设置</span><b>' + esc(date) + ' · ' + esc(rev) + '</b><span>' + esc(res ? regionOf(allOutputs()) : (state.set.region === 'auto' ? '国内 / 海外：自动' : state.set.region === 'overseas' ? '海外（有 H）' : '国内（没有 H）')) + '</span>' +
       '<button type="button" class="btn link" style="align-self:flex-start;padding:0;min-height:30px" data-view="upload" data-focus="f-reviewer">改设置</button></div>' +
       '<button type="button" class="g-sys g-out" onclick="HQAuth.confirmLogout()"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg></span>退出</button>';
@@ -907,7 +955,7 @@ table.dl .fn{overflow-wrap:anywhere}
       check: ['检查员工的单', '员工自己做好的技术单拖进来：系统照规则再做一次，逐格对比红字、文件名、页脚']
     }[here];
     var TI = { home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>', upload: ICON.upl, orders: ICON.rows, download: ICON.down, rules: ICON.book, check: ICON.audit }[here];
-    $('toph').innerHTML = '<a class="home ph-only" href="../">← 审核总部</a><div class="g-titlerow"><span class="g-tile desk-only">' + TI + '</span><div><h1>' + esc(T[0]) + '</h1><p class="sub" title="' + esc(T[1]) + '">' + esc(T[1]) + '</p></div></div>';
+    $('toph').innerHTML = '<a class="home ph-only" href="../cs/">← 首页</a><div class="g-titlerow"><span class="g-tile desk-only">' + TI + '</span><div><h1>' + esc(T[0]) + '</h1><p class="sub" title="' + esc(T[1]) + '">' + esc(T[1]) + '</p></div></div>';
     var n = res ? picked() : 0;
     $('topacts').innerHTML = here === 'home' || here === 'orders'
       ? '<button type="button" class="btn small ph-only" data-view="upload">' + ICON.upl + '上传新一批</button>'   // 宽屏在右边「快捷操作」
@@ -1366,7 +1414,10 @@ table.dl .fn{overflow-wrap:anywhere}
   // closing the drawer puts focus back on the 打开 button that opened it
   function closeDetail() {
     var dirty = Array.prototype.some.call(document.querySelectorAll('#detail [data-orig]'), function (el) { return !el.readOnly && el.value !== el.dataset.orig; });
-    if (dirty && !window.confirm('这单改了还没按「保存修改」，关掉就不会保存。确定关闭？')) return;
+    if (dirty) { HQAuth.ask('关掉就不会保存。', { title: '这单改了还没按「保存修改」', ok: '不保存，关闭', cancel: '继续编辑' }).then(function (y) { if (y) shut(); }); return; }
+    shut();
+  }
+  function shut() {
     var mk = state.sel; state.sel = null; render();
     var ob = mk && document.querySelector('[data-open="' + CSS.escape(mk) + '"]'); if (ob) ob.focus();
   }
@@ -1496,8 +1547,9 @@ table.dl .fn{overflow-wrap:anywhere}
     }
   });
   document.addEventListener('keydown', function (e) {
+    if (document.querySelector('dialog[open]')) return;   // 系统提醒框开着：键盘交给提醒框
     if (e.key === 'Escape' && state.rulesPreview) { state.rulesPreview = false; render(); return; }
-    if (e.key === 'Escape' && state.sel && !(e.target && /^dl-/.test(e.target.id))) { closeDetail(); return; }
+    if (e.key === 'Escape' && state.sel && !(e.target && /^dl-/.test(e.target.id))) { e.preventDefault(); closeDetail(); return; }
     if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.engIn) { e.preventDefault(); fillEngrave(e.target.dataset.engIn); return; }
     if (e.key === 'Enter' && e.target && e.target.id === 'dl-rev') { e.preventDefault(); saveReviewer(); }
     if (e.key === 'Enter' && e.target && e.target.id === 'dl-nd') { e.preventDefault(); saveNameDate(); }
