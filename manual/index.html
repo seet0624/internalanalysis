@@ -554,8 +554,9 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
     var k = el.getAttribute('data-img'), alt = el.getAttribute('data-alt');
     if (!shotCache[k]) shotCache[k] = HQAuth.cloudGet(k).then(MANUAL.imgSrc, function () { return null; });
     shotCache[k].then(function (src) {
+      if (!src) delete shotCache[k];   // 失败的不留着，下次再拿
       if (!el.isConnected) return;
-      if (!src) { delete shotCache[k]; el.textContent = '这张图拿不到，请重新整理；还是不行就找组长。'; return; }
+      if (!src) { el.textContent = '这张图拿不到，请重新整理；还是不行就找组长。'; return; }
       var b = document.createElement('button'), im = new Image(); b.type = 'button'; b.setAttribute('aria-label', '放大图片：' + alt);
       im.src = src; im.alt = alt; im.width = 1400; im.height = 787; b.appendChild(im); el.replaceWith(b);
     });

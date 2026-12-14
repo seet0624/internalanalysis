@@ -81,6 +81,7 @@ t('截图：名字和图片格式不对就不显示', () => {
   assert.strictEqual(M.imgKey(null), null);
   assert.strictEqual(M.imgSrc({ mime: 'image/jpeg', b64: 'QUJD' }), 'data:image/jpeg;base64,QUJD');
   assert.strictEqual(M.imgSrc({ mime: 'image/svg+xml', b64: 'QUJD' }), null);
+  assert.strictEqual(M.imgSrc({ mime: 'image/png', b64: 'QU\nJD\n' }), 'data:image/png;base64,QUJD');
   assert.strictEqual(M.imgSrc({ mime: 'image/png', b64: 'QU"><script>' }), null);
   assert.strictEqual(M.imgSrc({ mime: 'image/png' }), null);
   assert.strictEqual(M.imgSrc(null), null);

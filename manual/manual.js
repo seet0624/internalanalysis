@@ -121,8 +121,9 @@
   // 名字只收小写英数和 -，图只收 jpeg/png/webp 的 base64；不对就当没有图
   function imgKey(b) { var k = b ? String(b.key || '') : ''; return /^[a-z0-9-]{1,40}$/.test(k) ? 'img:' + k : null; }
   function imgSrc(d) {
-    if (!d || !/^image\/(jpeg|png|webp)$/.test(d.mime) || typeof d.b64 !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(d.b64)) return null;
-    return 'data:' + d.mime + ';base64,' + d.b64;
+    var b = d && typeof d.b64 === 'string' ? d.b64.replace(/\s+/g, '') : '';   // base64 指令预设每 76 字换行
+    if (!/^image\/(jpeg|png|webp)$/.test(d && d.mime) || !/^[A-Za-z0-9+/]+={0,2}$/.test(b)) return null;
+    return 'data:' + d.mime + ';base64,' + b;
   }
 
   var api = { imgKey: imgKey, imgSrc: imgSrc, rowsOf: rowsOf, groups: groups, ordered: ordered, groupOf: groupOf, prevNext: prevNext, kind: kind, flow: flow, days: days, deadline: deadline, fillScript: fillScript, techName: techName, urlOf: urlOf, search: search, snippet: snippet, iso: iso, stats: stats };
