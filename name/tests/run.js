@@ -245,6 +245,19 @@ const CASES = require('./naming-cases.json');
   { const sr = await p.evaluate(() => window._surReason); ok(sr === '新下来的名字（付安宇）的姓「付」和订单的新名字姓氏「胡」不一样', '新名的姓和订单姓氏不一样要写原因，实际 ' + sr); }
   ok(zg === '佘甲:有问题 周甲:有问题 王甲:通过 周乙:通过 周丙:通过 周丁:有问题 吴甲:通过 吴乙:通过 吴丙:有问题 吴丁:通过 胡甲:有问题 刘甲:通过 方甲:通过 胡乙:有问题 刘乙:通过 林甲:通过 黄乙:通过 黄丙:有问题 | 新下来的名字（佘珮帆）的「珮」有大字根「王」，属牛（小生肖）不能用 | 红字:珮 | 勾:1 | 勾后:名字需要重新调整/true/新下来的名字', '大小生肖字根（名字卡上不能用的字要标红），实际 ' + zg);
 
+  // 历史重名：别的订单以前配过一模一样的名字，要讲清楚只是同名、不是撞家人（客服看「之前配过订单」以为是关联的家人）
+  { const ru = await p.evaluate(async () => {
+      const H = ['序号','订单编号','新名字姓氏','使用人姓名','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+      ws.addRow(['1', 'T0000000000091', '陈', '陈甲', '无', '无', '无', '无', '无', '陈乙丙', 'yǐ bǐng', '']);
+      ws.addRow(['2', 'T0000000000093', '陈', '陈丁', '无', '无', '弟弟：T0000000000094', '无', '无', '陈戊己', 'wù jǐ', '']); // 关联到的家人订单同名：算撞名，不算历史重名
+      importedDB['T0000000000092'] = ['陈乙丙']; importedDB['T0000000000094'] = ['陈戊己']; const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+      await loadWithBuffers([{ name: '历史重名 2026-12-15.xlsx', arrayBuffer: async () => buf }]);
+      const [r, r2] = parsedFiles[0].audit.results; delete importedDB['T0000000000092']; delete importedDB['T0000000000094']; store('mzys_db', importedDB);
+      const w = r.rows[0].warns.filter(w => w.indexOf('历史重名') >= 0).join(' / ');
+      return w + '|' + r.problem + '|' + /撞|禁忌|不要的读音/.test(w) + '|' + r2.rows[0].warns.filter(w => w.indexOf('历史重名') >= 0).length + '|' + r2.problem; });
+    ok(ru === '⚠ 历史重名：另一张订单（T0000000000092）也配过「陈乙丙」这个名字，系统没看到它跟这单有家人关联，只是同名；同一个名字给了两位客户，客户可能觉得不独特|false|false|0|true', '历史重名要讲清楚只是同名（不能有「撞」字，下载才不会涂红）；关联到的家人订单不算历史重名，实际 ' + ru); }
+
   // 专家规则：姓邓罗郑谭关薛庞，名字最后一个字要 4 笔（简体笔画）；「之」专家认可算 4 笔；规则设定可以改
   const four = await p.evaluate(async () => {
     const H = ['序号','订单编号','新名字姓氏','使用人姓名','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];

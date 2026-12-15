@@ -1005,7 +1005,7 @@ function auditParsed(pf, orderDB){ var data=pf.data,cols=pf.cols,groups=pf.group
         for(var yb in RULES.YUE_BAD){ if(!yb)continue; var hitYue=false;
           if(yb.indexOf(' ')>=0){ if((' '+yueStr+' ').indexOf(' '+yb+' ')>=0)hitYue=true; } else { if(yueSeq.indexOf(yb)>=0)hitYue=true; }
           if(hitYue){ warns.push('⚠ 粤语谐音：新名（'+neu+'）粤语读「'+yueStr+'」，'+(RULES.YUE_BAD[yb]||('近「'+yb+'」音'))+'，请用粤语念一遍确认'); sound.push({kind:'粤语谐音',read:yueStr,like:RULES.YUE_BAD[yb]||('近「'+yb+'」音')}); break; } } }
-      if(RULES.checkReuse&&window_reuseMap){ var others=window_reuseMap[neu]; if(others&&others.length){ var oo=others.filter(function(o){return o!==(grp._order||'').toUpperCase();}); if(oo.length)warns.push('⚠ 历史重名：「'+neu+'」之前配过订单 '+oo.slice(0,3).join('、')+'，客户可能觉得不独特'); } }
+      if(RULES.checkReuse&&window_reuseMap){ var others=window_reuseMap[neu]; if(others&&others.length){ var fo={}; detectedOrders.concat(colorFam.map(function(g2){ return {num:g2._order||''}; })).forEach(function(o){ fo[String(o.num).toUpperCase()]=1; }); var oo=others.filter(function(o){return o!==(grp._order||'').toUpperCase()&&!fo[o];}); if(oo.length)warns.push('⚠ 历史重名：另一张订单（'+oo.slice(0,3).join('、')+'）也配过「'+neu+'」这个名字，系统没看到它跟这单有家人关联，只是同名；同一个名字给了两位客户，客户可能觉得不独特'); } } // 自己、备注里关联到的订单、同色家人不算历史重名（家人那边另外比）
             if(RULES.checkTabooHomo&&tb.avoidSyl&&Object.keys(tb.avoidSyl).length){ given.forEach(function(ch,idx){
         var cands=charSyllables(ch).slice(); if(pyOk&&syl[idx]&&cands.indexOf(syl[idx])<0)cands.push(syl[idx]);
         if(rawSyl&&rawSyl[idx]&&cands.indexOf(rawSyl[idx])<0)cands.push(rawSyl[idx]);
@@ -2096,6 +2096,8 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-15', title:'历史重名的提醒讲清楚：只是别的订单同名，不是家人', items:[
+    '以前写「之前配过订单 XXX」，看起来像跟那张订单有关联；现在写「另一张订单（XXX）也配过这个名字，系统没看到它跟这单有家人关联，只是同名」','备注里关联到的订单、同色家人，不再算历史重名（家人那边本来就会比撞名）']},
   {date:'2026-12-09', title:'「郅」不算至字根', items:[
     '「郅」专家确认属狗（小生肖）可以用，不再标「有大字根至」；其他有至的字（致、臻、室…）照旧算']},
   {date:'2026-12-07', title:'二次命名的技术单，下载的文件名会写（二次命名）', items:[
