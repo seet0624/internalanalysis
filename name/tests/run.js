@@ -258,6 +258,16 @@ const CASES = require('./naming-cases.json');
       return w + '|' + r.problem + '|' + /撞|禁忌|不要的读音/.test(w) + '|' + r2.rows[0].warns.filter(w => w.indexOf('历史重名') >= 0).length + '|' + r2.problem; });
     ok(ru === '⚠ 历史重名：另一张订单（T0000000000092）也配过「陈乙丙」这个名字，系统没看到它跟这单有家人关联，只是同名；同一个名字给了两位客户，客户可能觉得不独特|false|false|0|true', '历史重名要讲清楚只是同名（不能有「撞」字，下载才不会涂红）；关联到的家人订单不算历史重名，实际 ' + ru); }
 
+  { const tw = await p.evaluate(async () => { // 自动认出的双胞胎是家人，不算历史重名
+      const H = ['序号','订单编号','新名字姓氏','使用人姓名','是否双胞胎','公历生日','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+      ws.addRow(['1', 'T0000000000095', '陈', '陈庚', '是', '2020-01-01', '无', '无', '无', '无', '无', '陈辛壬', 'xīn rén', '']);
+      ws.addRow(['2', 'T0000000000096', '陈', '陈癸', '是', '2020-01-01', '无', '无', '无', '无', '无', '陈辛壬', 'xīn rén', '']);
+      const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+      await loadWithBuffers([{ name: '双胞胎同名 2026-12-15.xlsx', arrayBuffer: async () => buf }]);
+      return parsedFiles[0].audit.results.map(r => r.rows[0].warns.filter(w => w.indexOf('历史重名') >= 0).length + ':' + r.problem).join(' '); });
+    ok(tw === '0:false 0:false', '双胞胎是家人，不出历史重名（同辈免查撞字撞音），实际 ' + tw); }
+
   // 专家规则：姓邓罗郑谭关薛庞，名字最后一个字要 4 笔（简体笔画）；「之」专家认可算 4 笔；规则设定可以改
   const four = await p.evaluate(async () => {
     const H = ['序号','订单编号','新名字姓氏','使用人姓名','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];

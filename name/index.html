@@ -887,11 +887,11 @@ function auditParsed(pf, orderDB){ var data=pf.data,cols=pf.cols,groups=pf.group
         if(strong&&(pp.g||[]).length)colorNotes.push('✓ 家人「'+nm+'」'+(inNow?'在同一批里':'以前审过')+'（订单 '+o+(inNow?'':(pp.d?'，'+pp.d:''))+'，新名：'+pp.g.join('／')+'）——已自动比对撞字撞音'); }); });
     colorFam.forEach(function(g2){ var nms=[]; g2._givens.forEach(function(gn,i){ if(gn){ fam.push(['同色家人「'+g2._disp+'」',gn,false,true,g2._fullnames[i]||gn]); nms.push(g2._fullnames[i]||gn); } });
       colorNotes.push('✓ 同一颜色的家人「'+shortName(g2._disp)+'」'+(nms.length?'（新名：'+nms.join('／')+'）':'')+'——已自动比对撞字撞音'); });
-    var hdT=pf.header.map(function(h){return String(h).trim();}), ciTw=hdT.indexOf('是否双胞胎'), ciBd=hdT.indexOf('公历生日'), cell=function(rr,c){ return c>=0&&rr?String(rr[c]==null?'':rr[c]).trim():''; };
+    var twinOrd=[], hdT=pf.header.map(function(h){return String(h).trim();}), ciTw=hdT.indexOf('是否双胞胎'), ciBd=hdT.indexOf('公历生日'), cell=function(rr,c){ return c>=0&&rr?String(rr[c]==null?'':rr[c]).trim():''; };
     // 双胞胎栏有写（是 / 老大 / 老二…）：同姓、同一天生日的学员一起比
     var twinYes=function(v){ return /^(是|双胞胎|雙胞胎|龙凤胎|龍鳳胎|老大|老二|老三|大宝|二宝|哥哥|弟弟|姐姐|妹妹|y|yes)/i.test(v)&&!/否|不是|非|单胎|單胎|无|無/.test(v); };
     if(twinYes(cell(r0,ciTw))&&cell(r0,ciBd)){ groups.forEach(function(g2){ if(g2===grp||colorFam.indexOf(g2)>=0)return; var q=data[g2.rows[0]];
-        if(!twinYes(cell(q,ciTw))||cell(q,ciBd)!==cell(r0,ciBd)||cell(q,cols.surname)!==cell(r0,cols.surname))return; var nms=[]; // 两边都要写双胞胎，免得同姓同天生日的陌生人被当成一家
+        if(!twinYes(cell(q,ciTw))||cell(q,ciBd)!==cell(r0,ciBd)||cell(q,cols.surname)!==cell(r0,cols.surname))return; twinOrd.push({num:g2._order||''}); var nms=[]; // 两边都要写双胞胎，免得同姓同天生日的陌生人被当成一家
         g2._givens.forEach(function(gn,i){ if(gn){ fam.push(['双胞胎「'+g2._disp+'」',gn,false,true,g2._fullnames[i]||gn]); nms.push(g2._fullnames[i]||gn); } });
         colorNotes.push('✓ 双胞胎「'+shortName(g2._disp)+'」（同姓、同一天生日）'+(nms.length?'（新名：'+nms.join('／')+'）':'')+'——已自动比对撞字撞音'); }); }
     var av=avoidChars(notesAll); for(var ac in av)tb.single[norm(ac)]=1;
@@ -1005,7 +1005,7 @@ function auditParsed(pf, orderDB){ var data=pf.data,cols=pf.cols,groups=pf.group
         for(var yb in RULES.YUE_BAD){ if(!yb)continue; var hitYue=false;
           if(yb.indexOf(' ')>=0){ if((' '+yueStr+' ').indexOf(' '+yb+' ')>=0)hitYue=true; } else { if(yueSeq.indexOf(yb)>=0)hitYue=true; }
           if(hitYue){ warns.push('⚠ 粤语谐音：新名（'+neu+'）粤语读「'+yueStr+'」，'+(RULES.YUE_BAD[yb]||('近「'+yb+'」音'))+'，请用粤语念一遍确认'); sound.push({kind:'粤语谐音',read:yueStr,like:RULES.YUE_BAD[yb]||('近「'+yb+'」音')}); break; } } }
-      if(RULES.checkReuse&&window_reuseMap){ var others=window_reuseMap[neu]; if(others&&others.length){ var fo={}; detectedOrders.concat(colorFam.map(function(g2){ return {num:g2._order||''}; })).forEach(function(o){ fo[String(o.num).toUpperCase()]=1; }); var oo=others.filter(function(o){return o!==(grp._order||'').toUpperCase()&&!fo[o];}); if(oo.length)warns.push('⚠ 历史重名：另一张订单（'+oo.slice(0,3).join('、')+'）也配过「'+neu+'」这个名字，系统没看到它跟这单有家人关联，只是同名；同一个名字给了两位客户，客户可能觉得不独特'); } } // 自己、备注里关联到的订单、同色家人不算历史重名（家人那边另外比）
+      if(RULES.checkReuse&&window_reuseMap){ var others=window_reuseMap[neu]; if(others&&others.length){ var fo={}; detectedOrders.concat(twinOrd,colorFam.map(function(g2){ return {num:g2._order||''}; })).forEach(function(o){ fo[String(o.num).toUpperCase()]=1; }); var oo=others.filter(function(o){return o!==(grp._order||'').toUpperCase()&&!fo[o];}); if(oo.length)warns.push('⚠ 历史重名：另一张订单（'+oo.slice(0,3).join('、')+'）也配过「'+neu+'」这个名字，系统没看到它跟这单有家人关联，只是同名；同一个名字给了两位客户，客户可能觉得不独特'); } } // 自己、备注里关联到的订单、同色家人不算历史重名（家人那边另外比）
             if(RULES.checkTabooHomo&&tb.avoidSyl&&Object.keys(tb.avoidSyl).length){ given.forEach(function(ch,idx){
         var cands=charSyllables(ch).slice(); if(pyOk&&syl[idx]&&cands.indexOf(syl[idx])<0)cands.push(syl[idx]);
         if(rawSyl&&rawSyl[idx]&&cands.indexOf(rawSyl[idx])<0)cands.push(rawSyl[idx]);
@@ -2097,7 +2097,7 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
   {date:'2026-12-15', title:'历史重名的提醒讲清楚：只是别的订单同名，不是家人', items:[
-    '以前写「之前配过订单 XXX」，看起来像跟那张订单有关联；现在写「另一张订单（XXX）也配过这个名字，系统没看到它跟这单有家人关联，只是同名」','备注里关联到的订单、同色家人，不再算历史重名（家人那边本来就会比撞名）']},
+    '以前写「之前配过订单 XXX」，看起来像跟那张订单有关联；现在写「另一张订单（XXX）也配过这个名字，系统没看到它跟这单有家人关联，只是同名」','备注里关联到的订单、同色家人、双胞胎，不再算历史重名（家人那边本来就会比撞名）']},
   {date:'2026-12-09', title:'「郅」不算至字根', items:[
     '「郅」专家确认属狗（小生肖）可以用，不再标「有大字根至」；其他有至的字（致、臻、室…）照旧算']},
   {date:'2026-12-07', title:'二次命名的技术单，下载的文件名会写（二次命名）', items:[
