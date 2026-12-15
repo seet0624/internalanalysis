@@ -196,6 +196,7 @@ body.light .qtabs button.on{background:#FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,.
 .iss .hideLbl{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;padding-top:2px}
 .iss.off .it>b,.iss.off .it{opacity:.6}
 .iss .it b{font-weight:500}
+.iss .it b.blockT{font-weight:700;color:var(--bad)}
 .iss .sub{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .iss .nt{display:inline-block;font-family:var(--serif-tc);font-size:12px;color:var(--muted);border:1px solid var(--line2);border-radius:5px;padding:0 6px;margin-right:6px}
 .iss.info{background:transparent;padding:10px 16px}
@@ -618,7 +619,7 @@ body:not(.light) .qi.on{background:#3A2F1C;border-color:#B8873A}
   <div class="fieldrow"><label for="extraTaboo">额外禁忌字（全局，空格或逗号分隔）</label><textarea id="extraTaboo" placeholder="例如：凶 煞 衰"></textarea></div>
   <div class="fieldrow"><label for="fourSur">名字最后一字要 4 笔的姓（直接写姓，不用分隔）</label><input id="fourSur" placeholder="邓罗郑谭关薛庞"></div>
   <div class="fieldrow"><label for="fourOk">专家另外认可算 4 笔的字（例：之）</label><input id="fourOk" placeholder="之"></div>
-  <div class="fieldrow"><label for="blockEdit">不能上系统的单（每行：订单编号或新名，再写原因，例：A26… 之前加急已经下了）</label><textarea id="blockEdit" placeholder="A26000000000001 之前加急，已经下了"></textarea></div>
+  <div class="fieldrow"><label for="blockEdit">不能上系统的单（每行：订单编号或新名，再写原因，例：A26… 之前加急已经下了；只管普通技术单，单独发、加急、二次命名的文件可以上）</label><textarea id="blockEdit" placeholder="A26000000000001 之前加急，已经下了"></textarea></div>
   <div class="fieldrow"><label for="polyEdit">多音字清单（每行：字:读音1,读音2）</label><textarea id="polyEdit"></textarea></div>
   <div class="fieldrow"><label for="yueEdit">粤语避讳音（每行：粤拼:说明；两字音用空格，如 o sei）</label><textarea id="yueEdit" placeholder="sei:粤语「死/四」音（不吉）"></textarea></div>
   <div class="mfoot"><button type="button" class="btn" id="setClose">关闭</button><button type="button" class="btn pri" id="reRun">重新检查</button></div>
@@ -864,7 +865,8 @@ function buildOrderDB(parsedFiles, extra){ var db={}; parsedFiles.forEach(functi
 var window_reuseMap=null;
 function blockList(){ return String(RULES.BLOCK||'').split(/\r?\n/).map(function(l){ var m=l.match(/^\s*([^\s|｜:：,，]+)[\s|｜:：,，]*(.*)$/); return m?{key:m[1],why:m[2].trim()}:null; }).filter(Boolean); } // 每行第一段是订单编号或新名，后面是原因
 function mergeBlock(text){ var have={}; blockList().forEach(function(b){ have[b.key.toUpperCase()]=1; }); var add=String(text||'').split(/\r?\n/).filter(function(l){ var k=(l.match(/^\s*([^\s|｜:：,，]+)/)||[])[1]; if(!k||have[k.toUpperCase()])return false; have[k.toUpperCase()]=1; return true; }); if(add.length){ RULES.BLOCK=(RULES.BLOCK?RULES.BLOCK+'\n':'')+add.join('\n'); store('mzys_block',RULES.BLOCK); } } // 读同事的存档只加没有的，不盖掉自己登记的
-function auditParsed(pf, orderDB){ var data=pf.data,cols=pf.cols,groups=pf.groups,orderCols=pf.orderCols;
+// 不能上清单只管普通技术单；单独发、加急、二次命名的文件可以上（blockOk）
+function auditParsed(pf, orderDB, fname){ var blockOk=(String(fname||'').match(/单独发|加急|二次命名/)||[])[0]; var data=pf.data,cols=pf.cols,groups=pf.groups,orderCols=pf.orderCols;
   window_reuseMap={}; if(orderDB){ for(var od in orderDB){ (orderDB[od]||[]).forEach(function(nm){ if(!nm)return; (window_reuseMap[nm]||(window_reuseMap[nm]=[])).push(od.toUpperCase()); }); } }
   var orderIndex={}; groups.forEach(function(grp){ if(grp._order)orderIndex[grp._order.toUpperCase()]=grp; });
   var memberIndex={}; groups.forEach(function(grp){ if(grp._member)memberIndex[grp._member.toUpperCase()]=grp; });
@@ -1023,7 +1025,7 @@ function auditParsed(pf, orderDB){ var data=pf.data,cols=pf.cols,groups=pf.group
     // 状态备注：只写二次命名（和原因）是参考、不卡；同时写了暂缓、退款这类就照旧卡住
     if(cols.status>=0){ var st=String(r0[cols.status]==null?'':r0[cols.status]).trim(); if(st&&!NULLS[st]){ if(/二次命名|重新命名|再次命名|二次起名|重新起名|加急|急件|加快/.test(st)&&!/暂缓|退款|退单|退费|取消|未付|欠款|补款|停|作废|不做|无需|不用|不要|等待|待定|延后|改期|换购|冻结|投诉/.test(st)){ var si=/加急|急件|加快/.test(st)&&!/二次命名|重新命名|再次命名|二次起名|重新起名/.test(st)?'✓ 申请加急：状态备注「'+st+'」只是加急，新名照规则检查，不卡上传':'✓ 二次命名：状态备注「'+st+'」只是记上次为什么重取，新名已照规则重新检查，不卡上传'; rowData.forEach(function(rd){ if(rd.warns.indexOf(si)<0)rd.warns.push(si); }); }
       else { var sm='⚠ 有订单状态备注「'+st+'」，请人工检查这单状态再决定'; rowData.forEach(function(rd){ if(rd.msgs.indexOf(sm)<0)rd.msgs.push(sm); }); } } }
-    blockList().forEach(function(b){ var od=String(grp._order||'').toUpperCase(); rowData.forEach(function(rd){ if((od&&b.key.toUpperCase()===od)||(rd.neu&&Array.from(b.key).map(norm).join('')===Array.from(rd.neu).map(norm).join(''))){ var bm='🚫 这个不能上'+(b.why?'：'+b.why:'（不能上清单有登记）'); if(rd.msgs.indexOf(bm)<0)rd.msgs.unshift(bm); } }); });
+    blockList().forEach(function(b){ var od=String(grp._order||'').toUpperCase(); rowData.forEach(function(rd){ if((od&&b.key.toUpperCase()===od)||(rd.neu&&Array.from(b.key).map(norm).join('')===Array.from(rd.neu).map(norm).join(''))){ var byOrd=od&&b.key.toUpperCase()===od, what=byOrd?'这张订单（'+grp._order+'）':'这个名字「'+rd.neu+'」'; if(blockOk){ var bn='✓ 不能上清单登记了'+what+'，这是'+blockOk+'的文件，可以上'; if(rd.warns.indexOf(bn)<0)rd.warns.push(bn); return; } if(rd.block)return; var bm='🚫 这个不能上：'+(b.why||'不能上清单登记了'+what); rd.block={what:what,why:b.why}; if(rd.msgs.indexOf(bm)<0)rd.msgs.unshift(bm); } }); });
     var problem=rowData.some(function(rd){return rd.msgs.length>0;});
     if(needEyes)rowData.forEach(function(rd){rd.warns.push('【备注提到 朋友/避免/同名，可能有别姓的人要避开，请人工看】');});
     personNotes.forEach(function(n){ /* 禁忌栏「请人工确认」提示已按要求隐藏 */ void n; });
@@ -1279,7 +1281,7 @@ function reportToHQ(kind){ if(!window.HQBus)return;
 
 function rebuild(){ var savedDB=load('mzys_db',{}); for(var k in savedDB)importedDB[k]=savedDB[k];
   var db=buildOrderDB(parsedFiles.map(function(x){return x.parsed;}), importedDB); window._DB=db;
-  parsedFiles.forEach(function(x){ applyFixes(x); x.audit=auditParsed(x.parsed, db); x.audit.results.forEach(function(r){ r.auto={v:r.verdict,p:r.problem}; var sv=savedVerdict(x.name,r.sid);
+  parsedFiles.forEach(function(x){ applyFixes(x); x.audit=auditParsed(x.parsed, db, x.name); x.audit.results.forEach(function(r){ r.auto={v:r.verdict,p:r.problem}; var sv=savedVerdict(x.name,r.sid);
     // 旧格式（没有 m）是自动连带存的，分不出是不是手动按的：不套用，照现在的规则判
     var blocked=r.rows.some(function(rd){ return rd.msgs.some(function(m){ return m.indexOf('🚫 这个不能上')===0; }); }); // 不能上清单比以前手动按的「通过」优先
     if(sv&&sv.m&&!blocked){ r.verdict=sv.v; r.problem=sv.p; } r.reviewed=savedReview(x.name,r.sid); r.hide=load('mzys_hide',{})[x.name+'#'+r.sid]||[]; }); setRegion(x); });
@@ -1321,6 +1323,7 @@ function issuesOf(r){ var list=[], seen={};
     rw.msgs.forEach(function(m){ if(CLASH_RE.test(m))return; var t=msgTier(m), c=cleanMsg(m);
       if(/订单状态备注/.test(m)){ var body=c.replace(/^有订单状态备注/,'').replace(/[，,]?\s*请人工检查这单状态再决定\s*$/,'');
         add('check','m|'+m,'<b>订单状态备注</b>　'+hlText(esc(body)),'这单会卡住不能上传，人工看过再决定',rw.neu,'状态备注'); }
+      else if(m.indexOf('🚫 这个不能上')===0&&rw.block)add(t,'m|'+m,'<b class="blockT">🚫 不能上</b>　'+(rw.block.why?esc(rw.block.why)+'　':'')+'不能上清单登记了'+esc(rw.block.what),'普通技术单不能上；单独发、加急、二次命名的文件可以上',rw.neu,'不能上');
       else add(t,'m|'+m,hlText(esc(c)),'',rw.neu,c.slice(0,20)); });
     rw.warns.forEach(function(w){ var t=warnTier(w), c=cleanMsg(w); var om=/^\s*\uD83D\uDD0D/.test(w)&&c.match(/订单「([^」]+)」/);
       if(om){ add('check','w|'+w,'<b>要查订单 '+hlText(esc(om[1]))+'</b>　名字下来了就在右边「关联编号」填进去比对','还没下来先不填，不算问题',rw.neu,'要查订单 '+om[1]); return; }
@@ -1414,7 +1417,7 @@ function nameCard(rw,idx,iss){ var mine=iss.filter(function(i){ return i.raw&&i.
     '<button type="button" class="spk" data-say="'+esc(rw.neu)+'" aria-label="朗读 '+esc(rw.neu)+'"><svg class="i"><use href="#i-spk"/></svg></button></div>'+
     rw.hits.map(function(h){return h.note;}).filter(function(n,i,a){return n&&a.indexOf(n)===i;}).map(function(n){ return '<div class="nnote">✕ '+esc(n)+'</div>'; }).join('')+'</section>'; }
 // 参考资料分类（只看文字分组显示，不影响判定）
-function refCat(it){ var t=String(it.html||'').replace(/<[^>]+>/g,''); if(/生肖/.test(t))return ['zod','生肖参考']; if(/(家人|父|母|兄|弟|姐|妹|子女|订单|编号|关联)/.test(t))return ['fam','家人比对']; if(/(以前|之前|历史|曾经|上次|重复|已审|旧名)/.test(t))return ['his','历史比对']; return ['oth','其他参考']; }
+function refCat(it){ var t=String(it.html||'').replace(/<[^>]+>/g,''); if(/不能上清单/.test(t))return ['fam','不能上清单']; if(/生肖/.test(t))return ['zod','生肖参考']; if(/(家人|父|母|兄|弟|姐|妹|子女|订单|编号|关联)/.test(t))return ['fam','家人比对']; if(/(以前|之前|历史|曾经|上次|重复|已审|旧名)/.test(t))return ['his','历史比对']; return ['oth','其他参考']; }
 function fmtTime(t){ var d=new Date(t), p=function(n){return (n<10?'0':'')+n;}; return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes()); }
 // 右栏每一块可以展开 / 收起；没资料的那块先收起
 function railWrap(h){ return h.replace(/<section><h3>(.*?)<\/h3>/g,function(_,t){ return '<details class="g-rs" open><summary>'+t+'</summary>'; }).replace(/<\/section>/g,'</details>')
@@ -2096,6 +2099,9 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-15', title:'不能上清单：只管普通技术单，提醒写清楚', items:[
+    '单独发、加急、二次命名的文件可以上：不再判有问题，参考资料写一句「不能上清单登记了…，这是二次命名的文件，可以上」',
+    '普通技术单照样判有问题，红字写「🚫 不能上」，并写清楚登记的是这张订单（订单号）还是这个名字']},
   {date:'2026-12-15', title:'历史重名的提醒讲清楚：只是别的订单同名，不是家人', items:[
     '以前写「之前配过订单 XXX」，看起来像跟那张订单有关联；现在写「另一张订单（XXX）也配过这个名字，系统没看到它跟这单有家人关联，只是同名」','备注里关联到的订单、同色家人、双胞胎，不再算历史重名（家人那边本来就会比撞名）']},
   {date:'2026-12-09', title:'「郅」不算至字根', items:[
