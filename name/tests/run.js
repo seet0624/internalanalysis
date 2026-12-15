@@ -268,6 +268,21 @@ const CASES = require('./naming-cases.json');
       return parsedFiles[0].audit.results.map(r => r.rows[0].warns.filter(w => w.indexOf('历史重名') >= 0).length + ':' + r.problem).join(' '); });
     ok(tw === '0:false 0:false', '双胞胎是家人，不出历史重名（同辈免查撞字撞音），实际 ' + tw); }
 
+  // 不能上清单只管普通技术单；单独发、加急、二次命名的文件可以上（参考资料写一句）；普通的要写清楚登记的是订单还是名字
+  { const bk = await p.evaluate(async () => {
+      const H = ['序号','订单编号','新名字姓氏','使用人姓名','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+      const one = async (fname) => { const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+        ws.addRow(['1', 'T0000000000097', '高', '高甲', '无', '无', '无', '无', '无', '高乙丙', 'yǐ bǐng', '']);
+        const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0; await loadWithBuffers([{ name: fname, arrayBuffer: async () => buf }]);
+        const r = parsedFiles[0].audit.results[0]; selectSid(r.sid);
+        const must = Array.from(document.querySelectorAll('#main .iss')).filter(e => /不能上/.test(e.textContent)).map(e => e.textContent.replace(/\s+/g, ' ').trim()).join('');
+        return (r.problem ? '有问题' : '通过') + '｜' + must + '｜' + r.rows[0].warns.filter(w => /不能上清单/.test(w)).join(''); };
+      RULES.BLOCK = 'T0000000000097';
+      const out = [await one('技术单 2026-12-15.xlsx'), await one('二次命名 2026-12-15.xlsx'), await one('单独发 技术单 2026-12-15.xlsx'), await one('特殊加急 技术单 2026-12-15.xlsx')];
+      RULES.BLOCK = '高乙丙 已经上过'; out.push(await one('技术单 2026-12-15.xlsx')); RULES.BLOCK = '';
+      return out.join(' ## '); });
+    ok(bk === "有问题｜必须改🚫 不能上 不能上清单登记了这张订单（T0000000000097）普通技术单不能上；单独发、加急、二次命名的文件可以上 下载不放｜ ## 通过｜参考不能上清单登记了这张订单（T0000000000097），这是二次命名的文件，可以上｜✓ 不能上清单登记了这张订单（T0000000000097），这是二次命名的文件，可以上 ## 通过｜参考不能上清单登记了这张订单（T0000000000097），这是单独发的文件，可以上｜✓ 不能上清单登记了这张订单（T0000000000097），这是单独发的文件，可以上 ## 通过｜参考不能上清单登记了这张订单（T0000000000097），这是加急的文件，可以上｜✓ 不能上清单登记了这张订单（T0000000000097），这是加急的文件，可以上 ## 有问题｜必须改🚫 不能上 已经上过 不能上清单登记了这个名字「高乙丙」普通技术单不能上；单独发、加急、二次命名的文件可以上 下载不放｜", '不能上清单只管普通技术单（单独发、加急、二次命名可以上），而且要写清楚登记的是订单还是名字，实际 ' + bk); }
+
   // 专家规则：姓邓罗郑谭关薛庞，名字最后一个字要 4 笔（简体笔画）；「之」专家认可算 4 笔；规则设定可以改
   const four = await p.evaluate(async () => {
     const H = ['序号','订单编号','新名字姓氏','使用人姓名','生肖','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
