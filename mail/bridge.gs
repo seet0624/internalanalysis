@@ -24,6 +24,9 @@ var LABEL = 'hq-ticket';            // 从知行堂寄出的邮件串加这个�
 var EVERY_MINUTES = 1;              // Apps Script 只接受 1、5、10、15、30
 var BEAT_MINUTES = 5;               // 没有新信时，隔几分钟才跟云端报一次平安（免费账号的定时执行一天合计只能跑 90 分钟，每次要短）
 var FILES_MINUTES = 10;             // 没有新附件时，隔几分钟才问一次云端有没有附件要补传
+var SLOW_MINUTES = 5;               // 今天已经跑了 BUDGET_MINUTES 分钟，就自动改成每 SLOW_MINUTES 分钟跑一次，隔天再改回来
+var BUDGET_MINUTES = 60;            // 免费账号定时执行一天合计最多 90 分钟，留 30 分钟余裕（Google 那边还有启动时间算不到）
+var MANUAL_PER_DAY = 300;           // 「立即同步」一天最多跑几次（网址外流也不会被按到额度用光）
 var MIN_INLINE = 30 * 1024;         // 放在内文里的图片小于这个大小当成签名档小图，不收
 var MAX_THREADS = 300;              // 每次最多送几个有新信的邮件串（多的下次接着送）
 var MAX_BODY = 8000;                // 每封信最多存几个字
@@ -42,19 +45,24 @@ function setup() {
   Logger.log('钥匙指纹（交给负责的人设到云端）：' + fingerprint(key));
 }
 
-function start() {
+function start() { every(EVERY_MINUTES); Logger.log('已开始：每 ' + EVERY_MINUTES + ' 分钟跑一次。'); }
+
+function every(n) {
   stop();
-  ScriptApp.newTrigger('run').timeBased().everyMinutes(EVERY_MINUTES).create();
-  Logger.log('已开始：每 ' + EVERY_MINUTES + ' 分钟跑一次。');
+  ScriptApp.newTrigger('run').timeBased().everyMinutes(n).create();
+  PropertiesService.getScriptProperties().setProperty('EVERY', String(n));
 }
 
 function stop() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'run') ScriptApp.deleteTrigger(t); });
 }
 
-function run() {
+function run() { sync(1000); }             // 定时跑：上一次还没跑完就跳过
+
+// waitMs：等上一次跑完最多几毫秒。回传 false 表示没跑到
+function sync(waitMs) {
   var started = Date.now(), lock = LockService.getScriptLock();
-  if (!lock.tryLock(1000)) return;            // 上一次还没跑完
+  if (!lock.tryLock(waitMs)) return false;
   try {
     var key = PropertiesService.getScriptProperties().getProperty('BRIDGE_KEY');
     if (!key) throw new Error('还没执行 setup');
@@ -64,15 +72,30 @@ function run() {
     var fileErr = null, props = PropertiesService.getScriptProperties();
     try {
       if (newFiles || started - Number(props.getProperty('LAST_FILES') || 0) >= FILES_MINUTES * 60000) {
-        syncFiles(key, started + RUN_SECONDS * 1000);
-        props.setProperty('LAST_FILES', String(started));
+        // 时间到还没传完的不记，下一次接着传，不用等 10 分钟
+        if (syncFiles(key, started + RUN_SECONDS * 1000)) props.setProperty('LAST_FILES', String(started));
       }
     } catch (e) { fileErr = e; }
-    try { hello(key); } catch (e) { Logger.log('「立即同步」的网址交不出去：' + e.message); }
+    try { hello(key); } catch (e) { console.error('「立即同步」的网址交不出去：' + e.message); }
     if (sendErr) throw sendErr;               // 让执行纪录看得到（寄信的错比附件的错要紧）
     if (fileErr) throw fileErr;
+    return true;
   } finally {
+    try { pace(started); } catch (e) { console.error('调整跑的频率失败：' + e.message); }
     lock.releaseLock();
+  }
+}
+
+// 记今天跑了多久；快用完每天 90 分钟时改成每 SLOW_MINUTES 分钟跑，隔天自动改回来
+function pace(started) {
+  var props = PropertiesService.getScriptProperties();
+  var day = Utilities.formatDate(new Date(started), Session.getScriptTimeZone(), 'yyyyMMdd');
+  var used = (props.getProperty('RUN_DAY') === day ? Number(props.getProperty('RUN_MS') || 0) : 0) + (Date.now() - started);
+  props.setProperty('RUN_DAY', day); props.setProperty('RUN_MS', String(used));
+  var want = used >= BUDGET_MINUTES * 60000 ? SLOW_MINUTES : EVERY_MINUTES, now = Number(props.getProperty('EVERY') || 0);
+  if (now && now !== want) {
+    every(want);
+    console.warn(want === SLOW_MINUTES ? '今天已经跑了 ' + Math.round(used / 60000) + ' 分钟，改成每 ' + want + ' 分钟跑，明天改回来' : '新的一天，改回每 ' + want + ' 分钟跑');
   }
 }
 
@@ -131,7 +154,6 @@ function syncInbox(key, me) {
     if (batch.length === 10) { push(key, me, batch); batch = []; }
   });
   if (batch.length || !todo.length && started - Number(props.getProperty('LAST_BEAT') || 0) >= BEAT_MINUTES * 60000) push(key, me, batch);
-  props.setProperty('LAST_BEAT', String(started));
   // 全部送进去才往前推；超过上限时只推到这次送到的最早那串，下次接着送
   props.setProperty('LAST_SYNC', String(done ? started : todo[todo.length - 1].getLastMessageDate().getTime()));
   return newFiles;
@@ -165,10 +187,11 @@ function syncFiles(key, deadline) {
       if (giveUp(props, id)) { try { rpc('mail_bridge_files_done', { p_key: key, p_gmail_id: id }); } catch (e2) {} }
       throw e;
     }
-    if (late) break;
+    if (late) return false;
     if (ok) props.deleteProperty('MISS_' + id);
     if (ok || giveUp(props, id)) rpc('mail_bridge_files_done', { p_key: key, p_gmail_id: id });
   }
+  return n >= todo.length;   // false：时间到了还没处理完
 }
 
 // 同一封连续几次都处理不了（信被删了、Gmail 一直出错、云端一直不收或逾时）才放弃，不然它会一直卡在最前面。
@@ -204,14 +227,17 @@ function hello(key) {
   props.setProperty('WEB_URL', url);
 }
 
-// 页面按「立即同步」：马上跑一次。15 秒内只跑一次，免得被一直按
+// 页面按「立即同步」：马上跑一次（定时的正在跑就等它跑完，最多 30 秒）。15 秒内只跑一次、一天最多 MANUAL_PER_DAY 次
 function doGet() {
-  var cache = CacheService.getScriptCache(), out = { ok: true };
-  if (cache.get('MANUAL')) out = { ok: false, wait: true };
+  var cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties(), out = { ok: true };
+  var day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd');
+  var count = props.getProperty('MANUAL_DAY') === day ? Number(props.getProperty('MANUAL_N') || 0) : 0;
+  if (cache.get('MANUAL') || count >= MANUAL_PER_DAY) out = { ok: false, wait: true };
   else {
     cache.put('MANUAL', '1', 15);
-    PropertiesService.getScriptProperties().deleteProperty('LAST_BEAT');   // 一定报一次平安，页面才知道同步跑完了
-    try { run(); } catch (e) { Logger.log('立即同步出错：' + e.message); out = { ok: false }; }
+    props.setProperty('MANUAL_DAY', day); props.setProperty('MANUAL_N', String(count + 1));
+    props.deleteProperty('LAST_BEAT');   // 一定报一次平安，页面才知道同步跑完了
+    try { if (!sync(30000)) out = { ok: false, busy: true }; } catch (e) { console.error('立即同步出错：' + e.message); out = { ok: false }; }
   }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -252,6 +278,7 @@ function mb(n) { return (n / 1048576).toFixed(1) + ' MB'; }
 function push(key, me, batch) {
   try {
     rpc('mail_bridge_push', { p_key: key, p_me: me, p_threads: batch });
+    PropertiesService.getScriptProperties().setProperty('LAST_BEAT', String(Date.now()));   // 云端收到了，等于报了平安
   } catch (e) {
     if (retryable(e) || batch.length < 2) {
       if (!retryable(e) && batch.length === 1) { Logger.log('跳过送不进去的邮件串 ' + batch[0].id + '：' + e.message); return; }

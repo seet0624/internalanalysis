@@ -497,16 +497,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(state.webUrl)) return;
     b.disabled = true; b.textContent = '⟳ 同步中…';
     // 跨网域拿不到回应内容，只要送到就好；结果看报平安的时间
-    fetch(state.webUrl, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(function () {});
+    var lost = false;
+    fetch(state.webUrl, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(function () { lost = true; });
     function poll() {
       return loadBridge().then(function () {
         if (state.lastSeen > before) return 'done';
+        if (lost) return 'lost';
         if (Date.now() > until) return 'slow';
         return new Promise(function (r) { setTimeout(r, 3000); }).then(poll);
       });
     }
     poll().then(function (how) {
-      if (how === 'slow') fail('Gmail 还没回应，可能正在同步。等一分钟会自动更新。');
+      if (how === 'lost') fail('立即同步连不上 Apps Script（网络或网址有问题）。定时同步每分钟照常跑。');
+      if (how === 'slow') fail('立即同步 60 秒没有回应：请老板看 Apps Script 的网页应用程式有没有发布新版本。定时同步每分钟照常跑。');
       refresh();
     }, report).then(function () { b.disabled = false; b.textContent = '⟳ 立即同步'; });
   });
