@@ -74,6 +74,7 @@ button.chip{border:none;cursor:pointer;font:inherit;font-size:12px;min-height:28
 /* 工单表 */
 .list-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
 .list-head h2{margin:0;font-size:16px}
+.card h2{text-shadow:none}   /* gold.css 给夜间卡片标题的阴影，这页浅色也会套到 */
 .list-head .cnt{color:var(--muted);font-size:13px}
 .search{margin-left:auto;position:relative;width:min(280px,45%)}
 .search input{width:100%;min-height:34px;padding:6px 10px 6px 32px;border:1px solid var(--field);border-radius:8px;background:var(--bg);font-size:13px}
@@ -118,8 +119,25 @@ button.chip{border:none;cursor:pointer;font:inherit;font-size:12px;min-height:28
 .bubble .h{font-size:12px;color:var(--muted);margin-bottom:4px;overflow-wrap:anywhere}
 .bubble .b{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
 .bubble .files{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.bubble .files .chip{max-width:100%;overflow-wrap:anywhere;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
-.bubble .files .chip.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.bubble .files .chip{max-width:100%;overflow-wrap:anywhere;text-align:left}
+.att{display:flex;flex-direction:column;width:168px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden;text-align:left}
+.att:hover:not([disabled]){border-color:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.att[disabled]{opacity:.6;cursor:wait}
+.att .th{height:96px;display:flex;align-items:center;justify-content:center;background:var(--sunk);border-bottom:1px solid var(--line);overflow:hidden}
+.att .th img{width:100%;height:100%;object-fit:cover}
+.att .ext{padding:4px 8px;border-radius:4px;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;letter-spacing:.04em}
+.att .cap{display:flex;flex-direction:column;padding:6px 10px;min-width:0}
+.att .nm{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att .sz{font-size:11px;color:var(--muted)}
+.viewer{width:min(1100px,96vw);height:min(92vh,1000px);max-width:none;max-height:none;padding:0;display:none;flex-direction:column;background:var(--surface)}
+.viewer[open]{display:flex}
+.viewer::backdrop{background:rgba(0,0,0,.7)}
+.v-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.v-top b{font-size:14px;overflow-wrap:anywhere}
+.v-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#2B2B2B;overflow:auto}
+.v-body img{max-width:100%;max-height:100%;object-fit:contain}
+.v-body iframe{width:100%;height:100%;border:0;background:#fff}
+a.btn{text-decoration:none}
 .composer{border:1px solid var(--field);border-radius:var(--r);background:var(--surface);overflow:hidden}
 .composer label{display:block;padding:10px 14px 0;font-size:12px;color:var(--muted)}
 .composer textarea{border:none;border-radius:0;min-height:120px;padding:8px 14px}
@@ -157,7 +175,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   .work{padding:12px 12px 40px}
   .cols{display:none}
   .list button{grid-template-columns:auto 1fr auto;grid-template-areas:"st who time" "subj subj subj";row-gap:4px;padding:12px 14px}
-  .list .dot{position:absolute;left:4px}
+  .list button>span:first-child{position:absolute;left:4px}
   .list li{position:relative}
   .list .st{grid-area:st}.list .who{grid-area:who}.list time{grid-area:time}.list .subj{grid-area:subj}
   .search{width:100%;margin-left:0}
@@ -166,6 +184,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   .conv,.props{padding:14px}
   .props .x{display:none}
   .fields{grid-template-columns:1fr}
+  .att{width:calc(50% - 3px)}
+  .viewer{width:100vw;height:100vh;border-radius:0}
 }
 </style>
 </head>
@@ -208,7 +228,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="grid" id="grid">
     <section class="card listwrap" aria-labelledby="list-h">
       <div class="list-head">
-        <h2 id="list-h">新的</h2><span class="cnt" id="listCnt"></span>
+        <h2 id="list-h" tabindex="-1">新的</h2><span class="cnt" id="listCnt"></span>
         <label class="search"><span class="vh">搜寻工单</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
           <input type="search" id="q" placeholder="搜寻寄件人、邮箱、主旨" autocomplete="off"></label>
@@ -263,14 +283,22 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </form>
 </dialog>
 
-<script src="mail.js?v=20261216h"></script>
+<dialog id="viewer" class="viewer" aria-labelledby="vName">
+  <div class="v-top">
+    <div style="min-width:0"><b id="vName"></b> <span class="meta" id="vSize"></span></div>
+    <div class="row"><a class="btn sm" id="vOpen" target="_blank" rel="noopener">新分页打开</a><button type="button" class="btn sm" id="vSave">下载</button><button type="button" class="btn sm" id="vClose" aria-label="关闭">✕</button></div>
+  </div>
+  <div class="v-body" id="vBody"></div>
+</dialog>
+
+<script src="mail.js?v=20261216i"></script>
 <script>
 (function () {
   HQAuth.themeButton(document.getElementById('theme'));
   HQAuth.profile();
   var $ = function (id) { return document.getElementById(id); };
   var me = (HQAuth.session() || {}).id || '';
-  var state = { tickets: [], filter: 'new', q: '', open: null, centers: [], tpls: [], values: {} };
+  var state = { tickets: [], filter: 'new', q: '', open: null, blobs: {}, viewing: null, centers: [], tpls: [], values: {} };
 
   // 头像圈：「名字 <信箱>」取名字第一个字，没有名字就取信箱第一个字母
   function initial(from) { var s = String(from || '?').replace(/<.*$/, '').replace(/["']/g, '').trim() || String(from || '?'); return s.charAt(0).toUpperCase(); }
@@ -378,17 +406,26 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     });
   }
 
-  // 附件：有内容的按了就下载；太大的只写原因；还没传完的说一声；会执行程序的提醒先别打开
+  // 附件：像 Gmail 一样，图片直接显示缩图，图片和 PDF 按了在网页里看；其他档案按了下载。太大的只写原因；还没传完的说一声
   function fileList(m, fs) {
     var box = el('div', 'files');
     if (!fs) { box.appendChild(el('span', 'chip warn', '📎 附件清单读不到，请重新整理，或到 Gmail 看')); return box; }
     fs.forEach(function (f) {
       var name = Mail.safeName(f.name);
       if (f.note) { box.appendChild(el('span', 'chip warn', '📎 ' + name + ' · ' + f.note)); return; }
-      var b = el('button', 'chip', '📎 ' + name + ' · ' + Mail.size(f.size)); b.type = 'button';
-      b.addEventListener('click', function () { download(f, b); });
+      var risky = Mail.risky(name), img = !risky && Mail.looksImage(name);
+      var b = el('button', 'att' + (img ? ' pic' : '')), th = el('span', 'th'), cap = el('span', 'cap');
+      b.type = 'button'; b.title = name;
+      th.appendChild(el('span', 'ext', (name.split('.').pop() || '档').slice(0, 4).toUpperCase()));
+      cap.appendChild(el('span', 'nm', name)); cap.appendChild(el('span', 'sz', Mail.size(f.size)));
+      b.appendChild(th); b.appendChild(cap);
+      if (img) getFile(f).then(function (x) {
+        if (!x.type || x.type.indexOf('image/') !== 0) return;
+        var i = el('img'); i.alt = ''; i.src = x.url; th.textContent = ''; th.appendChild(i);
+      }, function () {});   // 缩图抓不到没关系，按了会再试一次并告诉客服
+      b.addEventListener('click', function () { risky ? download(f, b) : view(f, b); });
       box.appendChild(b);
-      if (Mail.risky(name)) box.appendChild(el('span', 'chip warn', '⚠ 这种档案打开会执行程序，不认识寄件人就别打开'));
+      if (risky) box.appendChild(el('span', 'chip warn', '⚠ ' + name + '：这种档案打开会执行程序，不认识寄件人就别打开'));
     });
     if (fs.length < m.files && !m.files_closed) {
       var late = Date.now() - new Date(m.sent_at).getTime() > 3600000;
@@ -397,20 +434,45 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     }
     return box;
   }
-  function download(f, btn) {
-    btn.disabled = true;
-    api('rpc/mail_file_get', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: f.id }) }).then(function (r) {
+  // 抓附件一次就记住（每分钟重新整理不会重抓）。类型由档案开头认，认不出就当下载档，不让浏览器自己猜
+  // shortcut: 抓过的附件留在记忆体到关掉网页为止（每个最多 5 MB），客服一次看上百个附件才需要改成用完就丢
+  function getFile(f) {
+    if (state.blobs[f.id]) return state.blobs[f.id];
+    var p = api('rpc/mail_file_get', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: f.id }) }).then(function (r) {
       if (!r || !r.data) throw new Error('找不到这个附件');
       var bin = atob(r.data), bytes = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      // 一律当成下载的档案，不在网页里打开（寄来的档案可能是网页或程序）
-      var url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' })), a = el('a');
-      a.href = url; a.download = Mail.safeName(r.name || f.name);
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
-    }).catch(function (e) { if (e.message !== 'no-cloud') fail('附件下载不了（' + e.message + '），请到 Gmail 下载'); })
+      var type = Mail.viewable(bytes);
+      return { name: Mail.safeName(r.name || f.name), type: type, url: URL.createObjectURL(new Blob([bytes], { type: type || 'application/octet-stream' })) };
+    });
+    state.blobs[f.id] = p;
+    p.catch(function () { delete state.blobs[f.id]; });   // 失败的下次重抓
+    return p;
+  }
+  function save(x) { var a = el('a'); a.href = x.url; a.download = x.name; document.body.appendChild(a); a.click(); a.remove(); }
+  function download(f, btn) {
+    btn.disabled = true;
+    getFile(f).then(save).catch(function (e) { if (e.message !== 'no-cloud') fail('附件下载不了（' + e.message + '），请到 Gmail 下载'); })
       .then(function () { btn.disabled = false; });
   }
+  // 图片和 PDF 在网页里看；认不出类型的（Word、Excel…）直接下载
+  function view(f, btn) {
+    btn.disabled = true;
+    getFile(f).then(function (x) {
+      if (!x.type) return save(x);
+      var body = $('vBody'); body.textContent = '';
+      if (x.type === 'application/pdf') { var fr = el('iframe'); fr.title = x.name; fr.src = x.url; body.appendChild(fr); }
+      else { var i = el('img'); i.alt = x.name; i.src = x.url; body.appendChild(i); }
+      $('vName').textContent = x.name; $('vSize').textContent = Mail.size(f.size);
+      $('vOpen').href = x.url; state.viewing = x;
+      $('viewer').showModal();
+    }).catch(function (e) { if (e.message !== 'no-cloud') fail('附件打不开（' + e.message + '），请到 Gmail 看'); })
+      .then(function () { btn.disabled = false; });
+  }
+  $('vSave').addEventListener('click', function () { if (state.viewing) save(state.viewing); });
+  $('vClose').addEventListener('click', function () { $('viewer').close(); });
+  $('viewer').addEventListener('close', function () { $('vBody').textContent = ''; state.viewing = null; });
+  $('viewer').addEventListener('click', function (e) { if (e.target === this) this.close(); });   // 按旁边的暗处也关
 
   function openTicket(id, quiet) {
     var t = state.tickets.filter(function (x) { return x.id === id; })[0];
@@ -470,7 +532,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
   $('filters').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
-    state.filter = b.dataset.f; $('grid').classList.remove('open'); renderList();
+    state.filter = b.dataset.f; closeTicket(false);
   });
   $('q').addEventListener('input', function () { state.q = this.value.trim(); renderList(); });
   $('list').addEventListener('click', function (e) {
@@ -480,9 +542,17 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     var b = e.target.closest('button'); if (b) setTicket({ status: b.dataset.s });
   });
   $('mine').addEventListener('click', function () {
+    $('tkStatus').firstElementChild.focus();   // 接手以后这个按钮会藏起来，焦点先放到状态
     setTicket(state.open && state.open.status === 'new' ? { assignee: me, status: 'doing' } : { assignee: me });
   });
-  $('back2').addEventListener('click', function () { $('grid').classList.remove('open'); });
+  // 回到列表要清掉 state.open，不然每分钟重新整理会又把工单打开；焦点回到刚才那一列
+  function closeTicket(focusRow) {
+    var id = state.open && state.open.id; state.open = null;
+    $('grid').classList.remove('open'); renderList();
+    var row = focusRow && id && $('list').querySelector('button[data-id="' + id + '"]');
+    if (focusRow) (row || $('list-h')).focus();
+  }
+  $('back2').addEventListener('click', function () { closeTicket(true); });
 
   $('replyForm').addEventListener('submit', function (e) {
     e.preventDefault();

@@ -438,6 +438,23 @@ t('桥收信：云端连不上（500）就停，不往前推，下次重来', fu
   assert.strictEqual(g.props.LAST_SYNC, old);
 });
 
+t('附件预览：只认档案开头的位元组，档名和类型骗不了', function () {
+  var pad = function (a) { return a.concat([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); };
+  var txt = function (str) { return pad(Array.prototype.map.call(str, function (c) { return c.charCodeAt(0); })); };
+  assert.strictEqual(M.viewable(txt('%PDF-1.7')), 'application/pdf');
+  assert.strictEqual(M.viewable(pad([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])), 'image/png');
+  assert.strictEqual(M.viewable(pad([0xFF, 0xD8, 0xFF, 0xE0])), 'image/jpeg');
+  assert.strictEqual(M.viewable(txt('GIF89a')), 'image/gif');
+  assert.strictEqual(M.viewable(txt('RIFF\x00\x00\x00\x00WEBPVP8 ')), 'image/webp');
+  assert.strictEqual(M.viewable(txt('RIFF\x00\x00\x00\x00WAVEfmt ')), null, 'RIFF 但不是 WEBP（声音档）');
+  assert.strictEqual(M.viewable(txt('<html><script>alert(1)</script>')), null, '取名 .pdf 的网页也不会在网页里打开');
+  assert.strictEqual(M.viewable(txt('<svg xmlns="http://www.w3.org/2000/svg">')), null, 'SVG 不预览');
+  assert.strictEqual(M.viewable(pad([0x50, 0x4B, 0x03, 0x04])), null, 'Word / Excel（zip）照旧下载');
+  assert.strictEqual(M.viewable([0x25, 0x50]), null, '太短');
+  assert.strictEqual(M.viewable(null), null);
+  assert.ok(M.looksImage('IMG_2041.JPG') && M.looksImage('a.webp') && !M.looksImage('a.pdf') && !M.looksImage('a.jpg.exe'));
+});
+
 t('页面：信的内容只用 textContent 放，不用 innerHTML', function () {
   var html = read('index.html');
   assert.ok(!/innerHTML/.test(html));
