@@ -92,7 +92,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div>
     <h1>邮件工单</h1>
     <p class="lead">寄到 csshuyi5796@gmail.com 的信会变成工单。在这里看信、接手、回信，也可以照格式寄提醒信给服务中心。信由 Gmail 寄出，对方看到的是平常的邮件往来。</p>
-    <div class="row" style="margin-top:8px"><span class="chip" id="bridge">正在连线…</span><button type="button" class="chip" id="queue" aria-expanded="false" aria-controls="outbox" hidden></button></div>
+    <div class="row" style="margin-top:8px"><span class="chip" id="bridge">正在连线…</span><button type="button" class="chip" id="syncNow" hidden title="不用等，马上叫 Gmail 收信、寄信、传附件">⟳ 立即同步</button><button type="button" class="chip" id="queue" aria-expanded="false" aria-controls="outbox" hidden></button></div>
   </div>
 
   <p class="msg warn" id="off" hidden></p>
@@ -184,6 +184,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   function loadBridge() {
     return api('rpc/mail_bridge_status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(function (b) {
       var c = $('bridge'), t = b && b.last_seen ? Date.parse(b.last_seen) : 0;
+      state.webUrl = b && b.web_url || ''; state.lastSeen = t;
+      $('syncNow').hidden = !state.webUrl;
       if (!t) { c.className = 'chip warn'; c.textContent = 'Gmail 还没接上'; return; }
       var stale = Date.now() - t > 30 * 60000;
       c.className = 'chip ' + (stale ? 'bad' : 'ok');
@@ -489,6 +491,26 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       }
     }).catch(report);
   }
+  // 立即同步：叫 Apps Script 马上跑一次（它跑完一定会报平安），看到报平安的时间变了就重新整理；最多等 60 秒
+  $('syncNow').addEventListener('click', function () {
+    var b = $('syncNow'), before = state.lastSeen, until = Date.now() + 60000;
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(state.webUrl)) return;
+    b.disabled = true; b.textContent = '⟳ 同步中…';
+    // 跨网域拿不到回应内容，只要送到就好；结果看报平安的时间
+    fetch(state.webUrl, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(function () {});
+    function poll() {
+      return loadBridge().then(function () {
+        if (state.lastSeen > before) return 'done';
+        if (Date.now() > until) return 'slow';
+        return new Promise(function (r) { setTimeout(r, 3000); }).then(poll);
+      });
+    }
+    poll().then(function (how) {
+      if (how === 'slow') fail('Gmail 还没回应，可能正在同步。等一分钟会自动更新。');
+      refresh();
+    }, report).then(function () { b.disabled = false; b.textContent = '⟳ 立即同步'; });
+  });
+
   refresh();
   setInterval(refresh, 60000);
   document.addEventListener('visibilitychange', refresh);

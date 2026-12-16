@@ -94,7 +94,8 @@ create table public.mail_bridge (
   last_seen timestamptz,
   skipped int not null default 0,       -- 没开工单的系统信（no-reply 等）累计封数，页面上看得到
   last_skipped_from text,
-  last_skipped_at timestamptz
+  last_skipped_at timestamptz,
+  web_url text check (web_url is null or web_url ~ '^https://script\.google\.com/macros/s/[A-Za-z0-9_-]{20,200}/exec$')  -- 页面「立即同步」叫的 Apps Script 网址
 );
 
 alter table public.mail_centers enable row level security;
@@ -363,15 +364,26 @@ end $$;
 create function public.mail_bridge_status() returns jsonb language sql stable security definer set search_path = '' as $$
   select case when (select public.hq_role()) in ('boss', 'os')
     then coalesce((select jsonb_build_object('me', b.me, 'last_seen', b.last_seen, 'skipped', b.skipped,
-                    'last_skipped_from', b.last_skipped_from, 'last_skipped_at', b.last_skipped_at)
+                    'last_skipped_from', b.last_skipped_from, 'last_skipped_at', b.last_skipped_at, 'web_url', b.web_url)
                    from public.mail_bridge b where b.id = 1), '{}'::jsonb) end
 $$;
+
+-- 桥把自己的网页应用程式网址交上来（页面「立即同步」用；只有 Google Apps Script 的正式网址收）
+create function public.mail_bridge_hello(p_key text, p_url text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  if p_url is not null and p_url !~ '^https://script\.google\.com/macros/s/[A-Za-z0-9_-]{20,200}/exec$' then
+    raise exception 'bad url' using errcode = '22023';
+  end if;
+  update public.mail_bridge set web_url = p_url where id = 1;
+end $$;
 
 revoke execute on function public.mail_addr(text), public.mail_name(text), public.mail_file_name(text), public.mail_is_auto(text), public.mail_is_system(text), public.mail_bridge_ok(text),
   public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int), public.mail_bridge_done(text, bigint, boolean, text, text),
   public.mail_bridge_status(), public.mail_bridge_files_needed(text), public.mail_bridge_attach(text, text, int, text, text, int, text, text),
-  public.mail_bridge_files_done(text, text), public.mail_file_get(bigint) from public, anon, authenticated;
+  public.mail_bridge_files_done(text, text), public.mail_file_get(bigint), public.mail_bridge_hello(text, text) from public, anon, authenticated;
 grant execute on function public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int),
   public.mail_bridge_done(text, bigint, boolean, text, text), public.mail_bridge_files_needed(text),
-  public.mail_bridge_attach(text, text, int, text, text, int, text, text), public.mail_bridge_files_done(text, text) to anon;
+  public.mail_bridge_attach(text, text, int, text, text, int, text, text), public.mail_bridge_files_done(text, text), public.mail_bridge_hello(text, text) to anon;
 grant execute on function public.mail_bridge_status(), public.mail_file_get(bigint) to authenticated;

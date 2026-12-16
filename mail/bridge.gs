@@ -1,22 +1,30 @@
 /**
  * 数易 · 邮件工单桥 —— 放在 csshuyi5796@gmail.com 的 Apps Script 里跑。
- * 每 10 分钟：① 把知行堂「邮件工单」排队的信寄出去 ② 把 Gmail 收件匣的新邮件送进知行堂变成工单 ③ 把信里的附件传上去（每个最多 5 MB）。
- * 更新这个文件：整个贴上盖掉旧的 → 存档就好，不用重新 setup／start。
+ * 每 1 分钟：① 把知行堂「邮件工单」排队的信寄出去 ② 把 Gmail 收件匣的新邮件送进知行堂变成工单 ③ 把信里的附件传上去（每个最多 5 MB）。
+ * 页面上按「立即同步」也会马上跑一次（要先做下面第 6 步）。
+ * 更新这个文件：整个贴上盖掉旧的 → 存档 → 部署 › 管理部署作业 › 编辑（铅笔）› 版本选「新版本」› 部署。
+ *   （不发布新版本的话，定时跑的是新程序，「立即同步」跑的还是旧程序）
  *
  * 安装（只做一次，要用 csshuyi5796 登入）：
  *  1. 打开 https://script.google.com → 新项目 → 把这整个文件贴进 Code.gs → 存档。
  *  2. 上方函数选「setup」→ 执行 → 照画面授权（会问 Gmail 和连外网的权限）。
  *  3. 下方「执行纪录」会印出「钥匙指纹」（64 个英文数字）。把指纹交给负责的人设到云端。
  *     钥匙本身只存在这个项目里，不会印出来，也不要给任何人。
- *  4. 云端设好以后，函数选「start」→ 执行：开始每 10 分钟自动跑。想停就执行「stop」。
+ *  4. 云端设好以后，函数选「start」→ 执行：开始每 1 分钟自动跑。想停就执行「stop」。
+ *     （以前设过每 10 分钟的，再执行一次「start」就会换成每 1 分钟）
  *  5. 想马上跑一次：执行「run」。
+ *  6. 页面的「立即同步」：右上「部署」› 新增部署作业 › 类型选「网页应用程式」›
+ *     执行身分「我」、存取权「所有人」› 部署 → 照画面授权。网址不用抄，桥下次跑会自己交给云端（只有登入的同事看得到）。
  *
  * 这个文件没有任何密码：CLOUD_KEY 是公开的网页钥匙（网站上也看得到），真正的通行证是 setup 产生的桥接钥匙。
  */
 var CLOUD_URL = 'https://xmtljgxdzhrptsazklls.supabase.co';
 var CLOUD_KEY = 'sb_publishable_Z9It450THGdFoj_FItrJOQ_HcWYA0lJ';
 var LABEL = 'hq-ticket';            // 从知行堂寄出的邮件串加这个标签，对方回信就会进工单
-var EVERY_MINUTES = 10;             // Apps Script 只接受 1、5、10、15、30
+var EVERY_MINUTES = 1;              // Apps Script 只接受 1、5、10、15、30
+var BEAT_MINUTES = 5;               // 没有新信时，隔几分钟才跟云端报一次平安（免费账号的定时执行一天合计只能跑 90 分钟，每次要短）
+var FILES_MINUTES = 10;             // 没有新附件时，隔几分钟才问一次云端有没有附件要补传
+var MIN_INLINE = 30 * 1024;         // 放在内文里的图片小于这个大小当成签名档小图，不收
 var MAX_THREADS = 300;              // 每次最多送几个有新信的邮件串（多的下次接着送）
 var MAX_BODY = 8000;                // 每封信最多存几个字
 var MAX_FILE = 5 * 1024 * 1024;     // 附件超过这个大小只记档名，请人到 Gmail 下载
@@ -52,9 +60,15 @@ function run() {
     if (!key) throw new Error('还没执行 setup');
     var me = Session.getEffectiveUser().getEmail().toLowerCase(), sendErr = null;
     try { sendOutbox(key, me); } catch (e) { sendErr = e; }   // 寄信出错也要照常收信
-    syncInbox(key, me);
-    var fileErr = null;
-    try { syncFiles(key, started + RUN_SECONDS * 1000); } catch (e) { fileErr = e; }
+    var newFiles = syncInbox(key, me);
+    var fileErr = null, props = PropertiesService.getScriptProperties();
+    try {
+      if (newFiles || started - Number(props.getProperty('LAST_FILES') || 0) >= FILES_MINUTES * 60000) {
+        syncFiles(key, started + RUN_SECONDS * 1000);
+        props.setProperty('LAST_FILES', String(started));
+      }
+    } catch (e) { fileErr = e; }
+    try { hello(key); } catch (e) { Logger.log('「立即同步」的网址交不出去：' + e.message); }
     if (sendErr) throw sendErr;               // 让执行纪录看得到（寄信的错比附件的错要紧）
     if (fileErr) throw fileErr;
   } finally {
@@ -96,7 +110,7 @@ function sendOutbox(key, me) {
 }
 
 // ② 收信：从上次同步的前一天起，收件匣和有标签的邮件串，一页一页往前看到上次同步为止；同一封信云端只收一次。
-// 最后一定送一次（没有新信就送空的），云端靠这个知道收信还活着
+// 没有新信时每 BEAT_MINUTES 分钟送一次空的，云端靠这个知道收信还活着。回传这次送了几封有附件的信
 function syncInbox(key, me) {
   var props = PropertiesService.getScriptProperties();
   var last = Number(props.getProperty('LAST_SYNC') || 0), started = Date.now(), cutoff = last - 5 * 60000;
@@ -109,14 +123,18 @@ function syncInbox(key, me) {
     if (page.length < 30) done = true;
   }
   if (!done) Logger.log('一次有超过 ' + MAX_THREADS + ' 个邮件串有新信，较早的下次再送');
-  var batch = [];
+  var batch = [], newFiles = 0;
   todo.forEach(function (th) {
-    batch.push(pack(th));
+    var t = pack(th);
+    t.messages.forEach(function (m) { if (m.files) newFiles++; });
+    batch.push(t);
     if (batch.length === 10) { push(key, me, batch); batch = []; }
   });
-  push(key, me, batch);
+  if (batch.length || !todo.length && started - Number(props.getProperty('LAST_BEAT') || 0) >= BEAT_MINUTES * 60000) push(key, me, batch);
+  props.setProperty('LAST_BEAT', String(started));
   // 全部送进去才往前推；超过上限时只推到这次送到的最早那串，下次接着送
   props.setProperty('LAST_SYNC', String(done ? started : todo[todo.length - 1].getLastMessageDate().getTime()));
+  return newFiles;
 }
 
 function pack(th) {
@@ -163,10 +181,39 @@ function giveUp(props, id) {
   return true;
 }
 
-function attachments(m) { return m.getAttachments({ includeInlineImages: false }); }
+// 附件：一般附件全收；放在内文里的图片（手机直接贴进信里的照片）也收，只是太小的当成签名档小图不收
+// shortcut: 用档名＋大小＋类型认出哪些是一般附件；同名同大小的内文图片会被当成一般附件（少收一个），真的遇到再改用 getHash
+function attachments(m) {
+  var regular = m.getAttachments({ includeInlineImages: false }), seen = {};
+  regular.forEach(function (a) { seen[a.getName() + '|' + a.getSize() + '|' + a.getContentType()] = 1; });
+  var inline = m.getAttachments({ includeInlineImages: true }).filter(function (a) {
+    return !seen[a.getName() + '|' + a.getSize() + '|' + a.getContentType()] && a.getSize() >= MIN_INLINE;
+  });
+  return regular.concat(inline);
+}
 
 function fileCount(m) {
   try { return Math.min(attachments(m).length, 20); } catch (e) { Logger.log('读不到附件清单 ' + m.getId() + '：' + e.message); return 0; }
+}
+
+// 网页应用程式的网址交给云端（页面「立即同步」用）；换了才送
+function hello(key) {
+  var url = ScriptApp.getService().getUrl(), props = PropertiesService.getScriptProperties();
+  if (!url || !/\/exec$/.test(url) || props.getProperty('WEB_URL') === url) return;
+  rpc('mail_bridge_hello', { p_key: key, p_url: url });
+  props.setProperty('WEB_URL', url);
+}
+
+// 页面按「立即同步」：马上跑一次。15 秒内只跑一次，免得被一直按
+function doGet() {
+  var cache = CacheService.getScriptCache(), out = { ok: true };
+  if (cache.get('MANUAL')) out = { ok: false, wait: true };
+  else {
+    cache.put('MANUAL', '1', 15);
+    PropertiesService.getScriptProperties().deleteProperty('LAST_BEAT');   // 一定报一次平安，页面才知道同步跑完了
+    try { run(); } catch (e) { Logger.log('立即同步出错：' + e.message); out = { ok: false }; }
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
 // 云端暂时不行（连不上、5xx、逾时 408、太多请求 429）就丢错误，整次停下、下次重来
