@@ -156,7 +156,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </form>
 </dialog>
 
-<script src="mail.js?v=20261216f"></script>
+<script src="mail.js?v=20261216g"></script>
 <script>
 (function () {
   HQAuth.themeButton(document.getElementById('theme'));
@@ -259,16 +259,23 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     });
   }
 
-  // 附件：有内容的按了就下载；太大的只写原因；还没传完的说一声
+  // 附件：有内容的按了就下载；太大的只写原因；还没传完的说一声；会执行程序的提醒先别打开
   function fileList(m, fs) {
     var box = el('div', 'files');
+    if (!fs) { box.appendChild(el('span', 'chip warn', '📎 附件清单读不到，请重新整理，或到 Gmail 看')); return box; }
     fs.forEach(function (f) {
-      if (f.note) { box.appendChild(el('span', 'chip warn', '📎 ' + f.name + ' · ' + f.note)); return; }
-      var b = el('button', 'chip', '📎 ' + f.name + ' · ' + Mail.size(f.size)); b.type = 'button';
+      var name = Mail.safeName(f.name);
+      if (f.note) { box.appendChild(el('span', 'chip warn', '📎 ' + name + ' · ' + f.note)); return; }
+      var b = el('button', 'chip', '📎 ' + name + ' · ' + Mail.size(f.size)); b.type = 'button';
       b.addEventListener('click', function () { download(f, b); });
       box.appendChild(b);
+      if (Mail.risky(name)) box.appendChild(el('span', 'chip warn', '⚠ 这种档案打开会执行程序，不认识寄件人就别打开'));
     });
-    if (fs.length < m.files) box.appendChild(el('span', 'chip', '还有 ' + (m.files - fs.length) + ' 个附件在传，等一下重新整理'));
+    if (fs.length < m.files && !m.files_closed) {
+      var late = Date.now() - new Date(m.sent_at).getTime() > 3600000;
+      box.appendChild(el('span', 'chip', '还有 ' + (m.files - fs.length) + ' 个附件' +
+        (late ? '还没传上来，急的话请到 Gmail 看' : '在传，等一下重新整理')));
+    }
     return box;
   }
   function download(f, btn) {
@@ -279,10 +286,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       // 一律当成下载的档案，不在网页里打开（寄来的档案可能是网页或程序）
       var url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' })), a = el('a');
-      a.href = url; a.download = String(r.name || f.name).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');   // Windows 档名不能有的字元
+      a.href = url; a.download = Mail.safeName(r.name || f.name);
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
-    }).catch(function (e) { if (e.message !== 'no-cloud') fail('附件下载不了：' + e.message); })
+    }).catch(function (e) { if (e.message !== 'no-cloud') fail('附件下载不了（' + e.message + '），请到 Gmail 下载'); })
       .then(function () { btn.disabled = false; });
   }
 
@@ -298,10 +305,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     Array.prototype.forEach.call($('tkStatus').children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.s === t.status)); });
     if (!quiet) $('detail').focus();
     return Promise.all([
-      api('mail_messages?select=id,direction,from_addr,to_addr,body,sent_at,files&ticket_id=eq.' + id + '&order=sent_at.asc').then(function (ms) {
+      api('mail_messages?select=id,direction,from_addr,to_addr,body,sent_at,files,files_closed&ticket_id=eq.' + id + '&order=sent_at.asc').then(function (ms) {
         var ids = (ms || []).filter(function (m) { return m.files > 0; }).map(function (m) { return m.id; });
         if (!ids.length) return [ms, []];
-        return api('mail_files?select=id,message_id,idx,name,size,note&message_id=in.(' + ids.join(',') + ')&order=idx.asc').then(function (fs) { return [ms, fs || []]; });
+        return api('mail_files?select=id,message_id,idx,name,size,note&message_id=in.(' + ids.join(',') + ')&order=idx.asc').then(function (fs) { return [ms, fs || []]; },
+          function (e) { if (e.message === 'no-cloud') throw e; return [ms, null]; });   // 附件清单读不到，工单照样打开
       }),
       api('mail_outbox?select=kind,body,status,error,created_by,created_at&ticket_id=eq.' + id + '&status=in.(queued,sending,failed)&order=id.asc')
     ]).then(function (r) {
@@ -312,7 +320,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         var b = el('div', 'bubble' + (m.direction === 'out' ? ' out' : ''));
         b.appendChild(el('div', 'h', (m.direction === 'out' ? '我们 → ' + m.to_addr : m.from_addr) + ' · ' + Mail.ago(m.sent_at)));
         b.appendChild(el('div', 'b', m.body || (m.files ? '（没有文字内容）' : '（没有文字内容，请到 Gmail 看）')));
-        if (m.files) b.appendChild(fileList(m, files.filter(function (f) { return f.message_id === m.id; })));
+        if (m.files) b.appendChild(fileList(m, files && files.filter(function (f) { return f.message_id === m.id; })));
         box.appendChild(b);
       });
       (r[1] || []).forEach(function (o) {

@@ -47,17 +47,20 @@ create table public.mail_messages (
   to_addr text not null default '',
   body text not null default '',
   sent_at timestamptz not null,
-  files smallint not null default 0 check (files between 0 and 20)   -- 附件数（桥回报，签名档小图不算）
+  files smallint not null default 0 check (files between 0 and 20),  -- 附件数（桥回报，签名档小图不算）
+  files_closed boolean not null default false                         -- 桥说附件处理完了，之后收信不会再把附件数改回去
 );
 create index mail_messages_ticket on public.mail_messages (ticket_id, sent_at);
+create index mail_messages_files_open on public.mail_messages (id) where files > 0 and not files_closed;
 
--- 邮件附件：桥一个一个传上来（每个最多 5 MB）。太大、传不上来的只记档名和原因（note），请人到 Gmail 下载
+-- 邮件附件：桥一个一个传上来（每个最多 5 MB；全部合计最多 200 MB、同一个寄件人一天最多 50 MB、90 天后清掉内容）。
+-- 太大、传不上来的只记档名和原因（note），请人到 Gmail 下载
 create table public.mail_files (
   id bigint generated always as identity primary key,
   message_id bigint not null references public.mail_messages(id) on delete cascade,
   idx smallint not null check (idx between 0 and 19),
   name text not null check (length(name) between 1 and 200),
-  mime text not null default 'application/octet-stream' check (length(mime) <= 100),
+  mime text not null default 'application/octet-stream' check (length(mime) <= 101),
   size int not null check (size >= 0),
   data bytea check (data is null or octet_length(data) <= 5242880),
   note text check (length(note) <= 200),
@@ -222,7 +225,7 @@ begin
         on conflict (gmail_id) do nothing;
       get diagnostics got = row_count;
       if got = 0 then   -- 收过的信：只补附件数（以前的版本没回报）
-        update public.mail_messages set files = nf where gmail_id = left(m ->> 'id', 100) and files < nf;
+        update public.mail_messages set files = nf where gmail_id = left(m ->> 'id', 100) and files < nf and not files_closed;
         continue;
       end if;
       n := n + 1;
@@ -240,44 +243,61 @@ begin
   return n;
 end $$;
 
--- 桥问：哪些信的附件还没传完（一次最多 10 封；不管是不是在这次同步的范围，没传完的下次接着传）
+-- 桥问：哪些信的附件还没传完，连同已经收到第几个（旧的先，一次最多 10 封）。顺便把 90 天前的附件内容清掉
 create function public.mail_bridge_files_needed(p_key text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
-  return coalesce((select jsonb_agg(x.gmail_id) from (
-    select m.gmail_id from public.mail_messages m
-    where m.files > (select count(*) from public.mail_files f where f.message_id = m.id)
-    order by m.id desc limit 10) x), '[]'::jsonb);
+  update public.mail_files set data = null, note = '超过 90 天，内容已清掉，请到 Gmail 下载'
+    where data is not null and created_at < now() - interval '90 days';
+  return coalesce((select jsonb_agg(jsonb_build_object('id', x.gmail_id,
+      'have', coalesce((select jsonb_agg(f.idx order by f.idx) from public.mail_files f where f.message_id = x.id), '[]'::jsonb)) order by x.id)
+    from (select m.id, m.gmail_id from public.mail_messages m
+          where m.files > 0 and not m.files_closed
+            and m.files > (select count(*) from public.mail_files f where f.message_id = m.id)
+          order by m.id limit 10) x), '[]'::jsonb);
 end $$;
 
--- 桥传一个附件（p_data 是 base64；太大或读不到就不带内容，只记档名和原因）。同一个附件只收一次
+-- 附件档名：控制字元、斜线、会把档名倒过来显示的方向字元都换成 _
+create function public.mail_file_name(s text) returns text language sql immutable set search_path = '' as $$
+  select left(nullif(trim(regexp_replace(coalesce(s, ''), '[[:cntrl:]/\\' || U&'\200E\200F\202A-\202E\2066-\2069' || ']', '_', 'g')), ''), 200)
+$$;
+
+-- 桥传一个附件（p_data 是 base64；太大或读不到就不带内容，只记档名和原因）。同一个附件只收一次。
+-- 云端空间满了、同一个寄件人今天传太多，也只记档名
 create function public.mail_bridge_attach(p_key text, p_gmail_id text, p_idx int, p_name text, p_mime text, p_size int, p_data text, p_note text)
 returns boolean language plpgsql security definer set search_path = '' as $$
-declare mid bigint; nf int; bin bytea; nm text;
+declare mid bigint; nf int; who text; bin bytea; note text := left(p_note, 200);
 begin
   if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
-  select id, files into mid, nf from public.mail_messages where gmail_id = p_gmail_id;
+  select id, files, public.mail_addr(from_addr) into mid, nf, who from public.mail_messages where gmail_id = p_gmail_id;
   if mid is null or p_idx is null or p_idx < 0 or p_idx >= nf then raise exception 'bad attachment' using errcode = '22023'; end if;
   if p_data is not null then
     if length(p_data) > 7000000 then raise exception 'attachment too big' using errcode = '22023'; end if;
-    bin := decode(p_data, 'base64');
+    if (select coalesce(sum(octet_length(data)), 0) from public.mail_files) + length(p_data) * 3 / 4 > 200 * 1048576 then
+      note := '云端附件空间满了，请到 Gmail 下载';
+    elsif (select coalesce(sum(octet_length(f.data)), 0) from public.mail_files f join public.mail_messages m on m.id = f.message_id
+           where public.mail_addr(m.from_addr) = who and f.created_at > now() - interval '1 day') + length(p_data) * 3 / 4 > 50 * 1048576 then
+      note := '这个寄件人今天的附件太多了，请到 Gmail 下载';
+    else
+      bin := decode(p_data, 'base64');
+    end if;
   end if;
-  nm := left(nullif(trim(regexp_replace(coalesce(p_name, ''), '[[:cntrl:]/\\]', '_', 'g')), ''), 200);
   insert into public.mail_files (message_id, idx, name, mime, size, data, note)
-    values (mid, p_idx, coalesce(nm, '附件' || (p_idx + 1)),
+    values (mid, p_idx, coalesce(public.mail_file_name(p_name), '附件' || (p_idx + 1)),
             case when lower(coalesce(p_mime, '')) ~ '^[a-z0-9.+-]{1,40}/[a-z0-9.+-]{1,60}$' then lower(p_mime) else 'application/octet-stream' end,
-            greatest(coalesce(p_size, octet_length(bin), 0), 0), bin, left(p_note, 200))
+            greatest(coalesce(p_size, octet_length(bin), 0), 0), bin, case when bin is null then coalesce(note, '没有内容，请到 Gmail 下载') end)
     on conflict (message_id, idx) do nothing;
   return found;
 end $$;
 
--- 桥说这封信的附件处理完了（或 Gmail 里找不到了）：附件数改成实际收到的数目，不再等
+-- 桥说这封信的附件处理完了（或一直处理不了、放弃了）：附件数改成实际收到的数目，关起来不再等
 create function public.mail_bridge_files_done(p_key text, p_gmail_id text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
-  update public.mail_messages m set files = (select count(*) from public.mail_files f where f.message_id = m.id) where m.gmail_id = p_gmail_id;
+  update public.mail_messages m set files = (select count(*) from public.mail_files f where f.message_id = m.id), files_closed = true
+    where m.gmail_id = p_gmail_id;
 end $$;
 
 -- 页面下载附件（老板、海外客服）：回传档名和 base64 内容
@@ -343,7 +363,7 @@ create function public.mail_bridge_status() returns jsonb language sql stable se
                    from public.mail_bridge b where b.id = 1), '{}'::jsonb) end
 $$;
 
-revoke execute on function public.mail_addr(text), public.mail_name(text), public.mail_is_auto(text), public.mail_is_system(text), public.mail_bridge_ok(text),
+revoke execute on function public.mail_addr(text), public.mail_name(text), public.mail_file_name(text), public.mail_is_auto(text), public.mail_is_system(text), public.mail_bridge_ok(text),
   public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int), public.mail_bridge_done(text, bigint, boolean, text, text),
   public.mail_bridge_status(), public.mail_bridge_files_needed(text), public.mail_bridge_attach(text, text, int, text, text, int, text, text),
   public.mail_bridge_files_done(text, text), public.mail_file_get(bigint) from public, anon, authenticated;

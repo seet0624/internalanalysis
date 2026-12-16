@@ -20,7 +20,8 @@ var EVERY_MINUTES = 10;             // Apps Script 只接受 1、5、10、15、3
 var MAX_THREADS = 300;              // 每次最多送几个有新信的邮件串（多的下次接着送）
 var MAX_BODY = 8000;                // 每封信最多存几个字
 var MAX_FILE = 5 * 1024 * 1024;     // 附件超过这个大小只记档名，请人到 Gmail 下载
-var FILE_SECONDS = 180;             // 每次最多花几秒传附件（Apps Script 一次最多跑 6 分钟），没传完的下次接着传
+var RUN_SECONDS = 240;              // 从这次开始跑算起，过了这么多秒就不再开始传新附件，没传完的下次接着传
+var MISS_LIMIT = 3;                 // 同一封信的附件连续几次都处理不了才放弃（Gmail 找不到信和暂时出错都是丢错误，分不出来）
 
 function setup() {
   var props = PropertiesService.getScriptProperties();
@@ -44,7 +45,7 @@ function stop() {
 }
 
 function run() {
-  var lock = LockService.getScriptLock();
+  var started = Date.now(), lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return;            // 上一次还没跑完
   try {
     var key = PropertiesService.getScriptProperties().getProperty('BRIDGE_KEY');
@@ -52,8 +53,10 @@ function run() {
     var me = Session.getEffectiveUser().getEmail().toLowerCase(), sendErr = null;
     try { sendOutbox(key, me); } catch (e) { sendErr = e; }   // 寄信出错也要照常收信
     syncInbox(key, me);
-    syncFiles(key, Date.now() + FILE_SECONDS * 1000);
-    if (sendErr) throw sendErr;               // 让执行纪录看得到
+    var fileErr = null;
+    try { syncFiles(key, started + RUN_SECONDS * 1000); } catch (e) { fileErr = e; }
+    if (sendErr) throw sendErr;               // 让执行纪录看得到（寄信的错比附件的错要紧）
+    if (fileErr) throw fileErr;
   } finally {
     lock.releaseLock();
   }
@@ -120,39 +123,73 @@ function pack(th) {
   var msgs = th.getMessages().filter(function (m) { return !m.isDraft() && !m.isInTrash(); }).slice(-10);
   return { id: th.getId(), subject: clean(th.getFirstMessageSubject(), 250), messages: msgs.map(function (m) {
     return { id: m.getId(), from: clean(m.getFrom(), 300), to: clean(m.getTo(), 1000), date: m.getDate().toISOString(), body: clip(m.getPlainBody(), MAX_BODY),
-      files: Math.min(attachments(m).length, 20) };
+      files: fileCount(m) };
   }) };
 }
 
-// ③ 附件：云端说哪几封信的附件还没收到，就去 Gmail 拿来传上去。签名档里的小图不算。
-// 太大的、传不上去的只记档名；这封处理完就跟云端说「好了」，不会一直重试。时间到了就停，下次接着传
+// ③ 附件：云端说哪几封信的附件还没收到（连同已经收到第几个），就去 Gmail 拿来传上去。签名档里的小图不算。
+// 太大的、传不上去的只记档名；整封处理完才跟云端说「好了」。时间到了就停，下次接着传（传过的不重传）
 function syncFiles(key, deadline) {
-  var ids = rpc('mail_bridge_files_needed', { p_key: key }) || [];
-  for (var n = 0; n < ids.length && Date.now() < deadline; n++) {
-    var id = ids[n], m = null;
-    try { m = GmailApp.getMessageById(id); } catch (e) { m = null; }
-    var list = m ? attachments(m).slice(0, 20) : [], finished = true;
-    for (var i = 0; i < list.length; i++) {
-      if (Date.now() >= deadline) { finished = false; break; }
-      upload(key, id, i, list[i]);
+  var todo = rpc('mail_bridge_files_needed', { p_key: key }) || [], props = PropertiesService.getScriptProperties();
+  for (var n = 0; n < todo.length && Date.now() < deadline; n++) {
+    var id = todo[n].id, have = todo[n].have || [], list, ok = true, late = false;
+    try { list = attachments(GmailApp.getMessageById(id)).slice(0, 20); } catch (e) {
+      Logger.log('Gmail 读不到这封信或它的附件 ' + id + '：' + e.message);
+      ok = false;
     }
-    if (finished) rpc('mail_bridge_files_done', { p_key: key, p_gmail_id: id });
+    for (var i = 0; ok && i < list.length; i++) {
+      if (have.indexOf(i) >= 0) continue;
+      if (Date.now() >= deadline) { late = true; break; }
+      if (!upload(key, id, i, list[i])) ok = false;
+    }
+    if (late) break;
+    if (ok) props.deleteProperty('MISS_' + id);
+    if (ok || giveUp(props, id)) rpc('mail_bridge_files_done', { p_key: key, p_gmail_id: id });
   }
+}
+
+// 同一封连续几次都处理不了（信被删了、Gmail 一直出错、云端一直不收）才放弃，不然它会一直卡在最前面
+function giveUp(props, id) {
+  var miss = Number(props.getProperty('MISS_' + id) || 0) + 1;
+  if (miss < MISS_LIMIT) { props.setProperty('MISS_' + id, String(miss)); return false; }
+  props.deleteProperty('MISS_' + id);
+  Logger.log('放弃这封的附件 ' + id + '（连续 ' + miss + ' 次处理不了）');
+  return true;
 }
 
 function attachments(m) { return m.getAttachments({ includeInlineImages: false }); }
 
+function fileCount(m) {
+  try { return Math.min(attachments(m).length, 20); } catch (e) { Logger.log('读不到附件清单 ' + m.getId() + '：' + e.message); return 0; }
+}
+
+// 云端暂时不行（连不上、5xx、逾时 408、太多请求 429）就丢错误，整次停下、下次重来
+function retryable(e) { return !(e.status >= 400 && e.status < 500) || e.status === 408 || e.status === 429; }
+
+// 传成功（或至少记下档名）回 true；连档名都记不了回 false，这封先不算处理完，下次再试
 function upload(key, id, i, a) {
-  var size = a.getSize(), big = size > MAX_FILE;
-  var args = { p_key: key, p_gmail_id: id, p_idx: i, p_name: clean(a.getName() || '', 200), p_mime: a.getContentType() || '', p_size: size,
-    p_data: big ? null : Utilities.base64Encode(a.getBytes()), p_note: big ? '太大（' + mb(size) + '），请到 Gmail 下载' : null };
+  var args = { p_key: key, p_gmail_id: id, p_idx: i, p_name: '', p_mime: '', p_size: 0, p_data: null, p_note: null };
+  try {
+    var size = a.getSize();
+    args.p_name = clean(a.getName() || '', 200); args.p_mime = a.getContentType() || ''; args.p_size = size;
+    if (size > MAX_FILE) args.p_note = '太大（' + mb(size) + '），请到 Gmail 下载';
+    else args.p_data = Utilities.base64Encode(a.getBytes());
+  } catch (e) {
+    Logger.log('读不到附件 ' + id + ' #' + i + '：' + e.message);
+    args.p_data = null; args.p_note = '读不到，请到 Gmail 下载';
+  }
   try {
     rpc('mail_bridge_attach', args);
+    return true;
   } catch (e) {
-    if (!(e.status >= 400 && e.status < 500)) throw e;      // 云端连不上：停，下次重来
+    if (retryable(e)) throw e;
     Logger.log('附件传不上去 ' + id + ' #' + i + '：' + e.message);
-    args.p_data = null; args.p_note = '传不上来，请到 Gmail 下载';
-    try { rpc('mail_bridge_attach', args); } catch (e2) { Logger.log('附件连档名都记不了 ' + id + ' #' + i + '：' + e2.message); }
+    args.p_data = null; args.p_note = '传不上来（' + e.status + '），请到 Gmail 下载';
+  }
+  try { rpc('mail_bridge_attach', args); return true; } catch (e2) {
+    if (retryable(e2)) throw e2;
+    Logger.log('附件连档名都记不了 ' + id + ' #' + i + '：' + e2.message);
+    return false;
   }
 }
 
@@ -163,8 +200,8 @@ function push(key, me, batch) {
   try {
     rpc('mail_bridge_push', { p_key: key, p_me: me, p_threads: batch });
   } catch (e) {
-    if (!(e.status >= 400 && e.status < 500) || batch.length < 2) {
-      if (e.status >= 400 && e.status < 500 && batch.length === 1) { Logger.log('跳过送不进去的邮件串 ' + batch[0].id + '：' + e.message); return; }
+    if (retryable(e) || batch.length < 2) {
+      if (!retryable(e) && batch.length === 1) { Logger.log('跳过送不进去的邮件串 ' + batch[0].id + '：' + e.message); return; }
       throw e;
     }
     batch.forEach(function (t) { push(key, me, [t]); });

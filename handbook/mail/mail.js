@@ -90,5 +90,13 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
 
-  return { CENTER: CENTER, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
+  // 附件档名：去掉控制字元和会把档名倒过来显示的方向字元（例：「invoice‮fdp.exe」看起来像 .pdf），Windows 不能用的字元换成 _
+  function safeName(name) {
+    return String(name || '').replace(/[‎‏‪-‮⁦-⁩]/g, '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').trim() || 'file';
+  }
+  // 打开就会执行程序的档案（含有巨集的 Office），提醒客服先别打开
+  var RISKY = /\.(exe|msi|bat|cmd|com|scr|pif|cpl|js|jse|vbs|vbe|wsf|wsh|hta|ps1|lnk|jar|apk|dll|reg|iso|img|html?|svg|docm|xlsm|pptm|dotm|xltm)$/i;
+  function risky(name) { return RISKY.test(safeName(name)); }
+
+  return { CENTER: CENTER, safeName: safeName, risky: risky, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
 });
