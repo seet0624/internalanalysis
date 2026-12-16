@@ -509,7 +509,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     }
     poll().then(function (how) {
       if (how === 'lost') fail('立即同步连不上 Apps Script（网络或网址有问题）。定时同步每分钟照常跑。');
-      if (how === 'slow') fail('立即同步 60 秒没有回应：请老板看 Apps Script 的网页应用程式有没有发布新版本。定时同步每分钟照常跑。');
+      if (how === 'slow') fail('立即同步 60 秒还没跑完：可能定时同步正在传附件，等一下会自动更新。一直这样的话，请老板看 Apps Script 网页应用程式有没有发布新版本。');
       refresh();
     }, report).then(function () { b.disabled = false; b.textContent = '⟳ 立即同步'; });
   });

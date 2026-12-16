@@ -2,7 +2,7 @@
  * 数易 · 邮件工单桥 —— 放在 csshuyi5796@gmail.com 的 Apps Script 里跑。
  * 每 1 分钟：① 把知行堂「邮件工单」排队的信寄出去 ② 把 Gmail 收件匣的新邮件送进知行堂变成工单 ③ 把信里的附件传上去（每个最多 5 MB）。
  * 页面上按「立即同步」也会马上跑一次（要先做下面第 6 步）。
- * 更新这个文件：整个贴上盖掉旧的 → 存档 → 部署 › 管理部署作业 › 编辑（铅笔）› 版本选「新版本」› 部署。
+ * 更新这个文件：整个贴上盖掉旧的 → 存档 → 函数选「start」执行一次 → 部署 › 管理部署作业 › 编辑（铅笔）› 版本选「新版本」› 部署。
  *   （不发布新版本的话，定时跑的是新程序，「立即同步」跑的还是旧程序）
  *
  * 安装（只做一次，要用 csshuyi5796 登入）：
@@ -47,22 +47,27 @@ function setup() {
 
 function start() { every(EVERY_MINUTES); Logger.log('已开始：每 ' + EVERY_MINUTES + ' 分钟跑一次。'); }
 
+// 先建新的定时、成功了才删旧的：中途出错也不会变成完全没有定时
 function every(n) {
-  stop();
-  ScriptApp.newTrigger('run').timeBased().everyMinutes(n).create();
+  var made = ScriptApp.newTrigger('run').timeBased().everyMinutes(n).create();
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'run' && t.getUniqueId() !== made.getUniqueId()) ScriptApp.deleteTrigger(t);
+  });
   PropertiesService.getScriptProperties().setProperty('EVERY', String(n));
 }
 
 function stop() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'run') ScriptApp.deleteTrigger(t); });
+  PropertiesService.getScriptProperties().deleteProperty('EVERY');   // 停了就是停了，「立即同步」不会把定时建回来
 }
 
-function run() { sync(1000); }             // 定时跑：上一次还没跑完就跳过
+function run() { sync(1000, true); }       // 定时跑：上一次还没跑完就跳过
 
-// waitMs：等上一次跑完最多几毫秒。回传 false 表示没跑到
-function sync(waitMs) {
-  var started = Date.now(), lock = LockService.getScriptLock();
+// waitMs：等上一次跑完最多几毫秒；timed：是定时跑的（只有定时的算进每天 90 分钟）。回传 false 表示没跑到
+function sync(waitMs, timed) {
+  var lock = LockService.getScriptLock();
   if (!lock.tryLock(waitMs)) return false;
+  var started = Date.now();
   try {
     var key = PropertiesService.getScriptProperties().getProperty('BRIDGE_KEY');
     if (!key) throw new Error('还没执行 setup');
@@ -72,8 +77,10 @@ function sync(waitMs) {
     var fileErr = null, props = PropertiesService.getScriptProperties();
     try {
       if (newFiles || started - Number(props.getProperty('LAST_FILES') || 0) >= FILES_MINUTES * 60000) {
-        // 时间到还没传完的不记，下一次接着传，不用等 10 分钟
-        if (syncFiles(key, started + RUN_SECONDS * 1000)) props.setProperty('LAST_FILES', String(started));
+        // 今天快用完额度时只传 30 秒。时间到还没传完就清掉时间，下一次一定接着传
+        var secs = timed && usedToday(props, started) >= BUDGET_MINUTES * 60000 ? 30 : RUN_SECONDS;
+        if (syncFiles(key, started + secs * 1000)) props.setProperty('LAST_FILES', String(started));
+        else props.deleteProperty('LAST_FILES');
       }
     } catch (e) { fileErr = e; }
     try { hello(key); } catch (e) { console.error('「立即同步」的网址交不出去：' + e.message); }
@@ -81,17 +88,19 @@ function sync(waitMs) {
     if (fileErr) throw fileErr;
     return true;
   } finally {
-    try { pace(started); } catch (e) { console.error('调整跑的频率失败：' + e.message); }
+    if (timed) try { pace(started); } catch (e) { console.error('调整跑的频率失败：' + e.message); }
     lock.releaseLock();
   }
 }
 
 // 记今天跑了多久；快用完每天 90 分钟时改成每 SLOW_MINUTES 分钟跑，隔天自动改回来
+function today(t) { return Utilities.formatDate(new Date(t), Session.getScriptTimeZone(), 'yyyyMMdd'); }
+function usedToday(props, t) { return props.getProperty('RUN_DAY') === today(t) ? Number(props.getProperty('RUN_MS') || 0) : 0; }
+
 function pace(started) {
   var props = PropertiesService.getScriptProperties();
-  var day = Utilities.formatDate(new Date(started), Session.getScriptTimeZone(), 'yyyyMMdd');
-  var used = (props.getProperty('RUN_DAY') === day ? Number(props.getProperty('RUN_MS') || 0) : 0) + (Date.now() - started);
-  props.setProperty('RUN_DAY', day); props.setProperty('RUN_MS', String(used));
+  var used = usedToday(props, started) + (Date.now() - started);
+  props.setProperty('RUN_DAY', today(started)); props.setProperty('RUN_MS', String(used));
   var want = used >= BUDGET_MINUTES * 60000 ? SLOW_MINUTES : EVERY_MINUTES, now = Number(props.getProperty('EVERY') || 0);
   if (now && now !== want) {
     every(want);
@@ -230,14 +239,14 @@ function hello(key) {
 // 页面按「立即同步」：马上跑一次（定时的正在跑就等它跑完，最多 30 秒）。15 秒内只跑一次、一天最多 MANUAL_PER_DAY 次
 function doGet() {
   var cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties(), out = { ok: true };
-  var day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd');
+  var day = today(Date.now());
   var count = props.getProperty('MANUAL_DAY') === day ? Number(props.getProperty('MANUAL_N') || 0) : 0;
   if (cache.get('MANUAL') || count >= MANUAL_PER_DAY) out = { ok: false, wait: true };
   else {
     cache.put('MANUAL', '1', 15);
     props.setProperty('MANUAL_DAY', day); props.setProperty('MANUAL_N', String(count + 1));
     props.deleteProperty('LAST_BEAT');   // 一定报一次平安，页面才知道同步跑完了
-    try { if (!sync(30000)) out = { ok: false, busy: true }; } catch (e) { console.error('立即同步出错：' + e.message); out = { ok: false }; }
+    try { if (!sync(30000, false)) out = { ok: false, busy: true }; } catch (e) { console.error('立即同步出错：' + e.message); out = { ok: false }; }
   }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
