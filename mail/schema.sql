@@ -291,13 +291,17 @@ begin
   return found;
 end $$;
 
--- 桥说这封信的附件处理完了（或一直处理不了、放弃了）：附件数改成实际收到的数目，关起来不再等
+-- 桥说这封信的附件处理完了（或一直处理不了、放弃了）：没收到的补一行「没传上来」，页面才知道要去 Gmail 看；关起来不再等
 create function public.mail_bridge_files_done(p_key text, p_gmail_id text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
-  update public.mail_messages m set files = (select count(*) from public.mail_files f where f.message_id = m.id), files_closed = true
-    where m.gmail_id = p_gmail_id;
+  insert into public.mail_files (message_id, idx, name, size, note)
+    select m.id, g, '附件' || (g + 1), 0, '没传上来，请到 Gmail 下载'
+    from public.mail_messages m, generate_series(0, m.files - 1) g
+    where m.gmail_id = p_gmail_id and not m.files_closed
+    on conflict (message_id, idx) do nothing;
+  update public.mail_messages set files_closed = true where gmail_id = p_gmail_id;
 end $$;
 
 -- 页面下载附件（老板、海外客服）：回传档名和 base64 内容

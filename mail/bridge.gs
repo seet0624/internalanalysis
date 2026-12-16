@@ -137,10 +137,15 @@ function syncFiles(key, deadline) {
       Logger.log('Gmail 读不到这封信或它的附件 ' + id + '：' + e.message);
       ok = false;
     }
-    for (var i = 0; ok && i < list.length; i++) {
-      if (have.indexOf(i) >= 0) continue;
-      if (Date.now() >= deadline) { late = true; break; }
-      if (!upload(key, id, i, list[i])) ok = false;
+    try {
+      for (var i = 0; ok && i < list.length; i++) {
+        if (have.indexOf(i) >= 0) continue;
+        if (Date.now() >= deadline) { late = true; break; }
+        if (!upload(key, id, i, list[i])) ok = false;
+      }
+    } catch (e) {   // 云端暂时不行：整次停下；但同一封一直这样（例如每次都逾时）就放弃它，免得后面的信永远轮不到
+      if (giveUp(props, id)) { try { rpc('mail_bridge_files_done', { p_key: key, p_gmail_id: id }); } catch (e2) {} }
+      throw e;
     }
     if (late) break;
     if (ok) props.deleteProperty('MISS_' + id);
@@ -148,7 +153,8 @@ function syncFiles(key, deadline) {
   }
 }
 
-// 同一封连续几次都处理不了（信被删了、Gmail 一直出错、云端一直不收）才放弃，不然它会一直卡在最前面
+// 同一封连续几次都处理不了（信被删了、Gmail 一直出错、云端一直不收或逾时）才放弃，不然它会一直卡在最前面。
+// 放弃时云端会把没收到的附件记成「没传上来，请到 Gmail 下载」
 function giveUp(props, id) {
   var miss = Number(props.getProperty('MISS_' + id) || 0) + 1;
   if (miss < MISS_LIMIT) { props.setProperty('MISS_' + id, String(miss)); return false; }

@@ -40,10 +40,11 @@ t('档案大小', function () {
 });
 
 t('附件档名：方向字元、控制字元去掉，Windows 不能用的换掉；会执行程序的要提醒', function () {
-  assert.strictEqual(M.safeName('invoice‮fdp.exe'), 'invoicefdp.exe');
+  assert.strictEqual(M.safeName('invoice\u202efdp.exe'), 'invoicefdp.exe');
   assert.strictEqual(M.safeName('a/b:c\u0007.pdf'), 'a_b_c_.pdf');
   assert.strictEqual(M.safeName('  '), 'file');
-  assert.ok(M.risky('invoice‮fdp.exe') && M.risky('报价.DOCM') && M.risky('x.html') && M.risky('捷径.lnk'));
+  assert.ok(M.risky('invoice\u202efdp.exe') && M.risky('报价.DOCM') && M.risky('x.html') && M.risky('捷径.lnk') && M.risky('a.xll') && M.risky('b.one'));
+  assert.strictEqual(M.safeName('a\u061cb.pdf'), 'ab.pdf');
   assert.ok(!M.risky('报名表.pdf') && !M.risky('photo.jpg') && !M.risky('a.docx'));
 });
 
@@ -279,6 +280,11 @@ t('桥附件：传不上去（400）改记档名；连档名都记不了这封�
     assert.throws(function () { g2.ctx.syncFiles('KEY', Date.now() + 60000); }, new RegExp(String(code)));
     assert.strictEqual(only(g2, 'mail_bridge_files_done').length, 0);
   });
+  // 同一封每次都逾时：第 3 次放弃它（说好了），错误照样丢出去让执行纪录看得到
+  var g4 = filesGas({ m1: gmailMsg('m1', 'a@x.test', [pdf()]) }, ['m1'], function (name) { return name === 'mail_bridge_attach' ? { code: 504, body: {} } : { body: true }; }, { MISS_m1: '2' });
+  assert.throws(function () { g4.ctx.syncFiles('KEY', Date.now() + 60000); }, /504/);
+  assert.strictEqual(only(g4, 'mail_bridge_files_done').length, 1);
+  assert.ok(!('MISS_m1' in g4.props));
 });
 
 t('桥附件：读不到附件内容只记档名；时间到了不开始新的、不说好了，下次接着传', function () {
