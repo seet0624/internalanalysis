@@ -151,9 +151,6 @@ textarea{min-height:120px;resize:vertical}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 dialog{border:none;border-radius:14px;padding:0;width:min(640px,calc(100vw - 32px));background:var(--surface);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
-.dlg{padding:20px;display:flex;flex-direction:column;gap:12px;max-height:85vh;overflow:auto}
-.dlg h2{margin:0;font-size:18px}
-.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 /* 列表和工单页轮流显示 */
 .grid:not(.open) .detail,.grid.open .listwrap{display:none}
 @media (max-width:1100px){
@@ -201,7 +198,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <div class="app">
   <aside class="side" aria-label="视图">
-    <button type="button" class="btn primary" id="compose">＋ 寄提醒信</button>
+    <a class="btn primary" id="compose" href="../notice/" title="放文件、勾服务中心，由 Gmail 寄提醒（不会变工单）">通知服务中心 →</a>
     <div>
       <p class="nav-h">工单视图</p>
       <div class="views" id="filters" role="group" aria-label="按状态筛选">
@@ -272,20 +269,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 </main>
 </div>
 
-<dialog id="dlg" aria-labelledby="dlg-h">
-  <form class="dlg" id="newForm" method="dialog">
-    <h2 id="dlg-h">寄提醒信</h2>
-    <label class="f">寄给哪个服务中心<select id="center" required></select></label>
-    <label class="f">用哪个格式<select id="tpl" required></select></label>
-    <div class="fields" id="fields"></div>
-    <label class="f">主旨<input type="text" id="subj" maxlength="250" required></label>
-    <label class="f">内容（可以再改）<textarea id="body" maxlength="20000" style="min-height:220px" required></textarea></label>
-    <p class="msg warn" id="miss" hidden></p>
-    <p class="meta" id="editedNote" hidden style="margin:0">内容改过了：上面的格子只会补还没填的地方。<button type="button" class="btn sm" id="reapply">重新套用格式</button></p>
-    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="cancel">取消</button><button type="submit" class="btn primary" id="send">排队寄出</button></div>
-  </form>
-</dialog>
-
 <dialog id="viewer" class="viewer" aria-labelledby="vName">
   <div class="v-top">
     <div style="min-width:0"><b id="vName"></b> <span class="meta" id="vSize"></span></div>
@@ -294,7 +277,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="v-body" id="vBody"></div>
 </dialog>
 
-<script src="mail.js?v=20261216i"></script>
+<script src="mail.js?v=20261216j"></script>
 <script>
 (function () {
   HQAuth.themeButton(document.getElementById('theme'));
@@ -307,6 +290,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   function initial(from) { var s = String(from || '?').replace(/<.*$/, '').replace(/["']/g, '').trim() || String(from || '?'); return s.charAt(0).toUpperCase(); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function fail(msg) { HQAuth.say(msg, { tone: 'warn' }); }
+  // 页面上认中心：「编号 名称」，名称就是编号时只写一次
+  function centerShort(x) { x = x || {}; return (x.code && x.code !== x.name ? x.code + ' ' : '') + (x.name || '服务中心'); }
 
   // 读写云端：没登入云端 → null；其他错误 throw
   function api(path, init) {
@@ -347,7 +332,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       if (!rows.length) { $('outbox').hidden = true; c.setAttribute('aria-expanded', 'false'); }
       var ul = $('obList'); ul.textContent = '';
       rows.forEach(function (r) {
-        var li = el('li', 'ob'), to = r.kind === 'new' ? '提醒信 → ' + centerShort(r.mail_centers) : '回信 → ' + ((r.mail_tickets || {}).counterpart || '对方');
+        var li = el('li', 'ob'), to = r.kind === 'reply' ? '回信 → ' + ((r.mail_tickets || {}).counterpart || '对方') : (r.kind === 'notice' ? '通知 → ' : '提醒信 → ') + centerShort(r.mail_centers);
         li.appendChild(el('div', 'meta', Mail.OUT[r.status] + ' · ' + to + ' · ' + r.created_by + ' · ' + Mail.ago(r.created_at)));
         if (r.error) li.appendChild(el('div', 'msg warn', r.error));
         if (r.subject) li.appendChild(el('b', null, r.subject));
@@ -570,113 +555,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       HQAuth.say('回信排队了，几分钟内由 Gmail 寄出。', { tone: 'info' });
       Promise.all([openTicket(t.id, true), loadQueue()]).catch(report);   // 重新整理失败不算没排进去
     }, function (e2) { if (e2.message !== 'no-cloud') fail('回信没排进去：' + e2.message); });
-  });
-
-  // ---- 寄提醒信 ----
-  function option(sel, value, text) { var o = el('option', null, text); o.value = value; sel.appendChild(o); }
-  function currentTpl() { return state.tpls.filter(function (x) { return String(x.id) === $('tpl').value; })[0]; }
-  // 页面上认中心：「编号 名称」，名称就是编号时只写一次
-  function centerShort(x) { x = x || {}; return (x.code && x.code !== x.name ? x.code + ' ' : '') + (x.name || '服务中心'); }
-  function currentCenter() { return state.centers.filter(function (x) { return String(x.id) === $('center').value; })[0]; }
-
-  // state.filled：每个格子现在放进信里的值。内容改过以后，靠它把旧值换成新值
-  function renderDraft() {
-    var tpl = currentTpl(), c = currentCenter();
-    if (!tpl) return;
-    var v = Object.assign({}, state.values), ct = Mail.centerText(c);
-    if (ct) v[Mail.CENTER] = ct;
-    // 自己改过内容：只把还没填的格子补上，不盖掉改过的字
-    var subj = state.edited ? $('subj').value : tpl.subject, body = state.edited ? $('body').value : tpl.body;
-    if (!state.edited) state.filled = {};
-    Object.keys(v).forEach(function (k) {
-      if (String(v[k]).trim() && (subj + '\n' + body).indexOf('[' + k + ']') >= 0) state.filled[k] = String(v[k]).trim();
-    });
-    $('subj').value = Mail.fill(subj, v);
-    $('body').value = Mail.fill(body, v);
-    checkDraft();
-  }
-  function checkDraft() {
-    var c = currentCenter(), text = $('subj').value + '\n' + $('body').value, left = Mail.missing(text);
-    var others = c ? Mail.otherCenters(text, state.centers, c) : [];
-    var msg = !c ? '请先选服务中心。' : left.length ? '还没填：' + left.join('、') :
-      others.length ? '内文里还有别的服务中心：' + others.join('、') + '，请改掉再寄。' : '';
-    msg = [msg, state.warn].filter(Boolean).join(' ');
-    $('miss').hidden = !msg; $('miss').textContent = msg;
-    $('send').disabled = !c || !!left.length || !!others.length || !!state.warn;
-  }
-  function renderFields() {
-    var tpl = currentTpl(), box = $('fields'), c = currentCenter(); box.textContent = '';
-    if (!tpl) return;
-    Mail.fields(tpl, !!c && !Mail.centerText(c)).forEach(function (k) {
-      var l = el('label', 'f', k), i = el('input'); i.type = 'text'; i.value = state.values[k] || ''; i.dataset.k = k; i.maxLength = 200;
-      l.appendChild(i); box.appendChild(l);
-    });
-    renderDraft();
-  }
-  // 内容改过以后，把旧值换成新值（换不了就提醒客服自己在内文改）
-  function replaceFilled(k, newVal, what) {
-    var old = state.filled[k];
-    if (!old || old === newVal) return;
-    var r = Mail.swap([$('subj').value, $('body').value], old, newVal || '[' + k + ']');
-    if (r.ok) { $('subj').value = r.texts[0]; $('body').value = r.texts[1]; delete state.filled[k]; if (newVal) state.filled[k] = newVal; }
-    else state.warn = '内容改过了，找不到原来的' + what + '「' + old + '」，请直接在内文改，或按「重新套用格式」。';
-  }
-  // 还没改过内容：每打一个字就更新信。改过以后：离开格子才换，才不会只换到第一个字
-  $('fields').addEventListener('input', function (e) {
-    var k = e.target.dataset.k; if (!k) return;
-    state.values[k] = e.target.value;
-    if (!state.edited) renderDraft();
-  });
-  $('fields').addEventListener('change', function (e) {
-    var k = e.target.dataset.k; if (!k || !state.edited) return;
-    state.warn = '';
-    replaceFilled(k, (state.values[k] || '').trim(), '「' + k + '」');
-    renderDraft();
-  });
-  $('tpl').addEventListener('change', function () { setEdited(false); state.warn = ''; renderFields(); });
-  // 换中心：自己改过内容的话，把上一个中心的称呼换回格子再重填，才不会寄出别的中心的名字
-  $('center').addEventListener('change', function () {
-    var now = Mail.centerText(currentCenter());
-    state.warn = '';
-    if (state.edited) replaceFilled(Mail.CENTER, '', '服务中心称呼');
-    else delete state.filled[Mail.CENTER];
-    if (!now) delete state.values[Mail.CENTER];
-    renderFields();
-  });
-  function setEdited(v) { state.edited = v; $('editedNote').hidden = !v; }
-  // 客服自己动手改内文，就当提醒处理过了
-  $('subj').addEventListener('input', function () { setEdited(true); state.warn = ''; checkDraft(); });
-  $('body').addEventListener('input', function () { setEdited(true); state.warn = ''; checkDraft(); });
-  $('reapply').addEventListener('click', function () { setEdited(false); state.warn = ''; renderDraft(); });
-  $('cancel').addEventListener('click', function () { $('dlg').close(); });
-
-  $('compose').addEventListener('click', function () {
-    Promise.all([
-      api('mail_centers?select=id,code,name,email&active=is.true&order=code.asc.nullslast,name.asc'),
-      api('mail_templates?select=id,title,subject,body&active=is.true&order=sort.asc')
-    ]).then(function (r) {
-      state.centers = r[0] || []; state.tpls = r[1] || [];
-      if (!state.centers.length) { fail('还没有登记服务中心的邮箱，请老板先给名单。'); return; }
-      var c = $('center'), t = $('tpl'); c.textContent = ''; t.textContent = '';
-      option(c, '', '请选择服务中心（可以打编号找）');   // 不预选：没选就不能寄，也不会先填进别的中心的名字
-      state.centers.forEach(function (x) { option(c, x.id, centerShort(x) + '（' + x.email + '）'); });
-      state.filled = {}; state.warn = '';
-      state.tpls.forEach(function (x) { option(t, x.id, x.title); });
-      state.values = {}; setEdited(false); renderFields();
-      $('dlg').showModal();
-    }).catch(report);
-  });
-
-  $('newForm').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var c = currentCenter(); checkDraft();
-    if (!c || $('send').disabled) return;
-    $('send').disabled = true;
-    send('POST', 'mail_outbox', { kind: 'new', center_id: c.id, subject: $('subj').value.trim(), body: $('body').value.trim() }).then(function () {
-      $('dlg').close();
-      HQAuth.say('提醒信排队了，几分钟内由 Gmail 寄给 ' + centerShort(c) + '。', { tone: 'info' });
-      loadQueue().catch(report);   // 重新整理失败不算没排进去
-    }, function (e2) { $('send').disabled = false; if (e2.message !== 'no-cloud') fail('提醒信没排进去：' + e2.message); });
   });
 
   function report(e) { if (e && e.message !== 'no-cloud') offline('连不上云端（' + e.message + '），稍后会自动再试。'); }

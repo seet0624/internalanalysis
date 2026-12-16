@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>通知服务中心 · 海外门户</title>
+<script src="../../hq/auth.js?v=20261214c" data-nobadge></script>
+<script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
+<link rel="stylesheet" href="../../hq/gold.css?v=20261206c">
+<style>
+/* 通知服务中心：放文件、勾几个服务中心，由 Gmail（csshuyi5796）每个中心各寄一封提醒。寄出去不开工单；对方回信才会在「邮件工单」变工单 */
+:root{--bg:#F4EFE5;--surface:#FFFDF8;--sunk:#F6F1E8;--hover:#FBF6EC;--ink:#2B2620;--muted:#6F6553;--line:#E8DFCC;--field:#DCCFB4;
+  --accent:#9A6B22;--accent-hover:#7E5718;--accent-soft:#F6ECD9;--on-accent:#FFFFFF;--bad:#B3261E;--bad-bg:#FBE9E7;--warn:#7A4300;--warn-bg:#FFF1DC;--ok:#137333;--ok-bg:#E6F4EA;
+  --info:#1A5DAB;--info-bg:#E5EEFA;--done:#5F6368;--done-bg:#EEEDEA;
+  --sans:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;--r:10px}
+:root[data-theme="dark"]{--bg:#0F1217;--surface:#161A21;--sunk:#12151B;--hover:#1C212A;--ink:#E8EAED;--muted:#9AA7BD;--line:#2A303C;--field:#343B49;
+  --accent:#D4AA5E;--accent-hover:#E2BE7A;--accent-soft:#3A2F1C;--on-accent:#1A1916;--bad:#FF8A80;--bad-bg:#3A1C1A;--warn:#F2B866;--warn-bg:#33270F;--ok:#7FCC8C;--ok-bg:#183020;
+  --info:#8AB4F8;--info-bg:#1B2A40;--done:#BDC1C6;--done-bg:#262A31;color-scheme:dark}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.55}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-in{padding:0 20px;min-height:56px;display:flex;align-items:center;gap:16px}
+.back{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:var(--muted);text-decoration:none;font-size:13px}
+.back:hover{color:var(--ink)}
+.brand h1{margin:0;font-size:17px;line-height:1.3}
+.lead{margin:0;font-size:12px;color:var(--muted)}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:8px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+.cols{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:16px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:15px;text-shadow:none}
+.step{display:inline-flex;width:22px;height:22px;border-radius:50%;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:700;margin-right:6px}
+.meta{color:var(--muted);font-size:12px;margin:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid var(--field);border-radius:8px;background:var(--surface);color:var(--ink);font-size:14px}
+.btn:hover:not([disabled]){background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn.primary:hover:not([disabled]){background:var(--accent-hover)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.sm{min-height:30px;padding:0 10px;font-size:13px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+textarea,select,input[type=text],input[type=search]{width:100%;border:1px solid var(--field);border-radius:8px;background:var(--surface);color:var(--ink);padding:9px 12px}
+textarea{min-height:200px;resize:vertical}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;background:var(--sunk);color:var(--muted)}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.bad{background:var(--bad-bg);color:var(--bad)}.chip.info{background:var(--info-bg);color:var(--info)}
+.msg{margin:0;padding:10px 12px;border-radius:8px;font-size:13px}
+.msg.warn{background:var(--warn-bg);color:var(--warn)}
+.msg.bad{background:var(--bad-bg);color:var(--bad)}
+/* 中心清单 */
+.clist{list-style:none;margin:0;padding:0;max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.clist li+li{border-top:1px solid var(--line)}
+.clist label{display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:44px;cursor:pointer}
+.clist label:hover{background:var(--hover)}
+.clist input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.clist .nm{display:flex;flex-direction:column;min-width:0}
+.clist .nm small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.code{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+/* 附件 */
+.drop{border:1.5px dashed var(--field);border-radius:var(--r);padding:16px;text-align:center;color:var(--muted);font-size:13px}
+.drop.on{border-color:var(--accent);background:var(--accent-soft)}
+.files{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.files li{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:8px}
+.files li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.preview{background:var(--sunk);border-radius:8px;padding:12px 14px;white-space:pre-wrap;font-size:13px;max-height:260px;overflow:auto}
+.sendbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+/* 寄出纪录 */
+.hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.hist>li{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.hist .to{display:flex;flex-wrap:wrap;gap:6px}
+.empty{color:var(--muted);font-size:13px;padding:12px 0;text-align:center}
+@media (max-width:860px){
+  .cols{grid-template-columns:1fr}
+  .fields{grid-template-columns:1fr}
+  .wrap{padding:12px}
+  .lead{display:none}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="back" href="../"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>海外门户</a>
+  <div class="brand"><h1>通知服务中心</h1><p class="lead">放文件、勾服务中心，由 Gmail 每个中心各寄一封提醒。寄出去不开工单，对方回信才会进「邮件工单」。</p></div>
+  <div class="top-r"><button type="button" class="theme" id="theme" hidden></button><span id="gUser"></span></div>
+</div></header>
+
+<main class="wrap">
+  <p class="msg warn" id="off" hidden></p>
+  <div class="row"><span class="chip" id="bridge">正在连线…</span><span class="meta">Gmail 一天最多寄给 100 个收件人（回信也算），超过的明天自动接着寄。</span></div>
+
+  <div class="cols">
+    <section class="card" aria-labelledby="c-h">
+      <h2 id="c-h"><span class="step">1</span>寄给哪些服务中心</h2>
+      <input type="search" id="q" placeholder="打编号、名称或邮箱找" aria-label="找服务中心" autocomplete="off">
+      <div class="row" style="justify-content:space-between">
+        <span class="meta" id="picked">还没勾</span>
+        <span class="row"><button type="button" class="btn sm" id="pickAll">勾选列出的</button><button type="button" class="btn sm" id="pickNone">全部取消</button></span>
+      </div>
+      <ul class="clist" id="clist" aria-label="服务中心"></ul>
+    </section>
+
+    <form class="card" id="form" aria-labelledby="w-h" novalidate>
+      <h2 id="w-h"><span class="step">2</span>写通知、放文件</h2>
+      <label class="f">用哪个格式<select id="tpl"></select></label>
+      <div class="fields" id="fields"></div>
+      <label class="f">主旨<input type="text" id="subj" maxlength="250"></label>
+      <label class="f">内容（[Service Center Name] 寄出时会换成每个中心的名称）<textarea id="body" maxlength="20000"></textarea></label>
+      <div class="drop" id="drop">
+        <p style="margin:0 0 8px">把文件拖到这里，或 <button type="button" class="btn sm" id="pickFile">选择文件</button></p>
+        <p class="meta">最多 5 个、合计 10 MB。每个中心都会收到这些附件。</p>
+        <input type="file" id="file" multiple hidden>
+      </div>
+      <ul class="files" id="files"></ul>
+      <div>
+        <p class="meta" id="pvH" style="margin-bottom:6px">寄出的样子</p>
+        <div class="preview" id="preview" aria-live="polite"></div>
+      </div>
+      <p class="msg warn" id="problems" hidden></p>
+      <div class="sendbar">
+        <span class="meta" id="sum"></span>
+        <button type="submit" class="btn primary" id="send" disabled>寄出</button>
+      </div>
+    </form>
+  </div>
+
+  <section class="card" aria-labelledby="h-h">
+    <div class="row" style="justify-content:space-between"><h2 id="h-h">最近 7 天寄出的通知</h2><button type="button" class="btn sm" id="reload">重新整理</button></div>
+    <ul class="hist" id="hist"></ul>
+  </section>
+</main>
+
+<script src="../mail/mail.js?v=20261216j"></script>
+<script>
+(function () {
+  HQAuth.themeButton(document.getElementById('theme'));
+  HQAuth.profile();
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { centers: [], tpls: [], picked: {}, values: {}, files: [], q: '' };
+  var OUT = { queued: '排队中', sending: '寄出中', sent: '已寄出', failed: '没寄出', cancelled: '已取消' };
+  var TONE = { queued: 'warn', sending: 'info', sent: 'ok', failed: 'bad', cancelled: '' };
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function fail(msg) { HQAuth.say(msg, { tone: 'warn' }); }
+  function api(path, init) {
+    return HQAuth.cloudRest(path, init).then(function (r) {
+      if (!r) { offline('要用云端账号登入才能寄通知。请回首页重新登入。'); throw new Error('no-cloud'); }
+      if (!r.ok) return r.text().then(function (t) { var m = ''; try { m = JSON.parse(t).message; } catch (e) {} throw new Error(m || '云端回应 ' + r.status); });
+      return r.status === 204 ? null : r.text().then(function (t) { return t ? JSON.parse(t) : null; });
+    });
+  }
+  function json(method, path, body) { return api(path, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+  function offline(msg) { $('off').textContent = msg; $('off').hidden = false; }
+  function report(e) { if (e && e.message !== 'no-cloud') offline('连不上云端（' + e.message + '），请稍后再试。'); }
+  function centerShort(x) { x = x || {}; return (x.code && x.code !== x.name ? x.code + ' ' : '') + (x.name || '服务中心'); }
+  function pickedList() { return state.centers.filter(function (c) { return state.picked[c.id]; }); }
+  function currentTpl() { return state.tpls.filter(function (x) { return String(x.id) === $('tpl').value; })[0]; }
+
+  // ---- 1 服务中心 ----
+  function shown() {
+    var q = state.q.trim().toLowerCase();
+    return state.centers.filter(function (c) { return !q || [c.code, c.name, c.email].join(' ').toLowerCase().indexOf(q) >= 0; });
+  }
+  function renderCenters() {
+    var ul = $('clist'); ul.textContent = '';
+    var list = shown();
+    if (!list.length) ul.appendChild(el('li', 'empty', state.centers.length ? '找不到符合的服务中心' : '还没有登记服务中心的邮箱，请老板先给名单。'));
+    list.forEach(function (c) {
+      var li = el('li'), l = el('label'), i = el('input'), nm = el('span', 'nm');
+      i.type = 'checkbox'; i.value = c.id; i.checked = !!state.picked[c.id];
+      nm.appendChild(el('b', null, c.name === c.code ? c.code : c.name));
+      nm.appendChild(el('small', null, (c.code && c.code !== c.name ? c.code + ' · ' : '') + c.email));
+      l.appendChild(i); l.appendChild(nm); li.appendChild(l); ul.appendChild(li);
+    });
+    var n = pickedList().length;
+    $('picked').textContent = n ? '已勾 ' + n + ' 个' + (n > Mail.MAX_CENTERS ? '（最多 ' + Mail.MAX_CENTERS + ' 个）' : '') : '还没勾';
+    renderDraft();
+  }
+  $('q').addEventListener('input', function () { state.q = this.value; renderCenters(); });
+  $('clist').addEventListener('change', function (e) {
+    if (e.target.type !== 'checkbox') return;
+    if (e.target.checked) state.picked[e.target.value] = 1; else delete state.picked[e.target.value];
+    renderCenters();
+  });
+  $('pickAll').addEventListener('click', function () { shown().forEach(function (c) { state.picked[c.id] = 1; }); renderCenters(); });
+  $('pickNone').addEventListener('click', function () { state.picked = {}; renderCenters(); });
+
+  // ---- 2 格式、格子、内容 ----
+  function renderFields() {
+    var box = $('fields'), keep = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+    var ks = Mail.fields({ subject: $('subj').value, body: $('body').value });
+    var now = Array.prototype.map.call(box.querySelectorAll('input'), function (i) { return i.dataset.k; });
+    if (ks.join('\n') === now.join('\n')) return;
+    box.textContent = '';
+    ks.forEach(function (k) {
+      var l = el('label', 'f', k), i = el('input'); i.type = 'text'; i.value = state.values[k] || ''; i.dataset.k = k; i.maxLength = 200;
+      l.appendChild(i); box.appendChild(l);
+      if (k === keep) i.focus();
+    });
+  }
+  function useTpl() {
+    var t = currentTpl();
+    $('subj').value = t ? t.subject : ''; $('body').value = t ? t.body : '';
+    renderFields(); renderDraft();
+  }
+  $('tpl').addEventListener('change', useTpl);
+  $('fields').addEventListener('input', function (e) { var k = e.target.dataset.k; if (!k) return; state.values[k] = e.target.value; renderDraft(); });
+  $('subj').addEventListener('input', function () { renderFields(); renderDraft(); });
+  $('body').addEventListener('input', function () { renderFields(); renderDraft(); });
+
+  function draft() {
+    var d = Mail.noticeDrafts($('subj').value, $('body').value, state.values, pickedList(), state.centers);
+    var fileErr = Mail.checkFiles(state.files);
+    if (fileErr) d.problems.push(fileErr);
+    if (!$('subj').value.trim()) d.problems.push('请写主旨。');
+    if (!$('body').value.trim()) d.problems.push('请写内容。');
+    return d;
+  }
+  function renderDraft() {
+    var d = draft(), first = d.items[0];
+    $('problems').hidden = !d.problems.length; $('problems').textContent = d.problems.join(' ');
+    var c = first && state.centers.filter(function (x) { return x.id === first.center_id; })[0];
+    $('pvH').textContent = c ? '寄给 ' + centerShort(c) + ' 的样子' + (d.items.length > 1 ? '（其他 ' + (d.items.length - 1) + ' 个中心只换称呼）' : '') : '寄出的样子（勾了服务中心才看得到）';
+    $('preview').textContent = first ? '主旨：' + first.subject + '\n\n' + first.body + (state.files.length ? '\n\n📎 ' + state.files.map(function (f) { return f.name; }).join('、') : '') : '';
+    $('preview').hidden = !first;
+    var n = d.items.length;
+    if (state.busy) return;   // 上传中：键保持关着，不会送两次
+    $('send').disabled = !!d.problems.length || !n;
+    $('send').textContent = n ? '寄给 ' + n + ' 个服务中心' : '寄出';
+    $('sum').textContent = state.files.length ? state.files.length + ' 个附件 · ' + Mail.size(state.files.reduce(function (s, f) { return s + f.size; }, 0)) : '没有附件';
+  }
+
+  // ---- 附件 ----
+  function addFiles(list) {
+    Array.prototype.forEach.call(list, function (f) { state.files.push({ name: Mail.safeName(f.name), size: f.size, type: f.type, file: f }); });
+    renderFiles();
+  }
+  function renderFiles() {
+    var ul = $('files'); ul.textContent = '';
+    state.files.forEach(function (f, i) {
+      var li = el('li'), b = el('button', 'btn sm', '拿掉'); b.type = 'button'; b.dataset.i = i;
+      b.setAttribute('aria-label', '拿掉 ' + f.name);
+      li.appendChild(el('span', null, '📎 ' + f.name)); li.appendChild(el('span', 'code', Mail.size(f.size))); li.lastChild.style.flex = 'none';
+      li.appendChild(b); ul.appendChild(li);
+    });
+    renderDraft();
+  }
+  $('pickFile').addEventListener('click', function () { $('file').click(); });
+  $('file').addEventListener('change', function () { addFiles(this.files); this.value = ''; });
+  $('files').addEventListener('click', function (e) { var b = e.target.closest('button[data-i]'); if (!b) return; state.files.splice(Number(b.dataset.i), 1); renderFiles(); });
+  ['dragenter', 'dragover'].forEach(function (t) { $('drop').addEventListener(t, function (e) { e.preventDefault(); $('drop').classList.add('on'); }); });
+  ['dragleave', 'drop'].forEach(function (t) { $('drop').addEventListener(t, function (e) { e.preventDefault(); $('drop').classList.remove('on'); }); });
+  $('drop').addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+
+  function base64(f) {
+    return new Promise(function (ok, no) {
+      var r = new FileReader();
+      r.onload = function () { ok(String(r.result).replace(/^data:[^,]*,/, '')); };
+      r.onerror = function () { no(new Error('读不到档案「' + f.name + '」')); };
+      r.readAsDataURL(f.file);
+    });
+  }
+
+  // ---- 寄出 ----
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var d = draft();
+    if (d.problems.length || !d.items.length) return;
+    var names = pickedList().map(centerShort);
+    HQAuth.ask('会由 Gmail 寄给这 ' + names.length + ' 个服务中心，每个中心一封' + (state.files.length ? '，都附上 ' + state.files.length + ' 个文件' : '') + '：\n' + names.join('、') + '\n\n寄出后收不回来。', { title: '确定寄出通知？', ok: '寄出' }).then(function (yes) {
+      if (!yes || state.busy) return;
+      state.busy = true; $('form').inert = true; $('clist').inert = true;
+      $('send').disabled = true; $('send').textContent = '正在上传…';
+      return Promise.all(state.files.map(base64)).then(function (data) {
+        var files = state.files.map(function (f, i) { return { name: f.name, mime: f.type || 'application/octet-stream', data: data[i] }; });
+        return json('POST', 'rpc/mail_notice_queue', { p_title: $('subj').value.trim(), p_items: d.items, p_files: files });
+      }).then(function () {
+        done();
+        state.picked = {}; state.files = []; state.values = {}; $('fields').textContent = '';
+        renderFiles(); useTpl(); renderCenters();
+        HQAuth.say('通知排队了，几分钟内由 Gmail 一个一个寄出。寄出情况看下面的「最近 7 天寄出的通知」。', { tone: 'info' });
+        loadHistory().catch(report);
+      }, function (e2) { done(); renderDraft(); if (e2.message !== 'no-cloud') fail('通知没排进去：' + e2.message); });
+    });
+  });
+  function done() { state.busy = false; $('form').inert = false; $('clist').inert = false; }
+
+  // ---- 寄出纪录 ----
+  function loadHistory() {
+    var since = new Date(Date.now() - 7 * 86400000).toISOString();
+    return api('mail_outbox?select=id,notice_id,status,error,mail_centers(code,name),mail_notices(subject,created_by,created_at)&kind=eq.notice&created_at=gte.' + since + '&order=id.asc').then(function (rows) {
+      rows = rows || [];
+      var ids = [], by = {};
+      rows.forEach(function (r) { if (!by[r.notice_id]) { by[r.notice_id] = { n: r.mail_notices || {}, rows: [], files: [] }; ids.push(r.notice_id); } by[r.notice_id].rows.push(r); });
+      return (ids.length ? api('mail_notice_files?select=notice_id,name,size&order=idx.asc&notice_id=in.(' + ids.join(',') + ')') : Promise.resolve([])).then(function (fs) {
+        (fs || []).forEach(function (f) { if (by[f.notice_id]) by[f.notice_id].files.push(f); });
+        renderHistory(ids.reverse().map(function (id) { by[id].id = id; return by[id]; }));
+      });
+    });
+  }
+  function renderHistory(list) {
+    var ul = $('hist'); ul.textContent = '';
+    if (!list.length) { ul.appendChild(el('li', 'empty', '7 天内还没寄过通知')); return; }
+    list.forEach(function (g) {
+      var li = el('li'), count = {}, queued = 0;
+      g.rows.forEach(function (r) { count[r.status] = (count[r.status] || 0) + 1; if (r.status === 'queued') queued++; });
+      var head = el('div', 'row'); head.style.justifyContent = 'space-between';
+      head.appendChild(el('b', null, g.n.subject || '（没有主旨）'));
+      head.appendChild(el('span', 'meta', (g.n.created_by || '') + ' · ' + Mail.ago(g.n.created_at) + ' · ' + Object.keys(count).map(function (k) { return OUT[k] + ' ' + count[k]; }).join('、')));
+      li.appendChild(head);
+      if (g.files.length) li.appendChild(el('span', 'meta', '📎 ' + g.files.map(function (f) { return f.name + '（' + Mail.size(f.size) + '）'; }).join('、')));
+      var to = el('div', 'to');
+      g.rows.forEach(function (r) {
+        var c = el('span', 'chip ' + (TONE[r.status] || ''), centerShort(r.mail_centers) + ' · ' + OUT[r.status]);
+        if (r.error) c.title = r.error;
+        to.appendChild(c);
+      });
+      li.appendChild(to);
+      g.rows.forEach(function (r) { if (r.status === 'failed') li.appendChild(el('p', 'msg bad', centerShort(r.mail_centers) + '：' + (r.error || '没寄出') + '。这份的附件寄完后会清掉，要补寄请重新寄一份通知。')); });
+      // 排队超过 10 分钟、新版桥又没来拿过：Gmail 里的 bridge.gs 还是旧版，通知不会寄
+      if (queued && Date.now() - Date.parse(g.n.created_at) > 10 * 60000 && !(state.newBridge > Date.now() - 30 * 60000))
+        li.appendChild(el('p', 'msg warn', 'Gmail 里的寄信程序（bridge.gs）还是旧版，通知不会寄出。请负责的人换成新版。'));
+      if (queued) {
+        var b = el('button', 'btn sm', '取消还没寄的 ' + queued + ' 封'); b.type = 'button'; b.dataset.notice = g.id; b.style.alignSelf = 'flex-start';
+        li.appendChild(b);
+      }
+      ul.appendChild(li);
+    });
+  }
+  $('hist').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-notice]'); if (!b) return;
+    HQAuth.ask('还在排队的会取消，已经寄出的收不回来。', { title: '取消还没寄的通知？', ok: '取消没寄的', cancel: '不要' }).then(function (yes) {
+      if (!yes) return;
+      b.disabled = true;
+      // 只改还在排队的；桥刚好拿走（寄出中）的就会寄出
+      return api('mail_outbox?notice_id=eq.' + b.dataset.notice + '&status=eq.queued', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'cancelled' }) })
+        .then(loadHistory, function (e2) { b.disabled = false; if (e2.message !== 'no-cloud') fail('取消不了：' + e2.message); });
+    });
+  });
+  $('reload').addEventListener('click', function () { loadBridge().then(loadHistory).catch(report); });
+
+  function loadBridge() {
+    return json('POST', 'rpc/mail_bridge_status', {}).then(function (b) {
+      var c = $('bridge'), t = b && b.last_seen ? Date.parse(b.last_seen) : 0;
+      state.newBridge = b && b.notice_pull_at ? Date.parse(b.notice_pull_at) : 0;
+      if (!t) { c.className = 'chip warn'; c.textContent = 'Gmail 还没接上，通知会先排队'; return; }
+      var stale = Date.now() - t > 30 * 60000;
+      c.className = 'chip ' + (stale ? 'bad' : 'ok');
+      c.textContent = stale ? 'Gmail 同步停了（最后 ' + Mail.ago(b.last_seen) + '），通知会先排队' : 'Gmail 同步正常';
+    });
+  }
+
+  Promise.all([
+    api('mail_centers?select=id,code,name,email&active=is.true&order=code.asc.nullslast,name.asc'),
+    api('mail_templates?select=id,title,subject,body&active=is.true&order=sort.asc')
+  ]).then(function (r) {
+    state.centers = r[0] || []; state.tpls = r[1] || [];
+    var t = $('tpl'); t.textContent = '';
+    state.tpls.forEach(function (x) { var o = el('option', null, x.title); o.value = x.id; t.appendChild(o); });
+    var o = el('option', null, '空白（自己写）'); o.value = ''; t.appendChild(o);
+    useTpl(); renderCenters();
+    return loadBridge().then(loadHistory);
+  }).catch(report);
+})();
+</script>
+</body>
+</html>
