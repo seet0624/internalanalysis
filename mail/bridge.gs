@@ -14,7 +14,8 @@
  *     （以前设过每 10 分钟的，再执行一次「start」就会换成每 1 分钟）
  *  5. 想马上跑一次：执行「run」。
  *  6. 页面的「立即同步」：右上「部署」› 新增部署作业 › 类型选「网页应用程式」›
- *     执行身分「我」、存取权「所有人」› 部署 → 照画面授权。网址不用抄，桥下次跑会自己交给云端（只有登入的同事看得到）。
+ *     执行身分「我」、存取权「所有人」› 部署 → 照画面授权 → 在浏览器打开一次画面上的「网页应用程式网址」（结尾 /exec），
+ *     看到 {"ok":true} 就好：网址会自己交给云端（只有登入的同事看得到）。以后新增部署作业、网址换了，也要再打开一次。
  *
  * 这个文件没有任何密码：CLOUD_KEY 是公开的网页钥匙（网站上也看得到），真正的通行证是 setup 产生的桥接钥匙。
  */
@@ -83,7 +84,8 @@ function sync(waitMs, timed) {
         else props.deleteProperty('LAST_FILES');
       }
     } catch (e) { fileErr = e; }
-    try { hello(key); } catch (e) { console.error('「立即同步」的网址交不出去：' + e.message); }
+    // 只在网页应用程式自己跑（按「立即同步」）时交网址：定时跑拿到的常是 Google 给错的旧网址（Google 已知问题 235862472）
+    if (!timed) try { hello(key); } catch (e) { console.error('「立即同步」的网址交不出去：' + e.message); }
     if (sendErr) throw sendErr;               // 让执行纪录看得到（寄信的错比附件的错要紧）
     if (fileErr) throw fileErr;
     return true;
