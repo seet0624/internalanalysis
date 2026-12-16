@@ -16,7 +16,7 @@ var CLOUD_URL = 'https://xmtljgxdzhrptsazklls.supabase.co';
 var CLOUD_KEY = 'sb_publishable_Z9It450THGdFoj_FItrJOQ_HcWYA0lJ';
 var LABEL = 'hq-ticket';            // 从知行堂寄出的邮件串加这个标签，对方回信就会进工单
 var EVERY_MINUTES = 10;             // Apps Script 只接受 1、5、10、15、30
-var MAX_THREADS = 30;               // shortcut: 每次只看最新 30 个邮件串，10 分钟内超过 30 串有新信才会漏，真遇到再改成分页
+var MAX_THREADS = 300;              // 每次最多送几个有新信的邮件串（多的下次接着送）
 var MAX_BODY = 8000;                // 每封信最多存几个字
 
 function setup() {
@@ -46,58 +46,90 @@ function run() {
   try {
     var key = PropertiesService.getScriptProperties().getProperty('BRIDGE_KEY');
     if (!key) throw new Error('还没执行 setup');
-    var me = Session.getEffectiveUser().getEmail().toLowerCase();
-    sendOutbox(key, me);
+    var me = Session.getEffectiveUser().getEmail().toLowerCase(), sendErr = null;
+    try { sendOutbox(key, me); } catch (e) { sendErr = e; }   // 寄信出错也要照常收信
     syncInbox(key, me);
+    if (sendErr) throw sendErr;               // 让执行纪录看得到
   } finally {
     lock.releaseLock();
   }
 }
 
-// ① 寄信：先看今天还能寄几封（免费 Gmail 每天 100 位收件人），只拿这么多
+// ① 寄信：一次拿一封、寄完马上回报。回报失败就停，最多只有这一封状态不明（云端 30 分钟后请人去 Gmail 确认）
 function sendOutbox(key, me) {
-  var quota = MailApp.getRemainingDailyQuota();
-  if (quota <= 0) { Logger.log('今天的寄信额度用完了，明天再寄'); return; }
-  var jobs = rpc('mail_bridge_pull', { p_key: key, p_limit: Math.min(quota, 10) }) || [];
   var label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
-  jobs.forEach(function (job) {
-    var thread = null, err = null;
+  for (var i = 0; i < 10; i++) {
+    if (MailApp.getRemainingDailyQuota() <= 0) { Logger.log('今天的寄信额度用完了，明天再寄'); return; }
+    var job = (rpc('mail_bridge_pull', { p_key: key, p_limit: 1 }) || [])[0];
+    if (!job) return;
+    var thread = null, sent = false, err = null;
     try {
       if (job.kind === 'reply') {
         thread = job.thread_id ? GmailApp.getThreadById(job.thread_id) : null;
         if (!thread) throw new Error('找不到原来的邮件串');
         var them = lastFromOthers(thread.getMessages(), me);
         if (!them) throw new Error('这个邮件串没有对方寄来的信，不知道回给谁');
+        // reply() 会寄到对方设定的「回信地址」：跟寄件人不一样就不寄，免得寄到页面上没写的人
+        var rt = addr(them.getReplyTo());
+        if (rt && rt !== addr(them.getFrom())) throw new Error('对方要求回信寄到另一个地址（' + rt + '），请到 Gmail 手动回');
         them.reply(job.body);                     // 回给来信的人，留在同一个邮件串
+        sent = true;
       } else {
         if (!job.to) throw new Error('服务中心邮箱已停用或找不到');
-        thread = GmailApp.createDraft(job.to, job.subject, job.body).send().getThread();
+        var msg = GmailApp.createDraft(job.to, job.subject, job.body).send();
+        sent = true;
+        thread = msg.getThread();
       }
-      thread.addLabel(label);
     } catch (e) {
-      err = String((e && e.message) || e);
+      if (sent) Logger.log('信已寄出，之后出错（不影响）：' + e); else err = String((e && e.message) || e);
     }
-    // 回报失败就停：云端 30 分钟后会把这封标成「中断」、请人去 Gmail 确认，不会重寄
-    rpc('mail_bridge_done', { p_key: key, p_id: job.id, p_ok: !err, p_error: err, p_thread: thread && !err ? thread.getId() : null });
-  });
+    if (sent && thread) { try { thread.addLabel(label); } catch (e) { Logger.log('加标签失败（信已寄出）：' + e); } }
+    rpc('mail_bridge_done', { p_key: key, p_id: job.id, p_ok: sent, p_error: err, p_thread: sent && thread ? thread.getId() : null });
+  }
 }
 
-// ② 收信：收件匣和有标签的邮件串（两天内），只送上次同步后有新信的；同一封信云端只收一次
+// ② 收信：从上次同步的前一天起，收件匣和有标签的邮件串，一页一页往前看到上次同步为止；同一封信云端只收一次。
+// 最后一定送一次（没有新信就送空的），云端靠这个知道收信还活着
 function syncInbox(key, me) {
   var props = PropertiesService.getScriptProperties();
-  var last = Number(props.getProperty('LAST_SYNC') || 0), started = Date.now();
-  var q = '{in:inbox label:' + LABEL + '} -in:chats -category:promotions -category:social newer_than:2d';
-  var threads = GmailApp.search(q, 0, MAX_THREADS), batch = [];
-  threads.forEach(function (th) {
-    if (th.getLastMessageDate().getTime() < last - 5 * 60000) return;
-    var msgs = th.getMessages().filter(function (m) { return !m.isDraft() && !m.isInTrash(); }).slice(-10);
-    batch.push({ id: th.getId(), subject: th.getFirstMessageSubject(), messages: msgs.map(function (m) {
-      return { id: m.getId(), from: m.getFrom(), to: m.getTo(), date: m.getDate().toISOString(), body: clip(m.getPlainBody(), MAX_BODY) };
-    }) });
-    if (batch.length === 10) { rpc('mail_bridge_push', { p_key: key, p_me: me, p_threads: batch }); batch = []; }
+  var last = Number(props.getProperty('LAST_SYNC') || 0), started = Date.now(), cutoff = last - 5 * 60000;
+  var since = last ? 'after:' + Utilities.formatDate(new Date(last - 86400000), Session.getScriptTimeZone(), 'yyyy/MM/dd') : 'newer_than:2d';
+  var q = '{in:inbox label:' + LABEL + '} -in:chats -category:promotions -category:social ' + since;
+  var todo = [], done = false;
+  for (var start = 0; !done && start < MAX_THREADS; start += 30) {
+    var page = GmailApp.search(q, start, 30);
+    page.forEach(function (th) { if (th.getLastMessageDate().getTime() >= cutoff) todo.push(th); else done = true; });
+    if (page.length < 30) done = true;
+  }
+  if (!done) Logger.log('一次有超过 ' + MAX_THREADS + ' 个邮件串有新信，较早的下次再送');
+  var batch = [];
+  todo.forEach(function (th) {
+    batch.push(pack(th));
+    if (batch.length === 10) { push(key, me, batch); batch = []; }
   });
-  if (batch.length) rpc('mail_bridge_push', { p_key: key, p_me: me, p_threads: batch });
-  props.setProperty('LAST_SYNC', String(started));    // 全部送成功才往前推
+  push(key, me, batch);
+  // 全部送进去才往前推；超过上限时只推到这次送到的最早那串，下次接着送
+  props.setProperty('LAST_SYNC', String(done ? started : todo[todo.length - 1].getLastMessageDate().getTime()));
+}
+
+function pack(th) {
+  var msgs = th.getMessages().filter(function (m) { return !m.isDraft() && !m.isInTrash(); }).slice(-10);
+  return { id: th.getId(), subject: clean(th.getFirstMessageSubject(), 250), messages: msgs.map(function (m) {
+    return { id: m.getId(), from: clean(m.getFrom(), 300), to: clean(m.getTo(), 1000), date: m.getDate().toISOString(), body: clip(m.getPlainBody(), MAX_BODY) };
+  }) };
+}
+
+// 一批送不进去：云端连不上（5xx、网络）就整个停，下次重来；某一串资料有问题（4xx）就一串一串送，跳过坏的那串并记下来
+function push(key, me, batch) {
+  try {
+    rpc('mail_bridge_push', { p_key: key, p_me: me, p_threads: batch });
+  } catch (e) {
+    if (!(e.status >= 400 && e.status < 500) || batch.length < 2) {
+      if (e.status >= 400 && e.status < 500 && batch.length === 1) { Logger.log('跳过送不进去的邮件串 ' + batch[0].id + '：' + e.message); return; }
+      throw e;
+    }
+    batch.forEach(function (t) { push(key, me, [t]); });
+  }
 }
 
 function rpc(name, args) {
@@ -106,7 +138,7 @@ function rpc(name, args) {
     payload: JSON.stringify(args), muteHttpExceptions: true
   });
   var code = r.getResponseCode(), text = r.getContentText();
-  if (code >= 300) throw new Error(name + ' 失败（' + code + '）：' + text.slice(0, 200));
+  if (code >= 300) { var err = new Error(name + ' 失败（' + code + '）：' + text.slice(0, 200)); err.status = code; throw err; }
   return text ? JSON.parse(text) : null;
 }
 
@@ -124,13 +156,21 @@ function lastFromOthers(msgs, me) {
   return null;
 }
 
+// 云端 jsonb 收不下的字：NUL、其他控制字元（留 \n \t）、落单的 emoji 半边
+function clean(v, max) {
+  var s = String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+  if (s.length > max) s = s.slice(0, /[\uD800-\uDBFF]/.test(s.charAt(max - 1)) ? max - 1 : max);
+  return s;
+}
+
 // 去掉回信里引用的旧信（「On … wrote:」「在 … 写道：」「-----Original Message-----」），太长就截断
 function clip(body, max) {
-  var s = String(body || '').replace(/\r\n/g, '\n');
+  var s = clean(body, Infinity).replace(/\r\n?/g, '\n');
   var m = /\n(?:On [^\n]{4,200}wrote:|在[^\n]{4,200}写道：|-{3,} ?Original Message ?-{3,}|From: [^\n]+\nSent: )/i.exec(s);
   if (m) s = s.slice(0, m.index);
   s = s.replace(/\s+$/, '');
-  return s.length > max ? s.slice(0, max) + '\n…（太长，后面省略。完整内容请到 Gmail 看）' : s;
+  return s.length > max ? clean(s, max) + '\n…（太长，后面省略。完整内容请到 Gmail 看）' : s;
 }
 
 // 钥匙的 sha256（十六进位小写），跟云端 encode(digest(key,'sha256'),'hex') 一样
@@ -141,4 +181,4 @@ function hex(bytes) {
   return bytes.map(function (b) { return ((b < 0 ? b + 256 : b) + 256).toString(16).slice(1); }).join('');
 }
 
-if (typeof module !== 'undefined') module.exports = { addr: addr, clip: clip, hex: hex, lastFromOthers: lastFromOthers };
+if (typeof module !== 'undefined') module.exports = { addr: addr, clip: clip, clean: clean, hex: hex, lastFromOthers: lastFromOthers };

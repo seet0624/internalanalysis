@@ -35,6 +35,12 @@ h1{margin:0;font-size:24px;line-height:1.3}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-size:13px;background:var(--sunk);color:var(--muted)}
+button.chip{border:none;cursor:pointer;font:inherit;font-size:13px;min-height:28px}
+.msg{margin:0;padding:10px 14px;border-radius:10px;font-size:14px}
+.msg.warn{background:var(--warn-bg);color:var(--warn)}
+.oblist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ob{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.ob .b{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;max-height:6.5em;overflow:hidden}
 .chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.bad{background:var(--bad-bg);color:var(--bad)}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px}
@@ -84,10 +90,16 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div>
     <h1>邮件工单</h1>
     <p class="lead">寄到 csshuyi5796@gmail.com 的信会变成工单。在这里看信、接手、回信，也可以照格式寄提醒信给服务中心。信由 Gmail 寄出，对方看到的是平常的邮件往来。</p>
-    <div class="row" style="margin-top:8px"><span class="chip" id="bridge">正在连线…</span><span class="chip" id="queue" hidden></span></div>
+    <div class="row" style="margin-top:8px"><span class="chip" id="bridge">正在连线…</span><button type="button" class="chip" id="queue" aria-expanded="false" aria-controls="outbox" hidden></button></div>
   </div>
 
   <p class="msg warn" id="off" hidden></p>
+
+  <section class="card" id="outbox" hidden aria-labelledby="ob-h">
+    <h2 id="ob-h" style="margin:0 0 4px;font-size:16px">排队中、没寄出的信（7 天内）</h2>
+    <p class="meta" style="margin:0 0 10px">排队中的可以取消；没寄出的看原因，处理好按「知道了」。</p>
+    <ul class="oblist" id="obList"></ul>
+  </section>
 
   <div class="row" style="justify-content:space-between">
     <div class="seg" id="filters" role="group" aria-label="按状态筛选">
@@ -137,6 +149,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <label class="f">主旨<input type="text" id="subj" maxlength="250" required></label>
     <label class="f">内容（可以再改）<textarea id="body" maxlength="20000" style="min-height:220px" required></textarea></label>
     <p class="msg warn" id="miss" hidden></p>
+    <p class="meta" id="editedNote" hidden style="margin:0">内容改过了：上面的格子只会补还没填的地方。<button type="button" class="btn sm" id="reapply">重新套用格式</button></p>
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="cancel">取消</button><button type="submit" class="btn primary" id="send">排队寄出</button></div>
   </form>
 </dialog>
@@ -177,13 +190,41 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   }
 
   function loadQueue() {
-    return api('mail_outbox?select=status&status=in.(queued,sending,failed)&created_at=gte.' + new Date(Date.now() - 7 * 86400000).toISOString()).then(function (rows) {
-      var q = 0, f = 0; (rows || []).forEach(function (r) { if (r.status === 'failed') f++; else q++; });
-      var c = $('queue'); c.hidden = !q && !f;
+    return api('mail_outbox?select=id,kind,status,error,subject,body,created_by,created_at,mail_centers(name),mail_tickets(counterpart)' +
+      '&status=in.(queued,sending,failed)&created_at=gte.' + new Date(Date.now() - 7 * 86400000).toISOString() + '&order=id.desc').then(function (rows) {
+      rows = rows || [];
+      var q = 0, f = 0; rows.forEach(function (r) { if (r.status === 'failed') f++; else q++; });
+      var c = $('queue'); c.hidden = !rows.length;
       c.className = 'chip ' + (f ? 'bad' : 'warn');
-      c.textContent = [q ? q + ' 封排队中' : '', f ? f + ' 封没寄出（打开工单看原因）' : ''].filter(Boolean).join(' · ');
+      c.textContent = [q ? q + ' 封排队中' : '', f ? f + ' 封没寄出' : ''].filter(Boolean).join(' · ') + '（点开看）';
+      if (!rows.length) { $('outbox').hidden = true; c.setAttribute('aria-expanded', 'false'); }
+      var ul = $('obList'); ul.textContent = '';
+      rows.forEach(function (r) {
+        var li = el('li', 'ob'), to = r.kind === 'new' ? '提醒信 → ' + ((r.mail_centers || {}).name || '服务中心') : '回信 → ' + ((r.mail_tickets || {}).counterpart || '对方');
+        li.appendChild(el('div', 'meta', Mail.OUT[r.status] + ' · ' + to + ' · ' + r.created_by + ' · ' + Mail.ago(r.created_at)));
+        if (r.error) li.appendChild(el('div', 'msg warn', r.error));
+        if (r.subject) li.appendChild(el('b', null, r.subject));
+        li.appendChild(el('div', 'b', r.body));
+        if (r.status !== 'sending') {
+          var btn = el('button', 'btn sm', r.status === 'failed' ? '知道了' : '取消这封');
+          btn.type = 'button'; btn.dataset.ob = r.id; btn.style.alignSelf = 'flex-start';
+          li.appendChild(btn);
+        }
+        ul.appendChild(li);
+      });
     });
   }
+  $('queue').addEventListener('click', function () {
+    var open = $('outbox').hidden; $('outbox').hidden = !open; this.setAttribute('aria-expanded', String(open));
+  });
+  $('obList').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-ob]'); if (!b) return;
+    b.disabled = true;
+    // 只改还在排队或没寄出的；桥刚好拿走（寄出中）就改不到，重新整理会看到
+    send('PATCH', 'mail_outbox?id=eq.' + b.dataset.ob + '&status=in.(queued,failed)', { status: 'cancelled' })
+      .then(function () { return Promise.all([loadQueue(), state.open ? openTicket(state.open.id, true) : null]); })
+      .catch(function (e2) { b.disabled = false; if (e2.message !== 'no-cloud') fail('改不了：' + e2.message); });
+  });
 
   function loadList() {
     return api('mail_tickets?select=id,subject,counterpart,counterpart_name,status,assignee,unread,last_at&order=last_at.desc&limit=300').then(function (rows) {
@@ -215,7 +256,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
   function openTicket(id, quiet) {
     var t = state.tickets.filter(function (x) { return x.id === id; })[0];
-    if (!t) return;
+    if (!t) return Promise.resolve();
     state.open = t; renderList();
     $('grid').classList.add('open'); $('pick').hidden = true; $('tk').hidden = false;
     $('tkSubj').textContent = t.subject || '（没有主旨）';
@@ -226,7 +267,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     if (!quiet) $('detail').focus();
     return Promise.all([
       api('mail_messages?select=direction,from_addr,to_addr,body,sent_at&ticket_id=eq.' + id + '&order=sent_at.asc'),
-      api('mail_outbox?select=kind,body,status,error,created_by,created_at&ticket_id=eq.' + id + '&status=neq.sent&order=id.asc')
+      api('mail_outbox?select=kind,body,status,error,created_by,created_at&ticket_id=eq.' + id + '&status=in.(queued,sending,failed)&order=id.asc')
     ]).then(function (r) {
       if (!state.open || state.open.id !== id) return;
       var box = $('msgs'); box.textContent = '';
@@ -243,7 +284,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         box.appendChild(b);
       });
       if (!box.children.length) box.appendChild(el('p', 'empty', '信还没同步进来。'));
-      if (t.unread) { t.unread = false; renderList(); send('PATCH', 'mail_tickets?id=eq.' + id, { unread: false }).catch(function () {}); }
+      if (t.unread) {   // 只在没有更新的信进来时标成已读
+        t.unread = false; renderList();
+        send('PATCH', 'mail_tickets?id=eq.' + id + '&last_at=lte.' + encodeURIComponent(t.last_at), { unread: false })
+          .catch(function (e) { console.warn('标成已读失败，下次重新整理会再试', e); });
+      }
     });
   }
 
@@ -259,7 +304,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     state.filter = b.dataset.f; renderList();
   });
   $('list').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-id]'); if (b) openTicket(Number(b.dataset.id)).catch(report);
+    var b = e.target.closest('button[data-id]'); if (b) return openTicket(Number(b.dataset.id)).catch(report);
   });
   $('tkStatus').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (b) setTicket({ status: b.dataset.s });
@@ -276,8 +321,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     send('POST', 'mail_outbox', { kind: 'reply', ticket_id: t.id, body: text }).then(function () {
       $('reply').value = '';
       HQAuth.say('回信排队了，10 分钟内由 Gmail 寄出。', { tone: 'info' });
-      return Promise.all([openTicket(t.id, true), loadQueue()]);
-    }).catch(function (e2) { if (e2.message !== 'no-cloud') fail('回信没排进去：' + e2.message); });
+      Promise.all([openTicket(t.id, true), loadQueue()]).catch(report);   // 重新整理失败不算没排进去
+    }, function (e2) { if (e2.message !== 'no-cloud') fail('回信没排进去：' + e2.message); });
   });
 
   // ---- 寄提醒信 ----
@@ -289,8 +334,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     var tpl = currentTpl(), c = currentCenter();
     if (!tpl) return;
     var v = Object.assign({}, state.values); v[Mail.CENTER] = c ? c.name : '';
-    $('subj').value = Mail.fill(tpl.subject, v);
-    $('body').value = Mail.fill(tpl.body, v);
+    // 自己改过内容：只把还没填的格子补上，不盖掉改过的字
+    $('subj').value = Mail.fill(state.edited ? $('subj').value : tpl.subject, v);
+    $('body').value = Mail.fill(state.edited ? $('body').value : tpl.body, v);
     checkDraft();
   }
   function checkDraft() {
@@ -309,10 +355,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     renderDraft();
   }
   $('fields').addEventListener('input', function (e) { if (e.target.dataset.k) { state.values[e.target.dataset.k] = e.target.value; renderDraft(); } });
-  $('tpl').addEventListener('change', renderFields);
+  $('tpl').addEventListener('change', function () { setEdited(false); renderFields(); });
   $('center').addEventListener('change', renderDraft);
-  $('subj').addEventListener('input', checkDraft);
-  $('body').addEventListener('input', checkDraft);
+  function setEdited(v) { state.edited = v; $('editedNote').hidden = !v; }
+  $('subj').addEventListener('input', function () { setEdited(true); checkDraft(); });
+  $('body').addEventListener('input', function () { setEdited(true); checkDraft(); });
+  $('reapply').addEventListener('click', function () { setEdited(false); renderDraft(); });
   $('cancel').addEventListener('click', function () { $('dlg').close(); });
 
   $('compose').addEventListener('click', function () {
@@ -325,7 +373,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       var c = $('center'), t = $('tpl'); c.textContent = ''; t.textContent = '';
       state.centers.forEach(function (x) { option(c, x.id, x.name + '（' + x.email + '）'); });
       state.tpls.forEach(function (x) { option(t, x.id, x.title); });
-      state.values = {}; renderFields();
+      state.values = {}; setEdited(false); renderFields();
       $('dlg').showModal();
     }).catch(report);
   });
@@ -338,8 +386,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     send('POST', 'mail_outbox', { kind: 'new', center_id: c.id, subject: $('subj').value.trim(), body: $('body').value.trim() }).then(function () {
       $('dlg').close();
       HQAuth.say('提醒信排队了，10 分钟内由 Gmail 寄给 ' + c.name + '。', { tone: 'info' });
-      return loadQueue();
-    }).catch(function (e2) { $('send').disabled = false; if (e2.message !== 'no-cloud') fail('提醒信没排进去：' + e2.message); });
+      loadQueue().catch(report);   // 重新整理失败不算没排进去
+    }, function (e2) { $('send').disabled = false; if (e2.message !== 'no-cloud') fail('提醒信没排进去：' + e2.message); });
   });
 
   function report(e) { if (e && e.message !== 'no-cloud') offline('连不上云端（' + e.message + '），稍后会自动再试。'); }

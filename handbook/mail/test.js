@@ -52,6 +52,17 @@ t('桥：去掉引用的旧信、太长截断', function () {
   assert.strictEqual(B.clip(null, 10), '');
 });
 
+t('桥：云端收不下的字先拿掉（NUL、控制字元、落单的 emoji 半边），截断不切开 emoji', function () {
+  assert.strictEqual(B.clean('a\u0000b\u0007c\nd\te', 100), 'abc\nd\te');
+  assert.strictEqual(B.clean('x\uD83Dy\uDE00z', 100), 'xyz');
+  assert.strictEqual(B.clean('ab😀cd', 3), 'ab');           // 第 3 个字是 emoji 的前半边：不切开
+  assert.strictEqual(B.clean('ab😀cd', 4), 'ab😀');
+  var long = B.clip('😀'.repeat(20), 9);
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(long));
+  JSON.parse(JSON.stringify({ b: B.clip('ok\u0000\uD83D', 100) }));
+  assert.strictEqual(B.clip('ok\u0000\uD83D', 100), 'ok');
+});
+
 t('桥：钥匙指纹跟云端 sha256 一样（Apps Script 的位元组有负数）', function () {
   var crypto = require('crypto'), key = 'fake-key-for-test-0123456789abcdef';
   var bytes = Array.prototype.map.call(crypto.createHash('sha256').update(key, 'utf8').digest(), function (b) { return b > 127 ? b - 256 : b; });
@@ -68,12 +79,110 @@ t('桥：文件里没有钥匙或密码，只有公开的网页钥匙', function
   assert.ok(/everyMinutes\(EVERY_MINUTES\)/.test(src) && /EVERY_MINUTES = (1|5|10|15|30);/.test(src));
 });
 
+// 假的 Gmail / Apps Script：把 bridge.gs 放进去跑 sendOutbox、syncInbox
+function fakeGas(o) {
+  var vm = require('vm'), calls = [], props = Object.assign({}, o.props || {});
+  var label = { name: 'hq-ticket' };
+  var ctx = {
+    Logger: { log: function (m) { calls.push(['log', String(m)]); } },
+    PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return props[k] == null ? null : props[k]; }, setProperty: function (k, v) { props[k] = v; } }; } },
+    Session: { getScriptTimeZone: function () { return 'Asia/Kuala_Lumpur'; } },
+    Utilities: { formatDate: function (d) { return d.toISOString().slice(0, 10).replace(/-/g, '/'); } },
+    MailApp: { getRemainingDailyQuota: function () { return o.quota == null ? 100 : o.quota; } },
+    GmailApp: {
+      getUserLabelByName: function () { return label; }, createLabel: function () { return label; },
+      getThreadById: function (id) { return o.threads[id] || null; },
+      createDraft: function (to, subj, body) { calls.push(['draft', to, subj]); return { send: function () { return { getThread: function () { return o.newThread; } }; } }; },
+      search: function (q, start, max) { calls.push(['search', q]); return (o.inbox || []).slice(start, start + max); }
+    },
+    UrlFetchApp: { fetch: function (url, opt) {
+      var name = url.split('/rpc/')[1], args = JSON.parse(opt.payload); calls.push([name, args]);
+      var r = o.rpc(name, args); var code = r && r.code || 200;
+      return { getResponseCode: function () { return code; }, getContentText: function () { return r && r.body != null ? JSON.stringify(r.body) : ''; } };
+    } }
+  };
+  vm.createContext(ctx);
+  vm.runInContext(read('../../mail/bridge.gs'), ctx);
+  return { ctx: ctx, calls: calls, props: props };
+}
+function fakeMsg(from, extra) { return Object.assign({ getFrom: function () { return from; }, getReplyTo: function () { return ''; } }, extra); }
+function fakeThread(id, msgs, extra) {
+  return Object.assign({ getId: function () { return id; }, getMessages: function () { return msgs; }, addLabel: function () {},
+    getLastMessageDate: function () { return new Date('2026-12-15T09:00:00Z'); }, getFirstMessageSubject: function () { return 'S ' + id; } }, extra);
+}
+function gmailMsg(id, from) {
+  return { getId: function () { return id; }, getFrom: function () { return from; }, getTo: function () { return 'hq@x.test'; }, isDraft: function () { return false; }, isInTrash: function () { return false; },
+    getDate: function () { return new Date('2026-12-15T09:00:00Z'); }, getPlainBody: function () { return 'hello'; } };
+}
+
+t('桥寄信：信寄出后加标签出错，还是回报「已寄出」，不会让人再寄一次', function () {
+  var replied = [], jobs = [{ id: 7, kind: 'reply', thread_id: 'T1', body: 'Thanks' }];
+  var th = fakeThread('T1', [fakeMsg('A <a@x.test>', { reply: function (b) { replied.push(b); } }), fakeMsg('hq@x.test')],
+    { addLabel: function () { throw new Error('label quota'); } });
+  var g = fakeGas({ threads: { T1: th }, rpc: function (n) { return n === 'mail_bridge_pull' ? { body: jobs.splice(0, 1) } : {}; } });
+  g.ctx.sendOutbox('KEY', 'hq@x.test');
+  assert.deepStrictEqual(replied, ['Thanks']);
+  var done = g.calls.filter(function (c) { return c[0] === 'mail_bridge_done'; });
+  assert.strictEqual(done.length, 1);
+  assert.strictEqual(done[0][1].p_ok, true);
+  assert.strictEqual(done[0][1].p_thread, 'T1');
+  assert.strictEqual(g.calls.filter(function (c) { return c[0] === 'mail_bridge_pull'; })[0][1].p_limit, 1);   // 一次拿一封
+});
+
+t('桥寄信：对方的回信地址跟寄件人不同就不寄，回报原因', function () {
+  var replied = [], jobs = [{ id: 8, kind: 'reply', thread_id: 'T2', body: 'x' }];
+  var th = fakeThread('T2', [fakeMsg('A <a@x.test>', { getReplyTo: function () { return 'evil@y.test'; }, reply: function (b) { replied.push(b); } })]);
+  var g = fakeGas({ threads: { T2: th }, rpc: function (n) { return n === 'mail_bridge_pull' ? { body: jobs.splice(0, 1) } : {}; } });
+  g.ctx.sendOutbox('KEY', 'hq@x.test');
+  assert.deepStrictEqual(replied, []);
+  var done = g.calls.filter(function (c) { return c[0] === 'mail_bridge_done'; })[0][1];
+  assert.strictEqual(done.p_ok, false);
+  assert.ok(/evil@y\.test/.test(done.p_error));
+});
+
+t('桥寄信：今天额度用完就不拿信', function () {
+  var g = fakeGas({ quota: 0, rpc: function () { throw new Error('不该呼叫云端'); } });
+  g.ctx.sendOutbox('KEY', 'hq@x.test');
+  assert.ok(!g.calls.some(function (c) { return c[0] === 'mail_bridge_pull'; }));
+});
+
+t('桥收信：没有新信也送一次（云端靠这个知道收信还活着）', function () {
+  var g = fakeGas({ inbox: [], rpc: function () { return { body: 0 }; } });
+  g.ctx.syncInbox('KEY', 'hq@x.test');
+  var push = g.calls.filter(function (c) { return c[0] === 'mail_bridge_push'; });
+  assert.strictEqual(push.length, 1);
+  assert.deepStrictEqual(push[0][1].p_threads, []);
+  assert.ok(Number(g.props.LAST_SYNC) > 0);
+  assert.ok(/newer_than:2d/.test(g.calls[0][1]));
+});
+
+t('桥收信：一批里有一串送不进去（400）就一串一串送、跳过坏的，照样往前推', function () {
+  var inbox = [fakeThread('G', [gmailMsg('m1', 'a@x.test')]), fakeThread('BAD', [gmailMsg('m2', 'b@x.test')])];
+  var got = [];
+  var g = fakeGas({ inbox: inbox, props: { LAST_SYNC: String(Date.parse('2026-12-15T00:00:00Z')) }, rpc: function (n, a) {
+    if (a.p_threads.some(function (t) { return t.id === 'BAD'; })) return { code: 400, body: { message: 'bad json' } };
+    a.p_threads.forEach(function (t) { got.push(t.id); }); return { body: 1 };
+  } });
+  g.ctx.syncInbox('KEY', 'hq@x.test');
+  assert.deepStrictEqual(got, ['G']);
+  assert.ok(g.calls.some(function (c) { return c[0] === 'log' && /BAD/.test(c[1]); }));
+  assert.ok(Number(g.props.LAST_SYNC) > Date.parse('2026-12-15T00:00:00Z'));
+  assert.ok(/after:2026\/12\/14/.test(g.calls.filter(function (c) { return c[0] === 'search'; })[0][1]));   // 从上次同步的前一天起
+});
+
+t('桥收信：云端连不上（500）就停，不往前推，下次重来', function () {
+  var old = String(Date.parse('2026-12-15T00:00:00Z'));
+  var g = fakeGas({ inbox: [fakeThread('G', [gmailMsg('m1', 'a@x.test')])], props: { LAST_SYNC: old }, rpc: function () { return { code: 503, body: {} }; } });
+  assert.throws(function () { g.ctx.syncInbox('KEY', 'hq@x.test'); }, /503/);
+  assert.strictEqual(g.props.LAST_SYNC, old);
+});
+
 t('页面：信的内容只用 textContent 放，不用 innerHTML', function () {
   var html = read('index.html');
   assert.ok(!/innerHTML/.test(html));
   assert.ok(/<script src="mail\.js\?v=\w+"><\/script>/.test(html));
   assert.ok(/hq\/auth\.js\?v=/.test(html));
-  ['list', 'msgs', 'reply', 'replyForm', 'dlg', 'center', 'tpl', 'fields', 'subj', 'body', 'send', 'miss', 'bridge', 'queue', 'filters', 'tkStatus', 'mine']
+  ['list', 'msgs', 'outbox', 'obList', 'reply', 'replyForm', 'dlg', 'center', 'tpl', 'fields', 'subj', 'body', 'send', 'miss', 'bridge', 'queue', 'filters', 'tkStatus', 'mine']
     .forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') > 0, '少了 #' + id); });
   var used = html.match(/\$\('([\w-]+)'\)/g).map(function (s) { return s.slice(3, -2); });
   used.forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') > 0, '程序用到 #' + id + ' 但页面没有'); });
