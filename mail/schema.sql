@@ -1,0 +1,245 @@
+-- 邮件工单：Gmail（csshuyi5796）↔ 知行堂 handbook/mail/。云端 shuyi-hq 的结构，照这份建（migration mail_tickets）。
+-- 海外客服（os）和老板（boss）看工单、改状态、排队寄信；真正收信寄信的是 Gmail 里的 Apps Script（mail/bridge.gs）。
+-- Apps Script 只能透过 mail_bridge_* 三个函数进来，要带「桥接钥匙」：钥匙只在 Apps Script 里，云端只存它的 sha256。
+-- 寄信对象只有两种：回信＝回给邮件串里来信的人；新信＝只能寄给 mail_centers 里登记的服务中心。
+
+create table public.mail_centers (
+  id bigint generated always as identity primary key,
+  name text not null check (length(name) between 1 and 120),
+  email text not null check (length(email) <= 200 and email ~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$'),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create unique index mail_centers_email on public.mail_centers (lower(email));
+
+create table public.mail_templates (
+  id bigint generated always as identity primary key,
+  title text not null,
+  subject text not null,
+  body text not null,
+  sort int not null default 0,
+  active boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+create table public.mail_tickets (
+  id bigint generated always as identity primary key,
+  thread_id text not null unique,                 -- Gmail 邮件串编号
+  subject text not null default '',
+  counterpart text not null default '',           -- 对方邮箱（来信的人；我们先寄的就是收件人）
+  counterpart_name text not null default '',
+  status text not null default 'new' check (status in ('new', 'doing', 'done')),
+  assignee text check (assignee is null or length(assignee) <= 60),
+  unread boolean not null default true,
+  last_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+create index mail_tickets_list on public.mail_tickets (status, last_at desc);
+
+create table public.mail_messages (
+  id bigint generated always as identity primary key,
+  ticket_id bigint not null references public.mail_tickets(id) on delete cascade,
+  gmail_id text not null unique,
+  direction text not null check (direction in ('in', 'out')),
+  from_addr text not null default '',
+  to_addr text not null default '',
+  body text not null default '',
+  sent_at timestamptz not null
+);
+create index mail_messages_ticket on public.mail_messages (ticket_id, sent_at);
+
+create table public.mail_outbox (
+  id bigint generated always as identity primary key,
+  kind text not null check (kind in ('reply', 'new')),
+  ticket_id bigint references public.mail_tickets(id) on delete set null,
+  center_id bigint references public.mail_centers(id),
+  subject text not null default '' check (length(subject) <= 250) constraint mail_outbox_subject_line check (subject !~ '[\r\n]'),
+  body text not null check (length(body) between 1 and 20000),
+  status text not null default 'queued' constraint mail_outbox_status_check check (status in ('queued', 'sending', 'sent', 'failed', 'cancelled')),   -- cancelled：排队中取消，或没寄出的按「知道了」
+  error text,
+  created_by text not null default split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1),
+  created_at timestamptz not null default now(),
+  picked_at timestamptz,
+  sent_at timestamptz,
+  check ((kind = 'reply' and center_id is null) or (kind = 'new' and center_id is not null))
+);
+create index mail_outbox_queue on public.mail_outbox (status, id);
+create index mail_outbox_ticket on public.mail_outbox (ticket_id);
+
+-- 桥接钥匙的指纹（只有一行）。没有任何权限规则：只有下面的函数读得到
+create table public.mail_bridge (
+  id int primary key default 1 check (id = 1),
+  key_hash text not null check (key_hash ~ '^[0-9a-f]{64}$'),
+  me text,
+  last_seen timestamptz
+);
+
+alter table public.mail_centers enable row level security;
+alter table public.mail_templates enable row level security;
+alter table public.mail_tickets enable row level security;
+alter table public.mail_messages enable row level security;
+alter table public.mail_outbox enable row level security;
+alter table public.mail_bridge enable row level security;
+
+-- 表的权限：先全部收回，再只开需要的（列级）。真正挡人的是下面的 RLS
+revoke all on public.mail_centers, public.mail_templates, public.mail_tickets, public.mail_messages, public.mail_outbox, public.mail_bridge from anon, authenticated;
+grant select, insert, update, delete on public.mail_centers, public.mail_templates to authenticated;
+grant select on public.mail_tickets, public.mail_messages, public.mail_outbox to authenticated;
+grant update (status, assignee, unread) on public.mail_tickets to authenticated;
+grant insert (kind, ticket_id, center_id, subject, body) on public.mail_outbox to authenticated;
+grant update (status) on public.mail_outbox to authenticated;
+revoke usage, select, update on sequence public.mail_centers_id_seq, public.mail_templates_id_seq, public.mail_tickets_id_seq,
+  public.mail_messages_id_seq, public.mail_outbox_id_seq from anon, authenticated;
+
+create policy mail_centers_read on public.mail_centers for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+create policy mail_centers_boss on public.mail_centers for all to authenticated using ((select public.hq_role()) = 'boss') with check ((select public.hq_role()) = 'boss');
+create policy mail_templates_read on public.mail_templates for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+create policy mail_templates_boss on public.mail_templates for all to authenticated using ((select public.hq_role()) = 'boss') with check ((select public.hq_role()) = 'boss');
+create policy mail_tickets_read on public.mail_tickets for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+create policy mail_tickets_edit on public.mail_tickets for update to authenticated using ((select public.hq_role()) in ('boss', 'os')) with check ((select public.hq_role()) in ('boss', 'os'));
+create policy mail_messages_read on public.mail_messages for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+create policy mail_outbox_read on public.mail_outbox for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+-- 排队寄信：回信要指定工单；新信只能寄给登记且启用的服务中心
+create policy mail_outbox_queue on public.mail_outbox for insert to authenticated with check (
+  (select public.hq_role()) in ('boss', 'os')
+  and ((kind = 'reply' and ticket_id is not null)
+    or (kind = 'new' and ticket_id is null and exists (select 1 from public.mail_centers c where c.id = center_id and c.active)))
+);
+
+-- 排队中的可以取消、没寄出的可以按「知道了」：只能改成 cancelled
+create policy mail_outbox_cancel on public.mail_outbox for update to authenticated
+  using ((select public.hq_role()) in ('boss', 'os') and status in ('queued', 'failed'))
+  with check ((select public.hq_role()) in ('boss', 'os') and status = 'cancelled');
+
+-- 防止排太多：每人一小时最多 40 封；同一封（同对象、同内容）还在排队就不再排
+create function public.mail_outbox_guard() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if (select count(*) from public.mail_outbox o where o.created_by = new.created_by and o.created_at > now() - interval '1 hour') >= 40 then
+    raise exception '一小时内排了太多封信，请稍后再寄' using errcode = '54000';
+  end if;
+  if exists (select 1 from public.mail_outbox o where o.status in ('queued', 'sending') and o.kind = new.kind and o.body = new.body
+             and o.ticket_id is not distinct from new.ticket_id and o.center_id is not distinct from new.center_id) then
+    raise exception '同一封信已经在排队了' using errcode = '23505';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.mail_outbox_guard() from public, anon, authenticated;
+create trigger mail_outbox_guard before insert on public.mail_outbox for each row execute function public.mail_outbox_guard();
+
+-- 邮件地址：「名字 <a@b.c>」→ a@b.c（小写）
+create function public.mail_addr(s text) returns text language sql immutable set search_path = '' as $$
+  select lower(trim(coalesce(substring(s from '<([^<>]+)>'), split_part(coalesce(s, ''), ',', 1))))
+$$;
+create function public.mail_name(s text) returns text language sql immutable set search_path = '' as $$
+  select left(trim(both ' "''' from coalesce(substring(s from '^([^<]*)<'), '')), 120)
+$$;
+
+create function public.mail_bridge_ok(p_key text) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.mail_bridge b
+    where b.id = 1 and length(coalesce(p_key, '')) >= 32
+      and b.key_hash = encode(extensions.digest(convert_to(p_key, 'UTF8'), 'sha256'), 'hex'))
+$$;
+
+-- 桥送新邮件进来（每次收信最后都会送一次，没新信就送空的：last_seen 只在这里更新，收信坏了页面才会变红）：p_threads = [{id, subject, messages: [{id, from, to, date, body}]}]，同一封信（gmail_id）只收一次
+create function public.mail_bridge_push(p_key text, p_me text, p_threads jsonb) returns int
+language plpgsql security definer set search_path = '' as $$
+declare
+  t jsonb; m jsonb; tid bigint; d text; got int; n int := 0; v_me text := public.mail_addr(p_me); who text; at timestamptz;
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  if v_me = '' or jsonb_typeof(p_threads) is distinct from 'array' or jsonb_array_length(p_threads) > 50 then
+    raise exception 'bad payload' using errcode = '22023';
+  end if;
+  update public.mail_bridge set last_seen = now(), me = left(v_me, 200) where id = 1;
+  for t in select value from jsonb_array_elements(p_threads) loop
+    continue when coalesce(t ->> 'id', '') = '' or jsonb_typeof(t -> 'messages') is distinct from 'array';
+    -- 新工单先放最早的时间，下面用信的时间往上推（第一次同步旧信才不会都变成「刚刚」）
+    insert into public.mail_tickets (thread_id, subject, last_at)
+      values (left(t ->> 'id', 100), left(coalesce(t ->> 'subject', ''), 250), '-infinity')
+      on conflict (thread_id) do update set thread_id = excluded.thread_id
+      returning id into tid;
+    for m in select value from jsonb_array_elements(t -> 'messages') limit 50 loop
+      continue when coalesce(m ->> 'id', '') = '';
+      d := case when public.mail_addr(m ->> 'from') = v_me then 'out' else 'in' end;
+      at := least(coalesce(nullif(m ->> 'date', '')::timestamptz, now()), now());
+      insert into public.mail_messages (ticket_id, gmail_id, direction, from_addr, to_addr, body, sent_at)
+        values (tid, left(m ->> 'id', 100), d, left(coalesce(m ->> 'from', ''), 300), left(coalesce(m ->> 'to', ''), 1000),
+                left(coalesce(m ->> 'body', ''), 20000), at)
+        on conflict (gmail_id) do nothing;
+      get diagnostics got = row_count;
+      continue when got = 0;
+      n := n + 1;
+      who := case when d = 'in' then m ->> 'from' else m ->> 'to' end;
+      update public.mail_tickets set
+        last_at = greatest(last_at, at),
+        counterpart = case when counterpart = '' then left(public.mail_addr(who), 200) else counterpart end,
+        counterpart_name = case when counterpart = '' then public.mail_name(who) else counterpart_name end,
+        unread = unread or d = 'in',
+        status = case when d = 'in' and status = 'done' then 'new' else status end   -- 已解决的又来信：重新打开
+      where id = tid;
+    end loop;
+    update public.mail_tickets set last_at = now() where id = tid and last_at = '-infinity';
+  end loop;
+  return n;
+end $$;
+
+-- 桥拿要寄的信（一次最多 20 封）。寄到一半中断（30 分钟还在 sending）的标成失败、请人去 Gmail 确认，不会再寄第二次
+create function public.mail_bridge_pull(p_key text, p_limit int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_out jsonb;
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  update public.mail_outbox set status = 'failed', error = '寄出时中断：请到 Gmail「已寄出」确认有没有寄到，没有再重新寄'
+    where status = 'sending' and picked_at < now() - interval '30 minutes';
+  with pick as (
+    select o.id from public.mail_outbox o where o.status = 'queued' order by o.id
+    limit least(greatest(coalesce(p_limit, 0), 0), 20) for update skip locked
+  ), upd as (
+    update public.mail_outbox o set status = 'sending', picked_at = now() from pick where o.id = pick.id
+    returning o.id, o.kind, o.ticket_id, o.center_id, o.subject, o.body
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'kind', u.kind, 'subject', u.subject, 'body', u.body,
+           'thread_id', t.thread_id, 'to', c.email) order by u.id), '[]'::jsonb)
+    into v_out
+    from upd u left join public.mail_tickets t on u.kind = 'reply' and t.id = u.ticket_id
+              left join public.mail_centers c on u.kind = 'new' and c.id = u.center_id and c.active;
+  return v_out;
+end $$;
+
+-- 桥回报寄出结果。新信寄成功：开一张工单（已解决；对方回信就会重新打开）
+create function public.mail_bridge_done(p_key text, p_id bigint, p_ok boolean, p_error text, p_thread text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare o public.mail_outbox; c public.mail_centers; tid bigint;
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  update public.mail_outbox set status = case when p_ok then 'sent' else 'failed' end,
+      error = case when p_ok then null else left(coalesce(p_error, '寄不出去'), 500) end,
+      sent_at = case when p_ok then now() end
+    where id = p_id and status = 'sending'
+    returning * into o;
+  if not found or not p_ok then return; end if;
+  if o.kind = 'new' and coalesce(p_thread, '') <> '' then
+    select * into c from public.mail_centers where id = o.center_id;
+    insert into public.mail_tickets (thread_id, subject, counterpart, counterpart_name, status, unread)
+      values (left(p_thread, 100), o.subject, coalesce(lower(c.email), ''), coalesce(c.name, ''), 'done', false)
+      on conflict (thread_id) do update set last_at = now()
+      returning id into tid;
+    update public.mail_outbox set ticket_id = tid where id = o.id;
+  elsif o.kind = 'reply' then
+    update public.mail_tickets set status = case when status = 'new' then 'doing' else status end, unread = false, last_at = now()
+      where id = o.ticket_id;
+  end if;
+end $$;
+
+-- 页面看桥有没有在跑（最后联络时间、用哪个邮箱）
+create function public.mail_bridge_status() returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when (select public.hq_role()) in ('boss', 'os')
+    then coalesce((select jsonb_build_object('me', b.me, 'last_seen', b.last_seen) from public.mail_bridge b where b.id = 1), '{}'::jsonb) end
+$$;
+
+revoke execute on function public.mail_addr(text), public.mail_name(text), public.mail_bridge_ok(text),
+  public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int), public.mail_bridge_done(text, bigint, boolean, text, text),
+  public.mail_bridge_status() from public, anon, authenticated;
+grant execute on function public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int),
+  public.mail_bridge_done(text, bigint, boolean, text, text) to anon;
+grant execute on function public.mail_bridge_status() to authenticated;
