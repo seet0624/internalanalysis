@@ -63,7 +63,7 @@ t('免费 / 无法维修也带上备注', () => {
 t('国内每一页的左栏都要有同一套入口（加新页面时漏了哪一页会在这里抓到）', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
   const PAGES = ['cs', 'name', 'tech', 'manual', 'repair', 'pack', 'overdue'];   // 保健品分督导在「文件整理」里面、五行审核在「技术单 · 五行」里面，没有自己的入口
-  for (const page of PAGES.concat('bjp', 'wuxing')) {
+  for (const page of PAGES.concat('wuxing')) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     for (const want of PAGES) {
       const href = want === page ? '(\\./|\\.\\./' + want + '/)' : '\\.\\./' + want + '/';
@@ -74,7 +74,7 @@ t('国内每一页的左栏都要有同一套入口（加新页面时漏了哪�
 t('国内每一页上方的「切换审核系统」按钮列都要有三个审核系统', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
   const TOOLS = ['name', 'tech', 'pack'];
-  for (const page of ['cs', 'name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
+  for (const page of ['cs', 'name', 'tech', 'wuxing', 'manual', 'repair', 'pack']) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     for (const want of TOOLS) {
       const href = want === page ? '(\\./|\\.\\./' + want + '/)' : '\\.\\./' + want + '/';
@@ -84,20 +84,36 @@ t('国内每一页上方的「切换审核系统」按钮列都要有三个审�
 });
 t('国内每一页都不用浏览器的 alert / confirm / prompt（统一用 HQAuth.say / ask / input 的系统提醒框）', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  for (const page of ['cs', 'name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
+  for (const page of ['cs', 'name', 'tech', 'wuxing', 'manual', 'repair', 'pack']) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     const hit = html.match(/(^|[^\w.$'"-])(window\.)?(alert|confirm|prompt)\(/m);
     assert.strictEqual(hit, null, page + '/ 还在用浏览器的 ' + (hit && hit[0].trim()));
   }
 });
-t('文件整理和保健品分督导两页都有同一组分页标签，各自标出现在这页', () => {
+t('文件整理是一页：三张卡片切换三个工具；旧网址 bjp/、factory/ 跳到对应卡片', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  for (const [page, here] of [['pack', '合并 / 打包'], ['bjp', '保健品分督导']]) {
-    const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
-    const nav = (html.match(/<nav class="g-subtabs"[\s\S]*?<\/nav>/) || [''])[0];
-    assert.match(nav, /合并 \/ 打包/); assert.match(nav, /保健品分督导/);
-    assert.match(nav, new RegExp('aria-current="page">' + here.replace(/\//g, '\\/')), page + ' 没有标出现在这页');
-    assert.doesNotMatch(html, /class="g-sys" href="[^"]*bjp\/"/, page + ' 左栏不该再有保健品分督导');
+  const html = fs.readFileSync(path.join(root, 'pack', 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /class="g-subtabs"/, 'pack 不该再有分页标签');
+  for (const [id, name] of [['pack', '合并 / 打包'], ['bjp', '保健品分督导'], ['factory', '工厂单加急']]) {
+    assert.match(html, new RegExp('role="tab" id="t-' + id + '" aria-controls="p-' + id + '"[^>]*>(?:(?!</button>)[\\s\\S])*' + name.replace(/\//g, '\\/')), '少了「' + name + '」卡片');
+    assert.match(html, new RegExp('id="p-' + id + '" role="tabpanel"'), '少了「' + name + '」的内容');
+  }
+  for (const id of ['bjp', 'factory']) {
+    const stub = fs.readFileSync(path.join(root, id, 'index.html'), 'utf8');
+    assert.match(stub, new RegExp("location\\.replace\\('\\.\\./pack/#" + id + "'\\)"), id + '/ 没有跳到 pack/#' + id);
+  }
+  assert.doesNotMatch(html, /class="g-sys" href="[^"]*bjp\/"/, '左栏不该再有保健品分督导');
+});
+t('文件整理：搬进来的工具找的每个元素都在页面上（id 都加了 bjp- / factory- 前缀）', () => {
+  const fs = require('fs'), path = require('path');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'pack', 'index.html'), 'utf8');
+  for (const pre of ['bjp', 'factory']) {
+    const start = html.indexOf("getElementById('" + pre + "-' + id)");
+    assert.ok(start > 0, pre + ' 的 $ 没有加前缀');
+    const js = html.slice(start, html.indexOf('</script>', start));
+    const ids = [...new Set([...js.matchAll(/\$\('([\w-]+)'\)/g)].map((m) => m[1]))];
+    assert.ok(ids.length >= 3, pre + ' 找不到 $() 呼叫');
+    for (const id of ids) assert.ok(html.includes('id="' + pre + '-' + id + '"'), pre + ' 程序要找 ' + pre + '-' + id + '，页面上没有');
   }
 });
 t('技术单和五行审核两页都有同一组分页标签；每一页的左栏、上方按钮都只剩「技术单 · 五行」一个入口', () => {
@@ -108,7 +124,7 @@ t('技术单和五行审核两页都有同一组分页标签；每一页的左�
     assert.match(nav, /href="(\.\/|\.\.\/tech\/)"[^>]*>技术单审核</); assert.match(nav, /href="(\.\/|\.\.\/wuxing\/)"[^>]*>五行审核</);
     assert.match(nav, new RegExp('aria-current="page">' + here), page + ' 没有标出现在这页');
   }
-  for (const page of ['name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
+  for (const page of ['name', 'tech', 'wuxing', 'manual', 'repair', 'pack']) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     assert.doesNotMatch(html, /class="g-(sys|btn3d)" href="[^"]*wuxing\/"/, page + ' 左栏 / 上方不该再有五行审核');
     assert.doesNotMatch(html, /class="g-(sys|btn3d)"[^>]*>(?:(?!<\/a>)[\s\S])*五行审核<\/a>/, page + ' 左栏 / 上方不该再有五行审核');
@@ -120,8 +136,8 @@ t('首页（cs/）列出所有功能：左栏、分页里的每个功能首页�
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
   const home = fs.readFileSync(path.join(root, 'cs', 'index.html'), 'utf8');
   const hrefs = new Set([...home.matchAll(/href: '([^']+)'/g)].map((m) => m[1]));
-  for (const want of ['../name/', '../tech/', '../wuxing/', '../pack/', '../bjp/', '../manual/', '../repair/', '../docs/dongfang/', 'https://shuyitoolguidance.netlify.app/']) assert.ok(hrefs.has(want), '首页少了 ' + want);
-  for (const page of ['cs', 'name', 'tech', 'bjp', 'wuxing', 'manual', 'repair', 'pack']) {
+  for (const want of ['../name/', '../tech/', '../wuxing/', '../pack/', '../pack/#bjp', '../pack/#factory', '../manual/', '../repair/', '../docs/dongfang/', 'https://shuyitoolguidance.netlify.app/']) assert.ok(hrefs.has(want), '首页少了 ' + want);
+  for (const page of ['cs', 'name', 'tech', 'wuxing', 'manual', 'repair', 'pack']) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     assert.match(html, /id="gUser"/, page + ' 顶栏少了个人选单的位置（#gUser）');
     assert.doesNotMatch(html, /\$\('gUser'\)\.innerHTML|getElementById\('gUser'\)\.innerHTML/, page + ' 不要自己写 #gUser，个人选单由 auth.js 放');

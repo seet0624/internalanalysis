@@ -168,7 +168,7 @@ t('文件信息少了 cp: 前缀会补上，已经有的不动', () => {
 
 t('页面载入自己的 .js 都带版本号（不然浏览器拿旧的 check.js，配新的页面会出错）', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  for (const [page, js] of [['wuxing/index.html', 'check.js'], ['bjp/index.html', 'split.js'], ['manual/index.html', 'manual.js'], ['name/index.html', 'shops.js']]) {
+  for (const [page, js] of [['wuxing/index.html', 'check.js'], ['pack/index.html', '../bjp/split.js'], ['pack/index.html', '../factory/urgent.js'], ['manual/index.html', 'manual.js'], ['name/index.html', 'shops.js']]) {
     const html = fs.readFileSync(path.join(root, page), 'utf8');
     assert.match(html, new RegExp('<script src="' + js.replace('.', '\\.') + '\\?v=\\w+"'), page + ' 载入 ' + js + ' 没有 ?v=');
   }
