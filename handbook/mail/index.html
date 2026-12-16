@@ -368,13 +368,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
   $('compose').addEventListener('click', function () {
     Promise.all([
-      api('mail_centers?select=id,name,email&active=is.true&order=name.asc'),
+      api('mail_centers?select=id,code,name,email&active=is.true&order=code.asc'),
       api('mail_templates?select=id,title,subject,body&active=is.true&order=sort.asc')
     ]).then(function (r) {
       state.centers = r[0] || []; state.tpls = r[1] || [];
       if (!state.centers.length) { fail('还没有登记服务中心的邮箱，请老板先给名单。'); return; }
       var c = $('center'), t = $('tpl'); c.textContent = ''; t.textContent = '';
-      state.centers.forEach(function (x) { option(c, x.id, x.name + '（' + x.email + '）'); });
+      state.centers.forEach(function (x) { option(c, x.id, (x.code && x.code !== x.name ? x.code + ' ' : '') + x.name + '（' + x.email + '）'); });
       state.tpls.forEach(function (x) { option(t, x.id, x.title); });
       state.values = {}; setEdited(false); renderFields();
       $('dlg').showModal();

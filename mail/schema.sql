@@ -7,10 +7,12 @@ create table public.mail_centers (
   id bigint generated always as identity primary key,
   name text not null check (length(name) between 1 and 120),
   email text not null check (length(email) <= 200 and email ~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$'),
+  code text check (code is null or code ~ '^[A-Za-z][0-9]{3,12}$'),   -- 服务中心编号（例：A000000）
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
-create unique index mail_centers_email on public.mail_centers (lower(email));
+-- 同一个邮箱会管好几个编号，所以是「编号＋邮箱」不重复
+create unique index mail_centers_code_email on public.mail_centers (upper(coalesce(code, '')), lower(email));
 
 create table public.mail_templates (
   id bigint generated always as identity primary key,
