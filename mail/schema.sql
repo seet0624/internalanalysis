@@ -134,6 +134,13 @@ create function public.mail_name(s text) returns text language sql immutable set
   select left(trim(both ' "''' from coalesce(substring(s from '^([^<]*)<'), '')), 120)
 $$;
 
+-- 自动寄件人（no-reply 这类、Google／Netlify／GitHub 的系统信）：不开工单。Google 帐号安全信可能有验证码，不能给所有客服看
+create function public.mail_is_auto(a text) returns boolean language sql immutable set search_path = '' as $$
+  select coalesce(a, '') ~* '^(no-?reply|do-?not-?reply|notifications?|notify|alerts?|mailer-daemon|postmaster|bounces?)([+._-][^@]*)?@'
+      or coalesce(a, '') ~* '[-.]no-?reply@'
+      or coalesce(a, '') ~* '@([a-z0-9-]+\.)*(google\.com|googlemail\.com|netlify\.com|github\.com)$'
+$$;
+
 create function public.mail_bridge_ok(p_key text) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.mail_bridge b
     where b.id = 1 and length(coalesce(p_key, '')) >= 32
@@ -153,6 +160,10 @@ begin
   update public.mail_bridge set last_seen = now(), me = left(v_me, 200) where id = 1;
   for t in select value from jsonb_array_elements(p_threads) loop
     continue when coalesce(t ->> 'id', '') = '' or jsonb_typeof(t -> 'messages') is distinct from 'array';
+    -- 新的邮件串里只有自动寄件人（或只有我们自己）寄来的信：不开工单。已经有工单的（例如我们寄的提醒信）照常收
+    continue when not exists (select 1 from public.mail_tickets x where x.thread_id = left(t ->> 'id', 100))
+      and not exists (select 1 from jsonb_array_elements(t -> 'messages') x
+                      where public.mail_addr(x ->> 'from') <> v_me and not public.mail_is_auto(public.mail_addr(x ->> 'from')));
     -- 新工单先放最早的时间，下面用信的时间往上推（第一次同步旧信才不会都变成「刚刚」）
     insert into public.mail_tickets (thread_id, subject, last_at)
       values (left(t ->> 'id', 100), left(coalesce(t ->> 'subject', ''), 250), '-infinity')
@@ -237,7 +248,7 @@ create function public.mail_bridge_status() returns jsonb language sql stable se
     then coalesce((select jsonb_build_object('me', b.me, 'last_seen', b.last_seen) from public.mail_bridge b where b.id = 1), '{}'::jsonb) end
 $$;
 
-revoke execute on function public.mail_addr(text), public.mail_name(text), public.mail_bridge_ok(text),
+revoke execute on function public.mail_addr(text), public.mail_name(text), public.mail_is_auto(text), public.mail_bridge_ok(text),
   public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int), public.mail_bridge_done(text, bigint, boolean, text, text),
   public.mail_bridge_status() from public, anon, authenticated;
 grant execute on function public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int),
