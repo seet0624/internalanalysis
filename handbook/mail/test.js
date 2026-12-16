@@ -188,6 +188,24 @@ t('页面：信的内容只用 textContent 放，不用 innerHTML', function () 
   used.forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') > 0, '程序用到 #' + id + ' 但页面没有'); });
 });
 
+t('云端：系统信规则（直接拿 schema.sql 的规则测，假地址）', function () {
+  var sql = read('../../mail/schema.sql');
+  function rules(name) {
+    var m = new RegExp('create function public\\.' + name + '\\(a text\\)[\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$;').exec(sql);
+    return (m[1].match(/~\* '[^']+'/g) || []).map(function (r) { return new RegExp(r.slice(4, -1), 'i'); });
+  }
+  var sys = rules('mail_is_system'), auto = rules('mail_is_auto');
+  var isSys = function (a) { return sys.some(function (r) { return r.test(a); }); };
+  var isAuto = function (a) { return isSys(a) || auto.some(function (r) { return r.test(a); }); };
+  assert.ok(sql.indexOf('function public.mail_is_system') < sql.indexOf('function public.mail_is_auto'), '要先建 mail_is_system');
+  ['noreply@x.com', 'no-reply+1@x.com', 'do-not-reply@x.com', 'notifications@x.com', 'alerts@bank.example', 'notify+abc@x.com',
+    'mailer-daemon@x.com', 'jane.noreply@x.com', 'a@accounts.google.com', 'team@netlify.com', 'noreply@github.com']
+    .forEach(function (a) { assert.ok(isAuto(a), a + ' 应该略过'); });
+  ['ann@googlemail.com', 'alert.sam@gmail.com', 'notify.me@gmail.com', 'bounce-back@x.com', 'a@notgoogle.com', 'a@google.com.evil.example']
+    .forEach(function (a) { assert.ok(!isAuto(a), a + ' 是真人，不能挡'); });
+  assert.ok(isSys('no-reply@accounts.google.com') && !isSys('ann@googlemail.com'));
+});
+
 t('知行堂首页有「邮件工单」入口，海外客服进得去', function () {
   assert.ok(read('../index.html').indexOf('href="mail/"') > 0);
   assert.ok(/os: \[[^\]]*'handbook\/'/.test(read('../../hq/auth.js')));

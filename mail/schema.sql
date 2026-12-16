@@ -71,7 +71,10 @@ create table public.mail_bridge (
   id int primary key default 1 check (id = 1),
   key_hash text not null check (key_hash ~ '^[0-9a-f]{64}$'),
   me text,
-  last_seen timestamptz
+  last_seen timestamptz,
+  skipped int not null default 0,       -- 没开工单的系统信（no-reply 等）累计封数，页面上看得到
+  last_skipped_from text,
+  last_skipped_at timestamptz
 );
 
 alter table public.mail_centers enable row level security;
@@ -134,6 +137,19 @@ create function public.mail_name(s text) returns text language sql immutable set
   select left(trim(both ' "''' from coalesce(substring(s from '^([^<]*)<'), '')), 120)
 $$;
 
+-- 系统寄件网域（Google 帐号安全信可能有验证码，不能给所有客服看）：这些信就算在有人回过的邮件串里也不存。
+-- googlemail.com 是一般人的 Gmail，不算
+create function public.mail_is_system(a text) returns boolean language sql immutable set search_path = '' as $$
+  select coalesce(a, '') ~* '@([a-z0-9-]+\.)*(google\.com|netlify\.com|github\.com)$'
+$$;
+-- 自动寄件人：不开工单。alert／notify／bounce 只有整个名字一样（或 + 后缀）才算，alert.sam@ 这种真人不挡
+create function public.mail_is_auto(a text) returns boolean language sql immutable set search_path = '' as $$
+  select coalesce(a, '') ~* '^(no-?reply|do-?not-?reply)([+._-][^@]*)?@'
+      or coalesce(a, '') ~* '^(notifications?|notify|alerts?|mailer-daemon|postmaster|bounces?)(\+[^@]*)?@'
+      or coalesce(a, '') ~* '[-.]no-?reply@'
+      or public.mail_is_system(a)
+$$;
+
 create function public.mail_bridge_ok(p_key text) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.mail_bridge b
     where b.id = 1 and length(coalesce(p_key, '')) >= 32
@@ -144,7 +160,7 @@ $$;
 create function public.mail_bridge_push(p_key text, p_me text, p_threads jsonb) returns int
 language plpgsql security definer set search_path = '' as $$
 declare
-  t jsonb; m jsonb; tid bigint; d text; got int; n int := 0; v_me text := public.mail_addr(p_me); who text; at timestamptz;
+  t jsonb; m jsonb; tid bigint; d text; got int; n int := 0; v_me text := public.mail_addr(p_me); who text; at timestamptz; f text;
 begin
   if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
   if v_me = '' or jsonb_typeof(p_threads) is distinct from 'array' or jsonb_array_length(p_threads) > 50 then
@@ -153,6 +169,17 @@ begin
   update public.mail_bridge set last_seen = now(), me = left(v_me, 200) where id = 1;
   for t in select value from jsonb_array_elements(p_threads) loop
     continue when coalesce(t ->> 'id', '') = '' or jsonb_typeof(t -> 'messages') is distinct from 'array';
+    -- 新的邮件串里只有自动寄件人（或只有我们自己）寄来的信：不开工单，记下略过几封、最后是谁。已经有工单的（例如我们寄的提醒信）照常收
+    if not exists (select 1 from public.mail_tickets x where x.thread_id = left(t ->> 'id', 100))
+       and not exists (select 1 from jsonb_array_elements(t -> 'messages') x
+                       where public.mail_addr(x ->> 'from') <> v_me and not public.mail_is_auto(public.mail_addr(x ->> 'from'))) then
+      update public.mail_bridge set skipped = skipped + 1,
+          last_skipped_from = left((select public.mail_addr(x ->> 'from') from jsonb_array_elements(t -> 'messages') x
+                                    where public.mail_addr(x ->> 'from') <> v_me limit 1), 200),
+          last_skipped_at = now()
+        where id = 1;
+      continue;
+    end if;
     -- 新工单先放最早的时间，下面用信的时间往上推（第一次同步旧信才不会都变成「刚刚」）
     insert into public.mail_tickets (thread_id, subject, last_at)
       values (left(t ->> 'id', 100), left(coalesce(t ->> 'subject', ''), 250), '-infinity')
@@ -160,7 +187,9 @@ begin
       returning id into tid;
     for m in select value from jsonb_array_elements(t -> 'messages') limit 50 loop
       continue when coalesce(m ->> 'id', '') = '';
-      d := case when public.mail_addr(m ->> 'from') = v_me then 'out' else 'in' end;
+      f := public.mail_addr(m ->> 'from');
+      continue when f <> v_me and public.mail_is_system(f);   -- 混在真人邮件串里的系统信（验证码等）也不存
+      d := case when f = v_me then 'out' else 'in' end;
       at := least(coalesce(nullif(m ->> 'date', '')::timestamptz, now()), now());
       insert into public.mail_messages (ticket_id, gmail_id, direction, from_addr, to_addr, body, sent_at)
         values (tid, left(m ->> 'id', 100), d, left(coalesce(m ->> 'from', ''), 300), left(coalesce(m ->> 'to', ''), 1000),
@@ -231,13 +260,15 @@ begin
   end if;
 end $$;
 
--- 页面看桥有没有在跑（最后联络时间、用哪个邮箱）
+-- 页面看桥有没有在跑（最后联络时间、用哪个邮箱、略过几封系统信）
 create function public.mail_bridge_status() returns jsonb language sql stable security definer set search_path = '' as $$
   select case when (select public.hq_role()) in ('boss', 'os')
-    then coalesce((select jsonb_build_object('me', b.me, 'last_seen', b.last_seen) from public.mail_bridge b where b.id = 1), '{}'::jsonb) end
+    then coalesce((select jsonb_build_object('me', b.me, 'last_seen', b.last_seen, 'skipped', b.skipped,
+                    'last_skipped_from', b.last_skipped_from, 'last_skipped_at', b.last_skipped_at)
+                   from public.mail_bridge b where b.id = 1), '{}'::jsonb) end
 $$;
 
-revoke execute on function public.mail_addr(text), public.mail_name(text), public.mail_bridge_ok(text),
+revoke execute on function public.mail_addr(text), public.mail_name(text), public.mail_is_auto(text), public.mail_is_system(text), public.mail_bridge_ok(text),
   public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int), public.mail_bridge_done(text, bigint, boolean, text, text),
   public.mail_bridge_status() from public, anon, authenticated;
 grant execute on function public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int),
