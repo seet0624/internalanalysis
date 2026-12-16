@@ -26,7 +26,7 @@
 |---|---|
 | `handbook/` | 海外客服门户（原 `seet0624/cshandbook`）：页面在这里，内容（章节、公告、汇率、两个判定器）锁在云端 `cs_docs.os_handbook`，只有海外客服账号和老板读得到 |
 | `handbook/orders/` | 海外门户的「订购单提醒」：上传后台导出的「学员订购单列表」，按服务中心（团）分开，每个服务中心一个 Excel（文件名有服务中心编号；金色标题、红字请他们尽快在后台新增订单、后台怎么新增（照服务中心培训：学员管理 → 学员订购单列表 → 未创建 → 新增工具）、最下面附后台选单图示 `menu.png`（只截选单，不含服务中心编号）；第一栏「超期天数」＝创建时间到今天，最久的排最上面，超过 7 天红色、4–7 天橘色；拿掉「序号」「服务中心（团）」「是否新增工具」；「是否新增工具」已是「是」的不放），打包 zip 下载。整理逻辑 `orders.js`，资料只在浏览器里处理，不上传。考题 `node handbook/orders/test.js`（假资料） |
-| `handbook/mail/` + `mail/` | 海外门户的「邮件工单」：寄到 csshuyi5796@gmail.com 的信变成工单（自动寄件人的信不算：no-reply 这类、Google／Netlify／GitHub 的系统信，帐号安全信可能有验证码；新的／处理中／已解决、谁负责），在这里看信、回信（回给来信的人，留在同一个邮件串），或选服务中心＋格式寄提醒信（只能寄给云端登记的服务中心邮箱；格式里的 `[Student Name]` 这种格子都填好才能寄）。真正收寄信的是放在那个 Gmail 里的 Apps Script `mail/bridge.gs`（每 10 分钟；免费 Gmail 每天最多寄 100 位收件人），它只能透过云端 `mail_bridge_*` 函数进来，要带桥接钥匙（钥匙只在 Apps Script 里，云端只存 sha256）。云端结构 `mail/schema.sql`；邮件格式和服务中心名单只放云端（`mail_templates`、`mail_centers`）。考题 `node handbook/mail/test.js`（假资料） |
+| `handbook/mail/` + `mail/` | 海外门户的「邮件工单」：寄到 csshuyi5796@gmail.com 的信变成工单（自动寄件人的信不算：no-reply 这类、Google／Netlify／GitHub 的系统信，帐号安全信可能有验证码，混在真人邮件串里也不存；略过几封页面上看得到；新的／处理中／已解决、谁负责），在这里看信、回信（回给来信的人，留在同一个邮件串），或选服务中心＋格式寄提醒信（只能寄给云端登记的服务中心邮箱；格式里的 `[Student Name]` 这种格子都填好才能寄）。真正收寄信的是放在那个 Gmail 里的 Apps Script `mail/bridge.gs`（每 10 分钟；免费 Gmail 每天最多寄 100 位收件人），它只能透过云端 `mail_bridge_*` 函数进来，要带桥接钥匙（钥匙只在 Apps Script 里，云端只存 sha256）。云端结构 `mail/schema.sql`；邮件格式和服务中心名单只放云端（`mail_templates`、`mail_centers`）。考题 `node handbook/mail/test.js`（假资料） |
 | `guide/` | `seet0624/tools`：工具启动教程 |
 | `numera/` | `seet0624/shuyitoolguidance`：SHUYI · NUMERA（原本是私人仓库，搬进来后公开） |
 | `docs/dongfang/` | claude.ai 简报 artifact「东方药林健康商城 · 手机端教程」，转成网页 |

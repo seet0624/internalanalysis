@@ -185,7 +185,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       if (!t) { c.className = 'chip warn'; c.textContent = 'Gmail 还没接上'; return; }
       var stale = Date.now() - t > 30 * 60000;
       c.className = 'chip ' + (stale ? 'bad' : 'ok');
-      c.textContent = (stale ? 'Gmail 同步停了 · 最后 ' : 'Gmail 同步正常 · ') + Mail.ago(b.last_seen);
+      c.textContent = (stale ? 'Gmail 同步停了 · 最后 ' : 'Gmail 同步正常 · ') + Mail.ago(b.last_seen) +
+        (b.skipped ? ' · 已略过 ' + b.skipped + ' 封系统信' : '');
+      // 系统信（no-reply、Google 安全信等）不开工单；万一挡错了，看得到最后略过的是谁
+      c.title = b.skipped ? '最后略过：' + (b.last_skipped_from || '?') + '（' + Mail.ago(b.last_skipped_at) + '）' : '';
     });
   }
 
