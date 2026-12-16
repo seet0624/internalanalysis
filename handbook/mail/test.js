@@ -133,13 +133,15 @@ function fakeGas(o) {
     CacheService: { getScriptCache: function () { return { get: function (k) { return cache[k] || null; }, put: function (k, v) { cache[k] = v; } }; } },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: function (t) { return { text: t, setMimeType: function () { return this; } }; } },
     Utilities: { formatDate: function (d) { return d.toISOString().slice(0, 10).replace(/-/g, '/'); },
-      base64Encode: function (b) { return Buffer.from(b).toString('base64'); } },
+      base64Encode: function (b) { return Buffer.from(b).toString('base64'); },
+      base64Decode: function (t) { return Array.prototype.slice.call(Buffer.from(t, 'base64')); },
+      newBlob: function (bytes, mime, name) { return { bytes: bytes, mime: mime, name: name }; } },
     MailApp: { getRemainingDailyQuota: function () { return o.quota == null ? 100 : o.quota; } },
     GmailApp: {
       getUserLabelByName: function () { return label; }, createLabel: function () { return label; },
       getThreadById: function (id) { return o.threads[id] || null; },
       getMessageById: function (id) { if (!(o.messages || {})[id]) throw new Error('not found'); return o.messages[id]; },
-      createDraft: function (to, subj, body) { calls.push(['draft', to, subj]); return { send: function () { return { getThread: function () { return o.newThread; } }; } }; },
+      createDraft: function (to, subj, body, opts) { calls.push(['draft', to, subj, opts]); return { send: function () { return { getThread: function () { return o.newThread; } }; } }; },
       search: function (q, start, max) { calls.push(['search', q]); return (o.inbox || []).slice(start, start + max); }
     },
     UrlFetchApp: { fetch: function (url, opt) {
@@ -460,10 +462,23 @@ t('页面：信的内容只用 textContent 放，不用 innerHTML', function () 
   assert.ok(!/innerHTML/.test(html));
   assert.ok(/<script src="mail\.js\?v=\w+"><\/script>/.test(html));
   assert.ok(/hq\/auth\.js\?v=/.test(html));
-  ['list', 'msgs', 'outbox', 'obList', 'reply', 'replyForm', 'dlg', 'center', 'tpl', 'fields', 'subj', 'body', 'send', 'miss', 'bridge', 'queue', 'filters', 'tkStatus', 'mine']
+  ['list', 'msgs', 'outbox', 'obList', 'reply', 'replyForm', 'bridge', 'queue', 'filters', 'tkStatus', 'mine']
     .forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') > 0, '少了 #' + id); });
   var used = html.match(/\$\('([\w-]+)'\)/g).map(function (s) { return s.slice(3, -2); });
   used.forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') > 0, '程序用到 #' + id + ' 但页面没有'); });
+});
+
+t('通知页：不用 innerHTML、载入同一份 mail.js、程序用到的元素都在、寄信只走 mail_notice_queue', function () {
+  var html = read('../notice/index.html'), mail = read('index.html');
+  assert.ok(!/innerHTML/.test(html));
+  var v = /mail\.js\?v=(\w+)/.exec(mail)[1];
+  assert.ok(html.indexOf('../mail/mail.js?v=' + v) > 0, '两页要载入同一版 mail.js');
+  assert.ok(/hq\/auth\.js\?v=/.test(html));
+  var used = html.match(/\$\('([\w-]+)'\)/g).map(function (s) { return s.slice(3, -2); });
+  used.forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') > 0, '程序用到 #' + id + ' 但页面没有'); });
+  assert.ok(html.indexOf("rpc/mail_notice_queue") > 0 && !/'mail_outbox', \{/.test(html), '通知只能经 mail_notice_queue 排队');
+  assert.ok(/HQAuth\.ask\(/.test(html), '寄出前要确认');
+  assert.ok(mail.indexOf('href="../notice/"') > 0, '邮件工单要连到通知页');
 });
 
 t('云端：系统信规则（直接拿 schema.sql 的规则测，假地址）', function () {
@@ -489,4 +504,57 @@ t('知行堂首页有「邮件工单」入口，海外客服进得去', function
   assert.ok(/os: \[[^\]]*'handbook\/'/.test(read('../../hq/auth.js')));
 });
 
+
+t('桥寄通知：同一份通知的附件只下载一次，每封都附上', function () {
+  var jobs = [{ id: 21, kind: 'notice', notice_id: 5, to: 'a@x.test', subject: 'S', body: 'B1' }, { id: 22, kind: 'notice', notice_id: 5, to: 'b@x.test', subject: 'S', body: 'B2' }];
+  var g = fakeGas({ newThread: fakeThread('N1', []), rpc: function (name) {
+    if (name === 'mail_bridge_pull') return { body: jobs.splice(0, 1) };
+    if (name === 'mail_bridge_notice_files') return { body: [{ name: '通知.pdf', mime: 'application/pdf', data: Buffer.from('%PDF-1').toString('base64') }] };
+    return { body: null };
+  } });
+  g.ctx.sendOutbox('k'.repeat(64), 'hq@x.test');
+  var drafts = g.calls.filter(function (c) { return c[0] === 'draft'; });
+  assert.strictEqual(drafts.length, 2);
+  drafts.forEach(function (d) { assert.strictEqual(d[3].attachments.length, 1); assert.strictEqual(d[3].attachments[0].name, '通知.pdf'); assert.strictEqual(Buffer.from(d[3].attachments[0].bytes).toString(), '%PDF-1'); });
+  assert.strictEqual(g.calls.filter(function (c) { return c[0] === 'mail_bridge_notice_files'; }).length, 1);
+  assert.ok(g.calls.filter(function (c) { return c[0] === 'mail_bridge_pull'; }).every(function (c) { return c[1].p_notices === true; }));   // 新版才拿通知
+  var done = g.calls.filter(function (c) { return c[0] === 'mail_bridge_done'; });
+  assert.deepStrictEqual(done.map(function (c) { return [c[1].p_id, c[1].p_ok]; }), [[21, true], [22, true]]);
+});
+
+t('桥寄通知：附件内容已经清掉就不寄（不会寄出没附件的通知）', function () {
+  var jobs = [{ id: 23, kind: 'notice', notice_id: 6, to: 'a@x.test', subject: 'S', body: 'B' }];
+  var g = fakeGas({ newThread: fakeThread('N2', []), rpc: function (name) {
+    if (name === 'mail_bridge_pull') return { body: jobs.splice(0, 1) };
+    if (name === 'mail_bridge_notice_files') return { body: [{ name: 'a.pdf', mime: 'application/pdf', data: null }] };
+    return { body: null };
+  } });
+  g.ctx.sendOutbox('k'.repeat(64), 'hq@x.test');
+  assert.strictEqual(g.calls.filter(function (c) { return c[0] === 'draft'; }).length, 0);
+  var done = g.calls.filter(function (c) { return c[0] === 'mail_bridge_done'; })[0][1];
+  assert.strictEqual(done.p_ok, false); assert.ok(/清掉/.test(done.p_error));
+});
+
+t('通知：每个中心各自填称呼；没名字的中心、没填的格子、内文写了别的中心都挡下来', function () {
+  var cs = [{ id: 1, code: 'A1', name: '甲中心' }, { id: 2, code: 'A2', name: '乙中心' }, { id: 3, code: 'A3', name: 'A3' }];
+  var r = M.noticeDrafts('Reminder [Student Name]', 'Dear [Service Center Name],\n[Student Name]', { 'Student Name': '学员甲' }, cs.slice(0, 2));
+  assert.deepStrictEqual(r.problems, []);
+  assert.deepStrictEqual(r.items, [{ center_id: 1, subject: 'Reminder 学员甲', body: 'Dear 甲中心 (A1),\n学员甲' }, { center_id: 2, subject: 'Reminder 学员甲', body: 'Dear 乙中心 (A2),\n学员甲' }]);
+  assert.ok(/A3/.test(M.noticeDrafts('S', 'Dear [Service Center Name]', {}, cs).problems.join()));
+  assert.ok(/Student Name/.test(M.noticeDrafts('S', '[Student Name]', {}, cs.slice(0, 1)).problems.join()));
+  assert.ok(/甲中心/.test(M.noticeDrafts('S', 'Dear 甲中心 (A1)', {}, cs.slice(1, 2), cs).problems.join()));
+  assert.ok(M.noticeDrafts('S', 'B', {}, []).problems.length);
+  assert.ok(M.noticeDrafts('S', 'B', {}, cs.slice(0, 1).concat(new Array(30).fill(cs[1]))).problems.length);   // 超过 30 个
+  assert.deepStrictEqual(M.noticeDrafts('S', 'no name needed', {}, [cs[2]]).problems, []);   // 不用称呼的格式，没名字的中心也能寄
+});
+
+t('通知附件：最多 5 个、合计 10 MB、不收空档和会执行程序的', function () {
+  var f = function (name, size) { return { name: name, size: size }; };
+  assert.strictEqual(M.checkFiles([]), '');
+  assert.strictEqual(M.checkFiles([f('a.pdf', 900), f('b.jpg', 9 * 1048576)]), '');
+  assert.ok(M.checkFiles([1, 2, 3, 4, 5, 6].map(function (i) { return f(i + '.pdf', 1); })));
+  assert.ok(M.checkFiles([f('a.pdf', 6 * 1048576), f('b.pdf', 5 * 1048576)]));
+  assert.ok(M.checkFiles([f('a.pdf', 0)]));
+  assert.ok(/x\.exe/.test(M.checkFiles([f('x.exe', 10)])));
+});
 console.log(n + ' passed');

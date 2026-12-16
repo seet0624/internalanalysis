@@ -68,9 +68,29 @@ create table public.mail_files (
   unique (message_id, idx)
 );
 
+-- 通知服务中心（handbook/notice/）：同一份内容和附件一次寄给几个服务中心，每个中心一封、称呼页面先填好。
+-- 寄出去不开工单；对方回信才会变工单。附件内容等这份通知全部寄完（没有排队、寄出中的）就清掉，只留档名
+create table public.mail_notices (
+  id bigint generated always as identity primary key,
+  subject text not null check (length(subject) between 1 and 250),
+  centers int not null check (centers between 1 and 30),
+  created_by text not null default split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1),
+  created_at timestamptz not null default now()
+);
+create table public.mail_notice_files (
+  id bigint generated always as identity primary key,
+  notice_id bigint not null references public.mail_notices(id) on delete cascade,
+  idx smallint not null check (idx between 0 and 4),
+  name text not null check (length(name) between 1 and 200 and name !~ '[[:cntrl:]/\\]'),
+  mime text not null check (length(mime) between 1 and 101),
+  size int not null check (size between 1 and 10485760),
+  data bytea,
+  unique (notice_id, idx)
+);
+
 create table public.mail_outbox (
   id bigint generated always as identity primary key,
-  kind text not null check (kind in ('reply', 'new')),
+  kind text not null constraint mail_outbox_kind_check check (kind in ('reply', 'new', 'notice')),
   ticket_id bigint references public.mail_tickets(id) on delete set null,
   center_id bigint references public.mail_centers(id),
   subject text not null default '' check (length(subject) <= 250) constraint mail_outbox_subject_line check (subject !~ '[\r\n]'),
@@ -81,10 +101,13 @@ create table public.mail_outbox (
   created_at timestamptz not null default now(),
   picked_at timestamptz,
   sent_at timestamptz,
-  check ((kind = 'reply' and center_id is null) or (kind = 'new' and center_id is not null))
+  notice_id bigint references public.mail_notices(id),
+  constraint mail_outbox_check check ((kind = 'reply' and center_id is null) or (kind = 'new' and center_id is not null)
+    or (kind = 'notice' and center_id is not null and notice_id is not null))
 );
 create index mail_outbox_queue on public.mail_outbox (status, id);
 create index mail_outbox_ticket on public.mail_outbox (ticket_id);
+create index mail_outbox_notice on public.mail_outbox (notice_id);
 
 -- 桥接钥匙的指纹（只有一行）。没有任何权限规则：只有下面的函数读得到
 create table public.mail_bridge (
@@ -129,6 +152,15 @@ revoke all on public.mail_files from anon, authenticated;
 grant select (id, message_id, idx, name, mime, size, note, created_at) on public.mail_files to authenticated;
 create policy mail_files_read on public.mail_files for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
 revoke usage, select, update on sequence public.mail_files_id_seq from anon, authenticated;
+-- 通知：只能看，不能直接写（要走 mail_notice_queue）；附件内容看不到
+alter table public.mail_notices enable row level security;
+alter table public.mail_notice_files enable row level security;
+revoke all on public.mail_notices, public.mail_notice_files from anon, authenticated;
+grant select on public.mail_notices to authenticated;
+grant select (id, notice_id, idx, name, mime, size) on public.mail_notice_files to authenticated;
+create policy mail_notices_read on public.mail_notices for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+create policy mail_notice_files_read on public.mail_notice_files for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+revoke usage, select, update on sequence public.mail_notices_id_seq, public.mail_notice_files_id_seq from anon, authenticated;
 create policy mail_outbox_read on public.mail_outbox for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
 -- 排队寄信：回信要指定工单；新信只能寄给登记且启用的服务中心
 create policy mail_outbox_queue on public.mail_outbox for insert to authenticated with check (
@@ -201,6 +233,8 @@ begin
     if not exists (select 1 from public.mail_tickets x where x.thread_id = left(t ->> 'id', 100))
        and not exists (select 1 from jsonb_array_elements(t -> 'messages') x
                        where public.mail_addr(x ->> 'from') <> v_me and not public.mail_is_auto(public.mail_addr(x ->> 'from'))) then
+      -- 只有我们自己寄的（通知服务中心、对方还没回）：等对方回信，不算略过
+      continue when not exists (select 1 from jsonb_array_elements(t -> 'messages') x where public.mail_addr(x ->> 'from') <> v_me);
       update public.mail_bridge set skipped = skipped + 1,
           last_skipped_from = left((select public.mail_addr(x ->> 'from') from jsonb_array_elements(t -> 'messages') x
                                     where public.mail_addr(x ->> 'from') <> v_me limit 1), 200),
@@ -313,27 +347,35 @@ create function public.mail_file_get(p_id bigint) returns jsonb language sql sta
 $$;
 
 -- 桥拿要寄的信（一次最多 20 封）。寄到一半中断（30 分钟还在 sending）的标成失败、请人去 Gmail 确认，不会再寄第二次
-create function public.mail_bridge_pull(p_key text, p_limit int) returns jsonb
+-- p_notices：新版的桥才拿「通知服务中心」的信（会附上附件）；旧版桥照旧呼叫两个参数的版本，拿不到通知，不会寄出没附件的通知
+create function public.mail_bridge_pull(p_key text, p_limit int, p_notices boolean) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_out jsonb;
 begin
   if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
   update public.mail_outbox set status = 'failed', error = '寄出时中断：请到 Gmail「已寄出」确认有没有寄到，没有再重新寄'
     where status = 'sending' and picked_at < now() - interval '30 minutes';
+  -- 通知全部寄完（没有排队、寄出中的）：附件内容清掉，只留档名
+  update public.mail_notice_files f set data = null
+    where f.data is not null and not exists (select 1 from public.mail_outbox o where o.notice_id = f.notice_id and o.status in ('queued', 'sending'));
   with pick as (
-    select o.id from public.mail_outbox o where o.status = 'queued' order by o.id
+    select o.id from public.mail_outbox o where o.status = 'queued' and (p_notices or o.kind <> 'notice') order by o.id
     limit least(greatest(coalesce(p_limit, 0), 0), 20) for update skip locked
   ), upd as (
     update public.mail_outbox o set status = 'sending', picked_at = now() from pick where o.id = pick.id
-    returning o.id, o.kind, o.ticket_id, o.center_id, o.subject, o.body
+    returning o.id, o.kind, o.ticket_id, o.center_id, o.notice_id, o.subject, o.body
   )
   select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'kind', u.kind, 'subject', u.subject, 'body', u.body,
-           'thread_id', t.thread_id, 'to', c.email) order by u.id), '[]'::jsonb)
+           'thread_id', t.thread_id, 'to', c.email, 'notice_id', u.notice_id) order by u.id), '[]'::jsonb)
     into v_out
     from upd u left join public.mail_tickets t on u.kind = 'reply' and t.id = u.ticket_id
-              left join public.mail_centers c on u.kind = 'new' and c.id = u.center_id and c.active;
+              left join public.mail_centers c on u.kind in ('new', 'notice') and c.id = u.center_id and c.active;
   return v_out;
 end $$;
+
+create function public.mail_bridge_pull(p_key text, p_limit int) returns jsonb language sql security definer set search_path = '' as $$
+  select public.mail_bridge_pull(p_key, p_limit, false)
+$$;
 
 -- 桥回报寄出结果。新信寄成功：开一张工单（已解决；对方回信就会重新打开）
 create function public.mail_bridge_done(p_key text, p_id bigint, p_ok boolean, p_error text, p_thread text) returns void
@@ -380,10 +422,60 @@ begin
 end $$;
 
 revoke execute on function public.mail_addr(text), public.mail_name(text), public.mail_file_name(text), public.mail_is_auto(text), public.mail_is_system(text), public.mail_bridge_ok(text),
-  public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int), public.mail_bridge_done(text, bigint, boolean, text, text),
+  public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int), public.mail_bridge_pull(text, int, boolean), public.mail_bridge_done(text, bigint, boolean, text, text),
   public.mail_bridge_status(), public.mail_bridge_files_needed(text), public.mail_bridge_attach(text, text, int, text, text, int, text, text),
   public.mail_bridge_files_done(text, text), public.mail_file_get(bigint), public.mail_bridge_hello(text, text) from public, anon, authenticated;
-grant execute on function public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int),
+grant execute on function public.mail_bridge_push(text, text, jsonb), public.mail_bridge_pull(text, int), public.mail_bridge_pull(text, int, boolean),
   public.mail_bridge_done(text, bigint, boolean, text, text), public.mail_bridge_files_needed(text),
   public.mail_bridge_attach(text, text, int, text, text, int, text, text), public.mail_bridge_files_done(text, text), public.mail_bridge_hello(text, text) to anon;
 grant execute on function public.mail_bridge_status(), public.mail_file_get(bigint) to authenticated;
+
+-- 页面寄通知（老板、海外客服）：p_items = [{center_id, subject, body}]（称呼页面已填好），p_files = [{name, mime, data(base64)}]。
+-- 全部成功才算：有一个中心不在名单上、附件太大、一小时排太多封，整份都不寄
+create function public.mail_notice_queue(p_items jsonb, p_files jsonb) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare nid bigint; it jsonb; f jsonb; i int := 0; total bigint := 0; b bytea;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限寄通知' using errcode = '42501'; end if;
+  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 30 then
+    raise exception '一次寄 1 到 30 个服务中心' using errcode = '22023';
+  end if;
+  p_files := coalesce(p_files, '[]'::jsonb);
+  if jsonb_typeof(p_files) <> 'array' or jsonb_array_length(p_files) > 5 then raise exception '附件最多 5 个' using errcode = '22023'; end if;
+  if (select count(distinct x ->> 'center_id') from jsonb_array_elements(p_items) x) <> jsonb_array_length(p_items) then
+    raise exception '同一个服务中心选了两次' using errcode = '22023';
+  end if;
+  insert into public.mail_notices (subject, centers) values (left(coalesce(p_items -> 0 ->> 'subject', ''), 250), jsonb_array_length(p_items))
+    returning id into nid;
+  for f in select value from jsonb_array_elements(p_files) loop
+    b := decode(coalesce(f ->> 'data', ''), 'base64');
+    total := total + octet_length(b);
+    if octet_length(b) = 0 or total > 10485760 then raise exception '附件合计最多 10 MB，也不能是空档' using errcode = '22023'; end if;
+    insert into public.mail_notice_files (notice_id, idx, name, mime, size, data)
+      values (nid, i, f ->> 'name', coalesce(nullif(f ->> 'mime', ''), 'application/octet-stream'), octet_length(b), b);
+    i := i + 1;
+  end loop;
+  if (select coalesce(sum(octet_length(x.data)), 0) from public.mail_notice_files x) > 100 * 1048576 then
+    raise exception '等着寄的附件太多（超过 100 MB），请等前面的通知寄完再寄' using errcode = '54000';
+  end if;
+  for it in select value from jsonb_array_elements(p_items) loop
+    if not exists (select 1 from public.mail_centers c where c.id = (it ->> 'center_id')::bigint and c.active) then
+      raise exception '有服务中心不在名单上或已停用，请重新整理页面' using errcode = '22023';
+    end if;
+    insert into public.mail_outbox (kind, center_id, notice_id, subject, body)
+      values ('notice', (it ->> 'center_id')::bigint, nid, coalesce(it ->> 'subject', ''), coalesce(it ->> 'body', ''));
+  end loop;
+  return nid;
+end $$;
+
+-- 桥拿通知的附件（base64）。内容已经清掉的 data 是 null，桥就不寄
+create function public.mail_bridge_notice_files(p_key text, p_notice bigint) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('name', f.name, 'mime', f.mime, 'data', translate(encode(f.data, 'base64'), E'\n', '')) order by f.idx)
+    from public.mail_notice_files f where f.notice_id = p_notice), '[]'::jsonb);
+end $$;
+revoke execute on function public.mail_notice_queue(jsonb, jsonb), public.mail_bridge_notice_files(text, bigint) from public, anon, authenticated;
+grant execute on function public.mail_notice_queue(jsonb, jsonb) to authenticated;
+grant execute on function public.mail_bridge_notice_files(text, bigint) to anon;

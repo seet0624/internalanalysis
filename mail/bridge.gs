@@ -1,6 +1,6 @@
 /**
  * 数易 · 邮件工单桥 —— 放在 csshuyi5796@gmail.com 的 Apps Script 里跑。
- * 每 1 分钟：① 把知行堂「邮件工单」排队的信寄出去 ② 把 Gmail 收件匣的新邮件送进知行堂变成工单 ③ 把信里的附件传上去（每个最多 5 MB）。
+ * 每 1 分钟：① 把知行堂「邮件工单」排队的信（回信、「通知服务中心」的通知连同附件）寄出去 ② 把 Gmail 收件匣的新邮件送进知行堂变成工单 ③ 把信里的附件传上去（每个最多 5 MB）。
  * 页面上按「立即同步」也会马上跑一次（要先做下面第 6 步）。
  * 更新这个文件：整个贴上盖掉旧的 → 存档 → 函数选「start」执行一次 → 部署 › 管理部署作业 › 编辑（铅笔）› 版本选「新版本」› 部署。
  *   （不发布新版本的话，定时跑的是新程序，「立即同步」跑的还是旧程序）
@@ -112,10 +112,10 @@ function pace(started) {
 
 // ① 寄信：一次拿一封、寄完马上回报。回报失败就停，最多只有这一封状态不明（云端 30 分钟后请人去 Gmail 确认）
 function sendOutbox(key, me) {
-  var label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
+  var label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL), files = {};
   for (var i = 0; i < 10; i++) {
     if (MailApp.getRemainingDailyQuota() <= 0) { Logger.log('今天的寄信额度用完了，明天再寄'); return; }
-    var job = (rpc('mail_bridge_pull', { p_key: key, p_limit: 1 }) || [])[0];
+    var job = (rpc('mail_bridge_pull', { p_key: key, p_limit: 1, p_notices: true }) || [])[0];
     if (!job) return;
     var thread = null, sent = false, err = null;
     try {
@@ -131,7 +131,8 @@ function sendOutbox(key, me) {
         sent = true;
       } else {
         if (!job.to) throw new Error('服务中心邮箱已停用或找不到');
-        var msg = GmailApp.createDraft(job.to, job.subject, job.body).send();
+        var msg = job.notice_id ? GmailApp.createDraft(job.to, job.subject, job.body, { attachments: noticeFiles(key, job.notice_id, files) }).send()
+          : GmailApp.createDraft(job.to, job.subject, job.body).send();
         sent = true;
         thread = msg.getThread();
       }
@@ -141,6 +142,15 @@ function sendOutbox(key, me) {
     if (sent && thread) { try { thread.addLabel(label); } catch (e) { Logger.log('加标签失败（信已寄出）：' + e); } }
     rpc('mail_bridge_done', { p_key: key, p_id: job.id, p_ok: sent, p_error: err, p_thread: sent && thread ? thread.getId() : null });
   }
+}
+
+// 「通知服务中心」的附件：从云端拿下来变成档案，同一份通知这次只拿一次。内容已经清掉就不寄，免得寄出没附件的通知
+function noticeFiles(key, id, cache) {
+  if (!cache[id]) cache[id] = (rpc('mail_bridge_notice_files', { p_key: key, p_notice: id }) || []).map(function (f) {
+    if (!f.data) throw new Error('附件已经清掉了，请重新寄一次');
+    return Utilities.newBlob(Utilities.base64Decode(f.data), f.mime, f.name);
+  });
+  return cache[id];
 }
 
 // ② 收信：从上次同步的前一天起，收件匣和有标签的邮件串，一页一页往前看到上次同步为止；同一封信云端只收一次。

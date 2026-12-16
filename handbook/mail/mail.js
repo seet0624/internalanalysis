@@ -68,6 +68,39 @@
     return out;
   }
 
+  // 「通知服务中心」：同一份主旨、内文寄给几个中心，每封各自填称呼。有问题就放进 problems，页面挡下来不寄
+  var MAX_CENTERS = 30;
+  function noticeDrafts(subject, body, values, picked, all) {
+    var problems = [], items = [], text = subject + '\n' + body;
+    picked = picked || [];
+    if (!picked.length) problems.push('请勾选要寄的服务中心。');
+    if (picked.length > MAX_CENTERS) problems.push('一次最多寄 ' + MAX_CENTERS + ' 个服务中心（现在 ' + picked.length + ' 个）。');
+    var needName = text.indexOf('[' + CENTER + ']') >= 0;
+    var noName = needName ? picked.filter(function (c) { return !centerText(c); }) : [];
+    if (noName.length) problems.push('这些中心名单上没有名字，信里的称呼填不了，请拿掉：' + noName.map(function (c) { return c.code || c.name; }).join('、'));
+    var left = missing(fill(text, values)).filter(function (k) { return k !== CENTER; });
+    if (left.length) problems.push('还没填：' + left.join('、'));
+    var others = picked.length ? otherCenters(text, all || picked, null) : [];
+    if (others.length) problems.push('内文里写了服务中心的名字：' + others.join('、') + '。请改成 [' + CENTER + ']，每封会自己填。');
+    if (problems.length) return { items: [], problems: problems };
+    picked.forEach(function (c) {
+      var v = Object.assign({}, values); v[CENTER] = centerText(c);
+      items.push({ center_id: c.id, subject: fill(subject, v).trim(), body: fill(body, v).trim() });
+    });
+    return { items: items, problems: problems };
+  }
+
+  // 「通知服务中心」的附件：最多 5 个、合计 10 MB，空档和会执行程序的不收。没问题回空字串
+  var MAX_FILES = 5, MAX_TOTAL = 10 * 1048576;
+  function checkFiles(list) {
+    var total = 0, bad = [];
+    (list || []).forEach(function (f) { total += f.size; if (!f.size || risky(f.name)) bad.push(safeName(f.name)); });
+    if (list.length > MAX_FILES) return '附件最多 ' + MAX_FILES + ' 个。';
+    if (bad.length) return '这些档案不能寄（空的或会执行程序）：' + bad.join('、');
+    if (total > MAX_TOTAL) return '附件合计最多 10 MB（现在 ' + size(total) + '）。';
+    return '';
+  }
+
   // 档案大小：「820 KB」「1.4 MB」
   function size(n) {
     n = Number(n) || 0;
@@ -112,5 +145,5 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
+  return { noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
 });
