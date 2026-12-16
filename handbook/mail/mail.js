@@ -41,6 +41,33 @@
     return code ? name + ' (' + code + ')' : name;
   }
 
+  // 内容改过以后换掉旧值（中心称呼、格子的值）：每一处都要是完整的字才换（"Li" 不会去换 "Limited" 里的 Li）；
+  // 找不到、或有一处是别的字的一部分，就不换，回 ok:false 让页面提醒客服自己改
+  function swap(texts, oldVal, newVal) {
+    oldVal = String(oldVal || '');
+    var n = 0, partial = false, w = /[A-Za-z0-9]/;
+    if (oldVal) texts.forEach(function (t) {
+      t = String(t);
+      for (var i = t.indexOf(oldVal); i >= 0; i = t.indexOf(oldVal, i + oldVal.length)) {
+        n++;
+        var before = t.charAt(i - 1), after = t.charAt(i + oldVal.length);
+        if ((w.test(oldVal.charAt(0)) && w.test(before)) || (w.test(oldVal.charAt(oldVal.length - 1)) && w.test(after))) partial = true;
+      }
+    });
+    if (!n || partial) return { texts: texts, ok: false };
+    return { texts: texts.map(function (t) { return String(t).split(oldVal).join(newVal); }), ok: true };
+  }
+
+  // 内文里出现的别的服务中心称呼（换中心时没换干净，寄出前挡下来）
+  function otherCenters(text, centers, current) {
+    var out = [];
+    (centers || []).forEach(function (c) {
+      var ct = centerText(c);
+      if (c !== current && ct && ct !== centerText(current) && String(text).indexOf(ct) >= 0 && out.indexOf(ct) < 0) out.push(ct);
+    });
+    return out;
+  }
+
   var STATUS = { 'new': '新的', doing: '处理中', done: '已解决' };
   var OUT = { queued: '排队中', sending: '寄出中', sent: '已寄出', failed: '没寄出' };
 
@@ -55,5 +82,5 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
 
-  return { CENTER: CENTER, centerText: centerText, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
+  return { CENTER: CENTER, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
 });

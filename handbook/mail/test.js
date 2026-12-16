@@ -23,6 +23,17 @@ t('服务中心称呼：名称加编号；名单上没名字的不自动填，�
   assert.deepStrictEqual(M.fields({ subject: 'x', body: 'Dear [Service Center Name], [Student Name]' }), ['Student Name']);
 });
 
+t('内容改过后换旧值：完整的字才换，是别的字一部分就不换', function () {
+  var r = M.swap(['Reminder – 学员甲', 'Dear 学员甲, hi'], '学员甲', 'Ann Lim');
+  assert.ok(r.ok); assert.deepStrictEqual(r.texts, ['Reminder – Ann Lim', 'Dear Ann Lim, hi']);
+  assert.ok(!M.swap(['Dear Li,', 'Limited offer'], 'Li', 'Wei').ok);          // Li 会误换 Limited
+  assert.ok(M.swap(['Dear Li,', 'from Li.'], 'Li', 'Wei').ok);
+  assert.ok(!M.swap(['Dear X'], '测试中心乙 (A123456)', '[Service Center Name]').ok);   // 找不到
+  var cs = [{ code: 'A1', name: '甲中心' }, { code: 'A2', name: '乙中心' }, { code: 'A3', name: 'A3' }];
+  assert.deepStrictEqual(M.otherCenters('Dear 乙中心 (A2), 甲中心 (A1)', cs, cs[0]), ['乙中心 (A2)']);
+  assert.deepStrictEqual(M.otherCenters('Dear 甲中心 (A1)', cs, cs[0]), []);
+});
+
 t('填格子：填了的换掉，空白的留着', function () {
   var v = { 'Student Name': '学员甲', 'Order No.': '  ', 'Service Center Name': '测试中心', 'Payment Date': '2026-12-01' };
   assert.strictEqual(M.fill(TPL.subject, v), 'Reminder – 学员甲 ([Order No.])');

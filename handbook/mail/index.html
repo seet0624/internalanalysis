@@ -154,7 +154,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </form>
 </dialog>
 
-<script src="mail.js?v=20261216b"></script>
+<script src="mail.js?v=20261216d"></script>
 <script>
 (function () {
   HQAuth.themeButton(document.getElementById('theme'));
@@ -335,21 +335,30 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   function centerShort(x) { x = x || {}; return (x.code && x.code !== x.name ? x.code + ' ' : '') + (x.name || '服务中心'); }
   function currentCenter() { return state.centers.filter(function (x) { return String(x.id) === $('center').value; })[0]; }
 
+  // state.filled：每个格子现在放进信里的值。内容改过以后，靠它把旧值换成新值
   function renderDraft() {
     var tpl = currentTpl(), c = currentCenter();
     if (!tpl) return;
     var v = Object.assign({}, state.values), ct = Mail.centerText(c);
     if (ct) v[Mail.CENTER] = ct;
     // 自己改过内容：只把还没填的格子补上，不盖掉改过的字
-    $('subj').value = Mail.fill(state.edited ? $('subj').value : tpl.subject, v);
-    $('body').value = Mail.fill(state.edited ? $('body').value : tpl.body, v);
+    var subj = state.edited ? $('subj').value : tpl.subject, body = state.edited ? $('body').value : tpl.body;
+    if (!state.edited) state.filled = {};
+    Object.keys(v).forEach(function (k) {
+      if (String(v[k]).trim() && (subj + '\n' + body).indexOf('[' + k + ']') >= 0) state.filled[k] = String(v[k]).trim();
+    });
+    $('subj').value = Mail.fill(subj, v);
+    $('body').value = Mail.fill(body, v);
     checkDraft();
   }
   function checkDraft() {
-    var left = Mail.missing($('subj').value + '\n' + $('body').value);
-    $('miss').hidden = !left.length;
-    $('miss').textContent = left.length ? '还没填：' + left.join('、') : '';
-    $('send').disabled = !!left.length || !currentCenter();
+    var c = currentCenter(), text = $('subj').value + '\n' + $('body').value, left = Mail.missing(text);
+    var others = c ? Mail.otherCenters(text, state.centers, c) : [];
+    var msg = !c ? '请先选服务中心。' : left.length ? '还没填：' + left.join('、') :
+      others.length ? '内文里还有别的服务中心：' + others.join('、') + '，请改掉再寄。' : '';
+    msg = [msg, state.warn].filter(Boolean).join(' ');
+    $('miss').hidden = !msg; $('miss').textContent = msg;
+    $('send').disabled = !c || !!left.length || !!others.length || !!state.warn;
   }
   function renderFields() {
     var tpl = currentTpl(), box = $('fields'), c = currentCenter(); box.textContent = '';
@@ -360,22 +369,41 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     });
     renderDraft();
   }
-  $('fields').addEventListener('input', function (e) { if (e.target.dataset.k) { state.values[e.target.dataset.k] = e.target.value; renderDraft(); } });
-  $('tpl').addEventListener('change', function () { setEdited(false); renderFields(); });
+  // 内容改过以后，把旧值换成新值（换不了就提醒客服自己在内文改）
+  function replaceFilled(k, newVal, what) {
+    var old = state.filled[k];
+    if (!old || old === newVal) return;
+    var r = Mail.swap([$('subj').value, $('body').value], old, newVal || '[' + k + ']');
+    if (r.ok) { $('subj').value = r.texts[0]; $('body').value = r.texts[1]; delete state.filled[k]; if (newVal) state.filled[k] = newVal; }
+    else state.warn = '内容改过了，找不到原来的' + what + '「' + old + '」，请直接在内文改，或按「重新套用格式」。';
+  }
+  // 还没改过内容：每打一个字就更新信。改过以后：离开格子才换，才不会只换到第一个字
+  $('fields').addEventListener('input', function (e) {
+    var k = e.target.dataset.k; if (!k) return;
+    state.values[k] = e.target.value;
+    if (!state.edited) renderDraft();
+  });
+  $('fields').addEventListener('change', function (e) {
+    var k = e.target.dataset.k; if (!k || !state.edited) return;
+    state.warn = '';
+    replaceFilled(k, (state.values[k] || '').trim(), '「' + k + '」');
+    renderDraft();
+  });
+  $('tpl').addEventListener('change', function () { setEdited(false); state.warn = ''; renderFields(); });
   // 换中心：自己改过内容的话，把上一个中心的称呼换回格子再重填，才不会寄出别的中心的名字
   $('center').addEventListener('change', function () {
-    var old = state.centerText || (state.values[Mail.CENTER] || '').trim(), now = Mail.centerText(currentCenter());
-    if (state.edited && old && old !== now) {
-      ['subj', 'body'].forEach(function (id) { $(id).value = $(id).value.split(old).join('[' + Mail.CENTER + ']'); });
-    }
-    state.centerText = now;
+    var now = Mail.centerText(currentCenter());
+    state.warn = '';
+    if (state.edited) replaceFilled(Mail.CENTER, '', '服务中心称呼');
+    else delete state.filled[Mail.CENTER];
     if (!now) delete state.values[Mail.CENTER];
     renderFields();
   });
   function setEdited(v) { state.edited = v; $('editedNote').hidden = !v; }
-  $('subj').addEventListener('input', function () { setEdited(true); checkDraft(); });
-  $('body').addEventListener('input', function () { setEdited(true); checkDraft(); });
-  $('reapply').addEventListener('click', function () { setEdited(false); renderDraft(); });
+  // 客服自己动手改内文，就当提醒处理过了
+  $('subj').addEventListener('input', function () { setEdited(true); state.warn = ''; checkDraft(); });
+  $('body').addEventListener('input', function () { setEdited(true); state.warn = ''; checkDraft(); });
+  $('reapply').addEventListener('click', function () { setEdited(false); state.warn = ''; renderDraft(); });
   $('cancel').addEventListener('click', function () { $('dlg').close(); });
 
   $('compose').addEventListener('click', function () {
@@ -388,7 +416,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       var c = $('center'), t = $('tpl'); c.textContent = ''; t.textContent = '';
       option(c, '', '请选择服务中心（可以打编号找）');   // 不预选：没选就不能寄，也不会先填进别的中心的名字
       state.centers.forEach(function (x) { option(c, x.id, centerShort(x) + '（' + x.email + '）'); });
-      state.centerText = '';
+      state.filled = {}; state.warn = '';
       state.tpls.forEach(function (x) { option(t, x.id, x.title); });
       state.values = {}; setEdited(false); renderFields();
       $('dlg').showModal();
