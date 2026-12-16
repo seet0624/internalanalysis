@@ -8,142 +8,246 @@
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <link rel="stylesheet" href="../../hq/gold.css?v=20261206c">
 <style>
-/* 邮件工单：Gmail（csshuyi5796）的来信变成工单，在这里看、指派、回信、寄提醒信。真正收寄信的是 Gmail 里的 Apps Script（mail/bridge.gs） */
-:root{--bg:#F6F1E7;--surface:#FFFDF8;--sunk:#F3ECDF;--ink:#2B2620;--muted:#6F6553;--line:#E8DFCC;--field:#DCCFB4;
+/* 邮件工单：Gmail（csshuyi5796）的来信变成工单，在这里看、指派、回信、寄提醒信。真正收寄信的是 Gmail 里的 Apps Script（mail/bridge.gs）
+   版面照客服后台的习惯：左边视图、中间工单表、点开是对话加右边的工单资料 */
+:root{--bg:#F4EFE5;--surface:#FFFDF8;--sunk:#F6F1E8;--hover:#FBF6EC;--ink:#2B2620;--muted:#6F6553;--line:#E8DFCC;--field:#DCCFB4;
   --accent:#9A6B22;--accent-hover:#7E5718;--accent-soft:#F6ECD9;--on-accent:#FFFFFF;--bad:#B3261E;--bad-bg:#FBE9E7;--warn:#7A4300;--warn-bg:#FFF1DC;--ok:#137333;--ok-bg:#E6F4EA;
-  --sans:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif}
-:root[data-theme="dark"]{--bg:#0F1217;--surface:#161A21;--sunk:#12151B;--ink:#E8EAED;--muted:#9AA7BD;--line:#2A303C;--field:#343B49;
-  --accent:#D4AA5E;--accent-hover:#E2BE7A;--accent-soft:#3A2F1C;--on-accent:#1A1916;--bad:#FF8A80;--bad-bg:#3A1C1A;--warn:#F2B866;--warn-bg:#33270F;--ok:#7FCC8C;--ok-bg:#183020;color-scheme:dark}
+  --info:#1A5DAB;--info-bg:#E5EEFA;--done:#5F6368;--done-bg:#EEEDEA;
+  --sans:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;--r:10px}
+:root[data-theme="dark"]{--bg:#0F1217;--surface:#161A21;--sunk:#12151B;--hover:#1C212A;--ink:#E8EAED;--muted:#9AA7BD;--line:#2A303C;--field:#343B49;
+  --accent:#D4AA5E;--accent-hover:#E2BE7A;--accent-soft:#3A2F1C;--on-accent:#1A1916;--bad:#FF8A80;--bad-bg:#3A1C1A;--warn:#F2B866;--warn-bg:#33270F;--ok:#7FCC8C;--ok-bg:#183020;
+  --info:#8AB4F8;--info-bg:#1B2A40;--done:#BDC1C6;--done-bg:#262A31;color-scheme:dark}
 *{box-sizing:border-box}
 html{background:var(--bg)}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.55}
 [hidden]{display:none!important}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* 顶栏 */
 .top{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line)}
-.top-in{max-width:960px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--muted);text-decoration:none;font-size:14px}
+.top-in{padding:0 20px;min-height:56px;display:flex;align-items:center;gap:16px}
+.back{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:var(--muted);text-decoration:none;font-size:13px}
 .back:hover{color:var(--ink)}
-.top-r{display:flex;align-items:center;gap:8px}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0;padding-left:16px;border-left:1px solid var(--line)}
+.brand h1{margin:0;font-size:17px;line-height:1.3;white-space:nowrap}
+.brand .lead{margin:0;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:8px}
 .theme{display:none}
-main{max-width:960px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:20px}
-h1{margin:0;font-size:24px;line-height:1.3}
-.lead{margin:6px 0 0;color:var(--muted);max-width:60ch}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
-.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
-.btn.sync{border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600;border-radius:999px;cursor:pointer}
+/* 整体：左边视图 + 右边工作区 */
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100vh - 57px)}
+.side{background:var(--surface);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:16px;position:sticky;top:57px;height:calc(100vh - 57px);overflow:auto}
+.side .btn.primary{width:100%;justify-content:center;min-height:40px}
+.nav-h{margin:0 8px 6px;font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--muted)}
+.views{display:flex;flex-direction:column;gap:2px}
+.views button{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;padding:0 10px;border:none;border-radius:8px;background:none;text-align:left;font-size:14px;color:var(--ink)}
+.views button:hover{background:var(--hover)}
+.views button[aria-pressed="true"]{background:var(--accent-soft);font-weight:600}
+.views button[aria-pressed="true"]::before{content:'';position:absolute;left:0;top:8px;width:3px;height:20px;border-radius:2px;background:var(--accent)}
+.views .n{min-width:24px;padding:0 7px;border-radius:999px;background:var(--sunk);color:var(--muted);font-size:12px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+.views button[aria-pressed="true"] .n{background:var(--surface);color:var(--ink)}
+.sys{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:12px 8px 0;border-top:1px solid var(--line)}
+.sys .chip{white-space:normal}
+.work{min-width:0;padding:20px 24px 48px;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid var(--field);border-radius:8px;background:var(--surface);color:var(--ink);font-size:14px}
+.btn:not(.primary):not(.sync):hover:not([disabled]){border-color:var(--accent);background:var(--hover)}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px}
+.btn.sync{width:100%;justify-content:center;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600;border-radius:8px;cursor:pointer}
 .btn.sync:hover:not([disabled]){background:var(--accent);color:var(--on-accent)}
 .btn.sync[disabled]{opacity:.7;cursor:wait}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-size:13px;background:var(--sunk);color:var(--muted)}
-button.chip{border:none;cursor:pointer;font:inherit;font-size:13px;min-height:28px}
-.msg{margin:0;padding:10px 14px;border-radius:10px;font-size:14px}
-.msg.warn{background:var(--warn-bg);color:var(--warn)}
-.oblist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.ob{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
-.ob .b{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;max-height:6.5em;overflow:hidden}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;background:var(--sunk);color:var(--muted)}
+button.chip{border:none;cursor:pointer;font:inherit;font-size:12px;min-height:28px}
 .chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.bad{background:var(--bad-bg);color:var(--bad)}
-.seg{display:flex;flex-wrap:wrap;gap:6px}
-.seg button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px}
-.seg button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);font-weight:600}
-.grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;align-items:start}
-.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto}
-.list button{width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
-.list button:hover{border-color:var(--accent)}
-.list button[aria-current="true"]{border-color:var(--accent);background:var(--accent-soft)}
-.list .who{font-weight:600;display:flex;justify-content:space-between;gap:8px}
-.list .who small{font-weight:400;color:var(--muted);white-space:nowrap}
-.list .subj{font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:middle}
-.empty{color:var(--muted);font-size:14px;padding:16px;text-align:center}
-.detail h2{margin:0;font-size:18px;line-height:1.4;overflow-wrap:anywhere}
-.meta{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
-.msgs{display:flex;flex-direction:column;gap:10px;margin:16px 0}
-.bubble{max-width:88%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--sunk)}
-.bubble.out{align-self:flex-end;background:var(--accent-soft);border-color:transparent}
-.bubble .files{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.bubble .files .chip{max-width:100%;overflow-wrap:anywhere;text-align:left}
+.msg{margin:0;padding:10px 14px;border-radius:8px;font-size:13px}
+.msg.warn{background:var(--warn-bg);color:var(--warn)}
+/* 排队中、没寄出 */
+#outbox{padding:16px}
+.oblist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ob{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.ob .b{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:6.5em;overflow:hidden}
+/* 状态标签 */
+.st{display:inline-flex;align-items:center;justify-content:center;min-width:52px;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap}
+.st.new{background:var(--warn-bg);color:var(--warn)}.st.doing{background:var(--info-bg);color:var(--info)}.st.done{background:var(--done-bg);color:var(--done)}
+/* 工单表 */
+.list-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.list-head h2{margin:0;font-size:16px}
+.list-head .cnt{color:var(--muted);font-size:13px}
+.search{margin-left:auto;position:relative;width:min(280px,45%)}
+.search input{width:100%;min-height:34px;padding:6px 10px 6px 32px;border:1px solid var(--field);border-radius:8px;background:var(--bg);font-size:13px}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.cols,.list button{display:grid;grid-template-columns:20px 84px minmax(140px,1.1fr) minmax(180px,2fr) 112px 96px;align-items:center;gap:12px;padding:0 16px}
+.cols{min-height:36px;background:var(--sunk);border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:600}
+.list{list-style:none;margin:0;padding:0}
+.list li+li{border-top:1px solid var(--line)}
+.list button{width:100%;min-height:56px;border:none;background:none;text-align:left;font-size:14px}
+.list button:hover{background:var(--hover)}
+.list button[aria-current="true"]{background:var(--accent-soft)}
+.list .who{min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.list .who b,.list .who small,.list .subj,.list .as{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .who small{color:var(--muted);font-size:12px}
+.list .subj{color:var(--ink)}
+.list .unread .subj,.list .unread .who b{font-weight:700}
+.list .as{color:var(--muted);font-size:13px}.list .as.none{font-style:italic}
+.list time{color:var(--muted);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.empty{color:var(--muted);font-size:14px;padding:40px 16px;text-align:center}
+/* 工单页：对话 + 右边工单资料 */
+.tk-head{display:flex;align-items:flex-start;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.tk-head h2{margin:0;font-size:18px;line-height:1.4;overflow-wrap:anywhere}
+.meta{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.back2{flex:none}
+.tk-body{display:grid;grid-template-columns:minmax(0,1fr) 280px}
+.conv{min-width:0;padding:20px;display:flex;flex-direction:column;gap:16px;border-right:1px solid var(--line)}
+.props{padding:20px;display:flex;flex-direction:column;gap:18px;background:var(--sunk);border-radius:0 0 var(--r) 0}
+.props h3{margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--muted)}
+.prop{display:flex;flex-direction:column;gap:6px}
+.prop>span:first-child{font-size:12px;color:var(--muted)}
+.prop .v{font-size:14px;overflow-wrap:anywhere;white-space:pre-line}
+.seg{display:flex;border:1px solid var(--field);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{flex:1;min-height:34px;padding:0 8px;border:none;background:none;font-size:13px;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--field)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.msgs{display:flex;flex-direction:column;gap:12px}
+.bubble{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;background:var(--surface);display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:12px}
+.bubble::before{content:attr(data-i);grid-row:span 3;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--sunk);color:var(--muted);font-weight:700;font-size:13px}
+.bubble.out{background:var(--accent-soft);border-color:transparent}
+.bubble.out::before{background:var(--accent);color:var(--on-accent)}
 .bubble .h{font-size:12px;color:var(--muted);margin-bottom:4px;overflow-wrap:anywhere}
 .bubble .b{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
-textarea,select,input[type=text]{width:100%;border:1px solid var(--field);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;padding:10px 12px}
+.bubble .files{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.bubble .files .chip{max-width:100%;overflow-wrap:anywhere;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.bubble .files .chip.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.composer{border:1px solid var(--field);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.composer label{display:block;padding:10px 14px 0;font-size:12px;color:var(--muted)}
+.composer textarea{border:none;border-radius:0;min-height:120px;padding:8px 14px}
+.composer textarea:focus-visible{outline:none}
+.composer:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.composer .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-top:1px solid var(--line);background:var(--sunk)}
+textarea,select,input[type=text]{width:100%;border:1px solid var(--field);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;padding:10px 12px}
 textarea{min-height:120px;resize:vertical}
-label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
-.back2{display:none}
-dialog{border:none;border-radius:16px;padding:0;width:min(640px,calc(100vw - 32px));background:var(--surface);color:var(--ink)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+dialog{border:none;border-radius:14px;padding:0;width:min(640px,calc(100vw - 32px));background:var(--surface);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 .dlg{padding:20px;display:flex;flex-direction:column;gap:12px;max-height:85vh;overflow:auto}
 .dlg h2{margin:0;font-size:18px}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media (max-width:720px){
-  .grid{grid-template-columns:1fr}
-  .grid.open .listwrap{display:none}
-  .grid:not(.open) .detail{display:none}
-  .back2{display:inline-flex}
+/* 列表和工单页轮流显示 */
+.grid:not(.open) .detail,.grid.open .listwrap{display:none}
+@media (max-width:1100px){
+  .cols,.list button{grid-template-columns:20px 76px minmax(120px,1fr) minmax(140px,1.6fr) 84px}
+  .cols>:nth-child(5),.list .as{display:none}
+  .tk-body{grid-template-columns:1fr}
+  .conv{border-right:none;order:2}
+  .props{order:1;border-radius:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));border-bottom:1px solid var(--line)}
+  .props h3{grid-column:1/-1}
+}
+@media (max-width:820px){
+  .brand .lead{display:none}
+  .app{grid-template-columns:1fr;min-height:0;align-content:start}
+  .side{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line);padding:12px 16px;gap:10px}
+  .nav-h{display:none}
+  .views{flex-direction:row;overflow-x:auto;gap:6px}
+  .views button{width:auto;flex:none;border:1px solid var(--line);border-radius:999px}
+  .views button[aria-pressed="true"]::before{display:none}
+  .sys{margin-top:0;flex-direction:row;flex-wrap:wrap;align-items:center;border-top:none;padding:0}
+  .btn.sync{width:auto}
+  .work{padding:12px 12px 40px}
+  .cols{display:none}
+  .list button{grid-template-columns:auto 1fr auto;grid-template-areas:"st who time" "subj subj subj";row-gap:4px;padding:12px 14px}
+  .list .dot{position:absolute;left:4px}
+  .list li{position:relative}
+  .list .st{grid-area:st}.list .who{grid-area:who}.list time{grid-area:time}.list .subj{grid-area:subj}
+  .search{width:100%;margin-left:0}
+  .list-head{flex-wrap:wrap}
+  .tk-head{padding:12px 14px}
+  .conv,.props{padding:14px}
+  .props .x{display:none}
   .fields{grid-template-columns:1fr}
 }
 </style>
 </head>
 <body>
 <header class="top"><div class="top-in">
-  <a class="back" href="../"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>海外门户</a>
+  <a class="back" href="../"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>海外门户</a>
+  <div class="brand"><h1>邮件工单</h1><p class="lead">寄到 csshuyi5796@gmail.com 的信会变成工单；回信由 Gmail 寄出，对方看到的是平常的邮件往来。</p></div>
   <div class="top-r"><button type="button" class="theme" id="theme" hidden></button><span id="gUser"></span></div>
 </div></header>
 
-<main>
-  <div>
-    <h1>邮件工单</h1>
-    <p class="lead">寄到 csshuyi5796@gmail.com 的信会变成工单。在这里看信、接手、回信，也可以照格式寄提醒信给服务中心。信由 Gmail 寄出，对方看到的是平常的邮件往来。</p>
-    <div class="row" style="margin-top:8px"><span class="chip" id="bridge">正在连线…</span><button type="button" class="btn sm sync" id="syncNow" hidden title="不用等，马上叫 Gmail 收信、寄信、传附件">⟳ 立即同步</button><button type="button" class="chip" id="queue" aria-expanded="false" aria-controls="outbox" hidden></button></div>
-  </div>
+<div class="app">
+  <aside class="side" aria-label="视图">
+    <button type="button" class="btn primary" id="compose">＋ 寄提醒信</button>
+    <div>
+      <p class="nav-h">工单视图</p>
+      <div class="views" id="filters" role="group" aria-label="按状态筛选">
+        <button type="button" data-f="mine" aria-pressed="false">我负责的 <span class="n"></span></button>
+        <button type="button" data-f="new" aria-pressed="true">新的 <span class="n"></span></button>
+        <button type="button" data-f="doing" aria-pressed="false">处理中 <span class="n"></span></button>
+        <button type="button" data-f="done" aria-pressed="false">已解决 <span class="n"></span></button>
+        <button type="button" data-f="all" aria-pressed="false">全部 <span class="n"></span></button>
+      </div>
+    </div>
+    <div class="sys">
+      <span class="chip" id="bridge">正在连线…</span>
+      <button type="button" class="btn sm sync" id="syncNow" hidden title="不用等，马上叫 Gmail 收信、寄信、传附件">⟳ 立即同步</button>
+      <button type="button" class="chip" id="queue" aria-expanded="false" aria-controls="outbox" hidden></button>
+    </div>
+  </aside>
 
+<main class="work">
   <p class="msg warn" id="off" hidden></p>
 
   <section class="card" id="outbox" hidden aria-labelledby="ob-h">
-    <h2 id="ob-h" style="margin:0 0 4px;font-size:16px">排队中、没寄出的信（7 天内）</h2>
+    <h2 id="ob-h" style="margin:0 0 4px;font-size:15px">排队中、没寄出的信（7 天内）</h2>
     <p class="meta" style="margin:0 0 10px">排队中的可以取消；没寄出的看原因，处理好按「知道了」。</p>
     <ul class="oblist" id="obList"></ul>
   </section>
 
-  <div class="row" style="justify-content:space-between">
-    <div class="seg" id="filters" role="group" aria-label="按状态筛选">
-      <button type="button" data-f="new" aria-pressed="true">新的 <span></span></button>
-      <button type="button" data-f="doing" aria-pressed="false">处理中 <span></span></button>
-      <button type="button" data-f="done" aria-pressed="false">已解决 <span></span></button>
-      <button type="button" data-f="all" aria-pressed="false">全部 <span></span></button>
-    </div>
-    <button type="button" class="btn primary" id="compose">寄提醒信</button>
-  </div>
-
   <div class="grid" id="grid">
-    <section class="card listwrap" aria-labelledby="list-h" style="padding:12px">
-      <h2 id="list-h" class="vh">工单列表</h2>
+    <section class="card listwrap" aria-labelledby="list-h">
+      <div class="list-head">
+        <h2 id="list-h">新的</h2><span class="cnt" id="listCnt"></span>
+        <label class="search"><span class="vh">搜寻工单</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input type="search" id="q" placeholder="搜寻寄件人、邮箱、主旨" autocomplete="off"></label>
+      </div>
+      <div class="cols" aria-hidden="true"><span></span><span>状态</span><span>寄件人</span><span>主旨</span><span>负责</span><span style="text-align:right">更新</span></div>
       <ul class="list" id="list"></ul>
     </section>
     <section class="card detail" id="detail" aria-live="polite" tabindex="-1">
-      <p class="empty" id="pick">在左边选一张工单。</p>
+      <p class="empty" id="pick" hidden>在列表选一张工单。</p>
       <div id="tk" hidden>
-        <button type="button" class="btn sm back2" id="back2">← 回到列表</button>
-        <h2 id="tkSubj"></h2>
-        <div class="meta" id="tkWho"></div>
-        <div class="row" style="margin-top:10px">
-          <div class="seg" id="tkStatus" role="group" aria-label="工单状态">
-            <button type="button" data-s="new">新的</button><button type="button" data-s="doing">处理中</button><button type="button" data-s="done">已解决</button>
-          </div>
-          <button type="button" class="btn sm" id="mine">我来处理</button>
-          <span class="meta" id="tkAssignee"></span>
+        <div class="tk-head">
+          <button type="button" class="btn sm back2" id="back2">← 工单列表</button>
+          <div style="min-width:0"><h2 id="tkSubj"></h2><div class="meta" id="tkWho"></div></div>
         </div>
-        <div class="msgs" id="msgs"></div>
-        <form id="replyForm" class="row" style="flex-direction:column;align-items:stretch">
-          <label class="meta" for="reply">回信给 <span id="replyTo"></span></label>
-          <textarea id="reply" maxlength="20000" required></textarea>
-          <div class="row" style="justify-content:space-between"><span class="meta">排队后几分钟内由 Gmail 寄出，留在同一个邮件串。</span><button type="submit" class="btn primary">寄出回信</button></div>
-        </form>
+        <div class="tk-body">
+          <div class="conv">
+            <div class="msgs" id="msgs"></div>
+            <form id="replyForm" class="composer">
+              <label for="reply">回信给 <span id="replyTo"></span></label>
+              <textarea id="reply" maxlength="20000" required placeholder="写回信…"></textarea>
+              <div class="bar"><span class="meta">排队后几分钟内由 Gmail 寄出，留在同一个邮件串。</span><button type="submit" class="btn primary">寄出回信</button></div>
+            </form>
+          </div>
+          <aside class="props" aria-label="工单资料">
+            <h3>工单资料</h3>
+            <div class="prop"><span>状态</span>
+              <div class="seg" id="tkStatus" role="group" aria-label="工单状态">
+                <button type="button" data-s="new">新的</button><button type="button" data-s="doing">处理中</button><button type="button" data-s="done">已解决</button>
+              </div></div>
+            <div class="prop"><span>负责</span><span class="v" id="tkAssignee"></span><button type="button" class="btn sm" id="mine">我来处理</button></div>
+            <div class="prop x"><span>寄件人</span><span class="v" id="pWho"></span></div>
+            <div class="prop x"><span>最后更新</span><span class="v" id="pLast"></span></div>
+          </aside>
+        </div>
       </div>
     </section>
   </div>
 </main>
+</div>
 
 <dialog id="dlg" aria-labelledby="dlg-h">
   <form class="dlg" id="newForm" method="dialog">
@@ -166,8 +270,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   HQAuth.profile();
   var $ = function (id) { return document.getElementById(id); };
   var me = (HQAuth.session() || {}).id || '';
-  var state = { tickets: [], filter: 'new', open: null, centers: [], tpls: [], values: {} };
+  var state = { tickets: [], filter: 'new', q: '', open: null, centers: [], tpls: [], values: {} };
 
+  // 头像圈：「名字 <信箱>」取名字第一个字，没有名字就取信箱第一个字母
+  function initial(from) { var s = String(from || '?').replace(/<.*$/, '').replace(/["']/g, '').trim() || String(from || '?'); return s.charAt(0).toUpperCase(); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function fail(msg) { HQAuth.say(msg, { tone: 'warn' }); }
 
@@ -242,24 +348,32 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     });
   }
 
+  // 「我负责的」= 我接手、还没解决的
+  function inView(t, f) { return f === 'all' || (f === 'mine' ? t.assignee === me && t.status !== 'done' : t.status === f); }
   function renderList() {
-    var n = { 'new': 0, doing: 0, done: 0, all: state.tickets.length };
-    state.tickets.forEach(function (t) { n[t.status]++; });
+    var n = {}, q = state.q.toLowerCase();
     Array.prototype.forEach.call($('filters').children, function (b) {
-      b.setAttribute('aria-pressed', String(b.dataset.f === state.filter));
-      b.lastElementChild.textContent = n[b.dataset.f] ? '(' + n[b.dataset.f] + ')' : '';
+      var f = b.dataset.f; n[f] = state.tickets.filter(function (t) { return inView(t, f); }).length;
+      b.setAttribute('aria-pressed', String(f === state.filter));
+      b.lastElementChild.textContent = n[f] || '';
+      if (f === state.filter) $('list-h').textContent = b.firstChild.textContent.trim();
     });
     var list = $('list'); list.textContent = '';
-    var rows = state.tickets.filter(function (t) { return state.filter === 'all' || t.status === state.filter; });
-    if (!rows.length) { list.appendChild(el('li', 'empty', '这里没有工单。')); return; }
+    var rows = state.tickets.filter(function (t) {
+      return inView(t, state.filter) && (!q || [t.subject, t.counterpart, t.counterpart_name].join(' ').toLowerCase().indexOf(q) >= 0);
+    });
+    $('listCnt').textContent = rows.length + ' 张' + (q ? '（搜寻「' + state.q + '」）' : '');
+    if (!rows.length) { list.appendChild(el('li', 'empty', q ? '找不到符合的工单。' : '这里没有工单。')); return; }
     rows.forEach(function (t) {
-      var li = el('li'), b = el('button'), who = el('span', 'who'), name = el('span');
+      var li = el('li'), b = el('button', t.unread ? 'unread' : ''), who = el('span', 'who'), un = el('span');
       b.type = 'button'; b.dataset.id = t.id;
       if (state.open && state.open.id === t.id) b.setAttribute('aria-current', 'true');
-      if (t.unread) { var d = el('span', 'dot'); d.setAttribute('aria-label', '有新信'); name.appendChild(d); }
-      name.appendChild(document.createTextNode(t.counterpart_name || t.counterpart || '（不知道是谁）'));
-      who.appendChild(name); who.appendChild(el('small', null, Mail.ago(t.last_at)));
-      b.appendChild(who); b.appendChild(el('span', 'subj', (t.assignee ? '【' + t.assignee + '】' : '') + (t.subject || '（没有主旨）')));
+      if (t.unread) { un.className = 'dot'; un.setAttribute('aria-label', '有新信'); }
+      who.appendChild(el('b', null, t.counterpart_name || t.counterpart || '（不知道是谁）'));
+      if (t.counterpart_name && t.counterpart) who.appendChild(el('small', null, t.counterpart));
+      var tm = el('time', null, Mail.ago(t.last_at)); tm.dateTime = t.last_at || '';
+      [un, el('span', 'st ' + t.status, Mail.STATUS[t.status] || t.status), who, el('span', 'subj', t.subject || '（没有主旨）'),
+        el('span', 'as' + (t.assignee ? '' : ' none'), t.assignee || '未指派'), tm].forEach(function (x) { b.appendChild(x); });
       li.appendChild(b); list.appendChild(li);
     });
   }
@@ -304,9 +418,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     state.open = t; renderList();
     $('grid').classList.add('open'); $('pick').hidden = true; $('tk').hidden = false;
     $('tkSubj').textContent = t.subject || '（没有主旨）';
-    $('tkWho').textContent = (t.counterpart_name ? t.counterpart_name + ' · ' : '') + t.counterpart;
+    $('tkWho').textContent = '#' + t.id + ' · ' + (t.counterpart_name ? t.counterpart_name + ' · ' : '') + t.counterpart;
     $('replyTo').textContent = t.counterpart || '对方';
-    $('tkAssignee').textContent = t.assignee ? '负责：' + t.assignee : '还没有人接手';
+    $('tkAssignee').textContent = t.assignee || '还没有人接手';
+    $('mine').hidden = t.assignee === me;
+    $('pWho').textContent = (t.counterpart_name ? t.counterpart_name + '\n' : '') + (t.counterpart || '');
+    $('pLast').textContent = Mail.ago(t.last_at);
     Array.prototype.forEach.call($('tkStatus').children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.s === t.status)); });
     if (!quiet) $('detail').focus();
     return Promise.all([
@@ -323,13 +440,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       var files = r[0][1];
       (r[0][0] || []).forEach(function (m) {
         var b = el('div', 'bubble' + (m.direction === 'out' ? ' out' : ''));
+        b.dataset.i = m.direction === 'out' ? '我' : initial(m.from_addr);
         b.appendChild(el('div', 'h', (m.direction === 'out' ? '我们 → ' + m.to_addr : m.from_addr) + ' · ' + Mail.ago(m.sent_at)));
         b.appendChild(el('div', 'b', m.body || (m.files ? '（没有文字内容）' : '（没有文字内容，请到 Gmail 看）')));
         if (m.files) b.appendChild(fileList(m, files && files.filter(function (f) { return f.message_id === m.id; })));
         box.appendChild(b);
       });
       (r[1] || []).forEach(function (o) {
-        var b = el('div', 'bubble out');
+        var b = el('div', 'bubble out'); b.dataset.i = '我';
         b.appendChild(el('div', 'h', Mail.OUT[o.status] + ' · ' + o.created_by + ' · ' + Mail.ago(o.created_at) + (o.error ? ' · ' + o.error : '')));
         b.appendChild(el('div', 'b', o.body));
         box.appendChild(b);
@@ -352,8 +470,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
   $('filters').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
-    state.filter = b.dataset.f; renderList();
+    state.filter = b.dataset.f; $('grid').classList.remove('open'); renderList();
   });
+  $('q').addEventListener('input', function () { state.q = this.value.trim(); renderList(); });
   $('list').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-id]'); if (b) return openTicket(Number(b.dataset.id)).catch(report);
   });
