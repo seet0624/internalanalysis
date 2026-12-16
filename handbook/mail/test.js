@@ -557,4 +557,24 @@ t('通知附件：最多 5 个、合计 10 MB、不收空档和会执行程序�
   assert.ok(M.checkFiles([f('a.pdf', 0)]));
   assert.ok(/x\.exe/.test(M.checkFiles([f('x.exe', 10)])));
 });
+
+t('桥寄通知：拿附件时云端暂时不行，放回排队、这次停下，不当成寄不出去', function () {
+  var jobs = [{ id: 24, kind: 'notice', notice_id: 7, to: 'a@x.test', subject: 'S', body: 'B' }];
+  var g = fakeGas({ newThread: fakeThread('N3', []), rpc: function (name) {
+    if (name === 'mail_bridge_pull') return { body: jobs.splice(0, 1) };
+    if (name === 'mail_bridge_notice_files') return { code: 503, body: { message: 'busy' } };
+    return { body: null };
+  } });
+  assert.throws(function () { g.ctx.sendOutbox('k'.repeat(64), 'hq@x.test'); });
+  assert.deepStrictEqual(g.calls.filter(function (c) { return c[0] === 'mail_bridge_requeue'; }).map(function (c) { return c[1].p_id; }), [24]);
+  assert.strictEqual(g.calls.filter(function (c) { return c[0] === 'mail_bridge_done' || c[0] === 'draft'; }).length, 0);
+});
+
+t('云端：不能寄的档案清单跟页面的一样，云端也挡', function () {
+  var sql = read('../../mail/schema.sql'), js = read('mail.js');
+  var list = function (src, re) { return re.exec(src)[1].split('|').sort().join('|'); };
+  var q = /create function public\.mail_notice_queue[\s\S]*?\\\.\(([a-z0-9?|]+)\)\$/.exec(sql);
+  assert.ok(q, 'mail_notice_queue 要用副档名清单挡');
+  assert.strictEqual(q[1].split('|').sort().join('|'), list(js, /var RISKY = \/\\\.\(([a-z0-9?|]+)\)\$/));
+});
 console.log(n + ' passed');

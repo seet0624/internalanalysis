@@ -228,6 +228,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     $('preview').textContent = first ? '主旨：' + first.subject + '\n\n' + first.body + (state.files.length ? '\n\n📎 ' + state.files.map(function (f) { return f.name; }).join('、') : '') : '';
     $('preview').hidden = !first;
     var n = d.items.length;
+    if (state.busy) return;   // 上传中：键保持关着，不会送两次
     $('send').disabled = !!d.problems.length || !n;
     $('send').textContent = n ? '寄给 ' + n + ' 个服务中心' : '寄出';
     $('sum').textContent = state.files.length ? state.files.length + ' 个附件 · ' + Mail.size(state.files.reduce(function (s, f) { return s + f.size; }, 0)) : '没有附件';
@@ -271,19 +272,22 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     if (d.problems.length || !d.items.length) return;
     var names = pickedList().map(centerShort);
     HQAuth.ask('会由 Gmail 寄给这 ' + names.length + ' 个服务中心，每个中心一封' + (state.files.length ? '，都附上 ' + state.files.length + ' 个文件' : '') + '：\n' + names.join('、') + '\n\n寄出后收不回来。', { title: '确定寄出通知？', ok: '寄出' }).then(function (yes) {
-      if (!yes) return;
+      if (!yes || state.busy) return;
+      state.busy = true; $('form').inert = true; $('clist').inert = true;
       $('send').disabled = true; $('send').textContent = '正在上传…';
       return Promise.all(state.files.map(base64)).then(function (data) {
         var files = state.files.map(function (f, i) { return { name: f.name, mime: f.type || 'application/octet-stream', data: data[i] }; });
-        return json('POST', 'rpc/mail_notice_queue', { p_items: d.items, p_files: files });
+        return json('POST', 'rpc/mail_notice_queue', { p_title: $('subj').value.trim(), p_items: d.items, p_files: files });
       }).then(function () {
-        state.picked = {}; state.files = []; state.values = {};
+        done();
+        state.picked = {}; state.files = []; state.values = {}; $('fields').textContent = '';
         renderFiles(); useTpl(); renderCenters();
         HQAuth.say('通知排队了，几分钟内由 Gmail 一个一个寄出。寄出情况看下面的「最近 7 天寄出的通知」。', { tone: 'info' });
         loadHistory().catch(report);
-      }, function (e2) { renderDraft(); if (e2.message !== 'no-cloud') fail('通知没排进去：' + e2.message); });
+      }, function (e2) { done(); renderDraft(); if (e2.message !== 'no-cloud') fail('通知没排进去：' + e2.message); });
     });
   });
+  function done() { state.busy = false; $('form').inert = false; $('clist').inert = false; }
 
   // ---- 寄出纪录 ----
   function loadHistory() {
@@ -316,7 +320,10 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
         to.appendChild(c);
       });
       li.appendChild(to);
-      g.rows.forEach(function (r) { if (r.status === 'failed' && r.error) li.appendChild(el('p', 'msg bad', centerShort(r.mail_centers) + '：' + r.error)); });
+      g.rows.forEach(function (r) { if (r.status === 'failed') li.appendChild(el('p', 'msg bad', centerShort(r.mail_centers) + '：' + (r.error || '没寄出') + '。这份的附件寄完后会清掉，要补寄请重新寄一份通知。')); });
+      // 排队超过 10 分钟、新版桥又没来拿过：Gmail 里的 bridge.gs 还是旧版，通知不会寄
+      if (queued && Date.now() - Date.parse(g.n.created_at) > 10 * 60000 && !(state.newBridge > Date.now() - 30 * 60000))
+        li.appendChild(el('p', 'msg warn', 'Gmail 里的寄信程序（bridge.gs）还是旧版，通知不会寄出。请负责的人换成新版。'));
       if (queued) {
         var b = el('button', 'btn sm', '取消还没寄的 ' + queued + ' 封'); b.type = 'button'; b.dataset.notice = g.id; b.style.alignSelf = 'flex-start';
         li.appendChild(b);
@@ -334,11 +341,12 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
         .then(loadHistory, function (e2) { b.disabled = false; if (e2.message !== 'no-cloud') fail('取消不了：' + e2.message); });
     });
   });
-  $('reload').addEventListener('click', function () { loadHistory().catch(report); });
+  $('reload').addEventListener('click', function () { loadBridge().then(loadHistory).catch(report); });
 
   function loadBridge() {
     return json('POST', 'rpc/mail_bridge_status', {}).then(function (b) {
       var c = $('bridge'), t = b && b.last_seen ? Date.parse(b.last_seen) : 0;
+      state.newBridge = b && b.notice_pull_at ? Date.parse(b.notice_pull_at) : 0;
       if (!t) { c.className = 'chip warn'; c.textContent = 'Gmail 还没接上，通知会先排队'; return; }
       var stale = Date.now() - t > 30 * 60000;
       c.className = 'chip ' + (stale ? 'bad' : 'ok');
@@ -355,7 +363,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     state.tpls.forEach(function (x) { var o = el('option', null, x.title); o.value = x.id; t.appendChild(o); });
     var o = el('option', null, '空白（自己写）'); o.value = ''; t.appendChild(o);
     useTpl(); renderCenters();
-    return Promise.all([loadBridge(), loadHistory()]);
+    return loadBridge().then(loadHistory);
   }).catch(report);
 })();
 </script>

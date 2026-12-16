@@ -75,7 +75,7 @@
     picked = picked || [];
     if (!picked.length) problems.push('请勾选要寄的服务中心。');
     if (picked.length > MAX_CENTERS) problems.push('一次最多寄 ' + MAX_CENTERS + ' 个服务中心（现在 ' + picked.length + ' 个）。');
-    var needName = text.indexOf('[' + CENTER + ']') >= 0;
+    var needName = missing(text).indexOf(CENTER) >= 0;   // [ Service Center Name ] 有空白也算
     var noName = needName ? picked.filter(function (c) { return !centerText(c); }) : [];
     if (noName.length) problems.push('这些中心名单上没有名字，信里的称呼填不了，请拿掉：' + noName.map(function (c) { return c.code || c.name; }).join('、'));
     var left = missing(fill(text, values)).filter(function (k) { return k !== CENTER; });
@@ -95,6 +95,7 @@
   function checkFiles(list) {
     var total = 0, bad = [];
     (list || []).forEach(function (f) { total += f.size; if (!f.size || risky(f.name)) bad.push(safeName(f.name)); });
+    list = list || [];
     if (list.length > MAX_FILES) return '附件最多 ' + MAX_FILES + ' 个。';
     if (bad.length) return '这些档案不能寄（空的或会执行程序）：' + bad.join('、');
     if (total > MAX_TOTAL) return '附件合计最多 10 MB（现在 ' + size(total) + '）。';

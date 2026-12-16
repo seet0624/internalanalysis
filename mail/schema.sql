@@ -81,7 +81,7 @@ create table public.mail_notice_files (
   id bigint generated always as identity primary key,
   notice_id bigint not null references public.mail_notices(id) on delete cascade,
   idx smallint not null check (idx between 0 and 4),
-  name text not null check (length(name) between 1 and 200 and name !~ '[[:cntrl:]/\\]'),
+  name text not null check (length(name) between 1 and 200 and name !~ '[[:cntrl:]/\\]' and name !~ E'[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]'),
   mime text not null check (length(mime) between 1 and 101),
   size int not null check (size between 1 and 10485760),
   data bytea,
@@ -118,7 +118,8 @@ create table public.mail_bridge (
   skipped int not null default 0,       -- 没开工单的系统信（no-reply 等）累计封数，页面上看得到
   last_skipped_from text,
   last_skipped_at timestamptz,
-  web_url text check (web_url is null or web_url ~ '^https://script\.google\.com/macros/s/[A-Za-z0-9_-]{20,200}/exec$')  -- 页面「立即同步」叫的 Apps Script 网址
+  web_url text check (web_url is null or web_url ~ '^https://script\.google\.com/macros/s/[A-Za-z0-9_-]{20,200}/exec$'),  -- 页面「立即同步」叫的 Apps Script 网址
+  notice_pull_at timestamptz   -- 新版桥（会寄通知）最后来拿信的时间；页面靠它看出桥还是旧版
 );
 
 alter table public.mail_centers enable row level security;
@@ -174,10 +175,11 @@ create policy mail_outbox_cancel on public.mail_outbox for update to authenticat
   using ((select public.hq_role()) in ('boss', 'os') and status in ('queued', 'failed'))
   with check ((select public.hq_role()) in ('boss', 'os') and status = 'cancelled');
 
--- 防止排太多：每人一小时最多 40 封；同一封（同对象、同内容）还在排队就不再排
+-- 防止排太多：每人一小时最多 40 封（通知另外算，在 mail_notice_queue）；同一封（同对象、同内容）还在排队就不再排
 create function public.mail_outbox_guard() returns trigger language plpgsql set search_path = '' as $$
 begin
-  if (select count(*) from public.mail_outbox o where o.created_by = new.created_by and o.created_at > now() - interval '1 hour') >= 40 then
+  if new.kind <> 'notice' and (select count(*) from public.mail_outbox o where o.created_by = new.created_by and o.kind <> 'notice'
+                                and o.created_at > now() - interval '1 hour') >= 40 then
     raise exception '一小时内排了太多封信，请稍后再寄' using errcode = '54000';
   end if;
   if exists (select 1 from public.mail_outbox o where o.status in ('queued', 'sending') and o.kind = new.kind and o.body = new.body
@@ -355,11 +357,13 @@ begin
   if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
   update public.mail_outbox set status = 'failed', error = '寄出时中断：请到 Gmail「已寄出」确认有没有寄到，没有再重新寄'
     where status = 'sending' and picked_at < now() - interval '30 minutes';
+  if p_notices then update public.mail_bridge set notice_pull_at = now() where id = 1; end if;
   -- 通知全部寄完（没有排队、寄出中的）：附件内容清掉，只留档名
   update public.mail_notice_files f set data = null
     where f.data is not null and not exists (select 1 from public.mail_outbox o where o.notice_id = f.notice_id and o.status in ('queued', 'sending'));
   with pick as (
-    select o.id from public.mail_outbox o where o.status = 'queued' and (p_notices or o.kind <> 'notice') order by o.id
+    -- 回信先寄：免费 Gmail 一天只能寄 100 位，通知不能把当天回信的额度吃光
+    select o.id from public.mail_outbox o where o.status = 'queued' and (p_notices or o.kind <> 'notice') order by (o.kind = 'notice'), o.id
     limit least(greatest(coalesce(p_limit, 0), 0), 20) for update skip locked
   ), upd as (
     update public.mail_outbox o set status = 'sending', picked_at = now() from pick where o.id = pick.id
@@ -406,7 +410,7 @@ end $$;
 create function public.mail_bridge_status() returns jsonb language sql stable security definer set search_path = '' as $$
   select case when (select public.hq_role()) in ('boss', 'os')
     then coalesce((select jsonb_build_object('me', b.me, 'last_seen', b.last_seen, 'skipped', b.skipped,
-                    'last_skipped_from', b.last_skipped_from, 'last_skipped_at', b.last_skipped_at, 'web_url', b.web_url)
+                    'last_skipped_from', b.last_skipped_from, 'last_skipped_at', b.last_skipped_at, 'web_url', b.web_url, 'notice_pull_at', b.notice_pull_at)
                    from public.mail_bridge b where b.id = 1), '{}'::jsonb) end
 $$;
 
@@ -430,11 +434,11 @@ grant execute on function public.mail_bridge_push(text, text, jsonb), public.mai
   public.mail_bridge_attach(text, text, int, text, text, int, text, text), public.mail_bridge_files_done(text, text), public.mail_bridge_hello(text, text) to anon;
 grant execute on function public.mail_bridge_status(), public.mail_file_get(bigint) to authenticated;
 
--- 页面寄通知（老板、海外客服）：p_items = [{center_id, subject, body}]（称呼页面已填好），p_files = [{name, mime, data(base64)}]。
--- 全部成功才算：有一个中心不在名单上、附件太大、一小时排太多封，整份都不寄
-create function public.mail_notice_queue(p_items jsonb, p_files jsonb) returns bigint
+-- 页面寄通知（老板、海外客服）：p_title = 纪录上的标题（没填称呼的主旨），p_items = [{center_id, subject, body}]（称呼页面已填好），
+-- p_files = [{name, mime, data(base64)}]。全部成功才算：有一个中心不在名单上、附件不对、排太多，整份都不寄
+create function public.mail_notice_queue(p_title text, p_items jsonb, p_files jsonb) returns bigint
 language plpgsql security definer set search_path = '' as $$
-declare nid bigint; it jsonb; f jsonb; i int := 0; total bigint := 0; b bytea;
+declare nid bigint; it jsonb; f jsonb; i int := 0; total bigint := 0; b bytea; nm text;
 begin
   if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限寄通知' using errcode = '42501'; end if;
   if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 30 then
@@ -442,17 +446,28 @@ begin
   end if;
   p_files := coalesce(p_files, '[]'::jsonb);
   if jsonb_typeof(p_files) <> 'array' or jsonb_array_length(p_files) > 5 then raise exception '附件最多 5 个' using errcode = '22023'; end if;
-  if (select count(distinct x ->> 'center_id') from jsonb_array_elements(p_items) x) <> jsonb_array_length(p_items) then
+  if (select count(distinct (x ->> 'center_id')::bigint) from jsonb_array_elements(p_items) x) <> jsonb_array_length(p_items) then
     raise exception '同一个服务中心选了两次' using errcode = '22023';
   end if;
-  insert into public.mail_notices (subject, centers) values (left(coalesce(p_items -> 0 ->> 'subject', ''), 250), jsonb_array_length(p_items))
+  -- 通知自己算：每人一小时最多 60 封（免费 Gmail 一天也只能寄 100 位，回信优先）
+  if (select count(*) from public.mail_outbox o where o.kind = 'notice' and o.created_by = split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1)
+        and o.created_at > now() - interval '1 hour') + jsonb_array_length(p_items) > 60 then
+    raise exception '一小时内最多寄 60 封通知，请稍后再寄或少勾几个中心' using errcode = '54000';
+  end if;
+  insert into public.mail_notices (subject, centers) values (left(coalesce(nullif(trim(p_title), ''), p_items -> 0 ->> 'subject', ''), 250), jsonb_array_length(p_items))
     returning id into nid;
   for f in select value from jsonb_array_elements(p_files) loop
+    nm := f ->> 'name';
+    -- 会执行程序的档案不能从公司 Gmail 寄出去（跟页面 mail.js 的 RISKY 同一份清单；结尾的点和空白先去掉）
+    if rtrim(coalesce(nm, ''), '. ') ~* '\.(exe|msi|bat|cmd|com|scr|pif|cpl|js|jse|vbs|vbe|wsf|wsh|hta|ps1|lnk|jar|apk|dll|reg|iso|img|vhdx?|html?|svg|chm|msc|url|iqy|one|xll|xlam|ppam|docm|xlsm|pptm|dotm|xltm)$' then
+      raise exception '这种档案不能寄：%', nm using errcode = '22023';
+    end if;
     b := decode(coalesce(f ->> 'data', ''), 'base64');
     total := total + octet_length(b);
     if octet_length(b) = 0 or total > 10485760 then raise exception '附件合计最多 10 MB，也不能是空档' using errcode = '22023'; end if;
     insert into public.mail_notice_files (notice_id, idx, name, mime, size, data)
-      values (nid, i, f ->> 'name', coalesce(nullif(f ->> 'mime', ''), 'application/octet-stream'), octet_length(b), b);
+      values (nid, i, nm, case when f ->> 'mime' ~ '^[a-z0-9.+-]{1,40}/[a-z0-9.+-]{1,60}$' then f ->> 'mime' else 'application/octet-stream' end,
+              octet_length(b), b);
     i := i + 1;
   end loop;
   if (select coalesce(sum(octet_length(x.data)), 0) from public.mail_notice_files x) > 100 * 1048576 then
@@ -462,10 +477,21 @@ begin
     if not exists (select 1 from public.mail_centers c where c.id = (it ->> 'center_id')::bigint and c.active) then
       raise exception '有服务中心不在名单上或已停用，请重新整理页面' using errcode = '22023';
     end if;
+    if trim(coalesce(it ->> 'subject', '')) = '' or trim(coalesce(it ->> 'body', '')) = '' then
+      raise exception '每封都要有主旨和内容' using errcode = '22023';
+    end if;
     insert into public.mail_outbox (kind, center_id, notice_id, subject, body)
-      values ('notice', (it ->> 'center_id')::bigint, nid, coalesce(it ->> 'subject', ''), coalesce(it ->> 'body', ''));
+      values ('notice', (it ->> 'center_id')::bigint, nid, it ->> 'subject', it ->> 'body');
   end loop;
   return nid;
+end $$;
+
+-- 桥拿附件时云端暂时不行：把这封放回排队，下次再寄（不算寄不出去）
+create function public.mail_bridge_requeue(p_key text, p_id bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  update public.mail_outbox set status = 'queued', picked_at = null where id = p_id and status = 'sending';
 end $$;
 
 -- 桥拿通知的附件（base64）。内容已经清掉的 data 是 null，桥就不寄
@@ -476,6 +502,6 @@ begin
   return coalesce((select jsonb_agg(jsonb_build_object('name', f.name, 'mime', f.mime, 'data', translate(encode(f.data, 'base64'), E'\n', '')) order by f.idx)
     from public.mail_notice_files f where f.notice_id = p_notice), '[]'::jsonb);
 end $$;
-revoke execute on function public.mail_notice_queue(jsonb, jsonb), public.mail_bridge_notice_files(text, bigint) from public, anon, authenticated;
-grant execute on function public.mail_notice_queue(jsonb, jsonb) to authenticated;
-grant execute on function public.mail_bridge_notice_files(text, bigint) to anon;
+revoke execute on function public.mail_notice_queue(text, jsonb, jsonb), public.mail_bridge_notice_files(text, bigint), public.mail_bridge_requeue(text, bigint) from public, anon, authenticated;
+grant execute on function public.mail_notice_queue(text, jsonb, jsonb) to authenticated;
+grant execute on function public.mail_bridge_notice_files(text, bigint), public.mail_bridge_requeue(text, bigint) to anon;

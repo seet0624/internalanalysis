@@ -117,7 +117,14 @@ function sendOutbox(key, me) {
     if (MailApp.getRemainingDailyQuota() <= 0) { Logger.log('今天的寄信额度用完了，明天再寄'); return; }
     var job = (rpc('mail_bridge_pull', { p_key: key, p_limit: 1, p_notices: true }) || [])[0];
     if (!job) return;
-    var thread = null, sent = false, err = null;
+    var thread = null, sent = false, err = null, att = null;
+    if (job.notice_id) {
+      try { att = noticeFiles(key, job.notice_id, files); } catch (e) {
+        // 云端暂时不行：放回排队、这次停下，下次再寄；附件真的不在了才算寄不出去
+        if (retryable(e)) { rpc('mail_bridge_requeue', { p_key: key, p_id: job.id }); throw e; }
+        att = e;
+      }
+    }
     try {
       if (job.kind === 'reply') {
         thread = job.thread_id ? GmailApp.getThreadById(job.thread_id) : null;
@@ -131,7 +138,8 @@ function sendOutbox(key, me) {
         sent = true;
       } else {
         if (!job.to) throw new Error('服务中心邮箱已停用或找不到');
-        var msg = job.notice_id ? GmailApp.createDraft(job.to, job.subject, job.body, { attachments: noticeFiles(key, job.notice_id, files) }).send()
+        if (att instanceof Error) throw att;
+        var msg = att ? GmailApp.createDraft(job.to, job.subject, job.body, { attachments: att }).send()
           : GmailApp.createDraft(job.to, job.subject, job.body).send();
         sent = true;
         thread = msg.getThread();
@@ -147,7 +155,7 @@ function sendOutbox(key, me) {
 // 「通知服务中心」的附件：从云端拿下来变成档案，同一份通知这次只拿一次。内容已经清掉就不寄，免得寄出没附件的通知
 function noticeFiles(key, id, cache) {
   if (!cache[id]) cache[id] = (rpc('mail_bridge_notice_files', { p_key: key, p_notice: id }) || []).map(function (f) {
-    if (!f.data) throw new Error('附件已经清掉了，请重新寄一次');
+    if (!f.data) { var gone = new Error('附件已经清掉了，请重新寄一份通知'); gone.status = 410; throw gone; }
     return Utilities.newBlob(Utilities.base64Decode(f.data), f.mime, f.name);
   });
   return cache[id];
