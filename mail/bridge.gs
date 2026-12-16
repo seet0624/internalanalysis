@@ -1,6 +1,7 @@
 /**
  * 数易 · 邮件工单桥 —— 放在 csshuyi5796@gmail.com 的 Apps Script 里跑。
- * 每 10 分钟：① 把知行堂「邮件工单」排队的信寄出去 ② 把 Gmail 收件匣的新邮件送进知行堂变成工单。
+ * 每 10 分钟：① 把知行堂「邮件工单」排队的信寄出去 ② 把 Gmail 收件匣的新邮件送进知行堂变成工单 ③ 把信里的附件传上去（每个最多 5 MB）。
+ * 更新这个文件：整个贴上盖掉旧的 → 存档就好，不用重新 setup／start。
  *
  * 安装（只做一次，要用 csshuyi5796 登入）：
  *  1. 打开 https://script.google.com → 新项目 → 把这整个文件贴进 Code.gs → 存档。
@@ -18,6 +19,8 @@ var LABEL = 'hq-ticket';            // 从知行堂寄出的邮件串加这个�
 var EVERY_MINUTES = 10;             // Apps Script 只接受 1、5、10、15、30
 var MAX_THREADS = 300;              // 每次最多送几个有新信的邮件串（多的下次接着送）
 var MAX_BODY = 8000;                // 每封信最多存几个字
+var MAX_FILE = 5 * 1024 * 1024;     // 附件超过这个大小只记档名，请人到 Gmail 下载
+var FILE_SECONDS = 180;             // 每次最多花几秒传附件（Apps Script 一次最多跑 6 分钟），没传完的下次接着传
 
 function setup() {
   var props = PropertiesService.getScriptProperties();
@@ -49,6 +52,7 @@ function run() {
     var me = Session.getEffectiveUser().getEmail().toLowerCase(), sendErr = null;
     try { sendOutbox(key, me); } catch (e) { sendErr = e; }   // 寄信出错也要照常收信
     syncInbox(key, me);
+    syncFiles(key, Date.now() + FILE_SECONDS * 1000);
     if (sendErr) throw sendErr;               // 让执行纪录看得到
   } finally {
     lock.releaseLock();
@@ -115,9 +119,44 @@ function syncInbox(key, me) {
 function pack(th) {
   var msgs = th.getMessages().filter(function (m) { return !m.isDraft() && !m.isInTrash(); }).slice(-10);
   return { id: th.getId(), subject: clean(th.getFirstMessageSubject(), 250), messages: msgs.map(function (m) {
-    return { id: m.getId(), from: clean(m.getFrom(), 300), to: clean(m.getTo(), 1000), date: m.getDate().toISOString(), body: clip(m.getPlainBody(), MAX_BODY) };
+    return { id: m.getId(), from: clean(m.getFrom(), 300), to: clean(m.getTo(), 1000), date: m.getDate().toISOString(), body: clip(m.getPlainBody(), MAX_BODY),
+      files: Math.min(attachments(m).length, 20) };
   }) };
 }
+
+// ③ 附件：云端说哪几封信的附件还没收到，就去 Gmail 拿来传上去。签名档里的小图不算。
+// 太大的、传不上去的只记档名；这封处理完就跟云端说「好了」，不会一直重试。时间到了就停，下次接着传
+function syncFiles(key, deadline) {
+  var ids = rpc('mail_bridge_files_needed', { p_key: key }) || [];
+  for (var n = 0; n < ids.length && Date.now() < deadline; n++) {
+    var id = ids[n], m = null;
+    try { m = GmailApp.getMessageById(id); } catch (e) { m = null; }
+    var list = m ? attachments(m).slice(0, 20) : [], finished = true;
+    for (var i = 0; i < list.length; i++) {
+      if (Date.now() >= deadline) { finished = false; break; }
+      upload(key, id, i, list[i]);
+    }
+    if (finished) rpc('mail_bridge_files_done', { p_key: key, p_gmail_id: id });
+  }
+}
+
+function attachments(m) { return m.getAttachments({ includeInlineImages: false }); }
+
+function upload(key, id, i, a) {
+  var size = a.getSize(), big = size > MAX_FILE;
+  var args = { p_key: key, p_gmail_id: id, p_idx: i, p_name: clean(a.getName() || '', 200), p_mime: a.getContentType() || '', p_size: size,
+    p_data: big ? null : Utilities.base64Encode(a.getBytes()), p_note: big ? '太大（' + mb(size) + '），请到 Gmail 下载' : null };
+  try {
+    rpc('mail_bridge_attach', args);
+  } catch (e) {
+    if (!(e.status >= 400 && e.status < 500)) throw e;      // 云端连不上：停，下次重来
+    Logger.log('附件传不上去 ' + id + ' #' + i + '：' + e.message);
+    args.p_data = null; args.p_note = '传不上来，请到 Gmail 下载';
+    try { rpc('mail_bridge_attach', args); } catch (e2) { Logger.log('附件连档名都记不了 ' + id + ' #' + i + '：' + e2.message); }
+  }
+}
+
+function mb(n) { return (n / 1048576).toFixed(1) + ' MB'; }
 
 // 一批送不进去：云端连不上（5xx、网络）就整个停，下次重来；某一串资料有问题（4xx）就一串一串送，跳过坏的那串并记下来
 function push(key, me, batch) {
@@ -181,4 +220,4 @@ function hex(bytes) {
   return bytes.map(function (b) { return ((b < 0 ? b + 256 : b) + 256).toString(16).slice(1); }).join('');
 }
 
-if (typeof module !== 'undefined') module.exports = { addr: addr, clip: clip, clean: clean, hex: hex, lastFromOthers: lastFromOthers };
+if (typeof module !== 'undefined') module.exports = { addr: addr, clip: clip, clean: clean, hex: hex, lastFromOthers: lastFromOthers, mb: mb };

@@ -32,6 +32,14 @@
     return out;
   }
 
+  // 档案大小：「820 KB」「1.4 MB」
+  function size(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return Math.round(n / 1024) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
   var STATUS = { 'new': '新的', doing: '处理中', done: '已解决' };
   var OUT = { queued: '排队中', sending: '寄出中', sent: '已寄出', failed: '没寄出' };
 
@@ -46,5 +54,5 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
 
-  return { CENTER: CENTER, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
+  return { CENTER: CENTER, size: size, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
 });
