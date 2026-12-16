@@ -6,12 +6,12 @@
   var CENTER = 'Service Center Name';   // 选了服务中心就自动填
   var RE = /\[([^\[\]\n]{1,40})\]/g;
 
-  // 模板里要填的格子（[Student Name] 这种），照出现顺序、不重复；服务中心名称不用填
-  function fields(tpl) {
+  // 模板里要填的格子（[Student Name] 这种），照出现顺序、不重复；服务中心名称自动填，除非 askCenter（那个中心没有名字）
+  function fields(tpl, askCenter) {
     var seen = {}, out = [];
     [tpl.subject, tpl.body].join('\n').replace(RE, function (_, k) {
       k = k.trim();
-      if (k !== CENTER && !seen[k]) { seen[k] = 1; out.push(k); }
+      if ((askCenter || k !== CENTER) && !seen[k]) { seen[k] = 1; out.push(k); }
       return _;
     });
     return out;
@@ -29,6 +29,42 @@
   function missing(text) {
     var out = [];
     String(text).replace(RE, function (_, k) { if (out.indexOf(k.trim()) < 0) out.push(k.trim()); return _; });
+    return out;
+  }
+
+  // 信里的服务中心称呼：「名称 (编号)」，同一个邮箱管好几个编号时对方才分得出来。
+  // 名称就是编号（名单上没有名字）就回传空字串：不自动填，让客服自己填称呼，不会寄出「Dear A191314」
+  function centerText(c) {
+    if (!c) return '';
+    var name = String(c.name || '').trim(), code = String(c.code || '').trim();
+    if (!name || name.toUpperCase() === code.toUpperCase()) return '';
+    return code ? name + ' (' + code + ')' : name;
+  }
+
+  // 内容改过以后换掉旧值（中心称呼、格子的值）：每一处都要是完整的字才换（"Li" 不会去换 "Limited" 里的 Li）；
+  // 找不到、或有一处是别的字的一部分，就不换，回 ok:false 让页面提醒客服自己改
+  function swap(texts, oldVal, newVal) {
+    oldVal = String(oldVal || '');
+    var n = 0, partial = false, w = /[A-Za-z0-9]/;
+    if (oldVal) texts.forEach(function (t) {
+      t = String(t);
+      for (var i = t.indexOf(oldVal); i >= 0; i = t.indexOf(oldVal, i + oldVal.length)) {
+        n++;
+        var before = t.charAt(i - 1), after = t.charAt(i + oldVal.length);
+        if ((w.test(oldVal.charAt(0)) && w.test(before)) || (w.test(oldVal.charAt(oldVal.length - 1)) && w.test(after))) partial = true;
+      }
+    });
+    if (!n || partial) return { texts: texts, ok: false };
+    return { texts: texts.map(function (t) { return String(t).split(oldVal).join(newVal); }), ok: true };
+  }
+
+  // 内文里出现的别的服务中心称呼（换中心时没换干净，寄出前挡下来）
+  function otherCenters(text, centers, current) {
+    var out = [];
+    (centers || []).forEach(function (c) {
+      var ct = centerText(c);
+      if (c !== current && ct && ct !== centerText(current) && String(text).indexOf(ct) >= 0 && out.indexOf(ct) < 0) out.push(ct);
+    });
     return out;
   }
 
@@ -54,5 +90,5 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
 
-  return { CENTER: CENTER, size: size, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
+  return { CENTER: CENTER, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
 });

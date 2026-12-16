@@ -13,6 +13,27 @@ t('格子：照顺序、不重复、服务中心名称不用填', function () {
   assert.deepStrictEqual(M.fields(TPL), ['Student Name', 'Order No.', 'Payment Date']);
 });
 
+t('服务中心称呼：名称加编号；名单上没名字的不自动填，要客服自己填', function () {
+  assert.strictEqual(M.centerText({ code: 'A123456', name: '测试中心乙' }), '测试中心乙 (A123456)');
+  assert.strictEqual(M.centerText({ code: 'A654321', name: 'A654321' }), '');
+  assert.strictEqual(M.centerText({ code: 'A654321', name: 'a654321' }), '');
+  assert.strictEqual(M.centerText({ code: null, name: '测试中心丙' }), '测试中心丙');
+  assert.strictEqual(M.centerText(null), '');
+  assert.deepStrictEqual(M.fields({ subject: 'x', body: 'Dear [Service Center Name], [Student Name]' }, true), ['Service Center Name', 'Student Name']);
+  assert.deepStrictEqual(M.fields({ subject: 'x', body: 'Dear [Service Center Name], [Student Name]' }), ['Student Name']);
+});
+
+t('内容改过后换旧值：完整的字才换，是别的字一部分就不换', function () {
+  var r = M.swap(['Reminder – 学员甲', 'Dear 学员甲, hi'], '学员甲', 'Ann Lim');
+  assert.ok(r.ok); assert.deepStrictEqual(r.texts, ['Reminder – Ann Lim', 'Dear Ann Lim, hi']);
+  assert.ok(!M.swap(['Dear Li,', 'Limited offer'], 'Li', 'Wei').ok);          // Li 会误换 Limited
+  assert.ok(M.swap(['Dear Li,', 'from Li.'], 'Li', 'Wei').ok);
+  assert.ok(!M.swap(['Dear X'], '测试中心乙 (A123456)', '[Service Center Name]').ok);   // 找不到
+  var cs = [{ code: 'A1', name: '甲中心' }, { code: 'A2', name: '乙中心' }, { code: 'A3', name: 'A3' }];
+  assert.deepStrictEqual(M.otherCenters('Dear 乙中心 (A2), 甲中心 (A1)', cs, cs[0]), ['乙中心 (A2)']);
+  assert.deepStrictEqual(M.otherCenters('Dear 甲中心 (A1)', cs, cs[0]), []);
+});
+
 t('档案大小', function () {
   assert.deepStrictEqual([M.size(0), M.size(900), M.size(840000), M.size(1468006)], ['0 B', '900 B', '820 KB', '1.4 MB']);
   assert.strictEqual(B.mb(6 * 1048576), '6.0 MB');
