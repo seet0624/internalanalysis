@@ -33,6 +33,9 @@ h1{margin:0;font-size:24px;line-height:1.3}
 .lead{margin:6px 0 0;color:var(--muted);max-width:60ch}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.sync{border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600;border-radius:999px;cursor:pointer}
+.btn.sync:hover:not([disabled]){background:var(--accent);color:var(--on-accent)}
+.btn.sync[disabled]{opacity:.7;cursor:wait}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-size:13px;background:var(--sunk);color:var(--muted)}
 button.chip{border:none;cursor:pointer;font:inherit;font-size:13px;min-height:28px}
@@ -92,7 +95,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div>
     <h1>邮件工单</h1>
     <p class="lead">寄到 csshuyi5796@gmail.com 的信会变成工单。在这里看信、接手、回信，也可以照格式寄提醒信给服务中心。信由 Gmail 寄出，对方看到的是平常的邮件往来。</p>
-    <div class="row" style="margin-top:8px"><span class="chip" id="bridge">正在连线…</span><button type="button" class="chip" id="syncNow" hidden title="不用等，马上叫 Gmail 收信、寄信、传附件">⟳ 立即同步</button><button type="button" class="chip" id="queue" aria-expanded="false" aria-controls="outbox" hidden></button></div>
+    <div class="row" style="margin-top:8px"><span class="chip" id="bridge">正在连线…</span><button type="button" class="btn sm sync" id="syncNow" hidden title="不用等，马上叫 Gmail 收信、寄信、传附件">⟳ 立即同步</button><button type="button" class="chip" id="queue" aria-expanded="false" aria-controls="outbox" hidden></button></div>
   </div>
 
   <p class="msg warn" id="off" hidden></p>
@@ -135,7 +138,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <form id="replyForm" class="row" style="flex-direction:column;align-items:stretch">
           <label class="meta" for="reply">回信给 <span id="replyTo"></span></label>
           <textarea id="reply" maxlength="20000" required></textarea>
-          <div class="row" style="justify-content:space-between"><span class="meta">排队后 10 分钟内由 Gmail 寄出，留在同一个邮件串。</span><button type="submit" class="btn primary">寄出回信</button></div>
+          <div class="row" style="justify-content:space-between"><span class="meta">排队后几分钟内由 Gmail 寄出，留在同一个邮件串。</span><button type="submit" class="btn primary">寄出回信</button></div>
         </form>
       </div>
     </section>
@@ -368,7 +371,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     if (!t || !text) return;
     send('POST', 'mail_outbox', { kind: 'reply', ticket_id: t.id, body: text }).then(function () {
       $('reply').value = '';
-      HQAuth.say('回信排队了，10 分钟内由 Gmail 寄出。', { tone: 'info' });
+      HQAuth.say('回信排队了，几分钟内由 Gmail 寄出。', { tone: 'info' });
       Promise.all([openTicket(t.id, true), loadQueue()]).catch(report);   // 重新整理失败不算没排进去
     }, function (e2) { if (e2.message !== 'no-cloud') fail('回信没排进去：' + e2.message); });
   });
@@ -475,7 +478,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $('send').disabled = true;
     send('POST', 'mail_outbox', { kind: 'new', center_id: c.id, subject: $('subj').value.trim(), body: $('body').value.trim() }).then(function () {
       $('dlg').close();
-      HQAuth.say('提醒信排队了，10 分钟内由 Gmail 寄给 ' + centerShort(c) + '。', { tone: 'info' });
+      HQAuth.say('提醒信排队了，几分钟内由 Gmail 寄给 ' + centerShort(c) + '。', { tone: 'info' });
       loadQueue().catch(report);   // 重新整理失败不算没排进去
     }, function (e2) { $('send').disabled = false; if (e2.message !== 'no-cloud') fail('提醒信没排进去：' + e2.message); });
   });
