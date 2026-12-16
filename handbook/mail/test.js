@@ -111,17 +111,27 @@ t('桥：文件里没有钥匙或密码，只有公开的网页钥匙', function
   assert.ok(/^sb_publishable_/.test(pub));
   assert.ok(!/service_role|sb_secret_|eyJhbGci/.test(src));
   assert.ok(!/BRIDGE_KEY'\s*,\s*'[^']/.test(src), '桥接钥匙不能写死在文件里');
-  assert.ok(/everyMinutes\(EVERY_MINUTES\)/.test(src) && /EVERY_MINUTES = (1|5|10|15|30);/.test(src));
+  assert.ok(/everyMinutes\(n\)/.test(src) && /EVERY_MINUTES = (1|5|10|15|30);/.test(src) && /SLOW_MINUTES = (1|5|10|15|30);/.test(src));
 });
 
 // 假的 Gmail / Apps Script：把 bridge.gs 放进去跑 sendOutbox、syncInbox
 function fakeGas(o) {
-  var vm = require('vm'), calls = [], props = Object.assign({}, o.props || {});
+  var vm = require('vm'), calls = [], props = Object.assign({}, o.props || {}), cache = {}, triggers = [], tid = 0;
   var label = { name: 'hq-ticket' };
   var ctx = {
     Logger: { log: function (m) { calls.push(['log', String(m)]); } },
     PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return props[k] == null ? null : props[k]; }, setProperty: function (k, v) { props[k] = v; }, deleteProperty: function (k) { delete props[k]; } }; } },
-    Session: { getScriptTimeZone: function () { return 'Asia/Kuala_Lumpur'; } },
+    Session: { getScriptTimeZone: function () { return 'Asia/Kuala_Lumpur'; }, getEffectiveUser: function () { return { getEmail: function () { return 'HQ@x.test'; } }; } },
+    LockService: { getScriptLock: function () { return { tryLock: function () { return true; }, releaseLock: function () {} }; } },
+    ScriptApp: { getService: function () { return { getUrl: function () { return o.webUrl || null; } }; },
+      getProjectTriggers: function () { return triggers.slice(); },
+      deleteTrigger: function (t) { triggers.splice(triggers.indexOf(t), 1); },
+      newTrigger: function (fn) { var b = { timeBased: function () { return b; }, everyMinutes: function (n) { b.n = n; return b; },
+        create: function () { if (o.triggerFails) throw new Error('trigger quota');
+          var id = 'T' + (++tid), t = { fn: fn, n: b.n, getHandlerFunction: function () { return fn; }, getUniqueId: function () { return id; } }; triggers.push(t); return t; } }; return b; } },
+    console: { error: function (m) { calls.push(['error', String(m)]); }, warn: function (m) { calls.push(['warn', String(m)]); }, log: function () {} },
+    CacheService: { getScriptCache: function () { return { get: function (k) { return cache[k] || null; }, put: function (k, v) { cache[k] = v; } }; } },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: function (t) { return { text: t, setMimeType: function () { return this; } }; } },
     Utilities: { formatDate: function (d) { return d.toISOString().slice(0, 10).replace(/-/g, '/'); },
       base64Encode: function (b) { return Buffer.from(b).toString('base64'); } },
     MailApp: { getRemainingDailyQuota: function () { return o.quota == null ? 100 : o.quota; } },
@@ -140,7 +150,7 @@ function fakeGas(o) {
   };
   vm.createContext(ctx);
   vm.runInContext(read('../../mail/bridge.gs'), ctx);
-  return { ctx: ctx, calls: calls, props: props };
+  return { ctx: ctx, calls: calls, props: props, triggers: triggers };
 }
 function fakeMsg(from, extra) { return Object.assign({ getFrom: function () { return from; }, getReplyTo: function () { return ''; } }, extra); }
 function fakeThread(id, msgs, extra) {
@@ -151,8 +161,10 @@ function fakeFile(name, size, mime) {
   return { getName: function () { return name; }, getSize: function () { return size; }, getContentType: function () { return mime; },
     getBytes: function () { return Array.prototype.slice.call(Buffer.from('x'.repeat(Math.min(size, 10)))); } };
 }
-function gmailMsg(id, from, files) {
-  return { getAttachments: function (opt) { if (!opt || opt.includeInlineImages !== false) throw new Error('要排除签名档小图'); return files || []; },
+function gmailMsg(id, from, files, inline) {
+  return { getAttachments: function (opt) {
+      if (!opt || typeof opt.includeInlineImages !== 'boolean') throw new Error('要写明要不要内文图片');
+      return opt.includeInlineImages ? (files || []).concat(inline || []) : (files || []); },
     getId: function () { return id; }, getFrom: function () { return from; }, getTo: function () { return 'hq@x.test'; }, isDraft: function () { return false; }, isInTrash: function () { return false; },
     getDate: function () { return new Date('2026-12-15T09:00:00Z'); }, getPlainBody: function () { return 'hello'; } };
 }
@@ -298,6 +310,106 @@ t('桥附件：读不到附件内容只记档名；时间到了不开始新的�
   assert.ok(!g3.calls.some(function (c) { return c[0] === 'mail_bridge_attach' || c[0] === 'mail_bridge_files_done'; }));
 });
 
+t('桥附件：内文里的照片也算附件，太小的签名档小图不算；一般附件排前面', function () {
+  var sent, photo = fakeFile('IMG_0001.jpg', 300 * 1024, 'image/jpeg'), logo = fakeFile('logo.png', 8 * 1024, 'image/png');
+  var g = fakeGas({ inbox: [fakeThread('G', [gmailMsg('m1', 'a@x.test', [pdf('表.pdf')], [photo, logo])])], rpc: function (n, a) { sent = a.p_threads; return { body: 1 }; } });
+  assert.strictEqual(g.ctx.syncInbox('KEY', 'hq@x.test'), 1, '回传这次有附件的信封数');
+  assert.strictEqual(sent[0].messages[0].files, 2);
+  var g2 = filesGas({ m1: gmailMsg('m1', 'a@x.test', [pdf('表.pdf')], [photo, logo]) }, ['m1']);
+  g2.ctx.syncFiles('KEY', Date.now() + 60000);
+  assert.deepStrictEqual(only(g2, 'mail_bridge_attach').map(function (a) { return [a.p_idx, a.p_name]; }), [[0, '表.pdf'], [1, 'IMG_0001.jpg']]);
+});
+
+t('桥收信：没新信时 5 分钟才报一次平安（每分钟跑也不会超过每天 90 分钟）', function () {
+  var now = Date.now();
+  var g = fakeGas({ inbox: [], props: { LAST_BEAT: String(now - 60000) }, rpc: function () { return { body: 0 }; } });
+  assert.strictEqual(g.ctx.syncInbox('KEY', 'hq@x.test'), 0);
+  assert.strictEqual(only(g, 'mail_bridge_push').length, 0);
+  var g2 = fakeGas({ inbox: [], props: { LAST_BEAT: String(now - 6 * 60000) }, rpc: function () { return { body: 0 }; } });
+  g2.ctx.syncInbox('KEY', 'hq@x.test');
+  assert.strictEqual(only(g2, 'mail_bridge_push').length, 1);
+  assert.ok(Number(g2.props.LAST_BEAT) >= now);
+  // 连跑几次：没报平安的那次不能把时间改掉，不然永远到不了 5 分钟（页面会误报「同步停了」）
+  var g3 = fakeGas({ inbox: [], props: { LAST_BEAT: String(now - 4 * 60000) }, rpc: function () { return { body: 0 }; } });
+  g3.ctx.syncInbox('KEY', 'hq@x.test');
+  assert.strictEqual(g3.props.LAST_BEAT, String(now - 4 * 60000), '没送就不改');
+  g3.props.LAST_BEAT = String(now - 5 * 60000 - 1);
+  g3.ctx.syncInbox('KEY', 'hq@x.test');
+  assert.strictEqual(only(g3, 'mail_bridge_push').length, 1, '满 5 分钟就报');
+  var g4 = fakeGas({ inbox: [], props: {}, rpc: function () { return { code: 503, body: {} }; } });
+  assert.throws(function () { g4.ctx.syncInbox('KEY', 'hq@x.test'); });
+  assert.ok(!('LAST_BEAT' in g4.props), '云端没收到不算报了平安');
+});
+
+t('桥：今天跑超过 60 分钟就自动改成每 5 分钟，隔天改回每 1 分钟', function () {
+  var g = fakeGas({ props: { BRIDGE_KEY: 'K', LAST_BEAT: String(Date.now()) }, inbox: [], rpc: function (n) { return { body: n === 'mail_bridge_pull' ? [] : 1 }; } });
+  g.ctx.start();
+  assert.deepStrictEqual(g.triggers.map(function (t) { return [t.fn, t.n]; }), [['run', 1]]);
+  var today = new Date().toISOString().slice(0, 10).replace(/-/g, '/');
+  g.props.RUN_DAY = today; g.props.RUN_MS = String(60 * 60000);
+  g.ctx.run();
+  assert.deepStrictEqual(g.triggers.map(function (t) { return [t.fn, t.n]; }), [['run', 5]], '只留一个定时，改成 5 分钟');
+  g.props.RUN_DAY = '1999/01/01';
+  g.ctx.run();
+  assert.deepStrictEqual(g.triggers.map(function (t) { return t.n; }), [1], '新的一天改回 1 分钟');
+  // 建新定时失败：旧的留着，这次同步照样算成功，错误写进执行纪录
+  var g2 = fakeGas({ props: { BRIDGE_KEY: 'K', LAST_BEAT: String(Date.now()), EVERY: '1', RUN_DAY: today, RUN_MS: String(60 * 60000) }, inbox: [], triggerFails: true,
+    rpc: function (n) { return { body: n === 'mail_bridge_pull' ? [] : 1 }; } });
+  assert.doesNotThrow(function () { g2.ctx.run(); });
+  assert.ok(g2.calls.some(function (c) { return c[0] === 'error' && /调整跑的频率失败/.test(c[1]); }));
+  // 立即同步不算进定时额度；停了以后立即同步不会把定时建回来
+  var g3 = fakeGas({ props: { BRIDGE_KEY: 'K', EVERY: '1', RUN_DAY: today, RUN_MS: String(60 * 60000) }, inbox: [], rpc: function (n) { return { body: n === 'mail_bridge_pull' ? [] : 1 }; } });
+  g3.ctx.doGet();
+  assert.strictEqual(g3.props.RUN_MS, String(60 * 60000));
+  assert.strictEqual(g3.triggers.length, 0);
+  g3.ctx.stop();
+  assert.ok(!('EVERY' in g3.props));
+  g3.props.RUN_DAY = '1999/01/01';
+  g3.ctx.run();
+  assert.strictEqual(g3.triggers.length, 0, '停了就不再自己建定时');
+});
+
+t('桥 run：有新附件才马上问云端，不然 10 分钟问一次；网页网址换了才交给云端', function () {
+  var url = 'https://script.google.com/macros/s/AKfycbTEST_abcdefghijklmnop12345/exec', now = Date.now();
+  var mk = function (props, inbox, webUrl) {
+    return fakeGas({ props: Object.assign({ BRIDGE_KEY: 'K' }, props), inbox: inbox || [], webUrl: webUrl, rpc: function (n) {
+      return n === 'mail_bridge_pull' ? { body: [] } : n === 'mail_bridge_files_needed' ? { body: [] } : { body: 1 }; } });
+  };
+  var g = mk({ LAST_BEAT: String(now), LAST_FILES: String(now - 60000) });
+  g.ctx.run();
+  assert.deepStrictEqual(g.calls.filter(function (c) { return /^mail_bridge_/.test(c[0]); }).map(function (c) { return c[0]; }), ['mail_bridge_pull'], '没事的时候只问有没有信要寄');
+  var g2 = mk({ LAST_BEAT: String(now), LAST_FILES: String(now - 60000) }, [fakeThread('G', [gmailMsg('m1', 'a@x.test', [pdf()])])]);
+  g2.ctx.run();
+  assert.strictEqual(only(g2, 'mail_bridge_files_needed').length, 1, '有新附件马上问');
+  var g3 = mk({ LAST_BEAT: String(now), LAST_FILES: String(now - 11 * 60000) }, [], url);
+  g3.ctx.run();
+  assert.strictEqual(only(g3, 'mail_bridge_files_needed').length, 1, '10 分钟问一次');
+  assert.deepStrictEqual(only(g3, 'mail_bridge_hello').map(function (a) { return a.p_url; }), [url]);
+  assert.strictEqual(g3.props.WEB_URL, url);
+  g3.ctx.run();
+  assert.strictEqual(only(g3, 'mail_bridge_hello').length, 1, '网址没换就不再送');
+  var g5 = fakeGas({ props: { BRIDGE_KEY: 'K', LAST_BEAT: String(now), LAST_FILES: '0' }, inbox: [], messages: { m1: gmailMsg('m1', 'a@x.test', [pdf()]) },
+    rpc: function (n) { return n === 'mail_bridge_pull' ? { body: [] } : n === 'mail_bridge_files_needed' ? { body: need(['m1', 'm1']) } : { body: true }; } });
+  g5.ctx.RUN_SECONDS = -1;   // 一开始就时间到
+  g5.ctx.run();
+  assert.ok(!('LAST_FILES' in g5.props), '时间到还没传完，清掉时间，下一分钟一定接着传');
+  var g4 = mk({ LAST_BEAT: String(now) }, [], url.replace('/exec', '/dev'));
+  g4.ctx.run();
+  assert.strictEqual(only(g4, 'mail_bridge_hello').length, 0, '测试用的 /dev 网址不交');
+});
+
+t('桥「立即同步」：按了马上跑，15 秒内再按不重跑', function () {
+  var g = fakeGas({ props: { BRIDGE_KEY: 'K', LAST_BEAT: String(Date.now()) }, inbox: [], rpc: function (n) { return { body: n === 'mail_bridge_pull' ? [] : 1 }; } });
+  assert.deepStrictEqual(JSON.parse(g.ctx.doGet().text), { ok: true });
+  assert.deepStrictEqual(JSON.parse(g.ctx.doGet().text), { ok: false, wait: true });
+  assert.strictEqual(only(g, 'mail_bridge_pull').length, 1);
+  assert.strictEqual(only(g, 'mail_bridge_push').length, 1, '按了一定报平安，页面才知道跑完了');
+  var g2 = fakeGas({ props: { BRIDGE_KEY: 'K', MANUAL_DAY: new Date().toISOString().slice(0, 10).replace(/-/g, '/'), MANUAL_N: '300' }, inbox: [],
+    rpc: function (n) { return { body: n === 'mail_bridge_pull' ? [] : 1 }; } });
+  assert.deepStrictEqual(JSON.parse(g2.ctx.doGet().text), { ok: false, wait: true }, '一天最多 300 次');
+  assert.strictEqual(only(g2, 'mail_bridge_pull').length, 0);
+});
+
 t('桥收信：读不到附件清单当 0 个，信照样送', function () {
   var sent, m = gmailMsg('m1', 'a@x.test'); m.getAttachments = function () { throw new Error('boom'); };
   var g = fakeGas({ inbox: [fakeThread('G', [m])], rpc: function (n, a) { sent = a.p_threads; return { body: 1 }; } });
@@ -306,9 +418,14 @@ t('桥收信：读不到附件清单当 0 个，信照样送', function () {
 });
 
 t('桥 run：寄信的错先报，附件出错也报，不会被吞掉', function () {
-  var src = read('../../mail/bridge.gs');
-  assert.ok(/try \{ syncFiles\([^)]*started \+ RUN_SECONDS \* 1000\); \} catch \(e\) \{ fileErr = e; \}/.test(src));
-  assert.ok(src.indexOf('if (sendErr) throw sendErr;') < src.indexOf('if (fileErr) throw fileErr;'));
+  var mk = function (pullCode) {
+    return fakeGas({ props: { BRIDGE_KEY: 'K', LAST_BEAT: String(Date.now()) }, inbox: [], rpc: function (n) {
+      if (n === 'mail_bridge_pull') return pullCode ? { code: pullCode, body: {} } : { body: [] };
+      if (n === 'mail_bridge_files_needed') return { code: 503, body: {} };
+      return { body: 1 }; } });
+  };
+  assert.throws(function () { mk(500).ctx.run(); }, /mail_bridge_pull 失败（500）/);
+  assert.throws(function () { mk(0).ctx.run(); }, /mail_bridge_files_needed 失败（503）/);
 });
 
 t('桥收信：云端连不上（500）就停，不往前推，下次重来', function () {
