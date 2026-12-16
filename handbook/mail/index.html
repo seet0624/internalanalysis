@@ -154,7 +154,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </form>
 </dialog>
 
-<script src="mail.js?v=20261216a"></script>
+<script src="mail.js?v=20261216b"></script>
 <script>
 (function () {
   HQAuth.themeButton(document.getElementById('theme'));
@@ -193,7 +193,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   }
 
   function loadQueue() {
-    return api('mail_outbox?select=id,kind,status,error,subject,body,created_by,created_at,mail_centers(name),mail_tickets(counterpart)' +
+    return api('mail_outbox?select=id,kind,status,error,subject,body,created_by,created_at,mail_centers(code,name),mail_tickets(counterpart)' +
       '&status=in.(queued,sending,failed)&created_at=gte.' + new Date(Date.now() - 7 * 86400000).toISOString() + '&order=id.desc').then(function (rows) {
       rows = rows || [];
       var q = 0, f = 0; rows.forEach(function (r) { if (r.status === 'failed') f++; else q++; });
@@ -203,7 +203,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       if (!rows.length) { $('outbox').hidden = true; c.setAttribute('aria-expanded', 'false'); }
       var ul = $('obList'); ul.textContent = '';
       rows.forEach(function (r) {
-        var li = el('li', 'ob'), to = r.kind === 'new' ? '提醒信 → ' + ((r.mail_centers || {}).name || '服务中心') : '回信 → ' + ((r.mail_tickets || {}).counterpart || '对方');
+        var li = el('li', 'ob'), to = r.kind === 'new' ? '提醒信 → ' + centerShort(r.mail_centers) : '回信 → ' + ((r.mail_tickets || {}).counterpart || '对方');
         li.appendChild(el('div', 'meta', Mail.OUT[r.status] + ' · ' + to + ' · ' + r.created_by + ' · ' + Mail.ago(r.created_at)));
         if (r.error) li.appendChild(el('div', 'msg warn', r.error));
         if (r.subject) li.appendChild(el('b', null, r.subject));
@@ -331,12 +331,15 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   // ---- 寄提醒信 ----
   function option(sel, value, text) { var o = el('option', null, text); o.value = value; sel.appendChild(o); }
   function currentTpl() { return state.tpls.filter(function (x) { return String(x.id) === $('tpl').value; })[0]; }
+  // 页面上认中心：「编号 名称」，名称就是编号时只写一次
+  function centerShort(x) { x = x || {}; return (x.code && x.code !== x.name ? x.code + ' ' : '') + (x.name || '服务中心'); }
   function currentCenter() { return state.centers.filter(function (x) { return String(x.id) === $('center').value; })[0]; }
 
   function renderDraft() {
     var tpl = currentTpl(), c = currentCenter();
     if (!tpl) return;
-    var v = Object.assign({}, state.values); v[Mail.CENTER] = c ? c.name : '';
+    var v = Object.assign({}, state.values), ct = Mail.centerText(c);
+    if (ct) v[Mail.CENTER] = ct;
     // 自己改过内容：只把还没填的格子补上，不盖掉改过的字
     $('subj').value = Mail.fill(state.edited ? $('subj').value : tpl.subject, v);
     $('body').value = Mail.fill(state.edited ? $('body').value : tpl.body, v);
@@ -349,9 +352,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $('send').disabled = !!left.length || !currentCenter();
   }
   function renderFields() {
-    var tpl = currentTpl(), box = $('fields'); box.textContent = '';
+    var tpl = currentTpl(), box = $('fields'), c = currentCenter(); box.textContent = '';
     if (!tpl) return;
-    Mail.fields(tpl).forEach(function (k) {
+    Mail.fields(tpl, !!c && !Mail.centerText(c)).forEach(function (k) {
       var l = el('label', 'f', k), i = el('input'); i.type = 'text'; i.value = state.values[k] || ''; i.dataset.k = k; i.maxLength = 200;
       l.appendChild(i); box.appendChild(l);
     });
@@ -359,7 +362,16 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   }
   $('fields').addEventListener('input', function (e) { if (e.target.dataset.k) { state.values[e.target.dataset.k] = e.target.value; renderDraft(); } });
   $('tpl').addEventListener('change', function () { setEdited(false); renderFields(); });
-  $('center').addEventListener('change', renderDraft);
+  // 换中心：自己改过内容的话，把上一个中心的称呼换回格子再重填，才不会寄出别的中心的名字
+  $('center').addEventListener('change', function () {
+    var old = state.centerText || (state.values[Mail.CENTER] || '').trim(), now = Mail.centerText(currentCenter());
+    if (state.edited && old && old !== now) {
+      ['subj', 'body'].forEach(function (id) { $(id).value = $(id).value.split(old).join('[' + Mail.CENTER + ']'); });
+    }
+    state.centerText = now;
+    if (!now) delete state.values[Mail.CENTER];
+    renderFields();
+  });
   function setEdited(v) { state.edited = v; $('editedNote').hidden = !v; }
   $('subj').addEventListener('input', function () { setEdited(true); checkDraft(); });
   $('body').addEventListener('input', function () { setEdited(true); checkDraft(); });
@@ -368,13 +380,15 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
   $('compose').addEventListener('click', function () {
     Promise.all([
-      api('mail_centers?select=id,code,name,email&active=is.true&order=code.asc'),
+      api('mail_centers?select=id,code,name,email&active=is.true&order=code.asc.nullslast,name.asc'),
       api('mail_templates?select=id,title,subject,body&active=is.true&order=sort.asc')
     ]).then(function (r) {
       state.centers = r[0] || []; state.tpls = r[1] || [];
       if (!state.centers.length) { fail('还没有登记服务中心的邮箱，请老板先给名单。'); return; }
       var c = $('center'), t = $('tpl'); c.textContent = ''; t.textContent = '';
-      state.centers.forEach(function (x) { option(c, x.id, (x.code && x.code !== x.name ? x.code + ' ' : '') + x.name + '（' + x.email + '）'); });
+      option(c, '', '请选择服务中心（可以打编号找）');   // 不预选：没选就不能寄，也不会先填进别的中心的名字
+      state.centers.forEach(function (x) { option(c, x.id, centerShort(x) + '（' + x.email + '）'); });
+      state.centerText = '';
       state.tpls.forEach(function (x) { option(t, x.id, x.title); });
       state.values = {}; setEdited(false); renderFields();
       $('dlg').showModal();
@@ -388,7 +402,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $('send').disabled = true;
     send('POST', 'mail_outbox', { kind: 'new', center_id: c.id, subject: $('subj').value.trim(), body: $('body').value.trim() }).then(function () {
       $('dlg').close();
-      HQAuth.say('提醒信排队了，10 分钟内由 Gmail 寄给 ' + c.name + '。', { tone: 'info' });
+      HQAuth.say('提醒信排队了，10 分钟内由 Gmail 寄给 ' + centerShort(c) + '。', { tone: 'info' });
       loadQueue().catch(report);   // 重新整理失败不算没排进去
     }, function (e2) { $('send').disabled = false; if (e2.message !== 'no-cloud') fail('提醒信没排进去：' + e2.message); });
   });

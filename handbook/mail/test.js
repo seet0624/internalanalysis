@@ -13,6 +13,16 @@ t('格子：照顺序、不重复、服务中心名称不用填', function () {
   assert.deepStrictEqual(M.fields(TPL), ['Student Name', 'Order No.', 'Payment Date']);
 });
 
+t('服务中心称呼：名称加编号；名单上没名字的不自动填，要客服自己填', function () {
+  assert.strictEqual(M.centerText({ code: 'A123456', name: '测试中心乙' }), '测试中心乙 (A123456)');
+  assert.strictEqual(M.centerText({ code: 'A654321', name: 'A654321' }), '');
+  assert.strictEqual(M.centerText({ code: 'A654321', name: 'a654321' }), '');
+  assert.strictEqual(M.centerText({ code: null, name: '测试中心丙' }), '测试中心丙');
+  assert.strictEqual(M.centerText(null), '');
+  assert.deepStrictEqual(M.fields({ subject: 'x', body: 'Dear [Service Center Name], [Student Name]' }, true), ['Service Center Name', 'Student Name']);
+  assert.deepStrictEqual(M.fields({ subject: 'x', body: 'Dear [Service Center Name], [Student Name]' }), ['Student Name']);
+});
+
 t('填格子：填了的换掉，空白的留着', function () {
   var v = { 'Student Name': '学员甲', 'Order No.': '  ', 'Service Center Name': '测试中心', 'Payment Date': '2026-12-01' };
   assert.strictEqual(M.fill(TPL.subject, v), 'Reminder – 学员甲 ([Order No.])');

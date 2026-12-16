@@ -6,12 +6,12 @@
   var CENTER = 'Service Center Name';   // 选了服务中心就自动填
   var RE = /\[([^\[\]\n]{1,40})\]/g;
 
-  // 模板里要填的格子（[Student Name] 这种），照出现顺序、不重复；服务中心名称不用填
-  function fields(tpl) {
+  // 模板里要填的格子（[Student Name] 这种），照出现顺序、不重复；服务中心名称自动填，除非 askCenter（那个中心没有名字）
+  function fields(tpl, askCenter) {
     var seen = {}, out = [];
     [tpl.subject, tpl.body].join('\n').replace(RE, function (_, k) {
       k = k.trim();
-      if (k !== CENTER && !seen[k]) { seen[k] = 1; out.push(k); }
+      if ((askCenter || k !== CENTER) && !seen[k]) { seen[k] = 1; out.push(k); }
       return _;
     });
     return out;
@@ -32,6 +32,15 @@
     return out;
   }
 
+  // 信里的服务中心称呼：「名称 (编号)」，同一个邮箱管好几个编号时对方才分得出来。
+  // 名称就是编号（名单上没有名字）就回传空字串：不自动填，让客服自己填称呼，不会寄出「Dear A191314」
+  function centerText(c) {
+    if (!c) return '';
+    var name = String(c.name || '').trim(), code = String(c.code || '').trim();
+    if (!name || name.toUpperCase() === code.toUpperCase()) return '';
+    return code ? name + ' (' + code + ')' : name;
+  }
+
   var STATUS = { 'new': '新的', doing: '处理中', done: '已解决' };
   var OUT = { queued: '排队中', sending: '寄出中', sent: '已寄出', failed: '没寄出' };
 
@@ -46,5 +55,5 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
 
-  return { CENTER: CENTER, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
+  return { CENTER: CENTER, centerText: centerText, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
 });

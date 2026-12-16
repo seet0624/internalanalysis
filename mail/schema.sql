@@ -7,7 +7,7 @@ create table public.mail_centers (
   id bigint generated always as identity primary key,
   name text not null check (length(name) between 1 and 120),
   email text not null check (length(email) <= 200 and email ~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$'),
-  code text check (code is null or code ~ '^[A-Za-z][0-9]{3,12}$'),   -- 服务中心编号（例：A000000）
+  code text check (code is null or code ~ '^[A-Z][0-9]{3,12}$'),   -- 服务中心编号（例：A000000）
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
