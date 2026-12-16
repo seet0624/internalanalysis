@@ -98,5 +98,19 @@
   var RISKY = /\.(exe|msi|bat|cmd|com|scr|pif|cpl|js|jse|vbs|vbe|wsf|wsh|hta|ps1|lnk|jar|apk|dll|reg|iso|img|vhdx?|html?|svg|chm|msc|url|iqy|one|xll|xlam|ppam|docm|xlsm|pptm|dotm|xltm)$/i;
   function risky(name) { return RISKY.test(safeName(name)); }
 
-  return { CENTER: CENTER, safeName: safeName, risky: risky, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
+  // 看档案开头的几个位元组认出能在网页里看的档案（不信档名，也不信对方说的类型）。只有图片和 PDF 在网页里打开，其他一律下载
+  function viewable(b) {
+    function at(sig, from) { from = from || 0; for (var i = 0; i < sig.length; i++) if (b[from + i] !== sig[i]) return false; return true; }
+    if (!b || b.length < 12) return null;
+    if (at([0x25, 0x50, 0x44, 0x46, 0x2D])) return 'application/pdf';                    // %PDF-
+    if (at([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) return 'image/png';
+    if (at([0xFF, 0xD8, 0xFF])) return 'image/jpeg';
+    if (at([0x47, 0x49, 0x46, 0x38])) return 'image/gif';                                // GIF8
+    if (at([0x52, 0x49, 0x46, 0x46]) && at([0x57, 0x45, 0x42, 0x50], 8)) return 'image/webp';   // RIFF....WEBP
+    return null;
+  }
+  // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
+  function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
+
+  return { CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
 });
