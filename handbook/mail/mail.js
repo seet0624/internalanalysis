@@ -68,6 +68,14 @@
     return out;
   }
 
+  // 档案大小：「820 KB」「1.4 MB」
+  function size(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return Math.round(n / 1024) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
   var STATUS = { 'new': '新的', doing: '处理中', done: '已解决' };
   var OUT = { queued: '排队中', sending: '寄出中', sent: '已寄出', failed: '没寄出' };
 
@@ -82,5 +90,13 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
 
-  return { CENTER: CENTER, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
+  // 附件档名：去掉控制字元和会把档名倒过来显示的方向字元（例：「invoice[RLO]fdp.exe」看起来像 .pdf），Windows 不能用的字元换成 _
+  function safeName(name) {
+    return String(name || '').replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').trim() || 'file';
+  }
+  // 打开就会执行程序的档案（含有巨集的 Office），提醒客服先别打开
+  var RISKY = /\.(exe|msi|bat|cmd|com|scr|pif|cpl|js|jse|vbs|vbe|wsf|wsh|hta|ps1|lnk|jar|apk|dll|reg|iso|img|vhdx?|html?|svg|chm|msc|url|iqy|one|xll|xlam|ppam|docm|xlsm|pptm|dotm|xltm)$/i;
+  function risky(name) { return RISKY.test(safeName(name)); }
+
+  return { CENTER: CENTER, safeName: safeName, risky: risky, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
 });
