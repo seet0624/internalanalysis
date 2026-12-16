@@ -90,7 +90,7 @@ t('国内每一页都不用浏览器的 alert / confirm / prompt（统一用 HQA
     assert.strictEqual(hit, null, page + '/ 还在用浏览器的 ' + (hit && hit[0].trim()));
   }
 });
-t('文件整理 · 保健品是一页：三张卡片切换三个工具；旧网址 bjp/、factory/ 跳到对应卡片', () => {
+t('文件整理是一页：三张卡片切换三个工具；旧网址 bjp/、factory/ 跳到对应卡片', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'pack', 'index.html'), 'utf8');
   assert.doesNotMatch(html, /class="g-subtabs"/, 'pack 不该再有分页标签');
@@ -104,7 +104,7 @@ t('文件整理 · 保健品是一页：三张卡片切换三个工具；旧网�
   }
   assert.doesNotMatch(html, /class="g-sys" href="[^"]*bjp\/"/, '左栏不该再有保健品分督导');
 });
-t('文件整理 · 保健品：搬进来的工具找的每个元素都在页面上（id 都加了 bjp- / factory- 前缀）', () => {
+t('文件整理：搬进来的工具找的每个元素都在页面上（id 都加了 bjp- / factory- 前缀）', () => {
   const fs = require('fs'), path = require('path');
   const html = fs.readFileSync(path.join(__dirname, '..', 'pack', 'index.html'), 'utf8');
   for (const pre of ['bjp', 'factory']) {
