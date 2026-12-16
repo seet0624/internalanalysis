@@ -573,8 +573,30 @@ t('桥寄通知：拿附件时云端暂时不行，放回排队、这次停下�
 t('云端：不能寄的档案清单跟页面的一样，云端也挡', function () {
   var sql = read('../../mail/schema.sql'), js = read('mail.js');
   var list = function (src, re) { return re.exec(src)[1].split('|').sort().join('|'); };
-  var q = /create function public\.mail_notice_queue[\s\S]*?\\\.\(([a-z0-9?|]+)\)\$/.exec(sql);
-  assert.ok(q, 'mail_notice_queue 要用副档名清单挡');
+  var q = /create function public\.mail_bundle_add[\s\S]*?\\\.\(([a-z0-9?|]+)\)\$/.exec(sql);
+  assert.ok(q, 'mail_bundle_add 要用副档名清单挡');
   assert.strictEqual(q[1].split('|').sort().join('|'), list(js, /var RISKY = \/\\\.\(([a-z0-9?|]+)\)\$/));
+});
+
+t('桥回信：附了档的回信把附件一起寄出，留在同一个邮件串', function () {
+  var replied = [], jobs = [{ id: 31, kind: 'reply', thread_id: 'T9', notice_id: 12, body: 'See attached' }];
+  var th = fakeThread('T9', [fakeMsg('A <a@x.test>', { reply: function (b, o) { replied.push([b, o]); } })]);
+  var g = fakeGas({ threads: { T9: th }, rpc: function (name) {
+    if (name === 'mail_bridge_pull') return { body: jobs.splice(0, 1) };
+    if (name === 'mail_bridge_notice_files') return { body: [{ name: '收据.pdf', mime: 'application/pdf', data: Buffer.from('%PDF-1').toString('base64') }] };
+    return { body: null };
+  } });
+  g.ctx.sendOutbox('k'.repeat(64), 'hq@x.test');
+  assert.strictEqual(replied.length, 1);
+  assert.strictEqual(replied[0][0], 'See attached');
+  assert.strictEqual(replied[0][1].attachments[0].name, '收据.pdf');
+  assert.strictEqual(g.calls.filter(function (c) { return c[0] === 'mail_bridge_done'; })[0][1].p_ok, true);
+});
+
+t('云端：附档的回信旧版桥拿不到；手动工单不能回信；新工单会猜服务类型', function () {
+  var sql = read('../../mail/schema.sql');
+  assert.ok(/\(p_notices or \(o\.kind <> 'notice' and o\.notice_id is null\)\)/.test(sql));
+  assert.ok(/kind = 'reply' and exists \(select 1 from public\.mail_tickets t where t\.id = ticket_id and t\.source = 'email'\)/.test(sql));
+  assert.ok(/if fresh then[\s\S]*?mail_guess_category/.test(sql));
 });
 console.log(n + ' passed');

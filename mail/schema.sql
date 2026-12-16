@@ -30,11 +30,19 @@ create table public.mail_tickets (
   subject text not null default '',
   counterpart text not null default '',           -- 对方邮箱（来信的人；我们先寄的就是收件人）
   counterpart_name text not null default '',
-  status text not null default 'new' check (status in ('new', 'doing', 'done')),
+  -- 待处理 new（还没人回）／处理中 doing（我们回了）／待回复 waiting（学员又来信，等我们回）／已解决 done／已关闭 closed
+  status text not null default 'new' constraint mail_tickets_status_check check (status in ('new', 'doing', 'waiting', 'done', 'closed')),
   assignee text check (assignee is null or length(assignee) <= 60),
   unread boolean not null default true,
-  last_at timestamptz not null default now(),
-  created_at timestamptz not null default now()
+  last_at timestamptz not null default now(),       -- 最后一封信的时间
+  created_at timestamptz not null default now(),
+  priority text not null default 'medium' check (priority in ('high', 'medium', 'low')),
+  category text not null default '' check (length(category) <= 20),   -- 服务类型（mail_categories 的名称；空白＝未分类）
+  source text not null default 'email' check (source in ('email', 'manual')),   -- manual：客服手动建的（电话、WhatsApp），没有邮件串，不能回信
+  snippet text not null default '' check (length(snippet) <= 200),    -- 最新一封信（或手动工单说明）的开头，列表用
+  updated_at timestamptz not null default now(),    -- 最后有动静（来信、回信、改状态、备注）
+  first_reply_at timestamptz,                       -- 第一次回信寄出：算回应时间
+  solved_at timestamptz                             -- 变成已解决／已关闭的时间：算解决时间
 );
 create index mail_tickets_list on public.mail_tickets (status, last_at desc);
 
@@ -70,6 +78,32 @@ create table public.mail_files (
 
 -- 通知服务中心（handbook/notice/）：同一份内容和附件一次寄给几个服务中心，每个中心一封、称呼页面先填好。
 -- 寄出去不开工单；对方回信才会变工单。附件内容等这份通知全部寄完（没有排队、寄出中的）就清掉，只留档名
+-- 服务类型（分类管理）：keywords 用逗号分开，新工单的主旨和第一封信有这些字就自动归这一类（客服可以改）
+create table public.mail_categories (
+  id bigint generated always as identity primary key,
+  name text not null unique check (length(name) between 1 and 20),
+  keywords text not null default '' check (length(keywords) <= 500),
+  sort int not null default 0,
+  active boolean not null default true
+);
+insert into public.mail_categories (name, keywords, sort) values
+  ('订单查询', '订单,发货,寄出,快递,物流,order,shipping,tracking,delivery', 1),
+  ('付款财务', '付款,转账,汇款,收据,发票,退款,payment,transfer,receipt,invoice,refund', 2),
+  ('课程申请', '课程,报名,上课,课堂,course,class,enrol,enroll,registration', 3),
+  ('业务申请', '申请,邀约人,更换,代理,application,apply,agent', 4),
+  ('系统问题', '系统,无法,错误,登入,登录,打不开,error,login,bug,cannot', 5),
+  ('文件补充', '文件,附件,表格,补充,签署,document,form,attachment', 6);
+
+-- 内部备注：只有同事看得到，不会寄给学员
+create table public.mail_notes (
+  id bigint generated always as identity primary key,
+  ticket_id bigint not null references public.mail_tickets(id) on delete cascade,
+  body text not null check (length(trim(body)) between 1 and 5000),
+  created_by text not null default split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1),
+  created_at timestamptz not null default now()
+);
+create index mail_notes_ticket on public.mail_notes (ticket_id, id);
+
 create table public.mail_notices (
   id bigint generated always as identity primary key,
   subject text not null check (length(subject) between 1 and 250),
@@ -133,7 +167,7 @@ alter table public.mail_bridge enable row level security;
 revoke all on public.mail_centers, public.mail_templates, public.mail_tickets, public.mail_messages, public.mail_outbox, public.mail_bridge from anon, authenticated;
 grant select, insert, update, delete on public.mail_centers, public.mail_templates to authenticated;
 grant select on public.mail_tickets, public.mail_messages, public.mail_outbox to authenticated;
-grant update (status, assignee, unread) on public.mail_tickets to authenticated;
+grant update (status, assignee, unread, priority, category) on public.mail_tickets to authenticated;
 grant insert (kind, ticket_id, center_id, subject, body) on public.mail_outbox to authenticated;
 grant update (status) on public.mail_outbox to authenticated;
 revoke usage, select, update on sequence public.mail_centers_id_seq, public.mail_templates_id_seq, public.mail_tickets_id_seq,
@@ -146,6 +180,40 @@ create policy mail_templates_boss on public.mail_templates for all to authentica
 create policy mail_tickets_read on public.mail_tickets for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
 create policy mail_tickets_edit on public.mail_tickets for update to authenticated using ((select public.hq_role()) in ('boss', 'os')) with check ((select public.hq_role()) in ('boss', 'os'));
 create policy mail_messages_read on public.mail_messages for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+
+-- 服务类型：老板、海外客服看；老板改。内部备注：老板、海外客服看和写（不能改、不能删）
+alter table public.mail_categories enable row level security;
+alter table public.mail_notes enable row level security;
+revoke all on public.mail_categories, public.mail_notes from anon, authenticated;
+grant select, insert, update, delete on public.mail_categories to authenticated;
+grant select on public.mail_notes to authenticated;
+grant insert (ticket_id, body) on public.mail_notes to authenticated;
+revoke usage, select, update on sequence public.mail_categories_id_seq, public.mail_notes_id_seq from anon, authenticated;
+create policy mail_categories_read on public.mail_categories for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+create policy mail_categories_boss on public.mail_categories for all to authenticated using ((select public.hq_role()) = 'boss') with check ((select public.hq_role()) = 'boss');
+create policy mail_notes_read on public.mail_notes for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+create policy mail_notes_write on public.mail_notes for insert to authenticated with check ((select public.hq_role()) in ('boss', 'os'));
+
+-- 工单有动静就记时间；变成已解决／已关闭记解决时间，重新打开就清掉
+create function public.mail_tickets_touch() returns trigger language plpgsql set search_path = '' as $$
+begin
+  -- 只是打开来看（标成已读）不算更新
+  if row(new.status, new.assignee, new.priority, new.category, new.last_at, new.subject) is distinct from
+     row(old.status, old.assignee, old.priority, old.category, old.last_at, old.subject) then new.updated_at := now(); end if;
+  if new.status in ('done', 'closed') and old.status not in ('done', 'closed') then new.solved_at := now();
+  elsif new.status not in ('done', 'closed') then new.solved_at := null;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.mail_tickets_touch() from public, anon, authenticated;
+create trigger mail_tickets_touch before update on public.mail_tickets for each row execute function public.mail_tickets_touch();
+create function public.mail_notes_touch() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  update public.mail_tickets set updated_at = now() where id = new.ticket_id;
+  return new;
+end $$;
+revoke execute on function public.mail_notes_touch() from public, anon, authenticated;
+create trigger mail_notes_touch after insert on public.mail_notes for each row execute function public.mail_notes_touch();
 
 -- 附件：清单可以读，档案内容不能直接读，要走 mail_file_get
 alter table public.mail_files enable row level security;
@@ -166,7 +234,7 @@ create policy mail_outbox_read on public.mail_outbox for select to authenticated
 -- 排队寄信：回信要指定工单；新信只能寄给登记且启用的服务中心
 create policy mail_outbox_queue on public.mail_outbox for insert to authenticated with check (
   (select public.hq_role()) in ('boss', 'os')
-  and ((kind = 'reply' and ticket_id is not null)
+  and ((kind = 'reply' and exists (select 1 from public.mail_tickets t where t.id = ticket_id and t.source = 'email'))
     or (kind = 'new' and ticket_id is null and exists (select 1 from public.mail_centers c where c.id = center_id and c.active)))
 );
 
@@ -222,7 +290,7 @@ $$;
 create function public.mail_bridge_push(p_key text, p_me text, p_threads jsonb) returns int
 language plpgsql security definer set search_path = '' as $$
 declare
-  t jsonb; m jsonb; tid bigint; d text; got int; n int := 0; v_me text := public.mail_addr(p_me); who text; at timestamptz; f text; nf int;
+  t jsonb; m jsonb; tid bigint; fresh boolean; d text; got int; n int := 0; v_me text := public.mail_addr(p_me); who text; at timestamptz; f text; nf int;
 begin
   if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
   if v_me = '' or jsonb_typeof(p_threads) is distinct from 'array' or jsonb_array_length(p_threads) > 50 then
@@ -248,7 +316,7 @@ begin
     insert into public.mail_tickets (thread_id, subject, last_at)
       values (left(t ->> 'id', 100), left(coalesce(t ->> 'subject', ''), 250), '-infinity')
       on conflict (thread_id) do update set thread_id = excluded.thread_id
-      returning id into tid;
+      returning id, (xmax = 0) into tid, fresh;
     for m in select value from jsonb_array_elements(t -> 'messages') limit 50 loop
       continue when coalesce(m ->> 'id', '') = '';
       f := public.mail_addr(m ->> 'from');
@@ -272,10 +340,16 @@ begin
         counterpart = case when counterpart = '' then left(public.mail_addr(who), 200) else counterpart end,
         counterpart_name = case when counterpart = '' then public.mail_name(who) else counterpart_name end,
         unread = unread or d = 'in',
-        status = case when d = 'in' and status = 'done' then 'new' else status end   -- 已解决的又来信：重新打开
+        snippet = case when at >= last_at then left(regexp_replace(coalesce(m ->> 'body', ''), '\s+', ' ', 'g'), 160) else snippet end,
+        status = case when d = 'in' and status in ('doing', 'done', 'closed') then 'waiting' else status end   -- 学员又来信：等我们回（已解决、已关闭的也重新打开）
       where id = tid;
     end loop;
     update public.mail_tickets set last_at = now() where id = tid and last_at = '-infinity';
+    if fresh then   -- 新工单：照主旨和信的开头猜服务类型、优先级（客服可以改）
+      update public.mail_tickets x set category = public.mail_guess_category(x.subject || ' ' || x.snippet),
+          priority = public.mail_guess_priority(x.subject || ' ' || x.snippet)
+        where x.id = tid;
+    end if;
   end loop;
   return n;
 end $$;
@@ -349,7 +423,7 @@ create function public.mail_file_get(p_id bigint) returns jsonb language sql sta
 $$;
 
 -- 桥拿要寄的信（一次最多 20 封）。寄到一半中断（30 分钟还在 sending）的标成失败、请人去 Gmail 确认，不会再寄第二次
--- p_notices：新版的桥才拿「通知服务中心」的信（会附上附件）；旧版桥照旧呼叫两个参数的版本，拿不到通知，不会寄出没附件的通知
+-- p_notices：新版的桥才拿带附件的信（通知、附了档的回信）；旧版桥照旧呼叫两个参数的版本，拿不到这些，不会寄出没附件的信
 create function public.mail_bridge_pull(p_key text, p_limit int, p_notices boolean) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_out jsonb;
@@ -363,7 +437,7 @@ begin
     where f.data is not null and not exists (select 1 from public.mail_outbox o where o.notice_id = f.notice_id and o.status in ('queued', 'sending'));
   with pick as (
     -- 回信先寄：免费 Gmail 一天只能寄 100 位，通知不能把当天回信的额度吃光
-    select o.id from public.mail_outbox o where o.status = 'queued' and (p_notices or o.kind <> 'notice') order by (o.kind = 'notice'), o.id
+    select o.id from public.mail_outbox o where o.status = 'queued' and (p_notices or (o.kind <> 'notice' and o.notice_id is null)) order by (o.kind = 'notice'), o.id
     limit least(greatest(coalesce(p_limit, 0), 0), 20) for update skip locked
   ), upd as (
     update public.mail_outbox o set status = 'sending', picked_at = now() from pick where o.id = pick.id
@@ -401,7 +475,8 @@ begin
       returning id into tid;
     update public.mail_outbox set ticket_id = tid where id = o.id;
   elsif o.kind = 'reply' then
-    update public.mail_tickets set status = case when status = 'new' then 'doing' else status end, unread = false, last_at = now()
+    update public.mail_tickets set status = case when status in ('new', 'waiting') then 'doing' else status end, unread = false, last_at = now(),
+        first_reply_at = coalesce(first_reply_at, now())
       where id = o.ticket_id;
   end if;
 end $$;
@@ -434,28 +509,14 @@ grant execute on function public.mail_bridge_push(text, text, jsonb), public.mai
   public.mail_bridge_attach(text, text, int, text, text, int, text, text), public.mail_bridge_files_done(text, text), public.mail_bridge_hello(text, text) to anon;
 grant execute on function public.mail_bridge_status(), public.mail_file_get(bigint) to authenticated;
 
--- 页面寄通知（老板、海外客服）：p_title = 纪录上的标题（没填称呼的主旨），p_items = [{center_id, subject, body}]（称呼页面已填好），
--- p_files = [{name, mime, data(base64)}]。全部成功才算：有一个中心不在名单上、附件不对、排太多，整份都不寄
-create function public.mail_notice_queue(p_title text, p_items jsonb, p_files jsonb) returns bigint
+-- 一包要寄出去的附件（通知、附了档的回信共用）：检查附件、存起来，回传编号。只给下面的函数用
+create function public.mail_bundle_add(p_title text, p_count int, p_files jsonb) returns bigint
 language plpgsql security definer set search_path = '' as $$
-declare nid bigint; it jsonb; f jsonb; i int := 0; total bigint := 0; b bytea; nm text;
+declare nid bigint; f jsonb; i int := 0; total bigint := 0; b bytea; nm text;
 begin
-  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限寄通知' using errcode = '42501'; end if;
-  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 30 then
-    raise exception '一次寄 1 到 30 个服务中心' using errcode = '22023';
-  end if;
   p_files := coalesce(p_files, '[]'::jsonb);
   if jsonb_typeof(p_files) <> 'array' or jsonb_array_length(p_files) > 5 then raise exception '附件最多 5 个' using errcode = '22023'; end if;
-  if (select count(distinct (x ->> 'center_id')::bigint) from jsonb_array_elements(p_items) x) <> jsonb_array_length(p_items) then
-    raise exception '同一个服务中心选了两次' using errcode = '22023';
-  end if;
-  -- 通知自己算：每人一小时最多 60 封（免费 Gmail 一天也只能寄 100 位，回信优先）
-  if (select count(*) from public.mail_outbox o where o.kind = 'notice' and o.created_by = split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1)
-        and o.created_at > now() - interval '1 hour') + jsonb_array_length(p_items) > 60 then
-    raise exception '一小时内最多寄 60 封通知，请稍后再寄或少勾几个中心' using errcode = '54000';
-  end if;
-  insert into public.mail_notices (subject, centers) values (left(coalesce(nullif(trim(p_title), ''), p_items -> 0 ->> 'subject', ''), 250), jsonb_array_length(p_items))
-    returning id into nid;
+  insert into public.mail_notices (subject, centers) values (left(p_title, 250), p_count) returning id into nid;
   for f in select value from jsonb_array_elements(p_files) loop
     nm := f ->> 'name';
     -- 会执行程序的档案不能从公司 Gmail 寄出去（跟页面 mail.js 的 RISKY 同一份清单；结尾的点和空白先去掉）
@@ -473,6 +534,28 @@ begin
   if (select coalesce(sum(octet_length(x.data)), 0) from public.mail_notice_files x) > 100 * 1048576 then
     raise exception '等着寄的附件太多（超过 100 MB），请等前面的通知寄完再寄' using errcode = '54000';
   end if;
+  return nid;
+end $$;
+
+-- 页面寄通知（老板、海外客服）：p_title = 纪录上的标题（没填称呼的主旨），p_items = [{center_id, subject, body}]（称呼页面已填好），
+-- p_files = [{name, mime, data(base64)}]。全部成功才算：有一个中心不在名单上、附件不对、排太多，整份都不寄
+create function public.mail_notice_queue(p_title text, p_items jsonb, p_files jsonb) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare nid bigint; it jsonb;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限寄通知' using errcode = '42501'; end if;
+  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) not between 1 and 30 then
+    raise exception '一次寄 1 到 30 个服务中心' using errcode = '22023';
+  end if;
+  if (select count(distinct (x ->> 'center_id')::bigint) from jsonb_array_elements(p_items) x) <> jsonb_array_length(p_items) then
+    raise exception '同一个服务中心选了两次' using errcode = '22023';
+  end if;
+  -- 通知自己算：每人一小时最多 60 封（免费 Gmail 一天也只能寄 100 位，回信优先）
+  if (select count(*) from public.mail_outbox o where o.kind = 'notice' and o.created_by = split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1)
+        and o.created_at > now() - interval '1 hour') + jsonb_array_length(p_items) > 60 then
+    raise exception '一小时内最多寄 60 封通知，请稍后再寄或少勾几个中心' using errcode = '54000';
+  end if;
+  nid := public.mail_bundle_add(coalesce(nullif(trim(p_title), ''), p_items -> 0 ->> 'subject', ''), jsonb_array_length(p_items), p_files);
   for it in select value from jsonb_array_elements(p_items) loop
     if not exists (select 1 from public.mail_centers c where c.id = (it ->> 'center_id')::bigint and c.active) then
       raise exception '有服务中心不在名单上或已停用，请重新整理页面' using errcode = '22023';
@@ -505,3 +588,54 @@ end $$;
 revoke execute on function public.mail_notice_queue(text, jsonb, jsonb), public.mail_bridge_notice_files(text, bigint), public.mail_bridge_requeue(text, bigint) from public, anon, authenticated;
 grant execute on function public.mail_notice_queue(text, jsonb, jsonb) to authenticated;
 grant execute on function public.mail_bridge_notice_files(text, bigint), public.mail_bridge_requeue(text, bigint) to anon;
+
+-- 工单回信（可以附档）：附档的回信只有新版桥会寄。手动建的工单没有邮件串，不能回信
+create function public.mail_reply_queue(p_ticket bigint, p_body text, p_files jsonb) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare nid bigint; oid bigint; t public.mail_tickets;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限回信' using errcode = '42501'; end if;
+  select * into t from public.mail_tickets where id = p_ticket;
+  if not found or t.source <> 'email' then raise exception '这张工单没有邮件串，不能回信，请写内部备注' using errcode = '22023'; end if;
+  if trim(coalesce(p_body, '')) = '' then raise exception '请写回信内容' using errcode = '22023'; end if;
+  if jsonb_array_length(coalesce(p_files, '[]'::jsonb)) > 0 then
+    nid := public.mail_bundle_add(left('回信：' || coalesce(nullif(t.subject, ''), '工单 ' || t.id), 250), 1, p_files);
+  end if;
+  insert into public.mail_outbox (kind, ticket_id, notice_id, body) values ('reply', p_ticket, nid, p_body) returning id into oid;
+  return oid;
+end $$;
+
+-- 手动建工单（电话、WhatsApp 来的问题）：不寄信，算建的人负责；说明放进内部备注
+create function public.mail_ticket_create(p_subject text, p_name text, p_email text, p_category text, p_priority text, p_note text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare tid bigint; v_email text := lower(trim(coalesce(p_email, '')));
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限建工单' using errcode = '42501'; end if;
+  if trim(coalesce(p_subject, '')) = '' then raise exception '请写主旨' using errcode = '22023'; end if;
+  if v_email <> '' and v_email !~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$' then
+    raise exception '邮箱格式不对' using errcode = '22023';
+  end if;
+  insert into public.mail_tickets (thread_id, subject, counterpart, counterpart_name, source, status, unread, priority, category, snippet, assignee)
+    values ('manual-' || gen_random_uuid(), left(trim(p_subject), 250), left(v_email, 200), left(trim(coalesce(p_name, '')), 120), 'manual', 'new', false,
+      case when p_priority in ('high', 'medium', 'low') then p_priority else 'medium' end,
+      coalesce((select c.name from public.mail_categories c where c.name = p_category and c.active), ''),
+      left(regexp_replace(coalesce(p_note, ''), '\s+', ' ', 'g'), 160),
+      nullif(split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1), ''))
+    returning id into tid;
+  if trim(coalesce(p_note, '')) <> '' then insert into public.mail_notes (ticket_id, body) values (tid, left(p_note, 5000)); end if;
+  return tid;
+end $$;
+
+-- 猜服务类型：主旨或信的开头有某一类的关键字（照排序，先中先算）；猜不到就空白（未分类）
+-- shortcut: 用「包含这个字」比对，英文短字可能误中（form → information）；客服可以改，误中多了再改成整个字比对
+create function public.mail_guess_category(t text) returns text language sql stable security definer set search_path = '' as $$
+  select coalesce((select c.name from public.mail_categories c, unnest(string_to_array(c.keywords, ',')) k
+    where c.active and length(trim(k)) > 0 and position(lower(trim(k)) in lower(coalesce(t, ''))) > 0
+    order by c.sort, c.id limit 1), '')
+$$;
+create function public.mail_guess_priority(t text) returns text language sql immutable set search_path = '' as $$
+  select case when coalesce(t, '') ~* '(紧急|急件|投诉|退款|urgent|asap|complaint|refund)' then 'high' else 'medium' end
+$$;
+revoke execute on function public.mail_bundle_add(text, int, jsonb), public.mail_reply_queue(bigint, text, jsonb), public.mail_ticket_create(text, text, text, text, text, text),
+  public.mail_guess_category(text), public.mail_guess_priority(text) from public, anon, authenticated;
+grant execute on function public.mail_reply_queue(bigint, text, jsonb), public.mail_ticket_create(text, text, text, text, text, text) to authenticated;

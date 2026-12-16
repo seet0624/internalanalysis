@@ -1,6 +1,6 @@
 /**
  * 数易 · 邮件工单桥 —— 放在 csshuyi5796@gmail.com 的 Apps Script 里跑。
- * 每 1 分钟：① 把知行堂「邮件工单」排队的信（回信、「通知服务中心」的通知连同附件）寄出去 ② 把 Gmail 收件匣的新邮件送进知行堂变成工单 ③ 把信里的附件传上去（每个最多 5 MB）。
+ * 每 1 分钟：① 把知行堂「邮件工单」排队的信（回信、「通知服务中心」的通知，连同附件）寄出去 ② 把 Gmail 收件匣的新邮件送进知行堂变成工单 ③ 把信里的附件传上去（每个最多 5 MB）。
  * 页面上按「立即同步」也会马上跑一次（要先做下面第 6 步）。
  * 更新这个文件：整个贴上盖掉旧的 → 存档 → 函数选「start」执行一次 → 部署 › 管理部署作业 › 编辑（铅笔）› 版本选「新版本」› 部署。
  *   （不发布新版本的话，定时跑的是新程序，「立即同步」跑的还是旧程序）
@@ -134,7 +134,8 @@ function sendOutbox(key, me) {
         // reply() 会寄到对方设定的「回信地址」：跟寄件人不一样就不寄，免得寄到页面上没写的人
         var rt = addr(them.getReplyTo());
         if (rt && rt !== addr(them.getFrom())) throw new Error('对方要求回信寄到另一个地址（' + rt + '），请到 Gmail 手动回');
-        them.reply(job.body);                     // 回给来信的人，留在同一个邮件串
+        if (att instanceof Error) throw att;
+        if (att) them.reply(job.body, { attachments: att }); else them.reply(job.body);   // 回给来信的人，留在同一个邮件串
         sent = true;
       } else {
         if (!job.to) throw new Error('服务中心邮箱已停用或找不到');
