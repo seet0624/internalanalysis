@@ -452,7 +452,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <div class="card kpi warn"><span>逾期 3 天以上</span><b id="eOver">—</b><span>待处理或待回复，3 天没人理</span></div>
       </div>
       <section class="card" style="margin-top:18px"><div class="tblwrap"><table class="tbl plain">
-        <thead><tr><th>负责人</th><th>未结</th><th>已解决／关闭</th><th style="width:40%">工作量</th></tr></thead>
+        <thead><tr><th>负责人</th><th>未结</th><th>已解决／关闭（近 90 天）</th><th style="width:40%">工作量</th></tr></thead>
         <tbody id="ePeople"></tbody></table></div></section>
     </section>
 
@@ -484,7 +484,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
           <p id="uMe"></p>
           <p class="meta">看得到、处理得了邮件工单的：老板、海外客服账号。国内客服账号看不到。账号和密码由老板在总部管理。</p>
           <p class="meta">服务类型只有老板能改；其他人都能回信、写备注、改状态和指派。</p>
-          <div class="tblwrap"><table class="tbl plain"><thead><tr><th>负责人（工单上出现过的）</th><th>未结</th><th>已解决／关闭</th></tr></thead><tbody id="uList"></tbody></table></div>
+          <div class="tblwrap"><table class="tbl plain"><thead><tr><th>负责人（工单上出现过的）</th><th>未结</th><th>已解决／关闭（近 90 天）</th></tr></thead><tbody id="uList"></tbody></table></div>
         </section>
       </div>
       <div data-sec="system" style="margin-top:16px">
@@ -613,10 +613,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     return Promise.all([
       pages('mail_tickets?select=' + COLS + '&status=in.(new,doing,waiting)&order=id.asc'),
       pages('mail_tickets?select=' + COLS + '&status=in.(done,closed)&updated_at=gte.' + encodeURIComponent(since) + '&order=id.asc')
-    ]).then(function (r) { state.tickets = r[0].concat(r[1]); state.loaded = true; render(); });
+    ]).then(function (r) {
+      // 两次查询之间刚结案的工单可能两边都有，用编号去重
+      var seen = {}; state.tickets = r[0].concat(r[1]).filter(function (t) { return seen[t.id] ? false : (seen[t.id] = 1); });
+      state.capped = r[0].length >= 10000 || r[1].length >= 10000; state.loaded = true; render();
+    });
   }
   function loadCats() {
-    return api('mail_categories?select=id,name,keywords,sort,active&order=sort.asc,id.asc').then(function (r) { state.cats = r || []; render(); });
+    return api('mail_categories?select=id,name,keywords,sort,active&order=sort.asc,id.asc').then(function (r) { state.cats = r || []; state.catsOk = true; render(); });
   }
 
   function loadBridge() {
@@ -665,9 +669,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     var b = e.target.closest('button[data-ob]'); if (!b) return;
     b.disabled = true;
     // 只改还在排队或没寄出的；桥刚好拿走（寄出中）就改不到，重新整理会看到
-    send('PATCH', 'mail_outbox?id=eq.' + b.dataset.ob + '&status=in.(queued,failed)', { status: 'cancelled' })
-      .then(function () { state.sig = ''; return Promise.all([loadQueue(), state.open ? openTicket(state.open.id, true) : null]); })
-      .catch(function (e2) { b.disabled = false; quiet(e2); });
+    api('mail_outbox?id=eq.' + b.dataset.ob + '&status=in.(queued,failed)', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify({ status: 'cancelled' }) })
+      .then(function (rows) {
+        if (!rows || !rows.length) fail('这封已经在寄了（或刚寄出），取消不了。');
+        state.sig = ''; Promise.all([loadQueue(), state.open ? openTicket(state.open.id, true) : null]).catch(report);
+      }, function (e2) { b.disabled = false; quiet(e2); });
   });
 
   // ── 网址 → 哪一页 ──
@@ -695,7 +701,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $('back2').href = state.lastList;
     render();
     if (r.view === 'ticket') openTicket(r.id).catch(report);
-    if (!first) { window.scrollTo(0, 0); var h = $(VIEWS[r.view]).querySelector('h1'); if (h) h.focus({ preventScroll: true }); }
+    if (!first && document.activeElement !== $('q')) { window.scrollTo(0, 0); var h = $(VIEWS[r.view]).querySelector('h1'); if (h) h.focus({ preventScroll: true }); }
   }
   window.addEventListener('hashchange', function () { route(false); });
 
@@ -743,6 +749,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $('fReset').disabled = !state.q && JSON.stringify(state.f) === JSON.stringify(Object.assign(blankF(), { tab: state.f.tab, sort: state.f.sort, asc: state.f.asc }));
 
     var rows = Mail.query(base, Object.assign({ q: state.q }, state.f));
+    var vis = {}; rows.forEach(function (t) { if (state.sel[t.id]) vis[t.id] = 1; }); state.sel = vis;
     var p = Mail.page(rows, state.pg, state.pp); state.pg = p.page;
     var tb = clear($('list'));
     if (!state.loaded) {
@@ -752,7 +759,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       td.colSpan = 10; tr0.appendChild(td); tb.appendChild(tr0);
     }
     p.rows.forEach(function (t) { tb.appendChild(row(t)); });
-    $('pgInfo').textContent = state.loaded ? (p.total ? '第 ' + p.from + '–' + p.to + ' 张，共 ' + p.total + ' 张' : '共 0 张') + (state.q ? '（搜寻「' + state.q + '」）' : '') : '载入中…';
+    $('pgInfo').textContent = state.loaded ? (p.total ? '第 ' + p.from + '–' + p.to + ' 张，共 ' + p.total + ' 张' : '共 0 张') + (state.q ? '（搜寻「' + state.q + '」）' : '') + (state.capped ? '　⚠ 工单超过一万张，只载入了前一万张，请通知老板' : '') : '载入中…';
     $('pgNum').textContent = p.page + ' / ' + p.pages;
     $('pgPrev').disabled = p.page <= 1; $('pgNext').disabled = p.page >= p.pages;
     $('pgSize').value = String(state.pp);
@@ -819,8 +826,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       $('bStatus').value = ''; $('bAsg').value = ''; $('bPri').value = '';
       if (!yes) return;
       return send('PATCH', 'mail_tickets?id=in.(' + ids.join(',') + ')', patch).then(function () {
-        state.sel = {}; toast('已修改 ' + ids.length + ' 张工单'); return loadTickets();
-      }).catch(quiet);
+        state.sel = {}; toast('已修改 ' + ids.length + ' 张工单'); loadTickets().catch(report);
+      }, quiet);
     });
   }
   $('bStatus').addEventListener('change', function () { if (this.value) bulk({ status: this.value }, '改成「' + Mail.STATUS[this.value] + '」'); });
@@ -930,8 +937,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       // 每分钟重新整理：工单和它排队中的回信都没变就不重抓
       var sig = t.updated_at + '|' + t.last_at + '|' + JSON.stringify(state.queue.filter(function (o) { return o.ticket_id === id; }).map(function (o) { return o.id + o.status; }));
       if (isQuiet && sig === state.sig) return;
-      state.sig = sig;
-      return loadConv(t);
+      if (state.convFor !== id) { state.convFor = id; clear($('msgs')).appendChild(el('p', 'empty', '载入中…')); }
+      return loadConv(t).then(function () { if (state.open && state.open.id === id && state.sig !== 'retry') state.sig = sig; else state.sig = ''; }, function (e) {
+        state.sig = '';
+        if (e.message !== 'no-cloud' && state.open && state.open.id === id) clear($('msgs')).appendChild(el('p', 'msg warn', '这张工单的信件读不到（' + e.message + '），一分钟后会自动再试，也可以重新整理网页。'));
+        throw e;
+      });
     });
   }
   function fillTicket(t) {
@@ -997,15 +1008,15 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       if (t.unread) {   // 只在没有更新的信进来时标成已读
         t.unread = false; renderNav();
         send('PATCH', 'mail_tickets?id=eq.' + id + '&last_at=lte.' + encodeURIComponent(t.last_at), { unread: false })
-          .catch(function (e) { console.warn('标成已读失败，下次重新整理会再试', e); });
+          .catch(function (e) { state.sig = 'retry'; console.warn('标成已读失败，下次重新整理会再试', e); });
       }
     });
   }
   function setTicket(patch, msg) {
     var t = state.open; if (!t) return;
     send('PATCH', 'mail_tickets?id=eq.' + t.id, patch).then(function () {
-      Object.assign(t, patch); toast(msg || '已更新'); return loadTickets();
-    }).catch(function (e) { fillTicket(t); quiet(e); });
+      Object.assign(t, patch); toast(msg || '已更新'); loadTickets().catch(report);   // 重新整理失败不算没改到
+    }, function (e) { fillTicket(t); quiet(e); });
   }
   $('tkStatus').addEventListener('change', function () { setTicket({ status: this.value }, '状态改成「' + Mail.STATUS[this.value] + '」'); });
   $('tkPri').addEventListener('change', function () { setTicket({ priority: this.value }); });
@@ -1045,7 +1056,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $('cBar').textContent = state.mode === 'reply' && state.files.length ? '附件 ' + state.files.length + ' 个' : '';
   }
   $('rFile').addEventListener('change', function () {
-    Array.prototype.forEach.call(this.files, function (f) { state.files.push({ name: f.name, size: f.size, type: f.type, file: f }); });
+    Array.prototype.forEach.call(this.files, function (f) { state.files.push({ name: Mail.safeName(f.name), size: f.size, type: f.type, file: f }); });
     this.value = ''; renderFiles();
   });
   $('rFiles').addEventListener('click', function (e) { var b = e.target.closest('button[data-rm]'); if (b) { state.files.splice(Number(b.dataset.rm), 1); renderFiles(); } });
@@ -1150,7 +1161,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   function peopleRows(tb, list, withBar) {
     clear(tb);
     var max = 1; list.forEach(function (p) { max = Math.max(max, p.open + p.solved); });
-    if (!list.length) { var tr0 = el('tr'), td0 = el('td', 'meta', '还没有工单。'); td0.colSpan = withBar ? 4 : 3; tr0.appendChild(td0); tb.appendChild(tr0); }
+    if (!list.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.loaded ? '还没有工单。' : '载入中…'); td0.colSpan = withBar ? 4 : 3; tr0.appendChild(td0); tb.appendChild(tr0); }
     list.forEach(function (p) {
       var tr = el('tr');
       tr.appendChild(el('td', null, p.name + (p.name === me ? '（我）' : '')));
@@ -1190,7 +1201,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       : '新工单会照关键字自动猜类型，客服可以在工单上改。只有老板能新增或修改服务类型。';
     var count = {}; state.tickets.forEach(function (t) { if (t.category) count[t.category] = (count[t.category] || 0) + 1; });
     var tb = clear($('catList'));
-    if (!state.cats.length) { var tr0 = el('tr'), td0 = el('td', 'meta', '还没有服务类型。'); td0.colSpan = 6; tr0.appendChild(td0); tb.appendChild(tr0); }
+    if (!state.cats.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.catsOk ? '还没有服务类型。' : '服务类型读不到，稍后会自动再试。'); td0.colSpan = 6; tr0.appendChild(td0); tb.appendChild(tr0); }
     state.cats.forEach(function (c) {
       var tr = el('tr'); tr.dataset.cat = c.id;
       tr.appendChild(el('td', null, c.name));
@@ -1214,7 +1225,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     var tr = b.closest('tr'), v = function (f) { return tr.querySelector('[data-f="' + f + '"]'); };
     b.disabled = true;
     send('PATCH', 'mail_categories?id=eq.' + b.dataset.save, { keywords: v('keywords').value.trim(), sort: Number(v('sort').value) || 0, active: v('active').checked })
-      .then(function () { toast('服务类型存好了'); return loadCats(); }).catch(quiet).then(function () { b.disabled = false; });
+      .then(function () { toast('服务类型存好了'); loadCats().catch(report); }, quiet).then(function () { b.disabled = false; });
   });
   $('catForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -1241,8 +1252,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   function refresh() {
     if (document.hidden || state.busy) return;
     state.busy = true;
-    Promise.all([loadBridge(), loadQueue(), loadTickets()]).then(function () {
-      $('off').hidden = true;
+    var fails = [], soft = function (p) { return p && p.catch(function (e) { fails.push(e); }); };
+    Promise.all([soft(loadBridge()), soft(loadQueue()), soft(loadTickets()), state.catsOk ? null : soft(loadCats())]).then(function () {
+      if (fails.length) report(fails[0]); else $('off').hidden = true;
       if (state.r.view === 'ticket') return openTicket(state.r.id, true);
     }).catch(report).then(function () { state.busy = false; });
   }
@@ -1271,7 +1283,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   });
 
   route(true);
-  loadCats().catch(report);
   refresh();
   setInterval(refresh, 60000);
   document.addEventListener('visibilitychange', refresh);

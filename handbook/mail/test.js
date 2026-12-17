@@ -703,4 +703,10 @@ t('效率：平均第一次回信、平均解决时间、每个人的工作量�
   assert.strictEqual(M.dur(3 * H + 20 * 60000), '3 小时 20 分');
   assert.strictEqual(M.dur(36 * H), '1.5 天');
 });
+t('报表日期：有夏令时的时区也是连续每天，不会少一天或重复', function () {
+  var out = require('child_process').execFileSync(process.execPath, ['-e',
+    "var M=require(" + JSON.stringify(path.join(__dirname, 'mail.js')) + ");console.log(M.stats([],10,Date.parse('2027-03-16T12:00:00-04:00')).days.map(function(d){return d.label}).join(' '))"],
+    { env: Object.assign({}, process.env, { TZ: 'America/New_York' }) }).toString().trim();
+  assert.strictEqual(out, '3/7 3/8 3/9 3/10 3/11 3/12 3/13 3/14 3/15 3/16');
+});
 console.log(n + ' passed');

@@ -599,6 +599,11 @@ begin
   if not found or t.source <> 'email' then raise exception '这张工单没有邮件串，不能回信，请写内部备注' using errcode = '22023'; end if;
   if trim(coalesce(p_body, '')) = '' then raise exception '请写回信内容' using errcode = '22023'; end if;
   if jsonb_array_length(coalesce(p_files, '[]'::jsonb)) > 0 then
+    -- 防止一直排附档回信塞满附件空间：每人一小时最多 30 封附档回信
+    if (select count(*) from public.mail_outbox o where o.kind = 'reply' and o.notice_id is not null and o.created_at > now() - interval '1 hour'
+        and o.created_by = split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1)) >= 30 then
+      raise exception '一小时内附档回信太多（每人最多 30 封），请稍后再寄' using errcode = '54000';
+    end if;
     nid := public.mail_bundle_add(left('回信：' || coalesce(nullif(t.subject, ''), '工单 ' || t.id), 250), 1, p_files);
   end if;
   insert into public.mail_outbox (kind, ticket_id, notice_id, body) values ('reply', p_ticket, nid, p_body) returning id into oid;

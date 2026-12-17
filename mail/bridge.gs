@@ -156,7 +156,7 @@ function sendOutbox(key, me) {
 // 「通知服务中心」的附件：从云端拿下来变成档案，同一份通知这次只拿一次。内容已经清掉就不寄，免得寄出没附件的通知
 function noticeFiles(key, id, cache) {
   if (!cache[id]) cache[id] = (rpc('mail_bridge_notice_files', { p_key: key, p_notice: id }) || []).map(function (f) {
-    if (!f.data) { var gone = new Error('附件已经清掉了，请重新寄一份通知'); gone.status = 410; throw gone; }
+    if (!f.data) { var gone = new Error('附件已经清掉了，请到网页重新寄一次（通知或回信）'); gone.status = 410; throw gone; }
     return Utilities.newBlob(Utilities.base64Decode(f.data), f.mime, f.name);
   });
   return cache[id];

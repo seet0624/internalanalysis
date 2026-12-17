@@ -178,7 +178,8 @@
   // 报表：最近 days 天每天新建/解决（本地日期，旧到新），各类型、优先级、状态的数量
   function stats(list, days, now) {
     var end = dayStart(now || Date.now()), out = [], i;
-    for (i = days - 1; i >= 0; i--) { var d = new Date(end - i * DAY); out.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), start: dayStart(d.getTime()), created: 0, solved: 0 }); }
+    // 用日历日往回推（不是减 24 小时），有夏令时的地方也不会少一天
+    for (i = days - 1; i >= 0; i--) { var e = new Date(end), d = new Date(e.getFullYear(), e.getMonth(), e.getDate() - i); out.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), start: dayStart(d.getTime()), created: 0, solved: 0 }); }
     function slot(x) { if (!x) return null; var s = dayStart(x); for (var j = 0; j < out.length; j++) if (out[j].start === s) return out[j]; return null; }
     var cat = {}, pri = { high: 0, medium: 0, low: 0 }, st = { 'new': 0, doing: 0, waiting: 0, done: 0, closed: 0 };
     list.forEach(function (t) {
