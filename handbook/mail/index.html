@@ -501,7 +501,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
             <div class="row"><label class="row"><input type="checkbox" id="tActive" checked> 使用中</label>
               <span class="gap"></span><button type="button" class="btn" id="tCancel" hidden>取消修改</button><button type="submit" class="btn primary" id="tSave">新增模版</button></div>
           </form>
-          <div class="tblwrap"><table class="tbl plain"><thead><tr><th>名称</th><th>内容开头</th><th>使用中</th><th></th></tr></thead><tbody id="tplList"></tbody></table></div>
+          <div class="tblwrap"><table class="tbl plain"><thead><tr><th>名称</th><th>内容开头</th><th>使用中</th><th>最后修改</th><th></th></tr></thead><tbody id="tplList"></tbody></table></div>
         </section>
       </div>
       <div data-sec="categories" style="margin-top:16px">
@@ -646,7 +646,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   // 改资料：要回传改到的列，0 列（被权限挡掉、或那一列已经不在）当成失败，不要显示「存好了」
   function patch(path, body) {
     return api(path + (path.indexOf('?') < 0 ? '?' : '&') + 'select=id', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify(body) })
-      .then(function (rows) { if (!rows || !rows.length) throw new Error('没有改到（可能没有权限，或这一列已经不在）'); return rows; });
+      .then(function (rows) { if (!rows || !rows.length) { var e = new Error('没有改到（可能没有权限，或这一列已经不在）'); e.zero = true; throw e; } return rows; });
   }
   function rpc(name, body) { return api('rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); }
   function offline(msg) { $('off').textContent = msg; $('off').hidden = false; }
@@ -685,7 +685,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     });
   }
   function loadTpls() {
-    return api('mail_templates?select=id,title,body,active,sort&kind=eq.reply&order=sort.asc,id.asc').then(function (r) { state.tpls = r || []; state.tplsOk = true; render(); });
+    var n = state.tplSeq = (state.tplSeq || 0) + 1;   // 存完重读跟每分钟更新同时在跑：只收最新那次，旧回应不会把刚存的盖回去
+    return api('mail_templates?select=id,title,body,active,sort,updated_at,updated_by&kind=eq.reply&order=sort.asc,id.asc').then(function (r) {
+      if (n !== state.tplSeq) return;
+      state.tpls = r || []; state.tplsOk = true; render();
+    });
   }
   function activeTpls() { return state.tpls.filter(function (x) { return x.active; }); }
   function loadCats() {
@@ -1368,38 +1372,57 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     if ($('tplList').dataset.k === k) return;
     $('tplList').dataset.k = k;
     var tb = clear($('tplList'));
-    if (!state.tpls.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.tplsOk ? '还没有回信模版，在上面新增一个。' : '模版读不到，稍后会自动再试。'); td0.colSpan = 4; tr0.appendChild(td0); tb.appendChild(tr0); }
+    if (!state.tpls.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.tplsOk ? '还没有回信模版，在上面新增一个。' : '模版读不到，稍后会自动再试。'); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0); }
     state.tpls.forEach(function (x) {
       var tr = el('tr');
       tr.appendChild(el('td', null, x.title + (x.id === state.tplEdit ? '（修改中）' : '')));
-      tr.appendChild(el('td', 'clip', x.body.replace(/\s+/g, ' ').slice(0, 80)));
+      var tc = el('td'); tc.appendChild(el('div', 'clip', x.body.replace(/\s+/g, ' ').slice(0, 80))); tr.appendChild(tc);
       tr.appendChild(el('td', null, x.active ? '是' : '否'));
+      tr.appendChild(el('td', 'meta', (x.updated_by ? x.updated_by + ' · ' : '') + when(x.updated_at)));
       var td = el('td'), b = el('button', 'btn sm', '修改'); b.type = 'button'; b.dataset.tpl = x.id; b.setAttribute('aria-label', '修改模版 ' + x.title);
       td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
     });
   }
   function tplFormReset() {
-    state.tplEdit = null; $('tplForm').reset(); $('tActive').checked = true;
+    state.tplEdit = null; state.tplSnap = null; $('tplForm').reset(); $('tActive').checked = true;
     $('tSave').textContent = '新增模版'; $('tCancel').hidden = true; renderTplList();
+  }
+  // 表单有没有还没存的东西：新增时有写字；修改时跟开始修改那一刻不一样
+  function tplDirty() {
+    var t = $('tTitle').value.trim(), bd = $('tBody').value.replace(/\s+$/, ''), o = state.tplSnap;
+    return o ? (t !== o.title || bd !== o.body || $('tActive').checked !== o.active) : !!(t || bd.trim());
   }
   $('tplList').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-tpl]'); if (!b) return;
     var x = state.tpls.filter(function (y) { return String(y.id) === b.dataset.tpl; })[0]; if (!x) return;
-    state.tplEdit = x.id; $('tTitle').value = x.title; $('tBody').value = x.body; $('tActive').checked = x.active;
-    $('tSave').textContent = '存修改'; $('tCancel').hidden = false; renderTplList();
-    $('tTitle').focus(); $('tplForm').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    (tplDirty() ? HQAuth.ask('表单里还有没存的内容，改成修改「' + x.title + '」会丢掉。', { title: '不存就换吗？', ok: '丢掉，改这个' }) : Promise.resolve(true)).then(function (yes) {
+      if (!yes) return;
+      state.tplEdit = x.id; state.tplSnap = { title: x.title, body: x.body, active: x.active, at: x.updated_at };
+      $('tTitle').value = x.title; $('tBody').value = x.body; $('tActive').checked = x.active;
+      $('tSave').textContent = '存修改'; $('tCancel').hidden = false; renderTplList();
+      $('tTitle').focus(); $('tplForm').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }).catch(function (e2) { fail('打不开这个模版：' + e2.message); });
   });
   $('tCancel').addEventListener('click', tplFormReset);
   $('tplForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var btn = $('tSave'); if (btn.disabled) return;
-    var body = { title: $('tTitle').value.trim(), body: $('tBody').value.replace(/\s+$/, ''), active: $('tActive').checked }, id = state.tplEdit;
+    var body = { title: $('tTitle').value.trim(), body: $('tBody').value.replace(/\s+$/, ''), active: $('tActive').checked, updated_by: me || null }, id = state.tplEdit;
     if (!body.title || !body.body.trim()) return fail('名称和内容都要写。');
+    if (!id && !state.tplsOk) return fail('模版清单还没读到，等一下再新增。');
     btn.disabled = true;
-    var go = id ? patch('mail_templates?id=eq.' + id + '&kind=eq.reply', body)
+    // 只在「从开始修改到现在没人动过」时才存（updated_at 一样），不然会把同事刚改的（例如刚停用）盖回去
+    var go = id ? patch('mail_templates?id=eq.' + id + '&kind=eq.reply&updated_at=eq.' + encodeURIComponent(state.tplSnap.at), body)
       : send('POST', 'mail_templates', Object.assign({ kind: 'reply', subject: '', sort: state.tpls.reduce(function (m, x) { return Math.max(m, x.sort || 0); }, 0) + 1 }, body));
     go.then(function () { toast(id ? '模版「' + body.title + '」存好了' : '新增了模版「' + body.title + '」'); tplFormReset(); loadTpls().catch(report); },
-      function (e2) { if (e2.message !== 'no-cloud') fail((id ? '模版没存进去：' : '模版没新增：') + e2.message); })
+      function (e2) {
+        if (e2.message === 'no-cloud') return;
+        var m = e2.zero ? '这个模版刚被同事改过（或已经不在），你的修改还在表单里：先复制起来，按「取消修改」再按一次「修改」看最新内容。'
+          : /row-level security|permission/i.test(e2.message) ? '没有权限（只能改回信模版）。'
+          : /check constraint/i.test(e2.message) ? '名称要 1–60 字、内容要 1–20000 字。' : e2.message;
+        fail((id ? '模版没存进去：' : '模版没新增：') + m);
+        if (e2.zero) loadTpls().catch(report);
+      })
       .then(function () { btn.disabled = false; });
   });
   function renderCats() {

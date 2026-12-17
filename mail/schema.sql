@@ -16,14 +16,18 @@ create unique index mail_centers_code_email on public.mail_centers (upper(coales
 
 create table public.mail_templates (
   id bigint generated always as identity primary key,
-  title text not null check (length(trim(title)) between 1 and 60),
+  title text not null check (length(btrim(title, E' \n\r\t')) between 1 and 60),
   subject text not null,
-  body text not null check (length(trim(body)) between 1 and 20000),
+  body text not null check (length(btrim(body, E' \n\r\t')) between 1 and 20000),
   sort int not null default 0,
   active boolean not null default true,
   kind text not null default 'notice' check (kind in ('notice', 'reply')),   -- notice＝通知服务中心的格式；reply＝回信给学员的模版
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),   -- 每次修改由触发器更新；网页也拿它防两个人同时改（后存的会被挡下）
+  updated_by text check (updated_by is null or length(updated_by) <= 60)   -- 最后修改的客服（网页右上角选的，账号共用，只能当参考）
 );
+create function public.mail_templates_touch() returns trigger language plpgsql set search_path = '' as $$
+begin new.updated_at := now(); return new; end $$;
+create trigger mail_templates_touch before update on public.mail_templates for each row execute function public.mail_templates_touch();
 
 create table public.mail_tickets (
   id bigint generated always as identity primary key,
