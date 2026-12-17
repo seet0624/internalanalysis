@@ -660,6 +660,32 @@ t('筛选：分页签、服务类型、优先级、指派人（含未指派）�
   assert.deepStrictEqual(ids({ q: 'u1@x' }), [1]);
 });
 
+t('KPI 颜色看数字：坏事有就红、没有就青；好事有就青', function () {
+  assert.strictEqual(M.tone('over3', 2), 'bad'); assert.strictEqual(M.tone('over7', 0), 'ok');
+  assert.strictEqual(M.tone('fresh', 0), 'ok'); assert.strictEqual(M.tone('fresh', 5), '');   // 有待处理是平常事，不报红
+  assert.strictEqual(M.tone('waiting', 0), 'ok'); assert.strictEqual(M.tone('waiting', 3), '');
+  assert.strictEqual(M.tone('solvedToday', 3), 'ok'); assert.strictEqual(M.tone('solvedToday', 0), '');
+  assert.strictEqual(M.tone('open', 9), ''); assert.strictEqual(M.tone('over3', NaN), '');   // 还没载入、未知的格子不上色
+  assert.strictEqual(M.tone('nope', 1), '');
+});
+
+t('页面上每个 kset 用的颜色名字都认得（打错字会永远不上色）', function () {
+  var keys = (read('index.html').match(/kset\('\w+', [^,]+, '(\w+)'\)/g) || []).map(function (x) { return x.match(/'(\w+)'\)$/)[1]; });
+  assert.ok(keys.length >= 3, '找不到 kset 呼叫');
+  keys.forEach(function (k) { assert.ok(k in M.TONE, 'kset 用了不认得的 ' + k); });
+  // 总览那排是用 [格子, 颜色名] 清单传进 kset 的；不上色的只有 open、doing
+  var ov = (read('index.html').match(/\[\['kOpen'[^\n]*?\]\]/) || [''])[0].match(/'(\w+)'\]/g) || [];
+  assert.ok(ov.length >= 7, '找不到总览的格子清单');
+  ov.map(function (x) { return x.slice(1, -2); }).forEach(function (k) { assert.ok(k in M.TONE || k === 'open' || k === 'doing', '总览用了不认得的 ' + k); });
+  assert.strictEqual(M.tone('solved', 4), 'ok');
+});
+
+t('对话版面：学员靠左、我们靠右、备注在中间，名字从寄件人取', function () {
+  var h = read('index.html');
+  ['.chat.out{align-self:flex-end', '.chat.note{align-self:center'].forEach(function (x) { assert.ok(h.indexOf(x) >= 0, x); });
+  assert.deepStrictEqual(M.parseFrom('"Amy Tan" <amy@example.com>'), { name: 'Amy Tan', addr: 'amy@example.com' });
+});
+
 t('排序：建单、更新、优先级（同级看更新）；分页', function () {
   var list = [tk(1, { created_at: iso(NOW - 3 * DAY), updated_at: iso(NOW - 1 * DAY), priority: 'low' }),
     tk(2, { created_at: iso(NOW - 1 * DAY), updated_at: iso(NOW - 3 * DAY), priority: 'high' }),
