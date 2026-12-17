@@ -673,6 +673,10 @@ t('页面上每个 kset 用的颜色名字都认得（打错字会永远不上�
   var keys = (read('index.html').match(/kset\('\w+', [^,]+, '(\w+)'\)/g) || []).map(function (x) { return x.match(/'(\w+)'\)$/)[1]; });
   assert.ok(keys.length >= 3, '找不到 kset 呼叫');
   keys.forEach(function (k) { assert.ok(k in M.TONE, 'kset 用了不认得的 ' + k); });
+  // 总览那排是用 [格子, 颜色名] 清单传进 kset 的；不上色的只有 open、doing
+  var ov = (read('index.html').match(/\[\['kOpen'[^\n]*?\]\]/) || [''])[0].match(/'(\w+)'\]/g) || [];
+  assert.ok(ov.length >= 7, '找不到总览的格子清单');
+  ov.map(function (x) { return x.slice(1, -2); }).forEach(function (k) { assert.ok(k in M.TONE || k === 'open' || k === 'doing', '总览用了不认得的 ' + k); });
   assert.strictEqual(M.tone('solved', 4), 'ok');
 });
 

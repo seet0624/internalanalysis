@@ -176,6 +176,7 @@ h1[tabindex="-1"]:focus{outline:none}
 .chat .col{min-width:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .chat .h{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .chat .h b{color:var(--ink);font-weight:600}
+.chat .h .addr{font-size:11px}
 .bubble{position:relative;max-width:100%;padding:10px 14px;border-radius:14px;border-top-left-radius:4px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
 .bubble .b{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
 .chat.out{align-self:flex-end;flex-direction:row-reverse}
@@ -184,6 +185,8 @@ h1[tabindex="-1"]:focus{outline:none}
 .chat.out .av{background:var(--me-av);color:var(--me-av-ink);border-color:transparent}
 .chat.out .bubble{background:var(--accent-soft);border-color:transparent;border-radius:14px;border-top-right-radius:4px}
 .chat.wait .bubble{border:1px dashed var(--accent)}
+.chat.failed .bubble{border:1px dashed var(--bad);background:var(--bad-bg)}
+.chat.failed .h b{color:var(--bad)}
 .chat.note{align-self:center;max-width:min(88%,680px)}
 .chat.note .av{display:none}
 .chat.note .col{align-items:stretch}
@@ -582,7 +585,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="mail.js?v=20261217c"></script>
+<script src="mail.js?v=20261217d"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -619,16 +622,18 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   function p2(x) { return (x < 10 ? '0' : '') + x; }
   function when(iso) { var t = Date.parse(iso); if (isNaN(t)) return '—'; var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   function full(iso) { var t = Date.parse(iso); if (isNaN(t)) return '—'; var d = new Date(t); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
-  // 头像圈：「名字 <信箱>」取名字第一个字，没有名字就取信箱第一个字母
   // 一则对话：头像＋（名字 · 时间）＋泡泡。回传 [整列, 泡泡]，内容由呼叫的人放进泡泡
-  function chat(kind, ini, who, when, tip) {
+  function chat(kind, ini, who, when, addr) {
     var r = el('div', 'chat ' + kind), col = el('div', 'col'), h = el('div', 'h'), bub = el('div', 'bubble');
-    var av = el('div', 'av', ini); av.setAttribute('aria-hidden', 'true');
-    h.appendChild(el('b', null, who)); h.appendChild(document.createTextNode(' · ' + when));
-    if (tip) h.title = tip;
+    var av = el('div', 'av', ini), bidi = /[\u202A-\u202E\u2066-\u2069\u200E\u200F]/g; av.setAttribute('aria-hidden', 'true');
+    who = String(who || '（寄件人不明）').replace(bidi, ''); addr = addr && String(addr).replace(bidi, '');
+    h.appendChild(el('b', null, who));
+    if (addr && who.indexOf(addr) < 0) h.appendChild(el('span', 'addr', ' <' + addr + '>'));   // 名字是对方自己填的，真正的邮箱一定要看得到
+    h.appendChild(document.createTextNode(' · ' + when));
     col.appendChild(h); col.appendChild(bub); r.appendChild(av); r.appendChild(col);
     return [r, bub];
   }
+  // 头像圈：「名字 <信箱>」取名字第一个字，没有名字就取信箱第一个字母
   function initial(from) { var s = String(from || '?').replace(/<.*$/, '').replace(/["']/g, '').trim() || String(from || '?'); return s.charAt(0).toUpperCase(); }
   function centerShort(x) { x = x || {}; return (x.code && x.code !== x.name ? x.code + ' ' : '') + (x.name || '服务中心'); }
   function findT(id) { return state.tickets.filter(function (x) { return x.id === id; })[0]; }
@@ -1108,13 +1113,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       var items = [], files = r[0][1];
       (r[0][0] || []).forEach(function (m) {
         var out = m.direction === 'out', f = Mail.parseFrom(out ? m.to_addr : m.from_addr);
-        var c = chat(out ? 'out' : 'in', out ? '客' : initial(m.from_addr), out ? '我们 → ' + (f.name || f.addr || m.to_addr) : (f.name || f.addr || m.from_addr), full(m.sent_at), out ? m.to_addr : m.from_addr);
+        var c = chat(out ? 'out' : 'in', out ? '客' : initial(m.from_addr), out ? '我们 → ' + (f.name || f.addr || m.to_addr) : (f.name || f.addr || m.from_addr), full(m.sent_at), f.addr);
         c[1].appendChild(el('div', 'b', m.body || (m.files ? '（没有文字内容）' : '（没有文字内容，请到 Gmail 看）')));
         if (m.files) c[1].appendChild(fileList(m, files && files.filter(function (f) { return f.message_id === m.id; })));
         items.push([m.sent_at, c[0]]);
       });
       (r[1] || []).forEach(function (o) {
-        var c = chat('out wait', '客', Mail.OUT[o.status] + (o.notice_id ? ' · 📎 带附件' : '') + (o.error ? ' · ' + o.error : ''), o.created_by + ' · ' + Mail.ago(o.created_at));
+        var c = chat('out wait ' + o.status, '客', Mail.OUT[o.status] + (o.notice_id ? ' · 📎 带附件' : '') + (o.error ? ' · ' + o.error : ''), o.created_by + ' · ' + Mail.ago(o.created_at));
         c[1].appendChild(el('div', 'b', o.body));
         items.push([o.created_at, c[0]]);
       });
@@ -1329,7 +1334,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   }
   // KPI 格子：写数字，颜色照 Mail.tone（逾期有就红、没有就青…）
   function kset(id, n, key) {
-    var b = $(id), card = b.closest('.kpi'), tn = state.capped && /^over/.test(key) ? '' : Mail.tone(key, n);
+    var b = $(id), card = b.closest('.kpi'), tn = Mail.tone(key, n);
+    if (state.capped && tn === 'ok' && !/^solved/.test(key)) tn = '';   // 名单被截断，0 张不一定真的没有
     b.textContent = n;
     card.classList.remove('ok', 'bad'); if (tn) card.classList.add(tn);
   }
