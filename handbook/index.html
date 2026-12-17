@@ -460,7 +460,7 @@ input::placeholder{color:var(--ink-faint);}
         </div>
       </sc-for>
         </div>
-        <a class="os-fn os-ext" href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener" title="工具启动教程（新视窗打开）"><span class="os-gi">{{ playIcon }}</span><span class="os-t">工具启动教程</span><span class="os-arrow" aria-hidden="true">↗</span></a>
+        <a class="os-fn os-ext" href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener" title="数易工具网站（新视窗打开）"><span class="os-gi">{{ globeIcon }}</span><span class="os-t">工具网站</span><span class="os-arrow" aria-hidden="true">↗</span></a>
       </sc-if>
       <a class="{{ navNews.cls }}" href="#" sc-camel-on-click="{{ navNews.onGo }}" title="公告与资讯" aria-current="{{ navNews.cur }}"><span class="os-gi">{{ megaIcon }}</span><span class="os-t">公告与资讯</span><sc-if value="{{ navNews.hasBadge }}" hint-placeholder-val="{{ false }}"><span class="os-badge" aria-label="{{ navNews.badgeAria }}">{{ navNews.badge }}</span></sc-if></a>
       <a class="{{ navSet.cls }}" href="#" sc-camel-on-click="{{ navSet.onGo }}" title="系统设置" aria-current="{{ navSet.cur }}"><span class="os-gi">{{ gearIcon }}</span><span class="os-t">系统设置</span></a>
@@ -729,7 +729,7 @@ input::placeholder{color:var(--ink-faint);}
               </ul>
               <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:10px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;">
                 <button class="lnk" sc-camel-on-click="{{ goStart }}" style="border:0;background:transparent;padding:0;font-size:13px;font-weight:500;color:var(--gold-deep);cursor:pointer;">新人入门全部章节 →</button>
-                <a href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener">工具启动教程（新视窗）↗</a>
+                <a href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener">数易工具网站（新视窗）↗</a>
                 <button class="lnk" sc-camel-on-click="{{ resetWeek }}" style="margin-left:auto;border:0;background:transparent;padding:0;font-size:12.5px;color:var(--ink-soft);cursor:pointer;text-decoration:underline;">重置进度</button>
               </div>
             </section>
@@ -1716,7 +1716,6 @@ class Component extends DCLogic {
     'panel-left':'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
     'triangle-alert':'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
     'calendar-check':'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>',
-    'circle-play':'<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/>',
     'help-circle':'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
     'shopping-bag':'<path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/>',
     'message-square':'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
@@ -2266,7 +2265,7 @@ class Component extends DCLogic {
     if(weekLeft>0) todos.push({ t:'新手第一周：还有 '+weekLeft+' 课', p:'低', pCls:'hd-p lo', href:'#', onGo:pd(()=>this.page('kb',()=>this.scrollToId('kb-week'))) });
     const quick=[
       { t:'查看手册', el:ic('book-open',22,1.6), href:'#', target:'', onGo:pd(()=>this.page('kb')) },
-      { t:'操作教程', el:ic('circle-play',22,1.6), href:'https://shuyitoolguidance.netlify.app/', target:'_blank', onGo:()=>{} },
+      { t:'工具网站', el:ic('globe',22,1.6), href:'https://shuyitoolguidance.netlify.app/', target:'_blank', onGo:()=>{} },
       { t:'常见问题', el:ic('help-circle',22,1.6), href:'#', target:'', onGo:pd(()=>this.go('hq-qam')) }
     ];
     const bellN=tc?tc.fresh+tc.waiting:0;   // 要我们动手的：新工单 + 学员来信（逾期是这两种里的一部分，不重复算）
@@ -2307,7 +2306,7 @@ class Component extends DCLogic {
       navNews:Object.assign(navItem(isNews,()=>this.page('news')), { hasBadge:bellN>0, badge:bellN>99?'99+':String(bellN), badgeAria:bellN+' 张工单要处理' }),
       navSet:navItem(isSettings,()=>this.page('settings')),
       chevDown:ic('chevron-down',14,2), layersIcon:ic('layers',18,1.8), msgIcon:ic('message-square',18,1.8), megaIcon:ic('megaphone',18,1.8), gearIcon:ic('gear',18,1.8), panelIcon:ic('panel-left',18,1.8),
-      playIcon:ic('circle-play',18,1.8), zapIcon:ic('zap',20,1.8), calIcon:ic('calendar-check',18,1.8), checkIcon:ic('list-checks',18,1.8), clockIcon:ic('clock',18,1.8), listIcon:ic('list-checks',18,1.8),
+      globeIcon:ic('globe',18,1.8), zapIcon:ic('zap',20,1.8), calIcon:ic('calendar-check',18,1.8), checkIcon:ic('list-checks',18,1.8), clockIcon:ic('clock',18,1.8), listIcon:ic('list-checks',18,1.8),
       openProfile:()=>this.openProfile(), toggleTheme:()=>this.toggleTheme(), darkAttr:dark?'true':'false', themeBtn:dark?'关闭深色模式':'开启深色模式', themeNote:dark?'现在是深色。':'现在是浅色。',
       recent, catalogueNote:this.DATA.length+' 个模块 · '+sectionCount+' 节',
       weekRing:this.weekRing(weekDone, weekTotal),
