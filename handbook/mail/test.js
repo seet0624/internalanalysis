@@ -709,4 +709,14 @@ t('报表日期：有夏令时的时区也是连续每天，不会少一天或�
     { env: Object.assign({}, process.env, { TZ: 'America/New_York' }) }).toString().trim();
   assert.strictEqual(out, '3/7 3/8 3/9 3/10 3/11 3/12 3/13 3/14 3/15 3/16');
 });
+t('回信模版：名字自动填，中英文格子都换；没名字就留着、寄出前挡下来', function () {
+  var en = 'Dear [Student Name],\nWe got it.', zh = '[学员姓名] 您好：\n已处理。';
+  assert.strictEqual(M.replyFill(en, { counterpart_name: ' Amy Tan ' }), 'Dear Amy Tan,\nWe got it.');
+  assert.strictEqual(M.replyFill(zh, { counterpart_name: 'Amy Tan' }), 'Amy Tan 您好：\n已处理。');
+  var blank = M.replyFill(en, { counterpart_name: '' });
+  assert.strictEqual(blank, en);
+  assert.deepStrictEqual(M.tplLeft(blank, en), ['Student Name']);
+  assert.deepStrictEqual(M.tplLeft('Dear Amy,\nsee [link]', en), []);   // 客服自己打的 [ ] 不挡
+  assert.deepStrictEqual(M.tplLeft(M.replyFill(zh, {}), zh), ['学员姓名']);
+});
 console.log(n + ' passed');

@@ -21,6 +21,7 @@ create table public.mail_templates (
   body text not null,
   sort int not null default 0,
   active boolean not null default true,
+  kind text not null default 'notice' check (kind in ('notice', 'reply')),   -- notice＝通知服务中心的格式；reply＝回信给学员的模版
   updated_at timestamptz not null default now()
 );
 
@@ -100,6 +101,7 @@ create table public.mail_notes (
   ticket_id bigint not null references public.mail_tickets(id) on delete cascade,
   body text not null check (length(trim(body)) between 1 and 5000),
   created_by text not null default split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1),
+  agent text check (agent is null or length(agent) <= 60),   -- 大家共用一个账号：写备注的是哪位客服（网页右上角选的）
   created_at timestamptz not null default now()
 );
 create index mail_notes_ticket on public.mail_notes (ticket_id, id);
@@ -187,12 +189,27 @@ alter table public.mail_notes enable row level security;
 revoke all on public.mail_categories, public.mail_notes from anon, authenticated;
 grant select, insert, update, delete on public.mail_categories to authenticated;
 grant select on public.mail_notes to authenticated;
-grant insert (ticket_id, body) on public.mail_notes to authenticated;
+grant insert (ticket_id, body, agent) on public.mail_notes to authenticated;
 revoke usage, select, update on sequence public.mail_categories_id_seq, public.mail_notes_id_seq from anon, authenticated;
 create policy mail_categories_read on public.mail_categories for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
 create policy mail_categories_boss on public.mail_categories for all to authenticated using ((select public.hq_role()) = 'boss') with check ((select public.hq_role()) = 'boss');
 create policy mail_notes_read on public.mail_notes for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
 create policy mail_notes_write on public.mail_notes for insert to authenticated with check ((select public.hq_role()) in ('boss', 'os'));
+
+-- 客服名单：海外客服大家共用一个账号，工单指派给「人」而不是账号。名单只在云端（不放进公开仓库），老板在「用户与权限」管理
+create table public.mail_agents (
+  id bigint generated always as identity primary key,
+  name text not null unique check (length(name) between 1 and 30 and name = btrim(name)),
+  sort int not null default 0,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.mail_agents enable row level security;
+revoke all on public.mail_agents from anon, authenticated;
+grant select, insert, update on public.mail_agents to authenticated;
+revoke usage, select, update on sequence public.mail_agents_id_seq from anon, authenticated;
+create policy mail_agents_read on public.mail_agents for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+create policy mail_agents_boss on public.mail_agents for all to authenticated using ((select public.hq_role()) = 'boss') with check ((select public.hq_role()) = 'boss');
 
 -- 工单有动静就记时间；变成已解决／已关闭记解决时间，重新打开就清掉
 create function public.mail_tickets_touch() returns trigger language plpgsql set search_path = '' as $$
@@ -610,7 +627,7 @@ begin
   return oid;
 end $$;
 
--- 手动建工单（电话、WhatsApp 来的问题）：不寄信，算建的人负责；说明放进内部备注
+-- 手动建工单（电话、WhatsApp 来的问题）：不寄信；先不指派（账号是共用的），网页建好后再指派给选的客服；说明放进内部备注
 create function public.mail_ticket_create(p_subject text, p_name text, p_email text, p_category text, p_priority text, p_note text) returns bigint
 language plpgsql security definer set search_path = '' as $$
 declare tid bigint; v_email text := lower(trim(coalesce(p_email, '')));
@@ -625,7 +642,7 @@ begin
       case when p_priority in ('high', 'medium', 'low') then p_priority else 'medium' end,
       coalesce((select c.name from public.mail_categories c where c.name = p_category and c.active), ''),
       left(regexp_replace(coalesce(p_note, ''), '\s+', ' ', 'g'), 160),
-      nullif(split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1), ''))
+      null)
     returning id into tid;
   if trim(coalesce(p_note, '')) <> '' then insert into public.mail_notes (ticket_id, body) values (tid, left(p_note, 5000)); end if;
   return tid;

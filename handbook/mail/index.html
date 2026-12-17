@@ -48,10 +48,20 @@ a{color:var(--accent)}
 .nav .n{margin-left:auto;min-width:22px;padding:0 7px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--nav-ink);font-size:12px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
 .nav .n:empty{display:none}
 .nav .n.hot{background:var(--accent);color:#fff}
+.nav a.it .av{flex:none;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.14);color:var(--nav-ink);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.nav a.it .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
+.who select{width:auto;min-width:104px;min-height:40px;border-radius:10px}
+.who.need select{border-color:var(--accent);box-shadow:0 0 0 3px rgba(184,134,11,.18)}
+.tplL{margin-left:auto;display:flex;align-items:center;gap:6px;padding:0 8px;font-size:13px;color:var(--muted)}
+.tplL select{width:auto;max-width:240px;min-height:32px;padding:4px 8px;font-size:13px}
 .nav-sys{margin-top:auto;padding:14px 4px 0;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:8px}
 .nav-sys .chip{white-space:normal;justify-content:flex-start;text-align:left}
-.sync{width:100%;min-height:36px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:transparent;color:var(--nav-ink);font-size:13px;font-weight:600}
-.sync:hover:not([disabled]){background:var(--nav-2)}
+.icon-btn.sync{cursor:pointer}
+.icon-btn.sync[disabled]{cursor:progress;color:var(--accent)}
+.icon-btn.sync[disabled] svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.icon-btn.sync[disabled] svg{animation:none}}
 .sync[disabled]{opacity:.7;cursor:wait}
 .main{min-width:0;display:flex;flex-direction:column}
 .top{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 24px;min-height:60px}
@@ -259,6 +269,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   .icon-btn.menu{display:inline-flex}
   .top{padding:0 12px;gap:8px}
   .back span{display:none}
+  .who span{display:none}
   .content{padding:14px 12px 40px}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tbl .c-asg,.tbl .c-pri,.tbl .c-upd{display:none}
@@ -274,6 +285,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   .kv{grid-template-columns:auto 1fr;font-size:12px}
   .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kpi{padding:10px 12px}.kpi b{font-size:22px}
   #newBtn span{display:none}
+  .top-r{gap:6px}.top .icon-btn{width:34px;height:34px}
+  .who select{min-width:0;width:64px;min-height:34px;padding:4px 4px;font-size:13px}
+  .top .search{min-width:38px}
+  #newBtn{padding:0 10px}
   .tbl .c-who{display:none}
   .fbar select{flex:1 1 40%;min-width:0}
 }
@@ -285,10 +300,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <a class="nav-brand" href="#overview"><span class="lg"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span><b>邮件工单</b><small>数易 · 海外客服</small></span></a>
   <p class="nav-h">工单</p>
   <a class="it" href="#overview" data-r="overview"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>工单总览<span class="n" data-c="overview"></span></a>
-  <a class="it" href="#mine" data-r="mine"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>我的工单<span class="n" data-c="mine"></span></a>
   <a class="it" href="#todo" data-r="todo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>待我处理<span class="n hot" data-c="todo"></span></a>
   <a class="it" href="#team" data-r="team"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-2.5-5.1"/></svg>团队工单<span class="n" data-c="team"></span></a>
   <a class="it" href="#all" data-r="all"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>全部工单<span class="n" data-c="all"></span></a>
+  <p class="nav-h" id="navPeopleH" hidden>客服</p>
+  <div id="navPeople"></div>
   <p class="nav-h">报表</p>
   <a class="it" href="#reports" data-r="reports"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>工单报表</a>
   <a class="it" href="#efficiency" data-r="efficiency"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>服务效率</a>
@@ -301,7 +317,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <a class="it" href="../notice/" id="compose" title="放文件、勾服务中心，由 Gmail 寄提醒（不会变工单）"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>通知服务中心</a>
   <div class="nav-sys">
     <span class="chip" id="bridge">正在连线…</span>
-    <button type="button" class="sync" id="syncNow" hidden title="不用等，马上叫 Gmail 收信、寄信、传附件">⟳ 立即同步</button>
     <button type="button" class="chip" id="queue" hidden></button>
   </div>
 </nav>
@@ -315,6 +330,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input type="search" id="q" placeholder="搜寻工单编号、学员、邮箱、主旨" autocomplete="off"></label>
     <div class="top-r">
+      <label class="who need" id="who" title="大家共用一个账号：选你是哪位客服，这台电脑会记住"><span>我是</span><select id="meSel" aria-label="我是哪位客服"></select></label>
+      <button type="button" class="icon-btn sync" id="syncNow" hidden title="立即同步：不用等，马上叫 Gmail 收信、寄信、传附件" aria-label="立即同步"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg></button>
       <a class="icon-btn" id="bell" href="#todo" aria-label="待我处理"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="dotn" id="bellN" hidden></span></a>
       <button type="button" class="btn primary" id="newBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新增工单</span></button>
       <button type="button" class="theme" id="theme" hidden></button><span id="gUser"></span>
@@ -394,6 +411,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
             <div class="ctabs" role="tablist" aria-label="写什么">
               <button type="button" role="tab" id="tabReply" aria-selected="true">回复学员</button>
               <button type="button" role="tab" id="tabNote" aria-selected="false">内部备注</button>
+              <label class="tplL" id="tplL" hidden>模版<select id="tpl"></select></label>
             </div>
             <p class="hint" id="cHint"></p>
             <label for="reply" class="vh">内容</label>
@@ -484,6 +502,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
           <p id="uMe"></p>
           <p class="meta">看得到、处理得了邮件工单的：老板、海外客服账号。国内客服账号看不到。账号和密码由老板在总部管理。</p>
           <p class="meta">服务类型只有老板能改；其他人都能回信、写备注、改状态和指派。</p>
+          <h3>客服名单</h3>
+          <p class="meta" id="agNote"></p>
+          <form class="cat-add" id="agForm" hidden style="grid-template-columns:220px auto">
+            <label class="f">名字<input type="text" id="agName" maxlength="30" required></label>
+            <button type="submit" class="btn primary">新增</button>
+          </form>
+          <div class="tblwrap"><table class="tbl plain"><thead><tr><th>客服</th><th>排序</th><th>使用中</th><th></th></tr></thead><tbody id="agList"></tbody></table></div>
+          <h3>各人负责的工单</h3>
           <div class="tblwrap"><table class="tbl plain"><thead><tr><th>负责人（工单上出现过的）</th><th>未结</th><th>已解决／关闭（近 90 天）</th></tr></thead><tbody id="uList"></tbody></table></div>
         </section>
       </div>
@@ -526,12 +552,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   var $ = function (id) { return document.getElementById(id); };
   HQAuth.themeButton($('theme'));
   HQAuth.profile();
-  var S = HQAuth.session() || {}, me = S.id || '', boss = S.role === 'boss';
+  var S = HQAuth.session() || {}, boss = S.role === 'boss';
+  // 海外客服大家共用一个账号：「我」是这台电脑在右上角选的客服，不是登入的账号
+  var me = '';
+  try { me = localStorage.getItem('shuyi-mail-me') || ''; } catch (e) {}
   var DAY = 86400000, OPEN = { 'new': 1, doing: 1, waiting: 1 };
   var COLS = 'id,subject,counterpart,counterpart_name,status,assignee,unread,last_at,created_at,priority,category,source,snippet,updated_at,first_reply_at,solved_at';
   var SCOPES = {
     overview: ['工单总览', '所有工单的状况，每分钟自动更新。'],
-    mine: ['我的工单', '指派给我（' + me + '）的工单。'],
     todo: ['待我处理', '还没人回、或学员又来信的工单，是我的或还没人接。'],
     team: ['团队工单', '同事负责、还没结的工单。'],
     all: ['全部工单', '未结的全部，加上最近 90 天解决或关闭的。']
@@ -540,7 +568,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   var pp = 20;
   try { pp = Number(localStorage.getItem('shuyi-mail-pp')) || 20; } catch (e) {}
   if ([20, 50, 100].indexOf(pp) < 0) pp = 20;
-  var state = { tickets: [], cats: [], queue: [], loaded: false, r: {}, lastList: '#overview', f: blankF(), q: '', pg: 1, pp: pp, sel: {},
+  var state = { tickets: [], cats: [], agents: [], tpls: [], tplBody: '', tplText: '', queue: [], loaded: false, r: {}, lastList: '#overview', f: blankF(), q: '', pg: 1, pp: pp, sel: {},
     open: null, sig: '', composeFor: null, mode: 'reply', files: [], blobs: {}, viewing: null, rDays: 30, webUrl: '', lastSeen: 0, busy: false };
   function blankF() { return { tab: 'all', category: '', priority: '', assignee: '', since: 0, sort: 'updated', asc: false }; }
 
@@ -568,10 +596,17 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     }
     if (value != null) sel.value = value;
   }
+  function agentNames() { return state.agents.filter(function (a) { return a.active; }).map(function (a) { return a.name; }); }
+  // 指派选单：客服名单（照排序）在前，工单上出现过、名单外的（旧账号、停用的人）排在后面
   function people() {
-    var seen = {}; if (me) seen[me] = 1;
-    state.tickets.forEach(function (t) { if (t.assignee) seen[t.assignee] = 1; });
-    return Object.keys(seen).sort();
+    var out = agentNames(), extra = {};
+    if (me && out.indexOf(me) < 0) extra[me] = 1;
+    state.tickets.forEach(function (t) { if (t.assignee && out.indexOf(t.assignee) < 0) extra[t.assignee] = 1; });
+    return out.concat(Object.keys(extra).sort());
+  }
+  function setMe(v) {
+    me = v || '';
+    try { if (me) localStorage.setItem('shuyi-mail-me', me); else localStorage.removeItem('shuyi-mail-me'); } catch (e) {}
   }
   function catNames(extra) {
     var seen = {}, out = [];
@@ -618,6 +653,16 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       var seen = {}; state.tickets = r[0].concat(r[1]).filter(function (t) { return seen[t.id] ? false : (seen[t.id] = 1); });
       state.capped = r[0].length >= 10000 || r[1].length >= 10000; state.loaded = true; render();
     });
+  }
+  function loadAgents() {
+    return api('mail_agents?select=id,name,sort,active&order=sort.asc,id.asc').then(function (r) {
+      state.agents = r || []; state.agentsOk = true;
+      if (me && agentNames().indexOf(me) < 0) setMe('');   // 这个人被老板停用或删掉了
+      render();
+    });
+  }
+  function loadTpls() {
+    return api('mail_templates?select=id,title,body&kind=eq.reply&active=is.true&order=sort.asc,id.asc').then(function (r) { state.tpls = r || []; state.tplsOk = true; render(); });
   }
   function loadCats() {
     return api('mail_categories?select=id,name,keywords,sort,active&order=sort.asc,id.asc').then(function (r) { state.cats = r || []; state.catsOk = true; render(); });
@@ -680,6 +725,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   function parse() {
     var p = location.hash.replace(/^#\/?/, '').split('/');
     if (p[0] === 't' && /^\d+$/.test(p[1] || '')) return { view: 'ticket', id: Number(p[1]) };
+    if (p[0] === 'p' && p[1]) { var who = ''; try { who = decodeURIComponent(p[1]); } catch (e) {} if (who) return { view: 'list', scope: 'mine', who: who }; }
     if (SCOPES[p[0]]) return { view: 'list', scope: p[0] };
     if (p[0] === 'reports' || p[0] === 'efficiency') return { view: p[0] };
     if (p[0] === 'settings') return { view: 'settings', sec: SECS[p[1]] ? p[1] : 'mail' };
@@ -688,15 +734,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   var VIEWS = { list: 'vList', ticket: 'vTicket', reports: 'vReports', efficiency: 'vEff', settings: 'vSettings' };
   function route(first) {
     var r = parse(), prev = state.r;
-    if (r.view === 'list' && (prev.view !== 'list' || prev.scope !== r.scope)) { state.sel = {}; state.pg = 1; }
-    if (r.view === 'list') state.lastList = '#' + r.scope;
+    if (r.view === 'list' && (prev.view !== 'list' || prev.scope !== r.scope || prev.who !== r.who)) { state.sel = {}; state.pg = 1; }
+    if (r.view === 'list') state.lastList = '#' + (r.who ? 'p/' + encodeURIComponent(r.who) : r.scope);
     if (r.view !== 'ticket') { state.open = null; state.sig = ''; }
     state.r = r;
     Object.keys(VIEWS).forEach(function (v) { $(VIEWS[v]).hidden = v !== r.view; });
-    var key = r.view === 'list' ? r.scope : r.view === 'settings' ? 'settings/' + r.sec : r.view;
-    Array.prototype.forEach.call(document.querySelectorAll('.nav a[data-r]'), function (a) {
-      if (a.dataset.r === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-    });
     document.body.classList.remove('nav-open');
     $('back2').href = state.lastList;
     render();
@@ -715,10 +757,31 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     else if (v === 'settings') renderSettings();
   }
 
+  // 侧边栏「客服」：每位客服一个连结，数字＝他还没结的工单
+  function renderPeople() {
+    var names = agentNames(), box = $('navPeople'), k = JSON.stringify([names, me]);
+    $('navPeopleH').hidden = !names.length;
+    if (box.dataset.k === k) return;
+    box.dataset.k = k; clear(box);
+    names.forEach(function (n) {
+      var a = el('a', 'it'); a.href = '#p/' + encodeURIComponent(n); a.dataset.r = 'p/' + n;
+      a.appendChild(el('span', 'av', n.charAt(0).toUpperCase()));
+      a.appendChild(el('span', 'nm', n + (n === me ? '（我）' : '')));
+      var c = el('span', 'n'); c.dataset.c = 'p/' + n; a.appendChild(c);
+      box.appendChild(a);
+    });
+  }
   function renderNav() {
-    var c = { overview: 0, mine: 0, todo: 0, team: 0, all: state.tickets.length };
+    renderPeople();
+    var r = state.r, key = r.view === 'list' ? (r.who ? 'p/' + r.who : r.scope) : r.view === 'settings' ? 'settings/' + r.sec : r.view;
+    Array.prototype.forEach.call(document.querySelectorAll('.nav a[data-r]'), function (a) {
+      if (a.dataset.r === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    fillSel($('meSel'), [['', '选择…']].concat(people().filter(function (p) { return agentNames().indexOf(p) >= 0 || p === me; }).map(function (p) { return [p, p]; })), me);
+    $('who').classList.toggle('need', !me);
+    var c = { overview: 0, todo: 0, team: 0, all: state.tickets.length };
     state.tickets.forEach(function (t) {
-      if (OPEN[t.status]) { c.overview++; if (t.assignee === me) c.mine++; }
+      if (OPEN[t.status]) { c.overview++; if (t.assignee) c['p/' + t.assignee] = (c['p/' + t.assignee] || 0) + 1; }
       if (Mail.inScope(t, 'todo', me)) c.todo++;
       if (Mail.inScope(t, 'team', me)) c.team++;
     });
@@ -729,8 +792,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
   // ── 列表 ──
   function renderList() {
-    var sc = state.r.scope, base = state.tickets.filter(function (t) { return Mail.inScope(t, sc, me); });
-    $('listTitle').textContent = SCOPES[sc][0]; $('listSub').textContent = SCOPES[sc][1];
+    var sc = state.r.scope, who = state.r.who, base = state.tickets.filter(function (t) { return Mail.inScope(t, sc, sc === 'mine' ? who : me); });
+    $('listTitle').textContent = sc === 'mine' ? who + ' 的工单' + (who === me ? '（我）' : '') : SCOPES[sc][0];
+    $('listSub').textContent = sc === 'mine' ? '指派给 ' + who + ' 的：未结的全部，加上最近 90 天解决或关闭的。'
+      : sc === 'todo' && !me ? '还没在右上角选「我是」哪位客服，先只列还没人接的待处理／待回复工单。' : SCOPES[sc][1];
     $('kpis').hidden = sc !== 'overview';
     if (sc === 'overview' && state.loaded) {
       var k = Mail.kpis(state.tickets);
@@ -958,13 +1023,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     fillSel($('tkCat'), [['', '未分类']].concat(catNames([t.category]).map(function (c) { return [c, c]; })), t.category || '');
     var ppl = people(); if (t.assignee && ppl.indexOf(t.assignee) < 0) ppl.push(t.assignee);
     fillSel($('tkAsg'), [['', '未指派']].concat(ppl.map(function (p) { return [p, p === me ? p + '（我）' : p]; })), t.assignee || '');
-    $('mine').hidden = !me || t.assignee === me;
+    $('mine').hidden = !!me && t.assignee === me;
+    $('mine').textContent = me ? '我来处理（' + me + '）' : '我来处理';
     $('pWho').textContent = (t.counterpart_name ? t.counterpart_name + '\n' : '') + (t.counterpart || '（没有邮箱）');
     $('pSrc').textContent = t.source === 'manual' ? '手动建立（没有邮件串）' : 'Gmail 来信';
     $('pCreated').textContent = full(t.created_at);
     $('pLast').textContent = Mail.ago(t.last_at);
     $('pFirst').textContent = t.first_reply_at ? full(t.first_reply_at) + '（' + Mail.dur(Date.parse(t.first_reply_at) - Date.parse(t.created_at)) + '）' : '还没回';
-    if (state.composeFor !== t.id) { state.composeFor = t.id; $('reply').value = ''; state.files = []; renderFiles(); setMode(t.source === 'email' ? 'reply' : 'note'); }
+    if (state.composeFor !== t.id) { state.composeFor = t.id; $('reply').value = ''; state.tplBody = ''; state.tplText = ''; state.files = []; renderFiles(); setMode(t.source === 'email' ? 'reply' : 'note'); }
     else setMode(state.mode);
   }
   function loadConv(t) {
@@ -977,7 +1043,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
           function (e) { if (e.message === 'no-cloud') throw e; return [ms, null]; });   // 附件清单读不到，工单照样打开
       }),
       api('mail_outbox?select=id,body,status,error,created_by,created_at,notice_id&ticket_id=eq.' + id + '&status=in.(queued,sending,failed)&order=id.asc'),
-      api('mail_notes?select=id,body,created_by,created_at&ticket_id=eq.' + id + '&order=id.asc')
+      api('mail_notes?select=id,body,agent,created_by,created_at&ticket_id=eq.' + id + '&order=id.asc')
     ]).then(function (r) {
       if (!state.open || state.open.id !== id) return;
       var items = [], files = r[0][1];
@@ -997,7 +1063,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       });
       (r[2] || []).forEach(function (n) {
         var b = el('div', 'bubble note'), h = el('div', 'h'); b.dataset.i = '备';
-        h.appendChild(el('b', null, '🔒 内部备注')); h.appendChild(document.createTextNode(' · ' + n.created_by + ' · ' + full(n.created_at) + ' · 只有同事看得到'));
+        h.appendChild(el('b', null, '🔒 内部备注')); h.appendChild(document.createTextNode(' · ' + (n.agent || n.created_by) + ' · ' + full(n.created_at) + ' · 只有同事看得到'));
         b.appendChild(h); b.appendChild(el('div', 'b', n.body));
         items.push([n.created_at, b]);
       });
@@ -1021,10 +1087,15 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   $('tkStatus').addEventListener('change', function () { setTicket({ status: this.value }, '状态改成「' + Mail.STATUS[this.value] + '」'); });
   $('tkPri').addEventListener('change', function () { setTicket({ priority: this.value }); });
   $('tkCat').addEventListener('change', function () { setTicket({ category: this.value }); });
+  $('meSel').addEventListener('change', function () {
+    setMe(this.value); render();
+    toast(me ? '这台电脑现在是 ' + me + '（会记住）' : '已清掉「我是」');
+  });
   $('tkAsg').addEventListener('change', function () { setTicket({ assignee: this.value || null }, this.value ? '指派给 ' + this.value : '已取消指派'); });
   $('mine').addEventListener('click', function () {
+    if (!me) { toast('先在右上角「我是」选你是哪位客服'); $('meSel').focus(); return; }
     $('tkAsg').focus();   // 接手以后这个按钮会藏起来，焦点先放到负责
-    setTicket(state.open && state.open.status === 'new' ? { assignee: me, status: 'doing' } : { assignee: me }, '这张工单由你处理');
+    setTicket(state.open && state.open.status === 'new' ? { assignee: me, status: 'doing' } : { assignee: me }, '这张工单由 ' + me + ' 处理');
   });
 
   // 写回信或内部备注。手动建的工单没有邮件串，只能写备注
@@ -1037,12 +1108,29 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $('tabReply').title = manual ? '手动建立的工单没有邮件串，不能回信' : '';
     $('replyForm').classList.toggle('note', m === 'note');
     $('attachL').hidden = m === 'note';
+    fillSel($('tpl'), [['', '选模版…']].concat(state.tpls.map(function (x) { return [String(x.id), x.title]; })), '');
+    $('tplL').hidden = m === 'note' || !state.tpls.length;
     $('rFiles').hidden = m === 'note';
     $('cHint').textContent = m === 'reply' ? '回信给 ' + ((t && t.counterpart) || '对方') + '：排队后几分钟内由 Gmail 寄出，留在同一个邮件串。' : '内部备注只有同事看得到，不会寄给学员。';
     $('reply').placeholder = m === 'reply' ? '写回信…' : '写给同事的备注（处理进度、电话内容、注意事项）…';
     $('send').textContent = m === 'reply' ? '寄出回信' : '存备注';
     $('cBar').textContent = m === 'reply' && state.files.length ? '附件 ' + state.files.length + ' 个' : '';
   }
+  // 套模版：名字自动填好，客服看过就能直接寄；回信框已经有别的内容会先问
+  $('tpl').addEventListener('change', function () {
+    var v = this.value, tp = state.tpls.filter(function (x) { return String(x.id) === v; })[0], t = state.open;
+    this.value = '';
+    if (!tp || !t) return;
+    var text = Mail.replyFill(tp.body, t), cur = $('reply').value.trim();
+    (cur && cur !== state.tplText ? HQAuth.ask('回信框里已经写了内容，换成模版「' + tp.title + '」会盖掉。', { title: '要换成模版吗？', ok: '换成模版' }) : Promise.resolve(true))
+      .then(function (yes) {
+        if (!yes || !state.open || state.open.id !== t.id) return;
+        $('reply').value = text; state.tplBody = tp.body; state.tplText = text.trim();
+        var left = Mail.tplLeft(text, tp.body);
+        toast(left.length ? '套用了「' + tp.title + '」，请把 [' + left.join('] [') + '] 换成真的内容' : '套用了「' + tp.title + '」，看过没问题就按「寄出回信」');
+        $('reply').focus();
+      });
+  });
   $('tabReply').addEventListener('click', function () { if (this.getAttribute('aria-disabled') !== 'true') { setMode('reply'); $('reply').focus(); } });
   $('tabNote').addEventListener('click', function () { setMode('note'); $('reply').focus(); });
   function renderFiles() {
@@ -1073,14 +1161,18 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     var t = state.open, text = $('reply').value.trim(), btn = $('send');
     if (!t || !text || btn.disabled) return;
     var note = state.mode === 'note';
-    if (!note) { var err = Mail.checkFiles(state.files); if (err) return fail(err); }
+    if (!note) {
+      var err = Mail.checkFiles(state.files); if (err) return fail(err);
+      var left = state.tplBody ? Mail.tplLeft(text, state.tplBody) : [];
+      if (left.length) return fail('模版里的 [' + left.join('] [') + '] 还没换成真的内容，请改好再寄。');
+    }
     btn.disabled = true;
-    var go = note ? send('POST', 'mail_notes', { ticket_id: t.id, body: text })
+    var go = note ? send('POST', 'mail_notes', { ticket_id: t.id, body: text, agent: me || null })
       : Promise.all(state.files.map(base64)).then(function (data) {
         return rpc('mail_reply_queue', { p_ticket: t.id, p_body: text, p_files: state.files.map(function (f, i) { return { name: f.name, mime: f.type || 'application/octet-stream', data: data[i] }; }) });
       });
     go.then(function () {
-      $('reply').value = ''; if (!note) { state.files = []; renderFiles(); }
+      $('reply').value = ''; if (!note) { state.files = []; renderFiles(); state.tplBody = ''; state.tplText = ''; }
       toast(note ? '内部备注存好了（学员看不到）' : '回信排队了，几分钟内由 Gmail 寄出');
       state.sig = '';
       Promise.all([loadQueue(), loadTickets()]).then(function () { return openTicket(t.id, true); }).catch(report);   // 重新整理失败不算没存进去
@@ -1101,8 +1193,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     ok.disabled = true;
     rpc('mail_ticket_create', { p_subject: $('nSubj').value, p_name: $('nName').value, p_email: $('nEmail').value, p_category: $('nCat').value, p_priority: $('nPri').value, p_note: $('nNote').value })
       .then(function (id) {
-        $('newDlg').close(); toast('工单建立了');
-        return loadTickets().then(function () { location.hash = '#t/' + id; });
+        $('newDlg').close(); toast(me ? '工单建立了，由 ' + me + ' 负责' : '工单建立了（还没指派）');
+        // 账号是共用的，云端不知道是谁建的：建好再指派给右上角选的客服
+        var asg = me ? send('PATCH', 'mail_tickets?id=eq.' + id, { assignee: me }).catch(function (e3) { if (e3.message !== 'no-cloud') fail('工单建好了，但没指派给 ' + me + '：' + e3.message); }) : null;
+        return Promise.resolve(asg).then(loadTickets).then(function () { location.hash = '#t/' + id; });
       }, function (e2) { if (e2.message !== 'no-cloud') fail('工单没建起来：' + e2.message); })
       .catch(report).then(function () { ok.disabled = false; });
   });
@@ -1190,11 +1284,47 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     Array.prototype.forEach.call(document.querySelectorAll('#vSettings [data-sec]'), function (d) { d.hidden = d.dataset.sec !== sec; });
     if (sec === 'categories') renderCats();
     if (sec === 'users') {
-      $('uMe').textContent = '目前登入：' + (S.name || me) + '（' + me + '）' + (boss ? '，可以管理服务类型。' : '。');
+      $('uMe').textContent = '目前登入：' + (S.name || S.id || '') + '（' + (S.id || '') + '）' + (boss ? '，可以管理服务类型和客服名单。' : '。') + '这台电脑选的客服：' + (me || '还没选（右上角「我是」）') + '。';
+      renderAgents();
       peopleRows($('uList'), Mail.efficiency(state.tickets).people.filter(function (p) { return p.name !== '（未指派）'; }), false);
     }
     if (sec === 'system') { $('prefPP').value = String(state.pp); themeLabel(); }
   }
+  function renderAgents() {
+    $('agForm').hidden = !boss;
+    $('agNote').textContent = '大家共用海外客服账号，工单指派给这里的人；每台电脑在右上角「我是」选自己。' +
+      (boss ? '名字建立后不能改，离职的请取消「使用中」，旧工单照样保留。' : '只有老板能新增或停用客服。');
+    var tb = clear($('agList'));
+    if (!state.agents.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.agentsOk ? '还没有客服名单。' : '客服名单读不到，稍后会自动再试。'); td0.colSpan = 4; tr0.appendChild(td0); tb.appendChild(tr0); }
+    state.agents.forEach(function (a) {
+      var tr = el('tr');
+      tr.appendChild(el('td', null, a.name + (a.name === me ? '（这台电脑）' : '')));
+      if (boss) {
+        var s = el('input'); s.type = 'number'; s.value = a.sort; s.dataset.f = 'sort'; s.style.width = '72px'; s.setAttribute('aria-label', a.name + ' 的排序');
+        var c = el('input'); c.type = 'checkbox'; c.checked = a.active; c.dataset.f = 'active'; c.setAttribute('aria-label', a.name + ' 使用中');
+        var b = el('button', 'btn sm', '存'); b.type = 'button'; b.dataset.ag = a.id;
+        [s, c, b].forEach(function (x) { var td = el('td'); td.appendChild(x); tr.appendChild(td); });
+      } else {
+        tr.appendChild(el('td', null, String(a.sort))); tr.appendChild(el('td', null, a.active ? '是' : '否')); tr.appendChild(el('td'));
+      }
+      tb.appendChild(tr);
+    });
+  }
+  $('agList').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-ag]'); if (!b) return;
+    var tr = b.closest('tr'), v = function (f) { return tr.querySelector('[data-f="' + f + '"]'); };
+    b.disabled = true;
+    send('PATCH', 'mail_agents?id=eq.' + b.dataset.ag, { sort: Number(v('sort').value) || 0, active: v('active').checked })
+      .then(function () { toast('客服名单存好了'); loadAgents().catch(report); }, quiet).then(function () { b.disabled = false; });
+  });
+  $('agForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('agName').value.trim(); if (!name) return;
+    var sort = state.agents.reduce(function (m, a) { return Math.max(m, a.sort); }, 0) + 1;
+    send('POST', 'mail_agents', { name: name, sort: sort })
+      .then(function () { $('agForm').reset(); toast('新增了客服「' + name + '」'); return loadAgents(); })
+      .catch(function (e2) { if (e2.message !== 'no-cloud') fail('没新增：' + (/duplicate|unique/i.test(e2.message) ? '已经有同名的客服' : e2.message)); });
+  });
   function renderCats() {
     $('catForm').hidden = !boss;
     $('catNote').textContent = boss ? '新工单会照关键字自动猜类型（照排序，先中先算），客服可以改。名称建立后不能改，不用的请取消「使用中」，旧工单照样保留。'
@@ -1253,7 +1383,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     if (document.hidden || state.busy) return;
     state.busy = true;
     var fails = [], soft = function (p) { return p && p.catch(function (e) { fails.push(e); }); };
-    Promise.all([soft(loadBridge()), soft(loadQueue()), soft(loadTickets()), state.catsOk ? null : soft(loadCats())]).then(function () {
+    Promise.all([soft(loadBridge()), soft(loadQueue()), soft(loadTickets()), state.catsOk ? null : soft(loadCats()), state.agentsOk ? null : soft(loadAgents()), state.tplsOk ? null : soft(loadTpls())]).then(function () {
       if (fails.length) report(fails[0]); else $('off').hidden = true;
       if (state.r.view === 'ticket') return openTicket(state.r.id, true);
     }).catch(report).then(function () { state.busy = false; });
@@ -1262,7 +1392,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   $('syncNow').addEventListener('click', function () {
     var b = $('syncNow'), before = state.lastSeen, until = Date.now() + 60000;
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(state.webUrl)) return;
-    b.disabled = true; b.textContent = '⟳ 同步中…';
+    b.disabled = true; b.setAttribute('aria-label', '同步中…'); b.title = '同步中…';
     // 跨网域拿不到回应内容，只要送到就好；结果看报平安的时间
     var lost = false;
     fetch(state.webUrl, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(function () { lost = true; });
@@ -1279,7 +1409,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       if (how === 'slow') fail('立即同步 60 秒还没跑完：可能定时同步正在传附件，等一下会自动更新。一直这样的话，请老板看 Apps Script 网页应用程式有没有发布新版本。');
       if (how === 'done') toast('同步好了');
       refresh();
-    }, report).then(function () { b.disabled = false; b.textContent = '⟳ 立即同步'; });
+    }, report).then(function () { b.disabled = false; b.setAttribute('aria-label', '立即同步'); b.title = '立即同步：不用等，马上叫 Gmail 收信、寄信、传附件'; });
   });
 
   route(true);
