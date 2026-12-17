@@ -601,4 +601,106 @@ t('云端：附档的回信旧版桥拿不到；手动工单不能回信；新�
   assert.ok(/kind = 'reply' and exists \(select 1 from public\.mail_tickets t where t\.id = ticket_id and t\.source = 'email'\)/.test(sql));
   assert.ok(/if fresh then[\s\S]*?mail_guess_category/.test(sql));
 });
+
+// ── 工单系统（helpdesk）：编号、范围、KPI、筛选排序分页、报表、效率 ──
+var NOW = Date.parse('2026-12-17T10:00:00+08:00');
+function tk(id, o) {
+  return Object.assign({ id: id, subject: '主旨' + id, counterpart: 'u' + id + '@x.test', counterpart_name: '学员' + id, status: 'new', priority: 'medium',
+    category: '', assignee: null, source: 'email', snippet: '', created_at: '2026-12-17T09:00:00+08:00', updated_at: '2026-12-17T09:00:00+08:00',
+    last_at: '2026-12-17T09:00:00+08:00', first_reply_at: null, solved_at: null }, o || {});
+}
+var DAY = 86400000, iso = function (ms) { return new Date(ms).toISOString(); };
+
+t('工单：状态五种、优先级三种都有中文', function () {
+  assert.deepStrictEqual(Object.keys(M.STATUS), ['new', 'doing', 'waiting', 'done', 'closed']);
+  assert.strictEqual(M.STATUS.new, '待处理'); assert.strictEqual(M.STATUS.waiting, '待回复'); assert.strictEqual(M.STATUS.closed, '已关闭');
+  assert.deepStrictEqual(M.PRIORITY, { high: '高', medium: '中', low: '低' });
+});
+
+t('工单编号：TK-建单日(本地)-四位编号', function () {
+  var d = new Date(2026, 11, 7, 23, 59);   // 本地时间 12/7 深夜
+  assert.strictEqual(M.ticketNo({ id: 42, created_at: d.toISOString() }), 'TK-261207-0042');
+  assert.strictEqual(M.ticketNo({ id: 123456, created_at: d.toISOString() }), 'TK-261207-123456');
+  assert.strictEqual(M.ticketNo({ id: 7 }), 'TK-7');
+});
+
+t('范围：我的、待我处理、团队、全部', function () {
+  var list = [tk(1), tk(2, { assignee: 'me' }), tk(3, { assignee: 'me', status: 'waiting' }), tk(4, { assignee: 'amy', status: 'doing' }),
+    tk(5, { assignee: 'me', status: 'done' }), tk(6, { assignee: 'amy', status: 'waiting' }), tk(7, { status: 'closed' })];
+  var ids = function (s) { return list.filter(function (x) { return M.inScope(x, s, 'me'); }).map(function (x) { return x.id; }); };
+  assert.deepStrictEqual(ids('mine'), [2, 3, 5]);
+  assert.deepStrictEqual(ids('todo'), [1, 2, 3]);        // 还没人回或学员又来信，是我的或还没人接
+  assert.deepStrictEqual(ids('team'), [4, 6]);
+  assert.deepStrictEqual(ids('all'), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepStrictEqual(ids('overview'), [1, 2, 3, 4, 5, 6, 7]);
+});
+
+t('KPI：逾期跟海外门户同一个定义（待处理/待回复、最后来信超过 3 天）', function () {
+  var list = [tk(1, { last_at: iso(NOW - 2 * DAY) }), tk(2, { last_at: iso(NOW - 4 * DAY) }), tk(3, { status: 'waiting', last_at: iso(NOW - 8 * DAY) }),
+    tk(4, { status: 'doing', last_at: iso(NOW - 9 * DAY) }), tk(5, { status: 'done', solved_at: iso(NOW - 3600000), last_at: iso(NOW - 9 * DAY) }),
+    tk(6, { status: 'closed', solved_at: iso(NOW - 2 * DAY) })];
+  assert.deepStrictEqual(M.kpis(list, NOW), { open: 4, fresh: 2, doing: 1, waiting: 1, over3: 2, over7: 1, solvedToday: 1 });
+});
+
+t('筛选：分页签、服务类型、优先级、指派人（含未指派）、建单日期、搜寻（含工单编号）', function () {
+  var list = [tk(1, { category: '订单查询', priority: 'high' }), tk(2, { status: 'waiting', assignee: 'amy', created_at: iso(NOW - 10 * DAY) }),
+    tk(3, { status: 'done', subject: 'Refund please', created_at: iso(NOW - 40 * DAY) })];
+  var ids = function (o) { return M.query(list, o, NOW).map(function (x) { return x.id; }).sort(); };   // 这里只看筛到哪些
+  assert.deepStrictEqual(ids({}), [1, 2, 3]);
+  assert.deepStrictEqual(ids({ tab: 'waiting' }), [2]);
+  assert.deepStrictEqual(ids({ category: '订单查询' }), [1]);
+  assert.deepStrictEqual(ids({ category: '-' }), [2, 3]);   // 未分类
+  assert.deepStrictEqual(ids({ priority: 'high' }), [1]);
+  assert.deepStrictEqual(ids({ assignee: '-' }), [1, 3]);
+  assert.deepStrictEqual(ids({ assignee: 'amy' }), [2]);
+  assert.deepStrictEqual(ids({ since: 7 }), [1]);
+  assert.deepStrictEqual(ids({ since: 30 }), [1, 2]);
+  assert.deepStrictEqual(ids({ q: 'REFUND' }), [3]);
+  assert.deepStrictEqual(ids({ q: M.ticketNo(list[1]).toLowerCase() }), [2]);
+  assert.deepStrictEqual(ids({ q: 'u1@x' }), [1]);
+});
+
+t('排序：建单、更新、优先级（同级看更新）；分页', function () {
+  var list = [tk(1, { created_at: iso(NOW - 3 * DAY), updated_at: iso(NOW - 1 * DAY), priority: 'low' }),
+    tk(2, { created_at: iso(NOW - 1 * DAY), updated_at: iso(NOW - 3 * DAY), priority: 'high' }),
+    tk(3, { created_at: iso(NOW - 2 * DAY), updated_at: iso(NOW - 2 * DAY), priority: 'high' })];
+  var ids = function (o) { return M.query(list, o, NOW).map(function (x) { return x.id; }); };
+  assert.deepStrictEqual(ids({ sort: 'created' }), [2, 3, 1]);
+  assert.deepStrictEqual(ids({ sort: 'created', asc: true }), [1, 3, 2]);
+  assert.deepStrictEqual(ids({ sort: 'updated' }), [1, 3, 2]);
+  assert.deepStrictEqual(ids({ sort: 'priority' }), [3, 2, 1]);
+  var p = M.page([1, 2, 3, 4, 5], 2, 2);
+  assert.deepStrictEqual(p, { rows: [3, 4], page: 2, pages: 3, total: 5, from: 3, to: 4 });
+  assert.deepStrictEqual(M.page([1, 2, 3], 9, 2).rows, [3]);          // 页码超过就停在最后一页
+  assert.deepStrictEqual(M.page([], 1, 20), { rows: [], page: 1, pages: 1, total: 0, from: 0, to: 0 });
+});
+
+t('报表：最近 N 天每天新建/解决（本地日期），各类型、优先级、状态数量', function () {
+  var today = new Date(NOW); today.setHours(8, 0, 0, 0);
+  var at = function (d) { return iso(today.getTime() - d * DAY); };
+  var list = [tk(1, { created_at: at(0), category: '订单查询' }), tk(2, { created_at: at(1), status: 'done', solved_at: at(0), priority: 'high', category: '订单查询' }),
+    tk(3, { created_at: at(9), status: 'closed', solved_at: at(1) })];
+  var s = M.stats(list, 3, NOW);
+  assert.deepStrictEqual(s.days.map(function (d) { return [d.created, d.solved]; }), [[0, 0], [1, 1], [1, 1]]);
+  assert.strictEqual(s.days[2].label, (today.getMonth() + 1) + '/' + today.getDate());
+  assert.deepStrictEqual(s.byCategory, [['订单查询', 2], ['未分类', 1]]);
+  assert.deepStrictEqual(s.byPriority, { high: 1, medium: 2, low: 0 });
+  assert.deepStrictEqual(s.byStatus, { new: 1, doing: 0, waiting: 0, done: 1, closed: 1 });
+});
+
+t('效率：平均第一次回信、平均解决时间、每个人的工作量；时间长度好读', function () {
+  var c = NOW - 10 * DAY, H = 3600000;
+  var list = [tk(1, { created_at: iso(c), first_reply_at: iso(c + 2 * H), assignee: 'amy', status: 'done', solved_at: iso(c + 24 * H) }),
+    tk(2, { created_at: iso(c), first_reply_at: iso(c + 4 * H), assignee: 'amy', status: 'doing' }),
+    tk(3, { created_at: iso(c), assignee: 'bob', status: 'closed', solved_at: iso(c + 48 * H) }),
+    tk(4, { created_at: iso(c), first_reply_at: iso(c - H) })];   // 我们先寄信的邮件串，不算
+  var e = M.efficiency(list);
+  assert.strictEqual(e.reply, 3 * H); assert.strictEqual(e.replyN, 2);
+  assert.strictEqual(e.solve, 36 * H); assert.strictEqual(e.solveN, 2);
+  assert.deepStrictEqual(e.people.map(function (p) { return [p.name, p.open, p.solved]; }), [['amy', 1, 1], ['bob', 0, 1], ['（未指派）', 1, 0]]);
+  assert.strictEqual(M.dur(null), '—');
+  assert.strictEqual(M.dur(45 * 60000), '45 分钟');
+  assert.strictEqual(M.dur(3 * H + 20 * 60000), '3 小时 20 分');
+  assert.strictEqual(M.dur(36 * H), '1.5 天');
+});
 console.log(n + ' passed');

@@ -110,7 +110,112 @@
     return (n / 1048576).toFixed(1) + ' MB';
   }
 
-  var STATUS = { 'new': '新的', doing: '处理中', done: '已解决' };
+  var STATUS = { 'new': '待处理', doing: '处理中', waiting: '待回复', done: '已解决', closed: '已关闭' };
+  var PRIORITY = { high: '高', medium: '中', low: '低' };
+  var OPEN = { 'new': 1, doing: 1, waiting: 1 };
+  var DAY = 86400000;
+  function ms(x) { var v = Date.parse(x); return isNaN(v) ? 0 : v; }
+  function p2(x) { return (x < 10 ? '0' : '') + x; }
+  function dayStart(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+
+  // 工单编号：TK-建单日(本地)-编号（至少四位）
+  function ticketNo(t) {
+    var id = String(t.id), d = ms(t.created_at);
+    while (id.length < 4) id = '0' + id;
+    if (!d) return 'TK-' + t.id;
+    d = new Date(d);
+    return 'TK-' + String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + id;
+  }
+
+  // 侧边栏的范围。待我处理 = 还没人回或学员又来信（待处理/待回复），是我的或还没人接
+  function inScope(t, scope, me) {
+    if (scope === 'mine') return !!me && t.assignee === me;
+    if (scope === 'todo') return (t.status === 'new' || t.status === 'waiting') && (!t.assignee || t.assignee === me);
+    if (scope === 'team') return !!t.assignee && t.assignee !== me && !!OPEN[t.status];
+    return true;
+  }
+
+  // 逾期：跟海外门户同一个定义（待处理/待回复，最后来信超过 3 天）
+  function overdue(t, days, now) { return (t.status === 'new' || t.status === 'waiting') && ms(t.last_at) < (now || Date.now()) - days * DAY; }
+  function kpis(list, now) {
+    now = now || Date.now();
+    var k = { open: 0, fresh: 0, doing: 0, waiting: 0, over3: 0, over7: 0, solvedToday: 0 }, today = dayStart(now);
+    list.forEach(function (t) {
+      if (OPEN[t.status]) k.open++;
+      if (t.status === 'new') k.fresh++; else if (t.status === 'doing') k.doing++; else if (t.status === 'waiting') k.waiting++;
+      if (overdue(t, 3, now)) k.over3++;
+      if (overdue(t, 7, now)) k.over7++;
+      if ((t.status === 'done' || t.status === 'closed') && ms(t.solved_at) >= today) k.solvedToday++;
+    });
+    return k;
+  }
+
+  // 列表筛选＋排序。o = {tab, category('-'=未分类), priority, assignee('-'=未指派), since(天), q, sort: created|updated|priority, asc}
+  var PRANK = { high: 3, medium: 2, low: 1 };
+  function query(list, o, now) {
+    o = o || {}; now = now || Date.now();
+    var q = String(o.q || '').trim().toLowerCase(), from = o.since ? now - o.since * DAY : 0;
+    var rows = list.filter(function (t) {
+      if (o.tab && o.tab !== 'all' && t.status !== o.tab) return false;
+      if (o.category && (o.category === '-' ? t.category : t.category !== o.category)) return false;
+      if (o.priority && t.priority !== o.priority) return false;
+      if (o.assignee && (o.assignee === '-' ? t.assignee : t.assignee !== o.assignee)) return false;
+      if (from && ms(t.created_at) < from) return false;
+      return !q || [ticketNo(t), t.subject, t.counterpart, t.counterpart_name, t.snippet].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    var key = o.sort === 'created' ? function (t) { return ms(t.created_at); }
+      : o.sort === 'priority' ? function (t) { return (PRANK[t.priority] || 0) * 1e14 + ms(t.updated_at); }
+      : function (t) { return ms(t.updated_at); };
+    var dir = o.asc ? 1 : -1;
+    return rows.sort(function (a, b) { return dir * (key(a) - key(b)) || b.id - a.id; });
+  }
+  function page(rows, n, size) {
+    var pages = Math.max(1, Math.ceil(rows.length / size)), p = Math.min(Math.max(1, n | 0), pages), s = (p - 1) * size;
+    var out = rows.slice(s, s + size);
+    return { rows: out, page: p, pages: pages, total: rows.length, from: out.length ? s + 1 : 0, to: s + out.length };
+  }
+
+  // 报表：最近 days 天每天新建/解决（本地日期，旧到新），各类型、优先级、状态的数量
+  function stats(list, days, now) {
+    var end = dayStart(now || Date.now()), out = [], i;
+    for (i = days - 1; i >= 0; i--) { var d = new Date(end - i * DAY); out.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), start: dayStart(d.getTime()), created: 0, solved: 0 }); }
+    function slot(x) { if (!x) return null; var s = dayStart(x); for (var j = 0; j < out.length; j++) if (out[j].start === s) return out[j]; return null; }
+    var cat = {}, pri = { high: 0, medium: 0, low: 0 }, st = { 'new': 0, doing: 0, waiting: 0, done: 0, closed: 0 };
+    list.forEach(function (t) {
+      var a = slot(ms(t.created_at)), b = (t.status === 'done' || t.status === 'closed') && slot(ms(t.solved_at));
+      if (a) a.created++;
+      if (b) b.solved++;
+      var c = t.category || '未分类'; cat[c] = (cat[c] || 0) + 1;
+      if (t.priority in pri) pri[t.priority]++;
+      if (t.status in st) st[t.status]++;
+    });
+    var byCategory = Object.keys(cat).map(function (c) { return [c, cat[c]]; }).sort(function (a, b) { return b[1] - a[1] || (a[0] < b[0] ? -1 : 1); });
+    return { days: out, byCategory: byCategory, byPriority: pri, byStatus: st };
+  }
+
+  // 效率：平均第一次回信（学员先来信的才算）、平均解决时间、每个人未结/已解决
+  function efficiency(list) {
+    var r = 0, rn = 0, v = 0, vn = 0, ppl = {};
+    list.forEach(function (t) {
+      var c = ms(t.created_at), f = ms(t.first_reply_at), s = ms(t.solved_at), done = t.status === 'done' || t.status === 'closed';
+      if (c && f >= c) { r += f - c; rn++; }
+      if (c && done && s >= c) { v += s - c; vn++; }
+      var name = t.assignee || '（未指派）', p = ppl[name] || (ppl[name] = { name: name, open: 0, solved: 0 });
+      if (OPEN[t.status]) p.open++; else if (done) p.solved++;
+    });
+    var people = Object.keys(ppl).map(function (k) { return ppl[k]; }).sort(function (a, b) {
+      return (a.name === '（未指派）') - (b.name === '（未指派）') || (b.open + b.solved) - (a.open + a.solved) || (a.name < b.name ? -1 : 1);
+    });
+    return { reply: rn ? r / rn : null, replyN: rn, solve: vn ? v / vn : null, solveN: vn, people: people };
+  }
+  // 时间长度：「45 分钟」「3 小时 20 分」「1.5 天」
+  function dur(x) {
+    if (x == null || isNaN(x)) return '—';
+    var m = Math.round(x / 60000);
+    if (m < 60) return m + ' 分钟';
+    if (m < 1440) return Math.floor(m / 60) + ' 小时' + (m % 60 ? ' ' + m % 60 + ' 分' : '');
+    return (Math.round(x / DAY * 10) / 10) + ' 天';
+  }
   var OUT = { queued: '排队中', sending: '寄出中', sent: '已寄出', failed: '没寄出' };
 
   // 「3 分钟前」这种；超过一天显示日期
@@ -146,5 +251,6 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago };
+  return { noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
+    PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });
