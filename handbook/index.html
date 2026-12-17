@@ -190,6 +190,7 @@ header{padding-right:clamp(16px,2.4vw,24px)!important}
 .os-side{transition:width .22s ease,flex-basis .22s ease}
 .os-side.mini .os-t,.os-side.mini .os-brand b,.os-side.mini .os-tagline,.os-side.mini .os-sub,.os-side.mini .os-chev,.os-side.mini .os-ext{display:none!important}
 .os-side.mini .os-brand{justify-content:center}
+.os-side.mini>div:first-child{padding:22px 8px 14px!important}
 .os-side.mini .os-brand img{height:36px}
 .os-side.mini .os-fn,.os-side.mini .os-fold{justify-content:center;padding:0}
 .os-side.mini .os-fold{margin:0 10px 14px}
@@ -241,6 +242,8 @@ header{padding-right:clamp(16px,2.4vw,24px)!important}
 .hd-stat-i.ok{background:var(--ok-bg);color:var(--ok)}
 .hd-stat-i.bad{background:var(--bad-bg);color:var(--bad)}
 :root[data-theme="dark"] .hd-stat-i{background:rgba(217,182,110,.14)}
+:root[data-theme="dark"] .hd-stat-i.ok{background:var(--ok-bg);color:var(--ok)}
+:root[data-theme="dark"] .hd-stat-i.bad{background:var(--bad-bg);color:var(--bad)}
 .hd-stat>span:last-child{display:flex;flex-direction:column;min-width:0}
 .hd-stat-l{font-size:12.5px;color:var(--ink-soft)}
 .hd-stat-n{font-family:var(--sans);font-size:24px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
@@ -416,7 +419,7 @@ input::placeholder{color:var(--ink-faint);}
     <div style="height:1px;background:var(--line);margin:0 22px 6px;"></div>
     <nav aria-label="主选单" style="padding:10px 12px 24px;overflow-y:auto;flex:1;">
       <a class="{{ navHome.cls }}" href="#" sc-camel-on-click="{{ navHome.onGo }}" title="首页" aria-current="{{ navHome.cur }}"><span class="os-gi">{{ homeIcon }}</span><span class="os-t">首页</span></a>
-      <button class="os-grp" sc-camel-on-click="{{ toggleBiz }}" aria-expanded="{{ bizOpenAttr }}"><span class="os-t">业务功能</span><span class="os-chev">{{ chevDown }}</span></button>
+      <button class="os-grp" sc-camel-on-click="{{ toggleBiz }}" aria-expanded="{{ bizOpenAttr }}" tabindex="{{ grpTab }}" aria-label="业务功能"><span class="os-t">业务功能</span><span class="os-chev">{{ chevDown }}</span></button>
       <sc-if value="{{ bizOpen }}" hint-placeholder-val="{{ true }}">
         <sc-for list="{{ funcs }}" as="f" hint-placeholder-count="8">
         <a class="{{ f.navCls }}" href="{{ f.href }}" target="{{ f.target }}" rel="noopener" sc-camel-on-click="{{ f.onGo }}" title="{{ f.tip }}" aria-current="{{ f.cur }}">
@@ -637,6 +640,18 @@ input::placeholder{color:var(--ink-faint);}
               <p class="hd-psub">业务手册、标准话术、常见问题与操作指引，统一查询。</p>
               <div class="hd-kb-search"><span>{{ searchIcon }}</span><input value="{{ query }}" sc-camel-on-change="{{ onSearch }}" aria-label="搜索知识中心" placeholder="搜索流程、话术、费用……"></div>
             </section>
+            <sc-if value="{{ kbSearch }}" hint-placeholder-val="{{ false }}">
+              <section class="hd-card" aria-live="polite">
+                <div class="hd-card-h"><span>{{ searchIcon }}</span><h2>搜索结果 · {{ searchCount }} 条</h2><button class="hd-btn" sc-camel-on-click="{{ clearSearch }}" style="margin-left:auto;min-height:34px;">清除</button></div>
+                <sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}"><p class="hd-empty">未找到相关内容，换个关键词试试。</p></sc-if>
+                <ul class="hd-links">
+                  <sc-for list="{{ searchResults }}" as="r" hint-placeholder-count="3">
+                    <li><button class="hd-link" sc-camel-on-click="{{ r.onGo }}" style="flex-direction:column;align-items:flex-start;gap:3px;padding:10px 2px;"><small>{{ r.crumb }}</small><b style="font-family:var(--serif);font-size:15.5px;">{{ r.title }}</b><span style="font-size:13px;line-height:1.6;color:var(--ink-soft);">{{ r.snippet }}</span></button></li>
+                  </sc-for>
+                </ul>
+              </section>
+            </sc-if>
+            <sc-if value="{{ kbBrowse }}" hint-placeholder-val="{{ true }}">
             <div class="hd-cats">
               <sc-for list="{{ kbCats }}" as="c" hint-placeholder-count="4">
                 <button class="hd-cat" sc-camel-on-click="{{ c.onGo }}"><span>{{ c.el }}</span><b>{{ c.t }}</b><small>{{ c.s }}</small><em>{{ c.n }}</em></button>
@@ -718,6 +733,7 @@ input::placeholder{color:var(--ink-faint);}
                 <button class="lnk" sc-camel-on-click="{{ resetWeek }}" style="margin-left:auto;border:0;background:transparent;padding:0;font-size:12.5px;color:var(--ink-soft);cursor:pointer;text-decoration:underline;">重置进度</button>
               </div>
             </section>
+            </sc-if>
           </div>
         </sc-if>
 
@@ -1491,7 +1507,7 @@ class Component extends DCLogic {
     try{ window.scrollTo(0,0); }catch(e){}
   }
   doPrint(){ try{ window.print(); }catch(e){} }
-  componentWillUnmount(){ clearInterval(this._tk); if(this._mo) this._mo.disconnect(); window.removeEventListener('resize', this._onR); window.removeEventListener('keydown', this._onKey); clearInterval(this._tick); if(this._ct) clearTimeout(this._ct); if(this._cc) clearTimeout(this._cc); const a=this._abort; this._abort=null; if(a) a.abort(); }
+  componentWillUnmount(){ this._dead=true; clearInterval(this._tk); if(this._mo) this._mo.disconnect(); window.removeEventListener('resize', this._onR); window.removeEventListener('keydown', this._onKey); clearInterval(this._tick); if(this._ct) clearTimeout(this._ct); if(this._cc) clearTimeout(this._cc); const a=this._abort; this._abort=null; if(a) a.abort(); }
 
   // ═══ 首页 ═══
   brandIcon(size){
@@ -1810,27 +1826,43 @@ class Component extends DCLogic {
   loadTk(){
     const A=(typeof window!=='undefined')&&window.HQAuth;
     if(!A||!A.cloudRest){ this.setState({ tk:{ err:'未连上云端，工单数字暂时看不到' } }); return; }
+    if(typeof document!=='undefined' && document.hidden && this.state.tk) return;   // 分页在背景就不刷新，回来再说
+    if(this._tkBusy && Date.now()-this._tkBusy<20000) return;                       // 上一次还没回来就不叠加
+    const id=(this._tkId||0)+1; this._tkId=id; this._tkBusy=Date.now();
     const d=new Date(); d.setHours(0,0,0,0);
-    const or='(status.in.(new,doing,waiting),solved_at.gte."'+d.toISOString()+'")';
-    A.cloudRest('mail_tickets?select=status,created_at,solved_at&or='+encodeURIComponent(or)+'&limit=5000')
-      .then(r=>{ if(!r) throw new Error('没登入云端'); if(!r.ok) throw new Error('云端 '+r.status); return r.json(); })
-      .then(rows=>this.setState({ tk:{ rows:Array.isArray(rows)?rows:[], at:Date.now() } }))
-      .catch(e=>{ console.warn('[海外门户] 工单数字', e); this.setState({ tk:{ err:'工单数字暂时读不到（'+((e&&e.message)||'连线问题')+'），一分钟后自动再试' } }); });
-  }
-  tkCounts(now){
-    const tk=this.state.tk; if(!tk||!tk.rows) return null;
-    const d=new Date(now); d.setHours(0,0,0,0); const today=d.getTime(), old=now-3*86400000;
-    const c={ fresh:0, waiting:0, solved:0, overdue:0 };
-    tk.rows.forEach(t=>{
-      const open=t.status==='new'||t.status==='doing'||t.status==='waiting';
-      if(t.status==='new') c.fresh++;
-      if(t.status==='waiting') c.waiting++;
-      if(t.solved_at && Date.parse(t.solved_at)>=today) c.solved++;
-      if(open && Date.parse(t.created_at)<old) c.overdue++;
+    const q=(v)=>encodeURIComponent('"'+v+'"');
+    // 待回复超过 3 天 = 新的或学员来信，最后一封信（last_at）已经超过 3 天没人动
+    const ask={
+      fresh:'status=eq.new',
+      waiting:'status=eq.waiting',
+      solved:'status=eq.done&solved_at=gte.'+q(d.toISOString()),
+      overdue:'status=in.(new,waiting)&last_at=lt.'+q(new Date(Date.now()-3*86400000).toISOString())
+    };
+    const one=(k)=>A.cloudRest('mail_tickets?select=id&'+ask[k], { method:'HEAD', headers:{ Prefer:'count=exact' } }).then(r=>{
+      if(!r){ const e=new Error('没登入云端'); e.kind='auth'; throw e; }
+      if(!r.ok){ const e=new Error('云端 '+r.status); e.kind=r.status===401||r.status===403?'auth':(r.status<500?'setup':'net'); throw e; }
+      const m=/\/(\d+)$/.exec(r.headers.get('Content-Range')||'');
+      if(!m){ const e=new Error('云端没给数字'); e.kind='setup'; throw e; }
+      return [k, Number(m[1])];
     });
-    return c;
+    const timeout=new Promise((_,no)=>setTimeout(()=>{ const e=new Error('等太久'); e.kind='net'; no(e); },15000));
+    Promise.race([Promise.all(Object.keys(ask).map(one)), timeout])
+      .then(pairs=>{ if(this._dead||id!==this._tkId) return; const c={}; pairs.forEach(([k,n])=>{ c[k]=n; }); this.setState({ tk:{ c, at:Date.now() } }); })
+      .catch(e=>{
+        if(this._dead||id!==this._tkId) return;
+        console.warn('[海外门户] 工单数字', e);
+        const why=(e&&e.message)||'连线问题';
+        const err=e&&e.kind==='auth'?'登入凭证过期，工单数字看不到。请退出再登入一次。'
+          : e&&e.kind==='setup'?'工单数字读不到（'+why+'），这不会自己好，请通知老板。'
+          : '工单数字暂时读不到（'+why+'），一分钟后自动再试。';
+        const prev=this.state.tk&&this.state.tk.c?this.state.tk:null;
+        if(prev){ const t=new Date(prev.at), p=(x)=>(x<10?'0':'')+x; this.setState({ tk:{ c:prev.c, at:prev.at, err:err+' 现在显示的是 '+p(t.getHours())+':'+p(t.getMinutes())+' 的数字。' } }); }
+        else this.setState({ tk:{ err } });
+      })
+      .then(()=>{ if(id===this._tkId) this._tkBusy=0; });
   }
-  openProfile(){ try{ const b=document.querySelector('.g-prof-btn'); if(b){ b.click(); b.focus(); } }catch(e){} }
+  tkCounts(){ const tk=this.state.tk; return tk&&tk.c?tk.c:null; }
+  openProfile(){ setTimeout(()=>{ try{ const b=document.querySelector('.g-prof-btn'); if(b){ b.click(); b.focus(); } }catch(e){} }, 0); }
   toggleTheme(){ try{ const b=document.getElementById('theme'); if(b) b.click(); }catch(e){} }
   scrollToId(id){ try{ const el=document.getElementById(id); if(el) el.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){} }
   // 业务功能：只放这个门户真的有的工具（外部页面 + 手册里的判定器），顺序 = 平常最常用在前
@@ -2079,11 +2111,12 @@ class Component extends DCLogic {
     const route=S.route||{type:'home'};
     const query=S.query||'';
     const hasQuery=query.trim().length>0;
-    const isSearch=hasQuery;
+    const isSearch=hasQuery && route.type!=='kb';   // 知识中心自己的搜索框：结果就地显示，框不会被换掉
+    const kbSearch=hasQuery && route.type==='kb';
     const isPhrases=!isSearch && route.type==='phrases';
     const isHome=!isSearch && route.type==='home';
     const isSection=!isSearch && route.type==='section';
-    const isKb=!isSearch && route.type==='kb', isNews=!isSearch && route.type==='news', isSettings=!isSearch && route.type==='settings';
+    const isKb=route.type==='kb' && !isSearch, isNews=!isSearch && route.type==='news', isSettings=!isSearch && route.type==='settings';
 
     const openSet=new Set(S.open||[]);
     let curModuleId=null;
@@ -2114,7 +2147,7 @@ class Component extends DCLogic {
     });
     const annHasMore=annAll.length>3, annMoreLabel=annExpanded?'收起':'更多（'+annAll.length+'）';
     const quicklinks=this.cs('quicklinks').map(q=>({ title:q.title, sub:q.sub, el:ic(q.icon,22), el18:ic(q.icon,18,1.8), onGo:goTo(q.go) }));
-    const moduleCards=this.DATA.map(m=>({
+    const moduleCards=this.DATA.filter(m=>m.sections.length).map(m=>({
       num:m.num||'·', title:m.title, el:ic(m.icon,34,1.5),
       count:m.sections.length+' 节',
       summary:m.sections.slice(0,3).map(s=>s.title).join(' · ')+(m.sections.length>3?' …':''),
@@ -2145,13 +2178,13 @@ class Component extends DCLogic {
     }
 
     let searchResults=[], searchCount=0, noResults=false;
-    if(isSearch){
+    if(isSearch||kbSearch){
       const q=query.trim().toLowerCase();
       flat.forEach(x=>{
         const txt=this.sectionText(x.s);
         const title=(x.s.title+' '+(x.s.num||''));
         if(txt.toLowerCase().includes(q)||title.toLowerCase().includes(q)){
-          searchResults.push({ crumb:x.m.title+(x.s.num?' · '+x.s.num:''), title:x.s.title, snippet:this.snippet(txt,q), onGo:goId(x.s.id) });
+          searchResults.push({ id:x.s.id, crumb:x.m.title+(x.s.num?' · '+x.s.num:''), title:x.s.title, snippet:this.snippet(txt,q), onGo:goId(x.s.id) });
         }
       });
       searchCount=searchResults.length; noResults=searchCount===0;
@@ -2191,9 +2224,10 @@ class Component extends DCLogic {
     const sectionCount=flat.length;
 
     // ═══ 业务功能（左栏、首页卡片、搜索共用一份）═══
-    const nowMs=S.now||Date.now(), tc=this.tkCounts(nowMs), tkErr=S.tk&&S.tk.err;
+    const tc=this.tkCounts(), tkErr=S.tk&&S.tk.err;
     const pd=(fn)=>(e)=>{ if(e&&e.preventDefault) e.preventDefault(); fn(); };
-    const funcs=this.FUNCS.map(f=>{
+    const hasSec=(id)=>flat.some(x=>x.s.id===(this.ALIAS[id]||id));
+    const funcs=this.FUNCS.filter(f=>f.href||hasSec(f.id)).map(f=>{
       const active=isSection && route.id===f.id;
       const n=f.badge&&tc?tc[f.badge]:0;
       return { title:f.title, sub:f.sub, el16:ic(f.icon,18,1.8), el28:ic(f.icon,28,1.6),
@@ -2202,10 +2236,12 @@ class Component extends DCLogic {
         navCls:'os-fn'+(active?' on':''), cardCls:'hd-fn'+(active?' on':''), cur:active?'page':'false',
         hasBadge:n>0, badge:n>99?'99+':String(n), badgeAria:n+' 张新工单' };
     });
-    const qq=isSearch?query.trim().toLowerCase():'';
+    const qq=(isSearch||kbSearch)?query.trim().toLowerCase():'';
     const fnHits=isSearch?funcs.filter(f=>(f.title+' '+f.sub).toLowerCase().includes(qq)):[];
-    if(isSearch){ searchCount+=fnHits.length; noResults=searchCount===0; }
-    const flows=this.DATA.filter(m=>!/入门|速查/.test(m.group||'')).map(m=>({ t:m.title, el:ic(m.icon,20,1.7), chev:ic('chevron-right',16,2),
+    // 判定器已经当功能卡列出来，章节结果里就不再重复
+    if(fnHits.length){ const ids=this.FUNCS.filter(f=>f.id&&fnHits.some(h=>h.title===f.title)).map(f=>f.id); searchResults=searchResults.filter(r=>ids.indexOf(r.id)<0); }
+    if(isSearch||kbSearch){ searchCount=searchResults.length+fnHits.length; noResults=searchCount===0; }
+    const flows=this.DATA.filter(m=>m.sections.length && !/入门|速查/.test(m.group||'')).map(m=>({ t:m.title, el:ic(m.icon,20,1.7), chev:ic('chevron-right',16,2),
       tip:m.sections.slice(0,3).map(x=>x.title).join(' · '), onGo:goId(m.sections[0].id) }));
 
     // ═══ 今日概况、待办、提醒：全部来自云端工单，没有就不显示数字 ═══
@@ -2213,8 +2249,8 @@ class Component extends DCLogic {
     const stats=[
       { l:'待处理工单', k:'fresh', icon:'clipboard-list', tip:'新进来、还没人处理' },
       { l:'待回复', k:'waiting', icon:'clock', tip:'学员来信，等我们回' },
-      { l:'今日已解决', k:'solved', icon:'check-circle-2', tone:'ok', tip:'今天标成已解决' },
-      { l:'逾期工单', k:'overdue', icon:'triangle-alert', tone:'bad', tip:'开着超过 3 天' }
+      { l:'今日已解决', k:'solved', icon:'check-circle-2', tone:'ok', tip:'今天（这台电脑的日期）标成已解决' },
+      { l:'逾期工单', k:'overdue', icon:'triangle-alert', tone:'bad', tip:'新的或学员来信，超过 3 天没人动' }
     ].map(x=>({ l:x.l, n:num(x.k), tip:x.tip, el:ic(x.icon,18,1.8),
       iconCls:'hd-stat-i'+(x.tone?' '+x.tone:''), numCls:'hd-stat-n'+(x.tone==='bad'&&tc&&tc.overdue>0?' bad':'') }));
     const tkNote=tkErr||(!tc?'正在读取工单数字…':'');
@@ -2233,7 +2269,7 @@ class Component extends DCLogic {
       { t:'操作教程', el:ic('circle-play',22,1.6), href:'https://shuyitoolguidance.netlify.app/', target:'_blank', onGo:()=>{} },
       { t:'常见问题', el:ic('help-circle',22,1.6), href:'#', target:'', onGo:pd(()=>this.go('hq-qam')) }
     ];
-    const bellN=tc?tc.fresh+tc.overdue:0;
+    const bellN=tc?tc.fresh+tc.waiting:0;   // 要我们动手的：新工单 + 学员来信（逾期是这两种里的一部分，不重复算）
 
     // ═══ 知识中心 ═══
     const kbCats=[
@@ -2260,15 +2296,15 @@ class Component extends DCLogic {
     return Object.assign(this.homeVals(S, goId), this.chatVals(S, flat), {
       funcs, fnHits, hasFnHits:fnHits.length>0, flows, stats, tkNote, hasTkNote:!!tkNote, todos, todoCount:String(todos.length), noTodo:todos.length===0, quick,
       tkAlerts, noTkAlerts:tkAlerts.length===0, tkAlertEmpty:tkErr||(!tc?'正在读取工单…':'没有逾期或等回复的工单。'),
-      bellDot:bellN>0, bellAria:bellN>0?('通知：'+(tc.fresh?tc.fresh+' 张新工单':'')+(tc.fresh&&tc.overdue?'，':'')+(tc.overdue?tc.overdue+' 张逾期':'')):'通知与公告',
+      bellDot:bellN>0, bellAria:bellN>0?('通知：'+(tc.fresh?tc.fresh+' 张新工单':'')+(tc.fresh&&tc.waiting?'，':'')+(tc.waiting?tc.waiting+' 封学员来信等回复':'')):'通知与公告',
       kbCats, recentViews, noRecentViews:recentViews.length===0, annTop:annList.slice(0,3), annAllList:annList, annCount:String(annList.length),
-      isKb, isNews, isSettings, goNews:pd(()=>this.page('news')), goStart:()=>{ const st=this.DATA.find(m=>/入门/.test(m.group||''))||this.DATA[0]; if(st) this.go(st.sections[0].id); },
+      isKb, kbSearch, kbBrowse:isKb&&!kbSearch, isNews, isSettings, goNews:pd(()=>this.page('news')), goStart:()=>{ const st=this.DATA.find(m=>m.sections.length&&/入门/.test(m.group||''))||this.DATA.find(m=>m.sections.length); if(st) this.go(st.sections[0].id); },
       sideCls:'os-side'+(mini?' mini':''), showFold:!isMobile, foldLabel:mini?'展开左栏':'收合左栏', toggleMini:()=>this.toggleMini(),
       bizOpen, kbOpen, bizOpenAttr:bizOpen?'true':'false',
-      toggleBiz:()=>this.setState({ bizNav:!bizOpen }),
+      toggleBiz:()=>{ if(!mini) this.setState({ bizNav:!bizOpen }); }, grpTab:mini?'-1':'0',
       navHome:navItem(isHome,()=>this.home()), navKb:navItem(knowledge&&!isPhrases,()=>this.page('kb')),
       navPhr:navItem(isPhrases,()=>this.setState({ route:{type:'phrases'}, query:'', nav:false })),
-      navNews:Object.assign(navItem(isNews,()=>this.page('news')), { hasBadge:bellN>0, badge:String(bellN), badgeAria:bellN+' 条工单提醒' }),
+      navNews:Object.assign(navItem(isNews,()=>this.page('news')), { hasBadge:bellN>0, badge:bellN>99?'99+':String(bellN), badgeAria:bellN+' 张工单要处理' }),
       navSet:navItem(isSettings,()=>this.page('settings')),
       chevDown:ic('chevron-down',14,2), layersIcon:ic('layers',18,1.8), msgIcon:ic('message-square',18,1.8), megaIcon:ic('megaphone',18,1.8), gearIcon:ic('gear',18,1.8), panelIcon:ic('panel-left',18,1.8),
       playIcon:ic('circle-play',18,1.8), zapIcon:ic('zap',20,1.8), calIcon:ic('calendar-check',18,1.8), checkIcon:ic('list-checks',18,1.8), clockIcon:ic('clock',18,1.8), listIcon:ic('list-checks',18,1.8),
