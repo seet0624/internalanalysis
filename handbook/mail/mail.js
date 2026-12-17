@@ -32,6 +32,35 @@
     return out;
   }
 
+  // 回信模版：[Student Name]／[学员姓名] 换成来信人的名字；没有名字就留着，寄出前挡下来
+  var STUDENT = ['Student Name', '学员姓名'];
+  function replyFill(body, t) {
+    var v = {}, n = String((t && t.counterpart_name) || '').trim();
+    STUDENT.forEach(function (k) { v[k] = n; });
+    return fill(body, v);
+  }
+  // 回信寄给谁：跟 bridge.gs 的 lastFromOthers 一样，是邮件串里最后一封对方来信的人（中途可能换人来信）。
+  // 名字取那封信的显示名称；没有显示名称、而且是工单上同一个人，才用工单上的名字。
+  // 名字像邮箱或编号（Dear A191314）就不填，留着格子让客服自己写
+  function parseFrom(s) {
+    var m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(String(s || ''));
+    return m ? { name: m[1].trim(), addr: m[2].trim().toLowerCase() } : { name: '', addr: String(s || '').trim().toLowerCase() };
+  }
+  function replyTo(t, msgs) {
+    var last = null, cp = String((t && t.counterpart) || '').trim().toLowerCase();
+    (msgs || []).forEach(function (m) { if (m.direction === 'in') last = m; });
+    var f = last ? parseFrom(last.from_addr) : { name: '', addr: '' }, same = !!last && (!f.addr || f.addr === cp);   // 信还没读到：不猜名字
+    var name = f.name || (same ? String((t && t.counterpart_name) || '').trim() : '');
+    if (/@|^[A-Z]{0,3}\d{4,}$/i.test(name)) name = '';
+    return { addr: f.addr || cp, name: name, changed: !!last && !same };
+  }
+
+  // 套了模版以后，模版里的格子还有哪些没换掉（只看模版自己的格子，客服自己打的 [ ] 不算）
+  function tplLeft(text, body) {
+    var left = missing(text);
+    return fields({ subject: '', body: body }, true).filter(function (k) { return left.indexOf(k) >= 0; });
+  }
+
   // 信里的服务中心称呼：「名称 (编号)」，同一个邮箱管好几个编号时对方才分得出来。
   // 名称就是编号（名单上没有名字）就回传空字串：不自动填，让客服自己填称呼，不会寄出「Dear A191314」
   function centerText(c) {
@@ -252,6 +281,6 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
+  return { replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
     PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });
