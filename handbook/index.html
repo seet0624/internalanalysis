@@ -163,31 +163,8 @@ header{padding-right:clamp(16px,2.4vw,24px)!important}
 @media (min-width:701px){header>div:nth-of-type(1){margin-right:250px}}
 .os-acts [hidden]{display:none!important}   /* 深色按钮留着给个人选单的开关按，藏起来 */
 @media (max-width:700px){.os-acts{top:13px}header>div:nth-of-type(1){margin-right:84px}}
-/* 工具速查：双线珠宝框（米白渐层＋内细金线，图标放金色圆章）＋两行（名字＋一句用途）。主要 = 实心香槟金，当前页 = 金框加粗。工具多了横向滚动 */
-.os-tool{display:inline-flex;align-items:center;gap:9px;flex:0 0 auto;cursor:pointer;padding:5px 15px 5px 5px;border-radius:13px;white-space:nowrap;text-decoration:none;text-align:left;font-family:var(--sans);
-  color:var(--ink);background:linear-gradient(180deg,#FFFDF8,#F7EEDC);border:1px solid #D9BF8A;
-  box-shadow:inset 0 0 0 2px #FFFDF8,inset 0 0 0 3px rgba(201,154,59,.28),0 2px 6px rgba(120,90,30,.10);transition:border-color .15s,box-shadow .15s,transform .15s}
-.os-tool>span:first-child{flex:0 0 auto;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#8A5E1A;
-  background:radial-gradient(circle at 35% 30%,#FFF6DF,#EBD3A0);box-shadow:inset 0 0 0 1px rgba(138,94,26,.35)}
-.os-tool b{display:block;font-weight:600;font-size:13px;line-height:1.25}
-.os-tool small{display:block;font-size:11px;line-height:1.3;color:var(--ink-faint)}
-.os-tool:hover{border-color:var(--gold);color:var(--ink);transform:translateY(-1px);box-shadow:inset 0 0 0 2px #FFFDF8,inset 0 0 0 3px rgba(201,154,59,.45),0 6px 14px -4px rgba(120,90,30,.25)}
-.os-tool.pri{background:linear-gradient(180deg,#D9B66E,#B8873A);border-color:#A97A2E;color:#1B2233;box-shadow:inset 0 0 0 2px rgba(255,246,222,.35),0 3px 10px rgba(138,94,26,.3)}
-.os-tool.pri small{color:rgba(27,34,51,.72)}
-.os-tool.pri>span:first-child{background:#1B2233;color:#E9C98A;box-shadow:none}
-.os-tool.pri:hover{color:#1B2233;border-color:#8A5E1A}
-.os-tool.on{border-color:var(--gold-deep);box-shadow:inset 0 0 0 2px #FFFDF8,inset 0 0 0 3px var(--gold),0 2px 6px rgba(120,90,30,.12)}
-:root[data-theme="dark"] .os-tool{background:linear-gradient(180deg,#1E2430,#161A21);border-color:rgba(217,182,110,.45);box-shadow:inset 0 0 0 2px #161A21,inset 0 0 0 3px rgba(217,182,110,.18)}
-:root[data-theme="dark"] .os-tool>span:first-child{background:radial-gradient(circle at 35% 30%,#3A3220,#26211A);color:#E9C98A}
-:root[data-theme="dark"] .os-tool.on{border-color:var(--gold);box-shadow:inset 0 0 0 2px #161A21,inset 0 0 0 3px var(--gold)}
-:root[data-theme="dark"] .os-tool.pri{background:linear-gradient(180deg,#E2BE7A,#B8873A);border-color:#A97A2E;color:#1B2233;box-shadow:inset 0 0 0 2px rgba(255,246,222,.3)}
-:root[data-theme="dark"] .os-tool.pri>span:first-child{background:#1B2233;color:#E9C98A}
-@media (max-width:700px){.os-tool small{display:none}.os-tool>span:first-child{width:28px;height:28px}}
-.os-tools{flex:0 0 100%;min-width:0;display:flex;align-items:center;gap:10px;overflow-x:auto;scrollbar-width:thin;padding:6px 6px 8px 0;-webkit-overflow-scrolling:touch}
-.os-tools::-webkit-scrollbar{height:6px}
-.os-tools-label{flex:0 0 auto;font-size:12px;font-weight:600;color:var(--gold-deep);border-right:1px solid var(--line);margin-right:2px;padding:4px 10px 4px 0}
-.os-tool:focus-visible,.os-link:focus-visible,.os-bell:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-.os-bell{flex:0 0 auto;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid var(--tool-line);background:var(--card);color:var(--gold-deep);cursor:pointer}
+.os-fn:focus-visible,.os-grp:focus-visible,.os-fold:focus-visible,.os-link:focus-visible,.os-bell:focus-visible,.hd-fn:focus-visible,.hd-flow:focus-visible,.hd-cat:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.os-bell{position:relative;flex:0 0 auto;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid var(--tool-line);background:var(--card);color:var(--gold-deep);cursor:pointer}
 .os-bell:hover{border-color:var(--gold)}
 .os-label{padding:20px 14px 6px;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--gold)}
 .os-link{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-radius:10px;color:#F4EBD8;text-decoration:none;font:600 15px var(--serif)}
@@ -196,6 +173,130 @@ header{padding-right:clamp(16px,2.4vw,24px)!important}
 .os-arrow{margin-left:auto;opacity:.6}
 .os-alert{position:fixed;top:0;left:0;right:0;z-index:99999;padding:12px 16px;background:var(--bad-bg);color:var(--bad);font:14px/1.6 var(--sans);white-space:pre-wrap;border-bottom:1px solid var(--bad)}
 .os-note{background:var(--ok-bg);color:var(--ok);border-bottom-color:var(--ok);cursor:pointer}
+/* 左栏：先业务功能，再手册与指引；桌面可收合成只剩图标 */
+.os-grp{width:100%;display:flex;align-items:center;gap:10px;padding:18px 14px 6px;border:0;background:transparent;color:var(--gold);font:600 12px var(--sans);letter-spacing:.06em;cursor:pointer;text-align:left}
+.os-chev{margin-left:auto;display:inline-flex;opacity:.6;transition:transform .2s}
+.os-grp[aria-expanded="false"] .os-chev{transform:rotate(-90deg)}
+.os-fn{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:42px;padding:0 14px;margin:1px 0;border:0;border-radius:10px;background:transparent;color:var(--ink);text-decoration:none;text-align:left;font:500 14.5px var(--sans);cursor:pointer;transition:background-color .15s}
+.os-fn:hover{background:rgba(233,225,207,.08);color:var(--ink)}
+.os-fn.on{background:var(--card);color:var(--gold-deep);box-shadow:inset 3px 0 0 var(--gold);font-weight:600}
+.os-fn.on .os-gi{color:var(--gold-deep)}
+.os-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.os-badge{flex:0 0 auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#C0392B;color:#fff;font:600 11.5px/20px var(--sans);text-align:center}
+.os-sep{height:1px;background:var(--line);margin:14px 14px 8px}
+.os-sub{margin:2px 0 4px}
+.os-fold{display:flex;align-items:center;gap:12px;margin:0 12px 14px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink-soft);font:500 13px var(--sans);cursor:pointer}
+.os-fold:hover{color:var(--ink);background:rgba(233,225,207,.08)}
+.os-side{transition:width .22s ease,flex-basis .22s ease}
+.os-side.mini .os-t,.os-side.mini .os-brand b,.os-side.mini .os-tagline,.os-side.mini .os-sub,.os-side.mini .os-chev,.os-side.mini .os-ext{display:none!important}
+.os-side.mini .os-brand{justify-content:center}
+.os-side.mini .os-brand img{height:36px}
+.os-side.mini .os-fn,.os-side.mini .os-fold{justify-content:center;padding:0}
+.os-side.mini .os-fold{margin:0 10px 14px}
+.os-side.mini .os-grp{height:1px;padding:0;margin:12px 14px 8px;background:var(--line);pointer-events:none}
+.os-side.mini .os-badge{position:absolute;top:3px;right:6px;min-width:16px;height:16px;padding:0 4px;font-size:10px;line-height:16px}
+.os-side.mini nav{padding:10px 8px 24px!important}
+.os-dot{position:absolute;top:9px;right:10px;width:8px;height:8px;border-radius:50%;background:#C0392B;box-shadow:0 0 0 2px var(--card)}
+/* 首页：业务功能最大，右边一栏放今日概况 */
+.hd-home{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.hd-main,.hd-rail{display:flex;flex-direction:column;gap:18px;min-width:0}
+.hd-hero{position:relative;overflow:hidden;display:flex;align-items:center;min-height:104px;padding:20px 26px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(100deg,var(--card) 45%,#F4E6C8)}
+:root[data-theme="dark"] .hd-hero{background:linear-gradient(100deg,var(--card) 45%,#2A2418)}
+.hd-hero-t{position:relative;z-index:1;display:flex;flex-direction:column;gap:6px}
+.hd-date{font-size:13.5px;font-weight:500;color:var(--gold-deep)}
+.hd-h1{margin:0;font-family:var(--serif);font-weight:700;font-size:clamp(21px,2.4vw,28px);line-height:1.3;color:var(--ink)}
+.hd-mtn{position:absolute;right:0;bottom:0;height:100%;width:min(52%,520px);color:var(--gold);opacity:.32;pointer-events:none}
+.hd-sec{padding:20px 20px 22px;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:var(--shadow)}
+.hd-sec-h{display:flex;align-items:center;gap:10px;margin:0 2px 16px;flex-wrap:wrap}
+.hd-sec-h h2{margin:0;font-family:var(--serif);font-weight:700;font-size:19px;color:var(--ink)}
+.hd-sec-s{font-size:13.5px;color:var(--ink-soft)}
+.hd-sec-s::before{content:"·";margin-right:8px;color:var(--ink-faint)}
+.hd-sec-i{display:inline-flex;color:var(--gold-deep)}
+.hd-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hd-fn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-height:132px;padding:18px 12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--paper-2);color:var(--ink);text-align:center;text-decoration:none;cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s}
+.hd-fn:hover{color:var(--ink);border-color:var(--gold);box-shadow:0 10px 24px -10px rgba(138,94,26,.35);transform:translateY(-2px)}
+.hd-fn.on{border-color:var(--gold-deep);box-shadow:inset 0 0 0 1px var(--gold-deep)}
+.hd-fn-i{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:14px;background:var(--gold-lt);color:var(--gold-deep)}
+:root[data-theme="dark"] .hd-fn-i{background:rgba(217,182,110,.14)}
+.hd-fn-x{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.hd-fn-t{margin-top:4px;font-family:var(--serif);font-weight:700;font-size:16px}
+.hd-fn-s{font-size:12.5px;line-height:1.5;color:var(--ink-faint)}
+.hd-badge{position:absolute;top:10px;right:10px;min-width:24px;height:22px;padding:0 8px;border-radius:999px;background:#C0392B;color:#fff;font:600 12px/22px var(--sans)}
+.hd-flows{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:10px}
+.hd-flow{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper-2);color:var(--ink);font:600 14px var(--sans);text-align:left;cursor:pointer;transition:border-color .18s,transform .18s}
+.hd-flow:hover{border-color:var(--gold);transform:translateY(-1px)}
+.hd-flow>span:first-child{display:inline-flex;color:var(--gold-deep)}
+.hd-flow>span:nth-child(2){flex:1;min-width:0}
+.hd-flow>span:last-child{display:inline-flex;color:var(--gold)}
+.hd-ai{display:flex;align-items:center;gap:16px;padding:16px 20px;border-radius:16px;border:1px solid rgba(217,182,110,.45);background:radial-gradient(120% 140% at 100% 0,rgba(217,182,110,.22),transparent 55%),#1B2233;cursor:pointer;text-align:left}
+.hd-card{padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:var(--shadow)}
+.hd-card-h{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.hd-card-h h2{margin:0;font-family:var(--serif);font-weight:700;font-size:17px;color:var(--ink)}
+.hd-card-h>span:first-child{display:inline-flex;color:var(--gold-deep)}
+.hd-more{margin-left:auto;font-size:12.5px;color:var(--ink-soft)}
+.hd-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hd-stat{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line-soft);border-radius:12px;background:var(--paper-2);color:var(--ink);text-decoration:none}
+.hd-stat:hover{border-color:var(--gold);color:var(--ink)}
+.hd-stat-i{flex:0 0 auto;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--gold-lt);color:var(--gold-deep)}
+.hd-stat-i.ok{background:var(--ok-bg);color:var(--ok)}
+.hd-stat-i.bad{background:var(--bad-bg);color:var(--bad)}
+:root[data-theme="dark"] .hd-stat-i{background:rgba(217,182,110,.14)}
+.hd-stat>span:last-child{display:flex;flex-direction:column;min-width:0}
+.hd-stat-l{font-size:12.5px;color:var(--ink-soft)}
+.hd-stat-n{font-family:var(--sans);font-size:24px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.hd-stat-n.bad{color:var(--bad)}
+.hd-note{margin:12px 0 0;font-size:12.5px;line-height:1.6;color:var(--ink-faint)}
+.hd-todos{list-style:none;margin:0;padding:0}
+.hd-todo{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 4px;border-bottom:1px solid var(--line-soft);color:var(--ink);text-decoration:none;font-size:14px;cursor:pointer}
+.hd-todo:hover{color:var(--gold-deep)}
+.hd-todo>span:first-child{flex:1;min-width:0}
+.hd-p{flex:0 0 auto;padding:1px 9px;border-radius:6px;font-size:12px;font-weight:600}
+.hd-p.hi{background:var(--bad-bg);color:var(--bad)}
+.hd-p.mid{background:var(--warn-bg);color:var(--warn)}
+.hd-p.lo{background:var(--card-2);color:var(--ink-soft)}
+.hd-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hd-q{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px;border:1px solid var(--line-soft);border-radius:12px;background:var(--paper-2);color:var(--ink);font-size:13.5px;font-weight:500;text-decoration:none;cursor:pointer}
+.hd-q:hover{border-color:var(--gold);color:var(--ink)}
+.hd-q>span:first-child{display:inline-flex;color:var(--gold-deep)}
+/* 知识中心、公告、设置：独立页面 */
+.hd-page{display:flex;flex-direction:column;gap:18px;animation:fadeIn .3s}
+.hd-ph{margin:0;font-family:var(--serif);font-weight:900;font-size:clamp(26px,3.4vw,36px);color:var(--ink)}
+.hd-psub{margin:6px 0 0;font-size:15px;line-height:1.7;color:var(--ink-soft)}
+.hd-kb-hero{padding:28px clamp(18px,3vw,32px);border:1px solid var(--line);border-radius:18px;background:linear-gradient(120deg,var(--card) 50%,var(--gold-lt))}
+:root[data-theme="dark"] .hd-kb-hero{background:linear-gradient(120deg,var(--card) 50%,#2A2418)}
+.hd-kb-search{position:relative;margin-top:18px;max-width:720px}
+.hd-kb-search>span{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--gold-deep);display:inline-flex;pointer-events:none}
+.hd-kb-search input{width:100%;height:54px;padding:0 18px 0 48px;border:1px solid var(--tool-line);border-radius:14px;background:var(--card);color:var(--ink);font:16px var(--sans);outline:none}
+.hd-kb-search input:focus{border-color:var(--gold)}
+.hd-cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hd-cat{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer;transition:border-color .18s,transform .18s}
+.hd-cat:hover{border-color:var(--gold);transform:translateY(-2px)}
+.hd-cat>span:first-child{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:var(--gold-lt);color:var(--gold-deep)}
+:root[data-theme="dark"] .hd-cat>span:first-child{background:rgba(217,182,110,.14)}
+.hd-cat b{font-family:var(--serif);font-size:17px}
+.hd-cat small{font-size:13px;line-height:1.55;color:var(--ink-soft)}
+.hd-cat em{font-style:normal;font-size:12px;color:var(--gold-deep)}
+.hd-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.hd-links{list-style:none;margin:0;padding:0}
+.hd-link{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:6px 2px;border:0;border-bottom:1px solid var(--line-soft);background:transparent;color:var(--ink);font:14px var(--sans);text-align:left;cursor:pointer}
+.hd-link:hover{color:var(--gold-deep)}
+.hd-link>span:first-child{display:inline-flex;color:var(--gold-deep)}
+.hd-link>span:nth-child(2){flex:1;min-width:0}
+.hd-link small{color:var(--ink-faint);font-size:12px}
+.hd-empty{margin:0;padding:8px 2px;font-size:13.5px;color:var(--ink-faint)}
+.hd-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.06em;color:var(--ink-soft)}
+.hd-crumb a{cursor:pointer}
+.hd-set{display:flex;flex-direction:column}
+.hd-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 2px;border-bottom:1px solid var(--line-soft)}
+.hd-row:last-child{border-bottom:0}
+.hd-row>div{flex:1;min-width:200px;display:flex;flex-direction:column;gap:2px}
+.hd-row b{font-size:15px}
+.hd-row small{font-size:13px;color:var(--ink-soft)}
+.hd-btn{min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:500 14px var(--sans);cursor:pointer}
+.hd-btn:hover{border-color:var(--gold)}
+@media (max-width:1400px){.hd-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
+@media (max-width:1180px){.hd-home{grid-template-columns:1fr}.hd-rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}.hd-cats{grid-template-columns:repeat(2,minmax(0,1fr))}.hd-three{grid-template-columns:1fr}}
+@media (max-width:640px){.hd-grid,.hd-cats{grid-template-columns:1fr}.hd-fn{flex-direction:row;justify-content:flex-start;min-height:0;padding:14px;text-align:left;gap:12px}.hd-fn-i{width:44px;height:44px}.hd-fn-x{align-items:flex-start!important}.hd-fn-t{margin:0}.hd-hero{padding:18px}.hd-mtn{opacity:.18}}
 *{box-sizing:border-box;}
 html,body{margin:0;padding:0;}
 body{background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;text-wrap:pretty;}
@@ -285,7 +386,8 @@ input::placeholder{color:var(--ink-faint);}
   .rise,.pulse,.halo,.bob,.chatpop,.msg,.dot{animation:none !important;}
   .hov,.lift,.aibar,.ring,.now,.fab,.chip{transition:none !important;}
   .lift:hover,.aibar:hover,.fab:hover{transform:none;}
-  .os-tool,.os-tool:hover{transition:none;transform:none;}
+  .os-fn,.hd-fn,.hd-flow,.hd-cat,.os-side{transition:none !important;}
+  .hd-fn:hover,.hd-flow:hover,.hd-cat:hover{transform:none !important;}
 }
 @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
 @media print{
@@ -303,22 +405,31 @@ input::placeholder{color:var(--ink-faint);}
 
 <div style="display:flex;min-height:100vh;background:var(--paper);position:relative;">
 
-  <aside class="os-side" style="{{ sidebarStyle }}">
+  <aside class="{{ sideCls }}" style="{{ sidebarStyle }}">
     <div style="padding:26px 22px 16px;">
       <a class="os-brand" sc-camel-on-click="{{ home }}">
         <img src="../hq/brand/shuyi-logo-gold.png" alt="数易">
         <b>海外客服系统</b>
       </a>
-      <div style="margin-top:10px;font-size:12.5px;letter-spacing:.04em;color:var(--ink-faint);">数易 · 知行堂 · 海外客服门户</div>
+      <div class="os-tagline" style="margin-top:10px;font-size:12.5px;letter-spacing:.04em;color:var(--ink-faint);">数易 · 知行堂 · 海外客服门户</div>
     </div>
     <div style="height:1px;background:var(--line);margin:0 22px 6px;"></div>
-    <nav style="padding:10px 14px 40px;overflow-y:auto;flex:1;">
-      <button sc-camel-on-click="{{ home }}" style="{{ homeBtnStyle }}">
-        <span style="display:inline-flex;">{{ homeIcon }}</span><span>首页</span>
-      </button>
-      <button sc-camel-on-click="{{ goPhrases }}" style="{{ phrasesBtnStyle }}">
-        <span style="display:inline-flex;">{{ bookIcon }}</span><span>话术总库</span>
-      </button>
+    <nav aria-label="主选单" style="padding:10px 12px 24px;overflow-y:auto;flex:1;">
+      <a class="{{ navHome.cls }}" href="#" sc-camel-on-click="{{ navHome.onGo }}" title="首页" aria-current="{{ navHome.cur }}"><span class="os-gi">{{ homeIcon }}</span><span class="os-t">首页</span></a>
+      <button class="os-grp" sc-camel-on-click="{{ toggleBiz }}" aria-expanded="{{ bizOpenAttr }}"><span class="os-t">业务功能</span><span class="os-chev">{{ chevDown }}</span></button>
+      <sc-if value="{{ bizOpen }}" hint-placeholder-val="{{ true }}">
+        <sc-for list="{{ funcs }}" as="f" hint-placeholder-count="8">
+        <a class="{{ f.navCls }}" href="{{ f.href }}" target="{{ f.target }}" rel="noopener" sc-camel-on-click="{{ f.onGo }}" title="{{ f.tip }}" aria-current="{{ f.cur }}">
+          <span class="os-gi">{{ f.el16 }}</span><span class="os-t">{{ f.title }}</span>
+          <sc-if value="{{ f.hasBadge }}" hint-placeholder-val="{{ false }}"><span class="os-badge" aria-label="{{ f.badgeAria }}">{{ f.badge }}</span></sc-if>
+        </a>
+        </sc-for>
+      </sc-if>
+      <div class="os-sep"></div>
+      <a class="{{ navKb.cls }}" href="#" sc-camel-on-click="{{ navKb.onGo }}" title="手册与指引：客服知识中心" aria-current="{{ navKb.cur }}"><span class="os-gi">{{ bookIcon }}</span><span class="os-t">手册与指引</span></a>
+      <sc-if value="{{ kbOpen }}" hint-placeholder-val="{{ false }}">
+        <a class="{{ navPhr.cls }}" href="#" sc-camel-on-click="{{ navPhr.onGo }}" title="话术总库" aria-current="{{ navPhr.cur }}"><span class="os-gi">{{ msgIcon }}</span><span class="os-t">话术总库</span></a>
+        <div class="os-sub">
       <sc-for list="{{ modules }}" as="m" hint-placeholder-count="5">
         <sc-if value="{{ m.hasGroup }}" hint-placeholder-val="{{ false }}">
           <div class="os-label">{{ m.group }}</div>
@@ -345,9 +456,15 @@ input::placeholder{color:var(--ink-faint);}
           </sc-if>
         </div>
       </sc-for>
-      <div class="os-label">资料</div>
-      <a class="os-link" href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener"><span class="os-gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/></svg></span><span>工具启动教程</span><span class="os-arrow" aria-hidden="true">↗</span></a>
+        </div>
+        <a class="os-fn os-ext" href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener" title="工具启动教程（新视窗打开）"><span class="os-gi">{{ playIcon }}</span><span class="os-t">工具启动教程</span><span class="os-arrow" aria-hidden="true">↗</span></a>
+      </sc-if>
+      <a class="{{ navNews.cls }}" href="#" sc-camel-on-click="{{ navNews.onGo }}" title="公告与资讯" aria-current="{{ navNews.cur }}"><span class="os-gi">{{ megaIcon }}</span><span class="os-t">公告与资讯</span><sc-if value="{{ navNews.hasBadge }}" hint-placeholder-val="{{ false }}"><span class="os-badge" aria-label="{{ navNews.badgeAria }}">{{ navNews.badge }}</span></sc-if></a>
+      <a class="{{ navSet.cls }}" href="#" sc-camel-on-click="{{ navSet.onGo }}" title="系统设置" aria-current="{{ navSet.cur }}"><span class="os-gi">{{ gearIcon }}</span><span class="os-t">系统设置</span></a>
     </nav>
+    <sc-if value="{{ showFold }}" hint-placeholder-val="{{ true }}">
+      <button class="os-fold" sc-camel-on-click="{{ toggleMini }}" aria-label="{{ foldLabel }}" title="{{ foldLabel }}"><span class="os-gi">{{ panelIcon }}</span><span class="os-t">{{ foldLabel }}</span></button>
+    </sc-if>
   </aside>
 
   <sc-if value="{{ showScrim }}" hint-placeholder-val="{{ false }}">
@@ -362,24 +479,12 @@ input::placeholder{color:var(--ink-faint);}
       <div style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;">
         <div style="position:relative;flex:1;min-width:0;max-width:640px;">
           <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--gold-deep);display:inline-flex;pointer-events:none;">{{ searchIcon }}</span>
-          <input value="{{ query }}" sc-camel-on-change="{{ onSearch }}" aria-label="搜索手册" placeholder="搜索流程 / 话术 / 关键词…" style="width:100%;height:44px;padding:0 44px;background:var(--card);border:1px solid var(--tool-line);color:var(--ink);font-size:15px;font-family:var(--sans);outline:none;border-radius:12px;">
+          <input value="{{ query }}" sc-camel-on-change="{{ onSearch }}" aria-label="搜索功能与手册" placeholder="搜索功能、流程、话术、关键词…" style="width:100%;height:44px;padding:0 44px;background:var(--card);border:1px solid var(--tool-line);color:var(--ink);font-size:15px;font-family:var(--sans);outline:none;border-radius:12px;">
           <sc-if value="{{ hasQuery }}" hint-placeholder-val="{{ false }}">
             <button sc-camel-on-click="{{ clearSearch }}" aria-label="清除" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;color:var(--ink-soft);cursor:pointer;">{{ xIcon }}</button>
           </sc-if>
         </div>
-        <button class="os-bell" sc-camel-on-click="{{ goAnn }}" aria-label="公告" title="公告（目前还没有通知功能，先带到首页公告）" style="margin-left:auto;">{{ bellIcon }}</button>
-      </div>
-      <div class="os-tools">
-        <span class="os-tools-label">工具速查</span>
-        <sc-for list="{{ tools }}" as="t" hint-placeholder-count="5">
-          <button class="{{ t.cls }}" sc-camel-on-click="{{ t.onGo }}" style="{{ t.style }}" title="{{ t.tip }}" aria-current="{{ t.cur }}">
-            <span>{{ t.el }}</span><span><b>{{ t.title }}</b><small>{{ t.sub }}</small></span>
-          </button>
-        </sc-for>
-        <a class="os-tool pri" href="orders/" title="订购单提醒：按服务中心分开，每个服务中心一个 Excel，打包 zip 下载"><span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg></span><span><b>订购单提醒</b><small>分中心打包</small></span></a>
-        <a class="os-tool" href="mail/" title="邮件工单：Gmail 来信变工单，在这里看、指派、回信"><span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span><span><b>邮件工单</b><small>Gmail 收寄</small></span></a>
-        <a class="os-tool" href="notice/" title="通知服务中心：放文件、勾几个服务中心，由 Gmail 每个中心各寄一封提醒"><span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></span><span><b>通知服务中心</b><small>附文件群发</small></span></a>
-        <a class="os-tool" href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener" title="工具启动教程（新视窗打开）"><span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/></svg></span><span><b>工具启动教程</b><small>新视窗 ↗</small></span></a>
+        <button class="os-bell" sc-camel-on-click="{{ goAnn }}" aria-label="{{ bellAria }}" title="{{ bellAria }}" style="margin-left:auto;">{{ bellIcon }}<sc-if value="{{ bellDot }}" hint-placeholder-val="{{ false }}"><span class="os-dot"></span></sc-if></button>
       </div>
     </header>
 
@@ -390,6 +495,13 @@ input::placeholder{color:var(--ink-faint);}
           <div style="animation:fadeIn .3s;max-width:900px;">
             <div style="font-family:var(--serif);font-size:22px;font-weight:700;color:var(--ink);">搜索结果</div>
             <div style="margin-top:6px;font-size:13.5px;color:var(--ink-soft);">关键词「{{ query }}」 · {{ searchCount }} 条</div>
+            <sc-if value="{{ hasFnHits }}" hint-placeholder-val="{{ false }}">
+              <div class="hd-grid" style="margin-top:18px;">
+                <sc-for list="{{ fnHits }}" as="f" hint-placeholder-count="2">
+                  <a class="hd-fn" href="{{ f.href }}" target="{{ f.target }}" rel="noopener" sc-camel-on-click="{{ f.onGo }}" title="{{ f.tip }}"><span class="hd-fn-i">{{ f.el28 }}</span><span class="hd-fn-x"><span class="hd-fn-t">{{ f.title }}</span><span class="hd-fn-s">{{ f.sub }}</span></span></a>
+                </sc-for>
+              </div>
+            </sc-if>
             <sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}">
               <div style="margin-top:28px;padding:40px;text-align:center;color:var(--ink-soft);border:1px dashed var(--line);background:var(--card);border-radius:var(--r);">未找到相关内容，换个关键词试试。</div>
             </sc-if>
@@ -442,68 +554,128 @@ input::placeholder{color:var(--ink-faint);}
         </sc-if>
 
         <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
-          <div class="bento" style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;">
+          <div class="hd-home">
+            <div class="hd-main">
+              <section class="hd-hero rise" aria-label="欢迎">
+                <div class="hd-hero-t">
+                  <span class="hd-date">{{ rhythm.dateLine }}</span>
+                  <h1 class="hd-h1">{{ rhythm.greeting }}，开始处理今天的工作吧！</h1>
+                </div>
+                <svg class="hd-mtn" viewBox="0 0 520 120" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><path d="M0 120 L70 78 L120 96 L190 40 L250 82 L300 58 L360 92 L420 30 L470 66 L520 48 L520 120Z" fill="currentColor" opacity=".55"/><path d="M60 120 L150 84 L210 104 L290 64 L350 98 L430 70 L520 92 L520 120Z" fill="currentColor"/><circle cx="440" cy="26" r="12" fill="currentColor" opacity=".5"/></svg>
+              </section>
 
-            <section class="rise" style="grid-column:span 8;position:relative;overflow:hidden;padding:34px 34px 30px;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:22px;">
-              <svg width="320" height="320" viewBox="0 0 320 320" aria-hidden="true" style="position:absolute;right:-90px;top:-110px;opacity:.35;pointer-events:none;color:var(--gold);"><circle cx="160" cy="160" r="150" fill="none" stroke="currentColor" stroke-width="1"></circle><circle cx="160" cy="160" r="112" fill="none" stroke="currentColor" stroke-width="1"></circle><circle cx="160" cy="160" r="74" fill="none" stroke="#f3e8cf" stroke-width="1"></circle></svg>
-              <div style="position:relative;display:flex;flex-direction:column;gap:6px;">
-                <span style="font-size:13.5px;font-weight:500;color:var(--gold-deep);">{{ rhythm.dateLine }}</span>
-                <h1 style="margin:0;font-family:var(--serif);font-weight:700;font-size:clamp(26px,3.4vw,36px);line-height:1.25;color:var(--ink);">{{ rhythm.greeting }}，今天先查什么？</h1>
-              </div>
-              <div style="position:relative;">
-                <span style="position:absolute;left:18px;top:50%;transform:translateY(-50%);color:var(--gold-deep);display:inline-flex;pointer-events:none;">{{ searchIcon }}</span>
-                <input value="{{ query }}" sc-camel-on-change="{{ onSearch }}" aria-label="搜索手册" placeholder="搜索流程、话术、费用……" style="width:100%;height:56px;padding:0 18px 0 50px;background:var(--paper);border:1px solid var(--line);border-radius:14px;color:var(--ink);font-size:16px;font-family:var(--sans);outline:none;">
-              </div>
-              <div style="position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                <span style="font-size:13px;color:var(--ink-faint);margin-right:2px;">常用入口</span>
-                <sc-for list="{{ recent }}" as="r" hint-placeholder-count="4">
-                  <button class="hov" sc-camel-on-click="{{ r.onGo }}" style="min-height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13px;color:var(--ink);cursor:pointer;">{{ r.t }}</button>
-                </sc-for>
-              </div>
-            </section>
-
-            <button class="aibar" sc-camel-on-click="{{ openChat }}" aria-label="问数易助手：开始提问" style="grid-column:span 8;position:relative;overflow:hidden;display:flex;align-items:center;gap:18px;padding:20px 22px;border-radius:20px;border:1px solid rgba(217,182,110,.45);background:radial-gradient(120% 140% at 100% 0,rgba(217,182,110,.22),transparent 55%),#1B2233;cursor:pointer;text-align:left;box-shadow:0 10px 30px rgba(138,100,32,.12);">
-              <span style="flex:0 0 auto;width:56px;height:56px;border-radius:17px;background:#0E1626;border:1px solid rgba(217,182,110,.4);display:flex;align-items:center;justify-content:center;">{{ brandIconHero }}</span>
-              <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
-                <span style="display:flex;align-items:center;gap:8px;"><span style="font-family:var(--serif);font-weight:700;font-size:19px;color:#F4EBD8;">问数易助手</span><span style="padding:1px 8px;border-radius:999px;background:rgba(217,182,110,.18);border:1px solid rgba(217,182,110,.5);color:#E9C98A;font-size:11.5px;font-weight:700;">AI</span></span>
-                <span style="font-size:13.5px;color:#D9D0BD;">用一句话描述学员的问题，从手册里找答案并附出处</span>
-              </span>
-              <span class="aigo" style="flex:0 0 auto;min-height:46px;padding:0 20px;border-radius:12px;background:linear-gradient(180deg,#D9B66E,#B8873A);color:#1B2233;font-size:15px;font-weight:600;display:flex;align-items:center;">开始提问</span>
-            </button>
-            <section class="rise" aria-label="今日作业节奏" style="animation-delay:.08s;grid-column:9 / span 4;grid-row:1 / span 3;padding:26px 26px 22px;border-radius:22px;background:#232833;color:#f5f5f4;display:flex;flex-direction:column;gap:18px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                <h2 style="margin:0;font-family:var(--serif);font-weight:600;font-size:17px;color:#f5f5f4;">今日作业节奏</h2>
-                <span style="font-size:12.5px;color:#a8a29e;">{{ rhythm.weekday }}</span>
-              </div>
-              <div style="display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;">
-                <span style="font-family:var(--latin);font-weight:500;font-size:64px;line-height:.9;color:#fff;font-variant-numeric:tabular-nums;">{{ rhythm.clock }}</span>
-                <span style="display:flex;flex-direction:column;gap:4px;padding-bottom:4px;">
-                  <span style="display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:500;color:{{ rhythm.statusColor }};"><span class="pulse" style="width:8px;height:8px;border-radius:50%;background:{{ rhythm.statusColor }};"></span>{{ rhythm.status }}</span>
-                  <span style="font-size:13px;color:#d6d3d1;">{{ rhythm.statusSub }}</span>
-                </span>
-              </div>
-              <div style="position:relative;flex:1;min-height:280px;margin-left:6px;">
-                <span style="position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:#44403c;"></span>
-                <span style="position:absolute;left:5px;top:6px;width:2px;height:{{ rhythm.pct }};background:#c99a3b;"></span>
-                <span class="now" style="position:absolute;left:-1px;top:{{ rhythm.pct }};width:14px;height:14px;border-radius:50%;background:#c99a3b;box-shadow:0 0 0 4px rgba(201,154,59,.25);"></span>
-                <ol style="list-style:none;margin:0;padding:0 0 0 30px;height:100%;display:flex;flex-direction:column;justify-content:space-between;">
-                  <sc-for list="{{ rhythm.marks }}" as="k" hint-placeholder-count="5">
-                    <li style="display:flex;flex-direction:column;gap:1px;">
-                      <span style="font-family:var(--latin);font-weight:600;font-size:19px;color:{{ k.timeColor }};">{{ k.t }}</span>
-                      <span style="font-size:13px;color:{{ k.labelColor }};">{{ k.l }}</span>
-                    </li>
+              <section class="hd-sec rise" style="animation-delay:.06s;" aria-labelledby="hd-fn-h">
+                <div class="hd-sec-h"><span class="hd-sec-i">{{ zapIcon }}</span><h2 id="hd-fn-h">业务功能</h2><span class="hd-sec-s">快速处理日常业务</span></div>
+                <div class="hd-grid">
+                  <sc-for list="{{ funcs }}" as="f" hint-placeholder-count="8">
+                    <a class="{{ f.cardCls }}" href="{{ f.href }}" target="{{ f.target }}" rel="noopener" sc-camel-on-click="{{ f.onGo }}" title="{{ f.tip }}">
+                      <sc-if value="{{ f.hasBadge }}" hint-placeholder-val="{{ false }}"><span class="hd-badge" aria-label="{{ f.badgeAria }}">{{ f.badge }}</span></sc-if>
+                      <span class="hd-fn-i">{{ f.el28 }}</span>
+                      <span class="hd-fn-x"><span class="hd-fn-t">{{ f.title }}</span><span class="hd-fn-s">{{ f.sub }}</span></span>
+                    </a>
                   </sc-for>
-                </ol>
-              </div>
-              <p style="margin:0;padding-top:14px;border-top:1px solid #44403c;font-size:12.5px;line-height:1.6;color:#d6d3d1;">审核日落在周日或节假日，顺延到第一个工作日结算。</p>
-            </section>
+                </div>
+              </section>
 
-            <section class="rise" style="animation-delay:.14s;grid-column:span 8;padding:24px 24px 14px;border-radius:22px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px;">
-              <h2 style="margin:0 0 4px 6px;font-family:var(--serif);font-weight:600;font-size:18px;color:var(--ink);">我现在要办什么</h2>
-              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:10px;">
+              <section class="hd-sec rise" style="animation-delay:.12s;" aria-labelledby="hd-flow-h">
+                <div class="hd-sec-h"><span class="hd-sec-i">{{ layersIcon }}</span><h2 id="hd-flow-h">业务流程入口</h2><span class="hd-sec-s">按业务场景处理</span></div>
+                <div class="hd-flows">
+                  <sc-for list="{{ flows }}" as="w" hint-placeholder-count="5">
+                    <button class="hd-flow" sc-camel-on-click="{{ w.onGo }}" title="{{ w.tip }}"><span>{{ w.el }}</span><span>{{ w.t }}</span><span>{{ w.chev }}</span></button>
+                  </sc-for>
+                </div>
+              </section>
+
+              <button class="aibar hd-ai rise" style="animation-delay:.18s;" sc-camel-on-click="{{ openChat }}" aria-label="AI 智能助手：开始询问">
+                <span style="flex:0 0 auto;width:48px;height:48px;border-radius:14px;background:#0E1626;border:1px solid rgba(217,182,110,.4);display:flex;align-items:center;justify-content:center;">{{ brandIconHero }}</span>
+                <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">
+                  <span style="display:flex;align-items:center;gap:8px;"><span style="font-family:var(--serif);font-weight:700;font-size:18px;color:#F4EBD8;">AI 智能助手</span><span style="padding:1px 8px;border-radius:999px;background:rgba(217,182,110,.18);border:1px solid rgba(217,182,110,.5);color:#E9C98A;font-size:11.5px;font-weight:700;">数易助手</span></span>
+                  <span style="font-size:13.5px;color:#D9D0BD;">快速查询流程、政策、话术与操作指引。</span>
+                </span>
+                <span class="aigo" style="flex:0 0 auto;min-height:44px;padding:0 20px;border-radius:12px;background:linear-gradient(180deg,#D9B66E,#B8873A);color:#1B2233;font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px;">开始询问 →</span>
+              </button>
+            </div>
+
+            <div class="hd-rail" role="complementary" aria-label="今日工作">
+              <section class="hd-card rise" style="animation-delay:.08s;">
+                <div class="hd-card-h"><span>{{ calIcon }}</span><h2>今日工作概况</h2><a class="hd-more" href="mail/">邮件工单 →</a></div>
+                <div class="hd-stats">
+                  <sc-for list="{{ stats }}" as="t" hint-placeholder-count="4">
+                    <a class="hd-stat" href="mail/" title="{{ t.tip }}"><span class="{{ t.iconCls }}">{{ t.el }}</span><span><span class="hd-stat-l">{{ t.l }}</span><b class="{{ t.numCls }}">{{ t.n }}</b></span></a>
+                  </sc-for>
+                </div>
+                <sc-if value="{{ hasTkNote }}" hint-placeholder-val="{{ false }}"><p class="hd-note" role="status">{{ tkNote }}</p></sc-if>
+              </section>
+
+              <section class="hd-card rise" style="animation-delay:.14s;">
+                <div class="hd-card-h"><span>{{ checkIcon }}</span><h2>今日待办（{{ todoCount }}）</h2></div>
+                <ul class="hd-todos">
+                  <sc-for list="{{ todos }}" as="t" hint-placeholder-count="3">
+                    <li><a class="hd-todo" href="{{ t.href }}" sc-camel-on-click="{{ t.onGo }}"><span>{{ t.t }}</span><span class="{{ t.pCls }}">{{ t.p }}</span></a></li>
+                  </sc-for>
+                </ul>
+                <sc-if value="{{ noTodo }}" hint-placeholder-val="{{ false }}"><p class="hd-empty">今天没有要跟进的工单。</p></sc-if>
+                <p class="hd-note">订单审核（工作日 9:00–11:30）：{{ rhythm.status }} · {{ rhythm.statusSub }}</p>
+              </section>
+
+              <section class="hd-card rise" style="animation-delay:.2s;">
+                <div class="hd-card-h"><span>{{ megaIcon }}</span><h2>快捷入口</h2></div>
+                <div class="hd-quick">
+                  <sc-for list="{{ quick }}" as="q" hint-placeholder-count="3">
+                    <a class="hd-q" href="{{ q.href }}" target="{{ q.target }}" rel="noopener" sc-camel-on-click="{{ q.onGo }}"><span>{{ q.el }}</span><span>{{ q.t }}</span></a>
+                  </sc-for>
+                </div>
+              </section>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isKb }}" hint-placeholder-val="{{ false }}">
+          <div class="hd-page">
+            <section class="hd-kb-hero">
+              <h1 class="hd-ph">客服知识中心</h1>
+              <p class="hd-psub">业务手册、标准话术、常见问题与操作指引，统一查询。</p>
+              <div class="hd-kb-search"><span>{{ searchIcon }}</span><input value="{{ query }}" sc-camel-on-change="{{ onSearch }}" aria-label="搜索知识中心" placeholder="搜索流程、话术、费用……"></div>
+            </section>
+            <div class="hd-cats">
+              <sc-for list="{{ kbCats }}" as="c" hint-placeholder-count="4">
+                <button class="hd-cat" sc-camel-on-click="{{ c.onGo }}"><span>{{ c.el }}</span><b>{{ c.t }}</b><small>{{ c.s }}</small><em>{{ c.n }}</em></button>
+              </sc-for>
+            </div>
+            <div class="hd-three">
+              <section class="hd-card">
+                <div class="hd-card-h"><span>{{ clockIcon }}</span><h2>最近浏览</h2></div>
+                <ul class="hd-links">
+                  <sc-for list="{{ recentViews }}" as="r" hint-placeholder-count="3">
+                    <li><button class="hd-link" sc-camel-on-click="{{ r.onGo }}"><span>{{ r.el }}</span><span>{{ r.t }}</span><small>{{ r.m }}</small></button></li>
+                  </sc-for>
+                </ul>
+                <sc-if value="{{ noRecentViews }}" hint-placeholder-val="{{ false }}"><p class="hd-empty">还没有看过的章节，从下面的目录开始吧。</p></sc-if>
+              </section>
+              <section class="hd-card">
+                <div class="hd-card-h"><span>{{ zapIcon }}</span><h2>常用内容</h2></div>
+                <ul class="hd-links">
+                  <sc-for list="{{ quicklinks }}" as="q" hint-placeholder-count="5">
+                    <li><button class="hd-link" sc-camel-on-click="{{ q.onGo }}"><span>{{ q.el18 }}</span><span>{{ q.title }}</span><small>{{ q.sub }}</small></button></li>
+                  </sc-for>
+                </ul>
+              </section>
+              <section class="hd-card">
+                <div class="hd-card-h"><span>{{ megaIcon }}</span><h2>重要公告</h2><a class="hd-more" href="#" sc-camel-on-click="{{ goNews }}">全部 →</a></div>
+                <ul class="hd-links">
+                  <sc-for list="{{ annTop }}" as="a" hint-placeholder-count="3">
+                    <li><button class="hd-link" sc-camel-on-click="{{ a.onGo }}" style="align-items:flex-start;"><span style="{{ a.tagStyle }}">{{ a.tag }}</span><span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.55;">{{ a.text }}</span></button></li>
+                  </sc-for>
+                </ul>
+              </section>
+            </div>
+
+            <section class="hd-card">
+              <div class="hd-card-h"><span>{{ listIcon }}</span><h2>我现在要办什么</h2><span class="hd-more">按情况找到对的章节</span></div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:10px;">
                 <sc-for list="{{ tasks }}" as="t" hint-placeholder-count="8">
-                  <button class="hov" sc-camel-on-click="{{ t.onGo }}" style="display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--paper-2);cursor:pointer;text-align:left;color:var(--ink);">
-                    <span style="flex:0 0 auto;width:38px;height:38px;border-radius:11px;background:var(--card-2);color:var(--gold-deep);display:flex;align-items:center;justify-content:center;">{{ t.el }}</span>
+                  <button class="hov" sc-camel-on-click="{{ t.onGo }}" style="display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--paper-2);cursor:pointer;text-align:left;color:var(--ink);">
+                    <span style="flex:0 0 auto;width:36px;height:36px;border-radius:10px;background:var(--card-2);color:var(--gold-deep);display:flex;align-items:center;justify-content:center;">{{ t.el }}</span>
                     <span style="flex:1;display:flex;flex-direction:column;min-width:0;"><span style="font-weight:500;font-size:14.5px;">{{ t.t }}</span><span style="font-size:12.5px;color:var(--ink-faint);">{{ t.s }}</span></span>
                     <span style="flex:0 0 auto;display:inline-flex;color:var(--gold);">{{ t.chev }}</span>
                   </button>
@@ -511,73 +683,11 @@ input::placeholder{color:var(--ink-faint);}
               </div>
             </section>
 
-            <sc-if value="{{ showAnn }}" hint-placeholder-val="{{ true }}">
-              <section id="os-ann" class="rise" aria-label="公告" style="animation-delay:.2s;grid-column:span 5;scroll-margin-top:140px;padding:24px;border-radius:22px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:2px;">
-                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px;">
-                  <h2 style="margin:0;font-family:var(--serif);font-weight:600;font-size:18px;color:var(--ink);">公告</h2>
-                  <sc-if value="{{ annHasMore }}" hint-placeholder-val="{{ true }}">
-                    <button class="lnk" sc-camel-on-click="{{ toggleAnn }}" aria-expanded="{{ annExpanded }}" style="border:0;background:transparent;padding:4px 0;font-size:13px;font-weight:500;color:var(--gold-deep);cursor:pointer;">{{ annMoreLabel }}</button>
-                  </sc-if>
-                </div>
-                <sc-for list="{{ announcements }}" as="a" hint-placeholder-count="3">
-                  <button class="hov" sc-camel-on-click="{{ a.onGo }}" style="display:flex;flex-direction:column;gap:6px;padding:12px;margin:0 -12px;border-radius:12px;border:0;border-bottom:1px solid var(--line-soft);background:transparent;cursor:pointer;text-align:left;">
-                    <span style="display:flex;align-items:center;gap:8px;width:100%;">
-                      <span style="{{ a.tagStyle }}">{{ a.tag }}</span>
-                      <span style="margin-left:auto;font-size:12px;color:var(--ink-faint);font-variant-numeric:tabular-nums;">{{ a.date }}</span>
-                    </span>
-                    <span style="font-size:14px;line-height:1.65;color:var(--ink);display:-webkit-box;-webkit-line-clamp:{{ a.clamp }};-webkit-box-orient:vertical;overflow:hidden;">{{ a.text }}</span>
-                  </button>
-                </sc-for>
-              </section>
-            </sc-if>
-
-            <section class="rise" aria-label="新手第一周" style="animation-delay:.26s;grid-column:span 3;padding:24px 20px;border-radius:22px;background:var(--card-2);display:flex;flex-direction:column;gap:12px;">
-              <div style="display:flex;align-items:center;gap:14px;">
-                <span style="flex:0 0 auto;display:inline-flex;">{{ weekRing }}</span>
-                <span style="display:flex;flex-direction:column;gap:2px;"><h2 style="margin:0;font-family:var(--serif);font-weight:600;font-size:17px;color:var(--ink);">新手第一周</h2><span style="font-size:12.5px;color:var(--ink-soft);">看完一课点圆圈打勾</span></span>
-              </div>
-              <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;">
-                <sc-for list="{{ weekPath }}" as="w" hint-placeholder-count="5">
-                  <li style="display:flex;align-items:center;gap:8px;min-height:40px;">
-                    <button sc-camel-on-click="{{ w.onMark }}" aria-pressed="{{ w.pressed }}" aria-label="{{ w.markAria }}" style="{{ w.dotStyle }}">{{ w.checkEl }}</button>
-                    <button class="lnk" sc-camel-on-click="{{ w.onGo }}" style="{{ w.titleStyle }}">{{ w.t }}</button>
-                  </li>
-                </sc-for>
-              </ul>
-              <button class="lnk" sc-camel-on-click="{{ resetWeek }}" style="align-self:flex-start;border:0;background:transparent;padding:0;font-size:12.5px;color:var(--ink-soft);cursor:pointer;text-decoration:underline;">重置进度</button>
-            </section>
-
-            <section class="rise" aria-label="汇率速算" style="animation-delay:.32s;grid-column:span 4;padding:24px;border-radius:22px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:14px;">
-              <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
-                <h2 style="margin:0;font-family:var(--serif);font-weight:600;font-size:18px;color:var(--ink);">汇率速算</h2>
-                <span style="font-size:12.5px;color:var(--ink-faint);">公司固定汇率</span>
-              </div>
-              <div style="display:flex;gap:8px;">
-                <label style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink-soft);">金额
-                  <input inputmode="decimal" value="{{ fxq.amt }}" sc-camel-on-change="{{ fxq.onAmt }}" style="min-height:44px;width:100%;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-family:var(--sans);font-size:16px;color:var(--ink);background:var(--paper);">
-                </label>
-                <label style="flex:0 0 112px;display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink-soft);">币别
-                  <sc-raw-select value="{{ fxq.cur }}" sc-camel-on-change="{{ fxq.onCur }}" style="min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;font-family:var(--sans);font-size:15px;color:var(--ink);background:var(--paper);">
-                    <sc-for list="{{ fxq.opts }}" as="o" hint-placeholder-count="6"><option value="{{ o.c }}">{{ o.label }}</option></sc-for>
-                  </sc-raw-select>
-                </label>
-              </div>
-              <div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;padding:14px 16px;border-radius:14px;background:var(--paper);">
-                <span style="font-family:var(--latin);font-weight:600;font-size:34px;color:var(--ink);font-variant-numeric:tabular-nums;">{{ fxq.usd }}</span>
-                <span style="font-size:14px;color:var(--ink-soft);">美金</span>
-                <span style="margin-left:auto;font-size:12.5px;color:var(--ink-faint);">1 USD = {{ fxq.rate }} {{ fxq.cur }}</span>
-              </div>
-              <button class="lnk" sc-camel-on-click="{{ fxq.onFull }}" style="align-self:flex-start;border:0;background:transparent;padding:0;font-size:13px;font-weight:500;color:var(--gold-deep);cursor:pointer;">打开完整汇率转换器</button>
-            </section>
-
-            <section class="rise" style="animation-delay:.38s;grid-column:span 12;padding:24px;border-radius:22px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:12px;">
-              <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;padding:0 6px;">
-                <h2 style="margin:0;font-family:var(--serif);font-weight:600;font-size:18px;color:var(--ink);">手册目录</h2>
-                <span style="font-size:13px;color:var(--ink-faint);">{{ catalogueNote }}</span>
-              </div>
+            <section id="kb-cat" class="hd-card" style="scroll-margin-top:90px;">
+              <div class="hd-card-h"><span>{{ bookIcon }}</span><h2>业务操作手册 · 目录</h2><span class="hd-more">{{ catalogueNote }}</span></div>
               <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px;">
                 <sc-for list="{{ moduleCards }}" as="c" hint-placeholder-count="8">
-                  <button class="hov" sc-camel-on-click="{{ c.onGo }}" style="display:flex;align-items:flex-start;gap:14px;padding:14px 12px;border-radius:14px;border:0;background:transparent;cursor:pointer;text-align:left;color:var(--ink);">
+                  <button class="hov" sc-camel-on-click="{{ c.onGo }}" style="display:flex;align-items:flex-start;gap:14px;padding:14px 12px;border-radius:12px;border:0;background:transparent;cursor:pointer;text-align:left;color:var(--ink);">
                     <span style="flex:0 0 auto;width:34px;font-family:var(--latin);font-weight:600;font-size:24px;line-height:1.1;color:var(--gold-deep);">{{ c.num }}</span>
                     <span style="display:flex;flex-direction:column;gap:4px;min-width:0;">
                       <span style="font-family:var(--serif);font-weight:600;font-size:16px;">{{ c.title }}<span style="margin-left:8px;font-family:var(--sans);font-weight:400;font-size:12.5px;color:var(--ink-faint);">{{ c.count }}</span></span>
@@ -586,10 +696,65 @@ input::placeholder{color:var(--ink-faint);}
                   </button>
                 </sc-for>
               </div>
-              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:4px;padding:14px 6px 0;border-top:1px solid var(--line);">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;padding-top:14px;border-top:1px solid var(--line);">
                 <span style="font-size:13px;color:var(--ink-soft);">要发给新人一份纸质手册？全手册纯文字版，可直接打印或存成 PDF。</span>
-                <button class="hov" sc-camel-on-click="{{ openPrint }}" style="min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;"><span style="display:inline-flex;">{{ printIcon }}</span>打开打印版</button>
+                <button class="hd-btn" sc-camel-on-click="{{ openPrint }}" style="display:inline-flex;align-items:center;gap:8px;"><span style="display:inline-flex;">{{ printIcon }}</span>打开打印版</button>
               </div>
+            </section>
+
+            <section id="kb-week" class="hd-card" style="scroll-margin-top:90px;">
+              <div class="hd-card-h"><span style="display:inline-flex;">{{ weekRing }}</span><h2>新人培训 · 新手第一周</h2><span class="hd-more">看完一课点圆圈打勾</span></div>
+              <ul style="list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:2px 18px;">
+                <sc-for list="{{ weekPath }}" as="w" hint-placeholder-count="5">
+                  <li style="display:flex;align-items:center;gap:8px;min-height:44px;">
+                    <button sc-camel-on-click="{{ w.onMark }}" aria-pressed="{{ w.pressed }}" aria-label="{{ w.markAria }}" style="{{ w.dotStyle }}">{{ w.checkEl }}</button>
+                    <button class="lnk" sc-camel-on-click="{{ w.onGo }}" style="{{ w.titleStyle }}">{{ w.n }} · {{ w.t }}</button>
+                  </li>
+                </sc-for>
+              </ul>
+              <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:10px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;">
+                <button class="lnk" sc-camel-on-click="{{ goStart }}" style="border:0;background:transparent;padding:0;font-size:13px;font-weight:500;color:var(--gold-deep);cursor:pointer;">新人入门全部章节 →</button>
+                <a href="https://shuyitoolguidance.netlify.app/" target="_blank" rel="noopener">工具启动教程（新视窗）↗</a>
+                <button class="lnk" sc-camel-on-click="{{ resetWeek }}" style="margin-left:auto;border:0;background:transparent;padding:0;font-size:12.5px;color:var(--ink-soft);cursor:pointer;text-decoration:underline;">重置进度</button>
+              </div>
+            </section>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isNews }}" hint-placeholder-val="{{ false }}">
+          <div class="hd-page" style="max-width:900px;">
+            <div><h1 class="hd-ph">公告与资讯</h1><p class="hd-psub">工单提醒、规定与流程更新。</p></div>
+            <section class="hd-card">
+              <div class="hd-card-h"><span>{{ bellIcon }}</span><h2>工单提醒</h2><a class="hd-more" href="mail/">打开邮件工单 →</a></div>
+              <ul class="hd-todos">
+                <sc-for list="{{ tkAlerts }}" as="t" hint-placeholder-count="2">
+                  <li><a class="hd-todo" href="{{ t.href }}" sc-camel-on-click="{{ t.onGo }}"><span>{{ t.t }}</span><span class="{{ t.pCls }}">{{ t.p }}</span></a></li>
+                </sc-for>
+              </ul>
+              <sc-if value="{{ noTkAlerts }}" hint-placeholder-val="{{ false }}"><p class="hd-empty">{{ tkAlertEmpty }}</p></sc-if>
+            </section>
+            <section id="os-ann" class="hd-card" aria-label="公告">
+              <div class="hd-card-h"><span>{{ megaIcon }}</span><h2>公告（{{ annCount }}）</h2></div>
+              <sc-for list="{{ annAllList }}" as="a" hint-placeholder-count="3">
+                <button class="hov" sc-camel-on-click="{{ a.onGo }}" style="display:flex;flex-direction:column;gap:6px;width:100%;padding:12px;border-radius:10px;border:0;border-bottom:1px solid var(--line-soft);background:transparent;cursor:pointer;text-align:left;">
+                  <span style="display:flex;align-items:center;gap:8px;width:100%;"><span style="{{ a.tagStyle }}">{{ a.tag }}</span><span style="margin-left:auto;font-size:12px;color:var(--ink-faint);font-variant-numeric:tabular-nums;">{{ a.date }}</span></span>
+                  <span style="font-size:14px;line-height:1.7;color:var(--ink);">{{ a.text }}</span>
+                </button>
+              </sc-for>
+            </section>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+          <div class="hd-page" style="max-width:820px;">
+            <div><h1 class="hd-ph">系统设置</h1><p class="hd-psub">这台电脑上的显示偏好。账号资料在右上角的个人选单。</p></div>
+            <section class="hd-card hd-set">
+              <div class="hd-row"><div><b>深色模式</b><small>{{ themeNote }}</small></div><button class="hd-btn" sc-camel-on-click="{{ toggleTheme }}" role="switch" aria-checked="{{ darkAttr }}">{{ themeBtn }}</button></div>
+              <sc-if value="{{ showFold }}" hint-placeholder-val="{{ true }}">
+                <div class="hd-row"><div><b>左栏</b><small>收合后只显示图标，内容区更宽。</small></div><button class="hd-btn" sc-camel-on-click="{{ toggleMini }}">{{ foldLabel }}</button></div>
+              </sc-if>
+              <div class="hd-row"><div><b>账号</b><small>更换头像、修改显示名称、退出登入。</small></div><button class="hd-btn" sc-camel-on-click="{{ openProfile }}">打开个人选单</button></div>
+              <div class="hd-row"><div><b>新手第一周进度</b><small>已完成 {{ weekDone }} / {{ weekTotal }} 课（只存在这台电脑）。</small></div><button class="hd-btn" sc-camel-on-click="{{ resetWeek }}">重置进度</button></div>
             </section>
           </div>
         </sc-if>
@@ -626,7 +791,7 @@ input::placeholder{color:var(--ink-faint);}
               <sc-if value="{{ cur.isMust }}" hint-placeholder-val="{{ false }}">
                 <span style="font-size:11.5px;letter-spacing:.12em;color:#f5f5f4;background:#232833;padding:4px 11px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(201,154,59,.5);">必读</span>
               </sc-if>
-              <span style="font-size:12px;letter-spacing:.16em;color:var(--ink-soft);">{{ cur.moduleTitle }}</span>
+              <nav class="hd-crumb" aria-label="位置"><a href="#" sc-camel-on-click="{{ cur.onRoot }}">{{ cur.rootLabel }}</a><span aria-hidden="true">/</span><span>{{ cur.moduleTitle }}</span></nav>
             </div>
             <div style="display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;">
               <span style="font-family:var(--latin);font-weight:700;font-size:clamp(38px,6vw,62px);color:var(--gold-deep);line-height:.85;">{{ cur.num }}</span>
@@ -1299,13 +1464,18 @@ class Component extends DCLogic {
   }
 
   componentDidMount(){
-    this._onR = ()=> this.setState({ isMobile: window.innerWidth < 900 });
+    this._onR = ()=> this.setState({ isMobile: window.innerWidth < 900, vw: window.innerWidth });
     this._onR();
     window.addEventListener('resize', this._onR);
     this._tick=setInterval(()=>this.setState({ now:Date.now() }),30000);
     this._onKey=(e)=>{ if(e.key==='Escape' && this.state.chatOpen) this.setState({ chatOpen:false }); };
     window.addEventListener('keydown', this._onKey);
     try{ if(sessionStorage.getItem('shuyi-chat-hint')==='0') this.setState({ chatHint:false }); }catch(e){}
+    try{ const m=localStorage.getItem('shuyi-os-mini'); if(m==='1'||m==='0') this.setState({ mini:m==='1' }); }catch(e){}
+    try{ const r=JSON.parse(localStorage.getItem('shuyi-os-recent')||'[]'); if(Array.isArray(r)) this.setState({ seen:r.filter(x=>typeof x==='string').slice(0,6) }); }catch(e){}
+    this.loadTk(); this._tk=setInterval(()=>this.loadTk(), 60000);
+    // 深浅色可能从右上角个人选单切换：跟着重画，设置页的按钮字才对
+    try{ this._mo=new MutationObserver(()=>this.setState({ themeAt:Date.now() })); this._mo.observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] }); }catch(e){}
     try{ const raw=localStorage.getItem('shuyi-cs-week'); if(raw){ const w=JSON.parse(raw); if(w&&typeof w==='object') this.setState({ week:w }); } }catch(e){}
   }
 
@@ -1321,7 +1491,7 @@ class Component extends DCLogic {
     try{ window.scrollTo(0,0); }catch(e){}
   }
   doPrint(){ try{ window.print(); }catch(e){} }
-  componentWillUnmount(){ window.removeEventListener('resize', this._onR); window.removeEventListener('keydown', this._onKey); clearInterval(this._tick); if(this._ct) clearTimeout(this._ct); if(this._cc) clearTimeout(this._cc); const a=this._abort; this._abort=null; if(a) a.abort(); }
+  componentWillUnmount(){ clearInterval(this._tk); if(this._mo) this._mo.disconnect(); window.removeEventListener('resize', this._onR); window.removeEventListener('keydown', this._onKey); clearInterval(this._tick); if(this._ct) clearTimeout(this._ct); if(this._cc) clearTimeout(this._cc); const a=this._abort; this._abort=null; if(a) a.abort(); }
 
   // ═══ 首页 ═══
   brandIcon(size){
@@ -1521,6 +1691,17 @@ class Component extends DCLogic {
   }
 
   ICONS = {
+    'plane':'<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
+    'mail':'<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    'zap':'<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+    'layers':'<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+    'gear':'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    'megaphone':'<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+    'panel-left':'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+    'triangle-alert':'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    'calendar-check':'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>',
+    'circle-play':'<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/>',
+    'help-circle':'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
     'shopping-bag':'<path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/>',
     'message-square':'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     'user-round-check':'<path d="M2 21a8 8 0 0 1 13.292-6"/><circle cx="10" cy="8" r="5"/><path d="m16 19 2 2 4-4"/>',
@@ -1617,10 +1798,55 @@ class Component extends DCLogic {
 
   // 合并过的旧章节代号 → 现在的位置（旧链接、旧书签照样能用）
   ALIAS = { 'sc-lead':'os-leadtime', 'dm-tool':'os-leadtime', 'lg-recv':'hq-repair', 'hq-qab':'lb-faq' };
-  go(id){ id=this.ALIAS[id]||id; const m=this.DATA.find(x=>x.sections.some(s=>s.id===id)); this.setState({ route:{type:'section',id}, query:'', nav:false, open:m?[m.id]:[] }); try{ window.scrollTo(0,0); }catch(e){} }
+  go(id){ id=this.ALIAS[id]||id; const m=this.DATA.find(x=>x.sections.some(s=>s.id===id));
+    // 最近浏览（知识中心用）：只记手册章节，不记业务功能
+    let seen=this.state.seen||[];
+    if(m && !this.FUNCS.some(f=>f.id===id)){ seen=[id].concat(seen.filter(x=>x!==id)).slice(0,6); try{ localStorage.setItem('shuyi-os-recent', JSON.stringify(seen)); }catch(e){} }
+    this.setState({ route:{type:'section',id}, query:'', nav:false, open:m?[m.id]:[], seen }); try{ window.scrollTo(0,0); }catch(e){} }
+  page(type, then){ this.setState({ route:{type}, query:'', nav:false }, ()=>{ if(then) then(); else try{ window.scrollTo(0,0); }catch(e){} }); }
+  toggleMini(){ const v=!this.isMini(); this.setState({ mini:v }); try{ localStorage.setItem('shuyi-os-mini', v?'1':'0'); }catch(e){} }
+  isMini(){ const S=this.state; return !S.isMobile && (S.mini!=null ? S.mini : (S.vw||1440) < 1200); }
+  // 首页工单数字：直接读云端 mail_tickets（跟邮件工单同一张表）。拿不到就显示「—」并说明，不编数字
+  loadTk(){
+    const A=(typeof window!=='undefined')&&window.HQAuth;
+    if(!A||!A.cloudRest){ this.setState({ tk:{ err:'未连上云端，工单数字暂时看不到' } }); return; }
+    const d=new Date(); d.setHours(0,0,0,0);
+    const or='(status.in.(new,doing,waiting),solved_at.gte."'+d.toISOString()+'")';
+    A.cloudRest('mail_tickets?select=status,created_at,solved_at&or='+encodeURIComponent(or)+'&limit=5000')
+      .then(r=>{ if(!r) throw new Error('没登入云端'); if(!r.ok) throw new Error('云端 '+r.status); return r.json(); })
+      .then(rows=>this.setState({ tk:{ rows:Array.isArray(rows)?rows:[], at:Date.now() } }))
+      .catch(e=>{ console.warn('[海外门户] 工单数字', e); this.setState({ tk:{ err:'工单数字暂时读不到（'+((e&&e.message)||'连线问题')+'），一分钟后自动再试' } }); });
+  }
+  tkCounts(now){
+    const tk=this.state.tk; if(!tk||!tk.rows) return null;
+    const d=new Date(now); d.setHours(0,0,0,0); const today=d.getTime(), old=now-3*86400000;
+    const c={ fresh:0, waiting:0, solved:0, overdue:0 };
+    tk.rows.forEach(t=>{
+      const open=t.status==='new'||t.status==='doing'||t.status==='waiting';
+      if(t.status==='new') c.fresh++;
+      if(t.status==='waiting') c.waiting++;
+      if(t.solved_at && Date.parse(t.solved_at)>=today) c.solved++;
+      if(open && Date.parse(t.created_at)<old) c.overdue++;
+    });
+    return c;
+  }
+  openProfile(){ try{ const b=document.querySelector('.g-prof-btn'); if(b){ b.click(); b.focus(); } }catch(e){} }
+  toggleTheme(){ try{ const b=document.getElementById('theme'); if(b) b.click(); }catch(e){} }
+  scrollToId(id){ try{ const el=document.getElementById(id); if(el) el.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){} }
+  // 业务功能：只放这个门户真的有的工具（外部页面 + 手册里的判定器），顺序 = 平常最常用在前
+  FUNCS = [
+    { href:'mail/', title:'邮件工单', icon:'mail', sub:'Gmail 来信变工单，看、指派、回信', badge:'fresh' },
+    { href:'orders/', title:'订购单提醒', icon:'file-plus', sub:'按服务中心分开，打包 zip 下载' },
+    { id:'bd-sc', title:'服务中心判定器', icon:'building-2', sub:'算档位与补 PV' },
+    { id:'rl-rule', title:'改线判定器', icon:'user-round-check', sub:'邀约人／安置人能不能改' },
+    { id:'bd-logi', title:'物流速查', icon:'truck', sub:'发货 · 集运 · 包裹' },
+    { id:'bd-fx', title:'后台汇率转换器', icon:'coins', sub:'各币别换算美金' },
+    { id:'bd-team', title:'停运编号对照', icon:'users-round', sub:'旧编号查现服务中心' },
+    { href:'notice/', title:'通知服务中心', icon:'plane', sub:'放文件，勾服务中心，各寄一封' }
+  ];
   home(){ this.setState({ route:{type:'home'}, query:'', nav:false }); try{ window.scrollTo(0,0); }catch(e){} }
-  // 铃铛：还没有通知功能，先回首页、滑到公告
-  goAnn(){ this.setState({ route:{type:'home'}, query:'', nav:false }, ()=>{ const el=document.getElementById('os-ann'); if(el) el.scrollIntoView({ behavior:'smooth', block:'start' }); else try{ window.scrollTo(0,0); }catch(e){} }); }
+  // 铃铛：工单提醒 + 公告，都在「公告与资讯」页
+  goAnn(){ this.page('news'); }
   toggle(id){ this.setState({ open:(this.state.open||[]).indexOf(id)>=0?[]:[id] }); }
   onSearch(e){ this.setState({ query:e.target.value }); }
   clearSearch(){ this.setState({ query:'' }); }
@@ -1644,10 +1870,11 @@ class Component extends DCLogic {
   navHeadStyle(){ return "width:100%;display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:10px;background:transparent;border:0;color:var(--ink);cursor:pointer;"; }
   navLinkStyle(active){ return "display:flex;align-items:center;gap:8px;padding:8px 14px 8px 22px;margin:1px 0;border-radius:9px;cursor:pointer;font-size:13.5px;line-height:1.4;box-shadow:"+(active?"inset 3px 0 0 var(--gold)":"none")+";background:"+(active?"var(--card-2)":"transparent")+";color:"+(active?"var(--gold-deep)":"var(--ink-soft)")+";font-weight:"+(active?"600":"400")+";"; }
   copyBtnStyle(copied){ return "flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:8px;font-size:12px;cursor:pointer;border:1px solid "+(copied?"var(--gold)":"var(--line)")+";background:"+(copied?"var(--gold)":"transparent")+";color:"+(copied?"#fff":"var(--gold-deep)")+";font-family:var(--sans);white-space:nowrap;"; }
-  sidebarStyle(isMobile, navOpen){
+  sidebarStyle(isMobile, navOpen, mini){
     const common="display:flex;flex-direction:column;background:var(--paper-2);border-right:1px solid var(--line);";
     if(isMobile) return common+"position:fixed;top:0;left:0;bottom:0;width:284px;z-index:60;transform:translateX("+(navOpen?"0":"-101%")+");transition:transform .28s cubic-bezier(.2,.8,.2,1);box-shadow:"+(navOpen?"6px 0 60px rgba(40,30,10,.32)":"none")+";";
-    return common+"position:sticky;top:0;height:100vh;flex:0 0 288px;width:288px;";
+    const w=mini?76:272;
+    return common+"position:sticky;top:0;height:100vh;flex:0 0 "+w+"px;width:"+w+"px;";
   }
 
   mapBlock(sec, b, bi, enableCopy){
@@ -1856,6 +2083,7 @@ class Component extends DCLogic {
     const isPhrases=!isSearch && route.type==='phrases';
     const isHome=!isSearch && route.type==='home';
     const isSection=!isSearch && route.type==='section';
+    const isKb=!isSearch && route.type==='kb', isNews=!isSearch && route.type==='news', isSettings=!isSearch && route.type==='settings';
 
     const openSet=new Set(S.open||[]);
     let curModuleId=null;
@@ -1885,7 +2113,7 @@ class Component extends DCLogic {
         tagStyle:'padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500;background:'+(imp?'var(--bad-bg)':'var(--card-2)')+';color:'+(imp?'var(--bad)':'var(--gold-deep)')+';' };
     });
     const annHasMore=annAll.length>3, annMoreLabel=annExpanded?'收起':'更多（'+annAll.length+'）';
-    const quicklinks=this.cs('quicklinks').map(q=>({ title:q.title, sub:q.sub, el:ic(q.icon,22), onGo:goTo(q.go) }));
+    const quicklinks=this.cs('quicklinks').map(q=>({ title:q.title, sub:q.sub, el:ic(q.icon,22), el18:ic(q.icon,18,1.8), onGo:goTo(q.go) }));
     const moduleCards=this.DATA.map(m=>({
       num:m.num||'·', title:m.title, el:ic(m.icon,34,1.5),
       count:m.sections.length+' 节',
@@ -1899,8 +2127,10 @@ class Component extends DCLogic {
     if(isSection){
       const f=flat.find(x=>x.s.id===route.id)||flat[0];
       const idx=flat.indexOf(f); const prev=flat[idx-1], next=flat[idx+1]; const s=f.s;
+      const isTool=this.FUNCS.some(x=>x.id===s.id);
       cur={
-        num:s.num||'', title:s.title, moduleTitle:f.m.title,
+        num:s.num||'', title:s.title, moduleTitle:isTool?s.title:f.m.title,
+        rootLabel:isTool?'业务功能':'客服知识中心', onRoot:(e)=>{ if(e&&e.preventDefault)e.preventDefault(); if(isTool) this.home(); else this.page('kb'); },
         showJudge:s.id==='rl-rule',
         showLead:s.id==='os-leadtime',
         showSC:s.id==='bd-sc',
@@ -1959,10 +2189,93 @@ class Component extends DCLogic {
 
     const isMobile=S.isMobile, navOpen=S.nav;
     const sectionCount=flat.length;
+
+    // ═══ 业务功能（左栏、首页卡片、搜索共用一份）═══
+    const nowMs=S.now||Date.now(), tc=this.tkCounts(nowMs), tkErr=S.tk&&S.tk.err;
+    const pd=(fn)=>(e)=>{ if(e&&e.preventDefault) e.preventDefault(); fn(); };
+    const funcs=this.FUNCS.map(f=>{
+      const active=isSection && route.id===f.id;
+      const n=f.badge&&tc?tc[f.badge]:0;
+      return { title:f.title, sub:f.sub, el16:ic(f.icon,18,1.8), el28:ic(f.icon,28,1.6),
+        href:f.href||'#', target:'', tip:f.title+'：'+f.sub,
+        onGo:f.href?(()=>{}):pd(()=>this.go(f.id)),
+        navCls:'os-fn'+(active?' on':''), cardCls:'hd-fn'+(active?' on':''), cur:active?'page':'false',
+        hasBadge:n>0, badge:n>99?'99+':String(n), badgeAria:n+' 张新工单' };
+    });
+    const qq=isSearch?query.trim().toLowerCase():'';
+    const fnHits=isSearch?funcs.filter(f=>(f.title+' '+f.sub).toLowerCase().includes(qq)):[];
+    if(isSearch){ searchCount+=fnHits.length; noResults=searchCount===0; }
+    const flows=this.DATA.filter(m=>!/入门|速查/.test(m.group||'')).map(m=>({ t:m.title, el:ic(m.icon,20,1.7), chev:ic('chevron-right',16,2),
+      tip:m.sections.slice(0,3).map(x=>x.title).join(' · '), onGo:goId(m.sections[0].id) }));
+
+    // ═══ 今日概况、待办、提醒：全部来自云端工单，没有就不显示数字 ═══
+    const num=(k)=>tc?String(tc[k]):'—';
+    const stats=[
+      { l:'待处理工单', k:'fresh', icon:'clipboard-list', tip:'新进来、还没人处理' },
+      { l:'待回复', k:'waiting', icon:'clock', tip:'学员来信，等我们回' },
+      { l:'今日已解决', k:'solved', icon:'check-circle-2', tone:'ok', tip:'今天标成已解决' },
+      { l:'逾期工单', k:'overdue', icon:'triangle-alert', tone:'bad', tip:'开着超过 3 天' }
+    ].map(x=>({ l:x.l, n:num(x.k), tip:x.tip, el:ic(x.icon,18,1.8),
+      iconCls:'hd-stat-i'+(x.tone?' '+x.tone:''), numCls:'hd-stat-n'+(x.tone==='bad'&&tc&&tc.overdue>0?' bad':'') }));
+    const tkNote=tkErr||(!tc?'正在读取工单数字…':'');
+    const tkAlerts=[];
+    if(tc){
+      if(tc.overdue) tkAlerts.push({ t:'跟进逾期工单（'+tc.overdue+'）', p:'高', pCls:'hd-p hi' });
+      if(tc.waiting) tkAlerts.push({ t:'回复学员来信（'+tc.waiting+'）', p:'中', pCls:'hd-p mid' });
+      if(tc.fresh) tkAlerts.push({ t:'处理新工单（'+tc.fresh+'）', p:'中', pCls:'hd-p mid' });
+    }
+    tkAlerts.forEach(x=>{ x.href='mail/'; x.onGo=()=>{}; });
+    const weekLeft=this.WEEK.length-this.WEEK.filter(w=>(S.week||{})[w.id]).length;
+    const todos=tkAlerts.slice();
+    if(weekLeft>0) todos.push({ t:'新手第一周：还有 '+weekLeft+' 课', p:'低', pCls:'hd-p lo', href:'#', onGo:pd(()=>this.page('kb',()=>this.scrollToId('kb-week'))) });
+    const quick=[
+      { t:'查看手册', el:ic('book-open',22,1.6), href:'#', target:'', onGo:pd(()=>this.page('kb')) },
+      { t:'操作教程', el:ic('circle-play',22,1.6), href:'https://shuyitoolguidance.netlify.app/', target:'_blank', onGo:()=>{} },
+      { t:'常见问题', el:ic('help-circle',22,1.6), href:'#', target:'', onGo:pd(()=>this.go('hq-qam')) }
+    ];
+    const bellN=tc?tc.fresh+tc.overdue:0;
+
+    // ═══ 知识中心 ═══
+    const kbCats=[
+      { t:'业务操作手册', s:'流程、步骤、规定与注意事项', n:this.DATA.length+' 个模块 · '+flat.length+' 节', el:ic('book-open',22,1.7), onGo:()=>this.scrollToId('kb-cat') },
+      { t:'标准话术', s:'统一口径与常问回复，一键复制', n:'话术总库', el:ic('message-square',22,1.7), onGo:()=>this.setState({ route:{type:'phrases'}, query:'', nav:false }) },
+      { t:'常见问题', s:'学员常问与后台操作问题', n:'会员常问与回复', el:ic('help-circle',22,1.7), onGo:()=>this.go('hq-qam') },
+      { t:'新人培训', s:'新手第一周五课与新人入门', n:'已完成 '+(this.WEEK.length-weekLeft)+' / '+this.WEEK.length, el:ic('users-round',22,1.7), onGo:()=>this.scrollToId('kb-week') }
+    ];
+    const recentViews=(S.seen||[]).map(id=>flat.find(x=>x.s.id===id)).filter(Boolean).map(x=>({ t:(x.s.num?x.s.num+' ':'')+x.s.title, m:x.m.title, el:ic(x.m.icon,18,1.8), onGo:goId(x.s.id) }));
+    const annList=annAll.map(a=>{
+      const m=String(a.tag||'').match(/^(.*?)\s*[·•]\s*(\d{1,2}\.\d{1,2}\.\d{4})$/);
+      const tag=m?m[1]:a.tag, imp=/流程|制度|重要|规定/.test(tag);
+      return { tag, date:m?m[2]:'', text:a.text, onGo:goTo(a.go),
+        tagStyle:'flex:0 0 auto;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap;background:'+(imp?'var(--bad-bg)':'var(--card-2)')+';color:'+(imp?'var(--bad)':'var(--gold-deep)')+';' };
+    });
+
+    // ═══ 左栏 ═══
+    const mini=this.isMini();
+    const knowledge=isKb||isPhrases||isPrint||isSearch||(isSection&&!this.FUNCS.some(f=>f.id===route.id));
+    const bizOpen=mini||(S.bizNav!=null?S.bizNav:true), kbOpen=knowledge;
+    const navItem=(on,fn)=>({ cls:'os-fn'+(on?' on':''), cur:on?'page':'false', onGo:pd(fn) });
+    const dark=(typeof document!=='undefined')&&document.documentElement.getAttribute('data-theme')==='dark';
+
     return Object.assign(this.homeVals(S, goId), this.chatVals(S, flat), {
+      funcs, fnHits, hasFnHits:fnHits.length>0, flows, stats, tkNote, hasTkNote:!!tkNote, todos, todoCount:String(todos.length), noTodo:todos.length===0, quick,
+      tkAlerts, noTkAlerts:tkAlerts.length===0, tkAlertEmpty:tkErr||(!tc?'正在读取工单…':'没有逾期或等回复的工单。'),
+      bellDot:bellN>0, bellAria:bellN>0?('通知：'+(tc.fresh?tc.fresh+' 张新工单':'')+(tc.fresh&&tc.overdue?'，':'')+(tc.overdue?tc.overdue+' 张逾期':'')):'通知与公告',
+      kbCats, recentViews, noRecentViews:recentViews.length===0, annTop:annList.slice(0,3), annAllList:annList, annCount:String(annList.length),
+      isKb, isNews, isSettings, goNews:pd(()=>this.page('news')), goStart:()=>{ const st=this.DATA.find(m=>/入门/.test(m.group||''))||this.DATA[0]; if(st) this.go(st.sections[0].id); },
+      sideCls:'os-side'+(mini?' mini':''), showFold:!isMobile, foldLabel:mini?'展开左栏':'收合左栏', toggleMini:()=>this.toggleMini(),
+      bizOpen, kbOpen, bizOpenAttr:bizOpen?'true':'false',
+      toggleBiz:()=>this.setState({ bizNav:!bizOpen }),
+      navHome:navItem(isHome,()=>this.home()), navKb:navItem(knowledge&&!isPhrases,()=>this.page('kb')),
+      navPhr:navItem(isPhrases,()=>this.setState({ route:{type:'phrases'}, query:'', nav:false })),
+      navNews:Object.assign(navItem(isNews,()=>this.page('news')), { hasBadge:bellN>0, badge:String(bellN), badgeAria:bellN+' 条工单提醒' }),
+      navSet:navItem(isSettings,()=>this.page('settings')),
+      chevDown:ic('chevron-down',14,2), layersIcon:ic('layers',18,1.8), msgIcon:ic('message-square',18,1.8), megaIcon:ic('megaphone',18,1.8), gearIcon:ic('gear',18,1.8), panelIcon:ic('panel-left',18,1.8),
+      playIcon:ic('circle-play',18,1.8), zapIcon:ic('zap',20,1.8), calIcon:ic('calendar-check',18,1.8), checkIcon:ic('list-checks',18,1.8), clockIcon:ic('clock',18,1.8), listIcon:ic('list-checks',18,1.8),
+      openProfile:()=>this.openProfile(), toggleTheme:()=>this.toggleTheme(), darkAttr:dark?'true':'false', themeBtn:dark?'关闭深色模式':'开启深色模式', themeNote:dark?'现在是深色。':'现在是浅色。',
       recent, catalogueNote:this.DATA.length+' 个模块 · '+sectionCount+' 节',
       weekRing:this.weekRing(weekDone, weekTotal),
-      sidebarStyle:this.sidebarStyle(isMobile,navOpen),
+      sidebarStyle:this.sidebarStyle(isMobile,navOpen,mini),
       topbarStyle:"position:sticky;top:0;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px clamp(16px,4vw,24px);background:var(--topbar);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--line);",
       isMobile, showScrim:isMobile&&navOpen,
       bellIcon:ic('bell',18,1.8), goAnn:()=>this.goAnn(),
@@ -1973,20 +2286,10 @@ class Component extends DCLogic {
       onSearch:(e)=>this.onSearch(e), clearSearch:()=>this.clearSearch(),
       toggleNav:()=>this.toggleNav(), closeNav:()=>this.closeNav(), home:()=>this.home(),
       isHome, isSection, isSearch, isPhrases,
-      mainWrapStyle:'max-width:'+(isHome?'1440px':'1180px')+';margin:0 auto;padding:clamp(22px,3.5vw,44px) clamp(18px,4vw,48px) 90px;',
+      mainWrapStyle:'max-width:'+(isHome||isKb?'1440px':'1180px')+';margin:0 auto;padding:clamp(22px,3.5vw,44px) clamp(18px,4vw,48px) 90px;',
       showAnn, showQL, announcements, annHasMore, annMoreLabel, annExpanded:annExpanded?'true':'false', toggleAnn:()=>this.setState({ annAll:!S.annAll }), quicklinks, moduleCards,
       cur, searchResults, searchCount, noResults,
       hasToc: !!(cur && cur.toc && cur.toc.length>1),
-      tools:[
-        { id:'bd-fx', title:'后台汇率转换器', icon:'coins', fn:true, sub:'换算美金' },
-        { id:'bd-sc', title:'服务中心判定器', icon:'gem', fn:true, sub:'算档位与补 PV' },
-        { id:'rl-rule', title:'改线判定器', icon:'user-round-check', fn:true, sub:'能不能改' },
-        { id:'bd-team', title:'停运编号对照', icon:'users-round', sub:'查编号' },
-        { id:'bd-logi', title:'物流速查', icon:'truck', sub:'发货流程' }
-      ].map(t=>{
-        const active=isSection && route.id===t.id;
-        return { title:t.title, sub:t.sub, el:ic(t.icon,16,1.8), onGo:goId(t.id), cls:'os-tool'+(active?' on':''), cur:active?'page':'false', tip:t.fn?t.title+'：输入资料直接算出结果':t.title, style:'' };
-      }),
       weekPath:this.WEEK.map((w,i)=>{
         const done=!!(S.week||{})[w.id];
         return { d:w.d, t:w.t, why:w.why, n:String(i+1).padStart(2,'0'), onGo:goId(w.id),
