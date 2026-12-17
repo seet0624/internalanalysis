@@ -709,6 +709,20 @@ t('报表日期：有夏令时的时区也是连续每天，不会少一天或�
     { env: Object.assign({}, process.env, { TZ: 'America/New_York' }) }).toString().trim();
   assert.strictEqual(out, '3/7 3/8 3/9 3/10 3/11 3/12 3/13 3/14 3/15 3/16');
 });
+t('回信对象：跟 bridge 一样回给最后一封对方来信的人；名字跟着那封信，像邮箱或编号就不填', function () {
+  var tk0 = { counterpart: 'amy@example.com', counterpart_name: 'Amy Tan' };
+  var ins = function (from) { return { direction: 'in', from_addr: from }; }, out1 = { direction: 'out', from_addr: 'cs@example.com' };
+  assert.deepStrictEqual(M.replyTo(tk0, [ins('Amy Tan <amy@example.com>'), out1]), { addr: 'amy@example.com', name: 'Amy Tan', changed: false });
+  assert.deepStrictEqual(M.replyTo(tk0, [ins('amy@example.com')]), { addr: 'amy@example.com', name: 'Amy Tan', changed: false });   // 没显示名称，同一个人
+  var b = M.replyTo(tk0, [ins('Amy Tan <amy@example.com>'), out1, ins('"Bob Lee" <BOB@example.com>')]);
+  assert.deepStrictEqual(b, { addr: 'bob@example.com', name: 'Bob Lee', changed: true });   // 中途换人：叫后来那个人
+  assert.strictEqual(M.replyTo(tk0, [ins('Amy Tan <amy@example.com>'), ins('bob@example.com')]).name, '');   // 换人又没名字：不填，寄出前挡
+  assert.strictEqual(M.replyTo(tk0, []).name, '');   // 信还没读到：不填
+  assert.strictEqual(M.replyTo(tk0, [ins('A191314 <c@example.com>')]).name, '');
+  assert.strictEqual(M.replyTo(tk0, [ins('x@y.com <x@y.com>')]).name, '');
+  var en = 'Dear [Student Name],';
+  assert.deepStrictEqual(M.tplLeft(M.replyFill(en, { counterpart_name: M.replyTo(tk0, []).name }), en), ['Student Name']);
+});
 t('回信模版：名字自动填，中英文格子都换；没名字就留着、寄出前挡下来', function () {
   var en = 'Dear [Student Name],\nWe got it.', zh = '[学员姓名] 您好：\n已处理。';
   assert.strictEqual(M.replyFill(en, { counterpart_name: ' Amy Tan ' }), 'Dear Amy Tan,\nWe got it.');

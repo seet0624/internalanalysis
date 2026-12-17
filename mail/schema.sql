@@ -101,7 +101,7 @@ create table public.mail_notes (
   ticket_id bigint not null references public.mail_tickets(id) on delete cascade,
   body text not null check (length(trim(body)) between 1 and 5000),
   created_by text not null default split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1),
-  agent text check (agent is null or length(agent) <= 60),   -- 大家共用一个账号：写备注的是哪位客服（网页右上角选的）
+  agent text,   -- 大家共用一个账号：写备注的是哪位客服（网页右上角选的）；只能是客服名单上的人（外键在 mail_agents 之后加）
   created_at timestamptz not null default now()
 );
 create index mail_notes_ticket on public.mail_notes (ticket_id, id);
@@ -209,6 +209,7 @@ revoke all on public.mail_agents from anon, authenticated;
 grant select, insert, update on public.mail_agents to authenticated;
 revoke usage, select, update on sequence public.mail_agents_id_seq from anon, authenticated;
 create policy mail_agents_read on public.mail_agents for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+alter table public.mail_notes add constraint mail_notes_agent_fk foreign key (agent) references public.mail_agents (name) on update cascade;
 create policy mail_agents_boss on public.mail_agents for all to authenticated using ((select public.hq_role()) = 'boss') with check ((select public.hq_role()) = 'boss');
 
 -- 工单有动静就记时间；变成已解决／已关闭记解决时间，重新打开就清掉
@@ -627,10 +628,12 @@ begin
   return oid;
 end $$;
 
--- 手动建工单（电话、WhatsApp 来的问题）：不寄信；先不指派（账号是共用的），网页建好后再指派给选的客服；说明放进内部备注
-create function public.mail_ticket_create(p_subject text, p_name text, p_email text, p_category text, p_priority text, p_note text) returns bigint
+-- 手动建工单（电话、WhatsApp 来的问题）：不寄信；账号是共用的，由网页右上角选的客服（p_agent，要是名单上使用中的人）负责，
+-- 没选就先不指派；说明放进内部备注，也记这位客服
+create function public.mail_ticket_create(p_subject text, p_name text, p_email text, p_category text, p_priority text, p_note text, p_agent text default null) returns bigint
 language plpgsql security definer set search_path = '' as $$
 declare tid bigint; v_email text := lower(trim(coalesce(p_email, '')));
+  v_agent text := (select a.name from public.mail_agents a where a.name = p_agent and a.active);
 begin
   if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限建工单' using errcode = '42501'; end if;
   if trim(coalesce(p_subject, '')) = '' then raise exception '请写主旨' using errcode = '22023'; end if;
@@ -642,9 +645,9 @@ begin
       case when p_priority in ('high', 'medium', 'low') then p_priority else 'medium' end,
       coalesce((select c.name from public.mail_categories c where c.name = p_category and c.active), ''),
       left(regexp_replace(coalesce(p_note, ''), '\s+', ' ', 'g'), 160),
-      null)
+      v_agent)
     returning id into tid;
-  if trim(coalesce(p_note, '')) <> '' then insert into public.mail_notes (ticket_id, body) values (tid, left(p_note, 5000)); end if;
+  if trim(coalesce(p_note, '')) <> '' then insert into public.mail_notes (ticket_id, body, agent) values (tid, left(p_note, 5000), v_agent); end if;
   return tid;
 end $$;
 
@@ -658,6 +661,6 @@ $$;
 create function public.mail_guess_priority(t text) returns text language sql immutable set search_path = '' as $$
   select case when coalesce(t, '') ~* '(紧急|急件|投诉|退款|urgent|asap|complaint|refund)' then 'high' else 'medium' end
 $$;
-revoke execute on function public.mail_bundle_add(text, int, jsonb), public.mail_reply_queue(bigint, text, jsonb), public.mail_ticket_create(text, text, text, text, text, text),
+revoke execute on function public.mail_bundle_add(text, int, jsonb), public.mail_reply_queue(bigint, text, jsonb), public.mail_ticket_create(text, text, text, text, text, text, text),
   public.mail_guess_category(text), public.mail_guess_priority(text) from public, anon, authenticated;
-grant execute on function public.mail_reply_queue(bigint, text, jsonb), public.mail_ticket_create(text, text, text, text, text, text) to authenticated;
+grant execute on function public.mail_reply_queue(bigint, text, jsonb), public.mail_ticket_create(text, text, text, text, text, text, text) to authenticated;
