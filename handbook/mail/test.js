@@ -669,6 +669,19 @@ t('KPI 颜色看数字：坏事有就红、没有就青；好事有就青', func
   assert.strictEqual(M.tone('nope', 1), '');
 });
 
+t('页面上每个 kset 用的颜色名字都认得（打错字会永远不上色）', function () {
+  var keys = (read('index.html').match(/kset\('\w+', [^,]+, '(\w+)'\)/g) || []).map(function (x) { return x.match(/'(\w+)'\)$/)[1]; });
+  assert.ok(keys.length >= 3, '找不到 kset 呼叫');
+  keys.forEach(function (k) { assert.ok(k in M.TONE, 'kset 用了不认得的 ' + k); });
+  assert.strictEqual(M.tone('solved', 4), 'ok');
+});
+
+t('对话版面：学员靠左、我们靠右、备注在中间，名字从寄件人取', function () {
+  var h = read('index.html');
+  ['.chat.out{align-self:flex-end', '.chat.note{align-self:center'].forEach(function (x) { assert.ok(h.indexOf(x) >= 0, x); });
+  assert.deepStrictEqual(M.parseFrom('"Amy Tan" <amy@example.com>'), { name: 'Amy Tan', addr: 'amy@example.com' });
+});
+
 t('排序：建单、更新、优先级（同级看更新）；分页', function () {
   var list = [tk(1, { created_at: iso(NOW - 3 * DAY), updated_at: iso(NOW - 1 * DAY), priority: 'low' }),
     tk(2, { created_at: iso(NOW - 1 * DAY), updated_at: iso(NOW - 3 * DAY), priority: 'high' }),

@@ -12,16 +12,17 @@
    真正收寄信的是 Gmail 里的 Apps Script（mail/bridge.gs）。左边深色导航，右边工作区；网址 # 决定显示哪一页 */
 :root{--bg:#FAF7F0;--surface:#FFFDF8;--sunk:#F5F0E4;--hover:#F7F0E0;--ink:#14110F;--muted:#6B625A;--line:#E8E1D3;--field:#DCD3C2;
   --accent:#8C6B24;--accent-hover:#6F5419;--accent-soft:#F3EAD3;--on-accent:#FFFFFF;
-  --nav:#14110F;--nav-2:rgba(233,215,168,.08);--nav-ink:#EDE6D6;--nav-muted:#9C8F7A;--nav-on:rgba(184,147,63,.18);
-  --bad:#B23A2C;--bad-bg:#F8E4DF;--warn:#80550F;--warn-bg:#F8EDD8;--ok:#17767C;--ok-bg:#E2F1F1;--info:#3A3430;--info-bg:#ECE6DA;
-  --wait:#8C6B24;--wait-bg:#F3EAD3;--done:#6B625A;--done-bg:#EFEAE0;--note:#FBF5E6;--note-line:#E6D3A3;
+  --nav:#14110F;--nav-2:rgba(233,215,168,.08);--nav-ink:#EDE6D6;--nav-muted:#B5A88F;--nav-on:rgba(184,147,63,.18);
+  --gold:#B8933F;--nav-hi:#F3E4BC;--nav-edge:#2A2420;--me-av:#14110F;--me-av-ink:#E9D7A8;
+  --bad:#B23A2C;--bad-bg:#F8E4DF;--warn:#80550F;--warn-bg:#F8EDD8;--ok:#17767C;--ok-bg:#E2F1F1;--info:#2E5A84;--info-bg:#E5EDF5;
+  --wait:#6A4C8C;--wait-bg:#EFE8F6;--done:#6B625A;--done-bg:#EFEAE0;--note:#FBF5E6;--note-line:#E6D3A3;
   --sans:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;--serif:'Songti SC','STSong','Noto Serif SC','Noto Serif CJK SC','SimSun',serif;
   --r:10px;--shadow:0 1px 2px rgb(20 17 15/.06),0 8px 24px -16px rgb(20 17 15/.18)}
 :root[data-theme="dark"]{--bg:#12100E;--surface:#1B1815;--sunk:#161411;--hover:#231F1B;--ink:#EFE8DA;--muted:#A89C89;--line:#2E2924;--field:#3B352E;
   --accent:#D2B06A;--accent-hover:#E2C383;--accent-soft:#33291A;--on-accent:#14110F;
   --nav:#14110F;--nav-2:rgba(233,215,168,.07);--nav-on:rgba(184,147,63,.16);
-  --bad:#EC8C7C;--bad-bg:#3A1F1A;--warn:#E8B866;--warn-bg:#33270F;--ok:#5FC4C6;--ok-bg:#14302F;--info:#D8CFBF;--info-bg:#2A2520;
-  --wait:#E2C383;--wait-bg:#33291A;--done:#A89C89;--done-bg:#26221D;--note:#2A2416;--note-line:#5A4A1E;
+  --bad:#EC8C7C;--bad-bg:#3A1F1A;--warn:#E8B866;--warn-bg:#33270F;--ok:#5FC4C6;--ok-bg:#14302F;--info:#9DBCDD;--info-bg:#1E2733;
+  --wait:#C6A9E6;--wait-bg:#2A2233;--me-av:#D2B06A;--me-av-ink:#14110F;--done:#A89C89;--done-bg:#26221D;--note:#2A2416;--note-line:#5A4A1E;
   --shadow:0 1px 2px rgba(0,0,0,.3);color-scheme:dark}
 *{box-sizing:border-box}
 html{background:var(--bg)}
@@ -37,7 +38,7 @@ h1,h2,h3{text-shadow:none}
 a{color:var(--accent)}
 /* ── 外框：左导航 + 右边（顶栏 + 内容） ── */
 .shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
-.nav{background:var(--nav) url(mojin-side.jpg) center bottom/100% auto no-repeat;border-right:1px solid #2A2420;color:var(--nav-ink);position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;padding:16px 12px}
+.nav{background:linear-gradient(rgb(20 17 15/.35),rgb(20 17 15/.35)),var(--nav) url(mojin-side.jpg) center bottom/100% auto no-repeat;border-right:1px solid var(--nav-edge);color:var(--nav-ink);position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;padding:16px 12px}
 .nav-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;color:var(--nav-ink);text-decoration:none}
 .nav-brand .lg{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
 .nav-brand b{display:block;font-size:15px;line-height:1.2}.nav-brand small{display:block;font-size:11px;color:var(--nav-muted)}
@@ -45,7 +46,7 @@ a{color:var(--accent)}
 .nav a.it{position:relative;display:flex;align-items:center;gap:10px;min-height:38px;padding:0 10px;border-radius:8px;color:var(--nav-ink);text-decoration:none;font-size:14px}
 .nav a.it svg{flex:none;opacity:.85}
 .nav a.it:hover{background:var(--nav-2)}
-.nav a.it[aria-current="page"]{background:var(--nav-on);font-weight:600;color:#F3E4BC}
+.nav a.it[aria-current="page"]{background:var(--nav-on);font-weight:600;color:var(--nav-hi)}
 .nav a.it[aria-current="page"]::before{content:'';position:absolute;left:-12px;top:8px;width:3px;height:22px;border-radius:0 3px 3px 0;background:var(--accent)}
 .nav .n{margin-left:auto;min-width:22px;padding:0 7px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--nav-ink);font-size:12px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
 .nav .n:empty{display:none}
@@ -67,7 +68,7 @@ a{color:var(--accent)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.icon-btn.sync[disabled] svg{animation:none}}
 .main{min-width:0;display:flex;flex-direction:column}
-.top{position:sticky;top:0;z-index:30;background:var(--surface);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 24px;min-height:60px}
+.top{position:sticky;top:0;z-index:30;background:var(--surface);background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 24px;min-height:60px}
 .back{display:inline-flex;align-items:center;gap:4px;color:var(--muted);text-decoration:none;font-size:13px;white-space:nowrap}
 .back:hover{color:var(--ink)}
 .search{position:relative;flex:1;max-width:520px}
@@ -113,17 +114,17 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .pg-h{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .pg-h h1{margin:0;font-size:24px;line-height:1.3;font-family:var(--serif);font-weight:700;letter-spacing:.06em}
 .pg-h{position:relative;padding-bottom:14px}
-.pg-h::after{content:'';position:absolute;left:0;bottom:0;width:48px;height:2px;border-radius:2px;background:#B8933F}
+.pg-h::after{content:'';position:absolute;left:0;bottom:0;width:48px;height:2px;border-radius:2px;background:var(--gold)}
 h1[tabindex="-1"]:focus{outline:none}
 .pg-h p{margin:2px 0 0;color:var(--muted);font-size:13px}
 /* KPI 卡 */
 .kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
 .kpi{position:relative;overflow:hidden;padding:14px 16px 14px 18px;display:flex;flex-direction:column;gap:2px}
 .kpi::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--line)}
-.kpi.ok::before{background:var(--ok)}.kpi.bad::before{background:var(--bad)}.kpi.warn::before{background:var(--warn)}
+.kpi.ok::before{background:var(--ok)}.kpi.bad::before{background:var(--bad)}
 .kpi span{font-size:12px;color:var(--muted)}
 .kpi b{font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
-.kpi.warn b{color:var(--warn)}.kpi.bad b{color:var(--bad)}.kpi.ok b{color:var(--ok)}
+.kpi.bad b{color:var(--bad)}.kpi.ok b{color:var(--ok)}
 /* 分页签 + 筛选 */
 .tabs{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tabs button{display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:0 12px;border:none;background:none;border-bottom:2px solid transparent;color:var(--muted);font-size:14px;white-space:nowrap}
@@ -168,16 +169,25 @@ h1[tabindex="-1"]:focus{outline:none}
 .tk-top h1{margin:2px 0;font-size:20px;line-height:1.35;overflow-wrap:anywhere}
 .tk-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
 .conv{padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
-.msgs{display:flex;flex-direction:column;gap:12px}
-.bubble{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;background:var(--surface);display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:12px}
-.bubble::before{content:attr(data-i);grid-row:span 3;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--sunk);color:var(--muted);font-weight:700;font-size:13px}
-.bubble.out{background:var(--accent-soft);border-color:transparent}
-.bubble.out::before{background:var(--accent);color:var(--on-accent)}
-.bubble.note{background:var(--note);border:1px dashed var(--note-line)}
-.bubble.note::before{background:var(--note-line);color:var(--ink)}
-.bubble .h{font-size:12px;color:var(--muted);margin-bottom:4px;overflow-wrap:anywhere}
-.bubble .h b{color:var(--ink)}
+.msgs{display:flex;flex-direction:column;gap:18px}
+/* 对话像微信：学员的信靠左、我们寄的靠右，各有头像；内部备注在中间（只有同事看得到） */
+.chat{display:flex;align-items:flex-start;gap:10px;max-width:min(80%,760px)}
+.chat .av{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;background:var(--sunk);color:var(--muted);border:1px solid var(--line)}
+.chat .col{min-width:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.chat .h{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.chat .h b{color:var(--ink);font-weight:600}
+.bubble{position:relative;max-width:100%;padding:10px 14px;border-radius:14px;border-top-left-radius:4px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
 .bubble .b{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.chat.out{align-self:flex-end;flex-direction:row-reverse}
+.chat.out .col{align-items:flex-end}
+.chat.out .h{text-align:right}
+.chat.out .av{background:var(--me-av);color:var(--me-av-ink);border-color:transparent}
+.chat.out .bubble{background:var(--accent-soft);border-color:transparent;border-radius:14px;border-top-right-radius:4px}
+.chat.wait .bubble{border:1px dashed var(--accent)}
+.chat.note{align-self:center;max-width:min(88%,680px)}
+.chat.note .av{display:none}
+.chat.note .col{align-items:stretch}
+.chat.note .bubble{background:var(--note);border:1px dashed var(--note-line);border-radius:10px;box-shadow:none}
 .files{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .files .chip{max-width:100%;overflow-wrap:anywhere;text-align:left}
 .att{display:flex;flex-direction:column;width:168px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden;text-align:left}
@@ -294,6 +304,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   .v-hint{display:block}
 }
 @media (max-width:600px){
+  .chat{max-width:94%}.chat .av{width:30px;height:30px;font-size:12px}
   .props{grid-template-columns:1fr 1fr;gap:10px 12px;padding:14px}
   .kv{grid-template-columns:auto 1fr;font-size:12px}
   .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kpi{padding:10px 12px}.kpi b{font-size:22px}
@@ -609,6 +620,15 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   function when(iso) { var t = Date.parse(iso); if (isNaN(t)) return '—'; var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   function full(iso) { var t = Date.parse(iso); if (isNaN(t)) return '—'; var d = new Date(t); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   // 头像圈：「名字 <信箱>」取名字第一个字，没有名字就取信箱第一个字母
+  // 一则对话：头像＋（名字 · 时间）＋泡泡。回传 [整列, 泡泡]，内容由呼叫的人放进泡泡
+  function chat(kind, ini, who, when, tip) {
+    var r = el('div', 'chat ' + kind), col = el('div', 'col'), h = el('div', 'h'), bub = el('div', 'bubble');
+    var av = el('div', 'av', ini); av.setAttribute('aria-hidden', 'true');
+    h.appendChild(el('b', null, who)); h.appendChild(document.createTextNode(' · ' + when));
+    if (tip) h.title = tip;
+    col.appendChild(h); col.appendChild(bub); r.appendChild(av); r.appendChild(col);
+    return [r, bub];
+  }
   function initial(from) { var s = String(from || '?').replace(/<.*$/, '').replace(/["']/g, '').trim() || String(from || '?'); return s.charAt(0).toUpperCase(); }
   function centerShort(x) { x = x || {}; return (x.code && x.code !== x.name ? x.code + ' ' : '') + (x.name || '服务中心'); }
   function findT(id) { return state.tickets.filter(function (x) { return x.id === id; })[0]; }
@@ -1087,24 +1107,21 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       setMode(state.mode);   // 「回信给…」换成真正的收件人
       var items = [], files = r[0][1];
       (r[0][0] || []).forEach(function (m) {
-        var b = el('div', 'bubble' + (m.direction === 'out' ? ' out' : ''));
-        b.dataset.i = m.direction === 'out' ? '我' : initial(m.from_addr);
-        b.appendChild(el('div', 'h', (m.direction === 'out' ? '我们 → ' + m.to_addr : m.from_addr) + ' · ' + full(m.sent_at)));
-        b.appendChild(el('div', 'b', m.body || (m.files ? '（没有文字内容）' : '（没有文字内容，请到 Gmail 看）')));
-        if (m.files) b.appendChild(fileList(m, files && files.filter(function (f) { return f.message_id === m.id; })));
-        items.push([m.sent_at, b]);
+        var out = m.direction === 'out', f = Mail.parseFrom(out ? m.to_addr : m.from_addr);
+        var c = chat(out ? 'out' : 'in', out ? '客' : initial(m.from_addr), out ? '我们 → ' + (f.name || f.addr || m.to_addr) : (f.name || f.addr || m.from_addr), full(m.sent_at), out ? m.to_addr : m.from_addr);
+        c[1].appendChild(el('div', 'b', m.body || (m.files ? '（没有文字内容）' : '（没有文字内容，请到 Gmail 看）')));
+        if (m.files) c[1].appendChild(fileList(m, files && files.filter(function (f) { return f.message_id === m.id; })));
+        items.push([m.sent_at, c[0]]);
       });
       (r[1] || []).forEach(function (o) {
-        var b = el('div', 'bubble out'); b.dataset.i = '我';
-        b.appendChild(el('div', 'h', Mail.OUT[o.status] + ' · ' + o.created_by + ' · ' + Mail.ago(o.created_at) + (o.notice_id ? ' · 📎 带附件' : '') + (o.error ? ' · ' + o.error : '')));
-        b.appendChild(el('div', 'b', o.body));
-        items.push([o.created_at, b]);
+        var c = chat('out wait', '客', Mail.OUT[o.status] + (o.notice_id ? ' · 📎 带附件' : '') + (o.error ? ' · ' + o.error : ''), o.created_by + ' · ' + Mail.ago(o.created_at));
+        c[1].appendChild(el('div', 'b', o.body));
+        items.push([o.created_at, c[0]]);
       });
       (r[2] || []).forEach(function (n) {
-        var b = el('div', 'bubble note'), h = el('div', 'h'); b.dataset.i = '备';
-        h.appendChild(el('b', null, '🔒 内部备注')); h.appendChild(document.createTextNode(' · ' + (n.agent || n.created_by) + ' · ' + full(n.created_at) + ' · 只有同事看得到'));
-        b.appendChild(h); b.appendChild(el('div', 'b', n.body));
-        items.push([n.created_at, b]);
+        var c = chat('note', '', '🔒 内部备注', (n.agent || n.created_by) + ' · ' + full(n.created_at) + ' · 只有同事看得到');
+        c[1].appendChild(el('div', 'b', n.body));
+        items.push([n.created_at, c[0]]);
       });
       items.sort(function (a, b) { return Date.parse(a[0]) - Date.parse(b[0]); });
       var box = clear($('msgs'));
@@ -1285,7 +1302,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     var all = Mail.stats(state.tickets, state.rDays), from = all.days[0].start;
     var inRange = state.tickets.filter(function (t) { return Date.parse(t.created_at) >= from; }), s = Mail.stats(inRange, state.rDays), k = Mail.kpis(state.tickets);
     var tc = 0, ts = 0; all.days.forEach(function (d) { tc += d.created; ts += d.solved; });
-    $('rNew').textContent = tc; kset('rSolved', ts, 'solvedToday'); $('rOpen').textContent = k.open; kset('rOver', k.over3, 'over3');
+    $('rNew').textContent = tc; kset('rSolved', ts, 'solved'); $('rOpen').textContent = k.open; kset('rOver', k.over3, 'over3');
     drawChart(all.days);
     bars($('rCat'), s.byCategory, inRange.length);
     bars($('rPri'), Object.keys(Mail.PRIORITY).map(function (p) { return [Mail.PRIORITY[p] + '优先', s.byPriority[p]]; }), inRange.length, 'var(--info)');
@@ -1312,8 +1329,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   }
   // KPI 格子：写数字，颜色照 Mail.tone（逾期有就红、没有就青…）
   function kset(id, n, key) {
-    var b = $(id); b.textContent = n;
-    b.parentNode.className = 'card kpi' + (Mail.tone(key, n) ? ' ' + Mail.tone(key, n) : '');
+    var b = $(id), card = b.closest('.kpi'), tn = state.capped && /^over/.test(key) ? '' : Mail.tone(key, n);
+    b.textContent = n;
+    card.classList.remove('ok', 'bad'); if (tn) card.classList.add(tn);
   }
   function renderEff() {
     if (!state.loaded) return;
