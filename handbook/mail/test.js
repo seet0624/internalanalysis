@@ -709,6 +709,13 @@ t('报表日期：有夏令时的时区也是连续每天，不会少一天或�
     { env: Object.assign({}, process.env, { TZ: 'America/New_York' }) }).toString().trim();
   assert.strictEqual(out, '3/7 3/8 3/9 3/10 3/11 3/12 3/13 3/14 3/15 3/16');
 });
+t('两页里的程序语法正确（漏一个括号整页就打不开）', function () {
+  ['index.html', '../notice/index.html'].forEach(function (f) {
+    var html = read(f), re = /<script>([\s\S]*?)<\/script>/g, m, n0 = 0;
+    while ((m = re.exec(html))) { n0++; assert.doesNotThrow(function () { new Function(m[1]); }, f + ' 第 ' + n0 + ' 段 <script> 语法错误'); }
+    assert.ok(n0 > 0, f + ' 没有内嵌程序');
+  });
+});
 t('回信对象：跟 bridge 一样回给最后一封对方来信的人；名字跟着那封信，像邮箱或编号就不填', function () {
   var tk0 = { counterpart: 'amy@example.com', counterpart_name: 'Amy Tan' };
   var ins = function (from) { return { direction: 'in', from_addr: from }; }, out1 = { direction: 'out', from_addr: 'cs@example.com' };
