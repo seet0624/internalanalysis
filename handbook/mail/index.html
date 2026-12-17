@@ -8,118 +8,156 @@
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <link rel="stylesheet" href="../../hq/gold.css?v=20261206c">
 <style>
-/* 邮件工单：Gmail（csshuyi5796）的来信变成工单，在这里看、指派、回信、寄提醒信。真正收寄信的是 Gmail 里的 Apps Script（mail/bridge.gs）
-   版面照客服后台的习惯：左边视图、中间工单表、点开是对话加右边的工单资料 */
-:root{--bg:#F4EFE5;--surface:#FFFDF8;--sunk:#F6F1E8;--hover:#FBF6EC;--ink:#2B2620;--muted:#6F6553;--line:#E8DFCC;--field:#DCCFB4;
-  --accent:#9A6B22;--accent-hover:#7E5718;--accent-soft:#F6ECD9;--on-accent:#FFFFFF;--bad:#B3261E;--bad-bg:#FBE9E7;--warn:#7A4300;--warn-bg:#FFF1DC;--ok:#137333;--ok-bg:#E6F4EA;
-  --info:#1A5DAB;--info-bg:#E5EEFA;--done:#5F6368;--done-bg:#EEEDEA;
-  --sans:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;--r:10px}
+/* 邮件工单（客服工单系统）：寄到 Gmail（csshuyi5796）的信变成工单，在这里分派、回信、写内部备注、看报表。
+   真正收寄信的是 Gmail 里的 Apps Script（mail/bridge.gs）。左边深色导航，右边工作区；网址 # 决定显示哪一页 */
+:root{--bg:#F5F2EC;--surface:#FFFFFF;--sunk:#F7F4EE;--hover:#FAF6EE;--ink:#22252B;--muted:#667085;--line:#E7E1D6;--field:#D8D0C1;
+  --accent:#9A6B22;--accent-hover:#7E5718;--accent-soft:#F6ECD9;--on-accent:#FFFFFF;
+  --nav:#14213D;--nav-2:#1B2B4D;--nav-ink:#E6EAF2;--nav-muted:#93A0BA;--nav-on:#26385F;
+  --bad:#B3261E;--bad-bg:#FBE9E7;--warn:#8A4B00;--warn-bg:#FFF1DC;--ok:#137333;--ok-bg:#E6F4EA;--info:#1A5DAB;--info-bg:#E5EEFA;
+  --wait:#6B3FA0;--wait-bg:#F1EAFB;--done:#5F6368;--done-bg:#EEEDEA;--note:#FFF7DB;--note-line:#EFD9A0;
+  --sans:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;--r:12px;--shadow:0 1px 2px rgba(16,24,40,.05)}
 :root[data-theme="dark"]{--bg:#0F1217;--surface:#161A21;--sunk:#12151B;--hover:#1C212A;--ink:#E8EAED;--muted:#9AA7BD;--line:#2A303C;--field:#343B49;
-  --accent:#D4AA5E;--accent-hover:#E2BE7A;--accent-soft:#3A2F1C;--on-accent:#1A1916;--bad:#FF8A80;--bad-bg:#3A1C1A;--warn:#F2B866;--warn-bg:#33270F;--ok:#7FCC8C;--ok-bg:#183020;
-  --info:#8AB4F8;--info-bg:#1B2A40;--done:#BDC1C6;--done-bg:#262A31;color-scheme:dark}
+  --accent:#D4AA5E;--accent-hover:#E2BE7A;--accent-soft:#3A2F1C;--on-accent:#1A1916;
+  --nav:#0B111E;--nav-2:#111A2C;--nav-on:#1D2A45;
+  --bad:#FF8A80;--bad-bg:#3A1C1A;--warn:#F2B866;--warn-bg:#33270F;--ok:#7FCC8C;--ok-bg:#183020;--info:#8AB4F8;--info-bg:#1B2A40;
+  --wait:#C9A7F5;--wait-bg:#2C2140;--done:#BDC1C6;--done-bg:#262A31;--note:#2E2814;--note-line:#5A4A1E;color-scheme:dark}
 *{box-sizing:border-box}
 html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.55}
 [hidden]{display:none!important}
-button,input{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-/* 顶栏 */
-.top{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line)}
-.top-in{padding:0 20px;min-height:56px;display:flex;align-items:center;gap:16px}
-.back{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:var(--muted);text-decoration:none;font-size:13px}
+h1,h2,h3{text-shadow:none}
+/* gold.css 给卡片标题楷体加阴影（规则特异度高），这页的工作区要普通黑体 */
+.shell .card h2,.shell .card h3{text-shadow:none!important;font-family:var(--sans)!important;letter-spacing:normal}
+a{color:var(--accent)}
+/* ── 外框：左导航 + 右边（顶栏 + 内容） ── */
+.shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.nav{background:var(--nav);color:var(--nav-ink);position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;padding:16px 12px}
+.nav-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;color:var(--nav-ink);text-decoration:none}
+.nav-brand .lg{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.nav-brand b{display:block;font-size:15px;line-height:1.2}.nav-brand small{display:block;font-size:11px;color:var(--nav-muted)}
+.nav-h{margin:14px 10px 6px;font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--nav-muted)}
+.nav a.it{position:relative;display:flex;align-items:center;gap:10px;min-height:38px;padding:0 10px;border-radius:8px;color:var(--nav-ink);text-decoration:none;font-size:14px}
+.nav a.it svg{flex:none;opacity:.85}
+.nav a.it:hover{background:var(--nav-2)}
+.nav a.it[aria-current="page"]{background:var(--nav-on);font-weight:600}
+.nav a.it[aria-current="page"]::before{content:'';position:absolute;left:-12px;top:8px;width:3px;height:22px;border-radius:0 3px 3px 0;background:var(--accent)}
+.nav .n{margin-left:auto;min-width:22px;padding:0 7px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--nav-ink);font-size:12px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+.nav .n:empty{display:none}
+.nav .n.hot{background:var(--accent);color:#fff}
+.nav-sys{margin-top:auto;padding:14px 4px 0;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:8px}
+.nav-sys .chip{white-space:normal;justify-content:flex-start;text-align:left}
+.sync{width:100%;min-height:36px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:transparent;color:var(--nav-ink);font-size:13px;font-weight:600}
+.sync:hover:not([disabled]){background:var(--nav-2)}
+.sync[disabled]{opacity:.7;cursor:wait}
+.main{min-width:0;display:flex;flex-direction:column}
+.top{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 24px;min-height:60px}
+.back{display:inline-flex;align-items:center;gap:4px;color:var(--muted);text-decoration:none;font-size:13px;white-space:nowrap}
 .back:hover{color:var(--ink)}
-.brand{display:flex;align-items:baseline;gap:10px;min-width:0;padding-left:16px;border-left:1px solid var(--line)}
-.brand h1{margin:0;font-size:17px;line-height:1.3;white-space:nowrap}
-.brand .lead{margin:0;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top-r{margin-left:auto;display:flex;align-items:center;gap:8px}
-.theme{display:none}
-/* 整体：左边视图 + 右边工作区 */
-.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100vh - 57px)}
-.side{background:var(--surface);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:16px;position:sticky;top:57px;height:calc(100vh - 57px);overflow:auto}
-.side .btn.primary{width:100%;justify-content:center;min-height:40px}
-.nav-h{margin:0 8px 6px;font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--muted)}
-.views{display:flex;flex-direction:column;gap:2px}
-.views button{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;padding:0 10px;border:none;border-radius:8px;background:none;text-align:left;font-size:14px;color:var(--ink)}
-.views button:hover{background:var(--hover)}
-.views button[aria-pressed="true"]{background:var(--accent-soft);font-weight:600}
-.views button[aria-pressed="true"]::before{content:'';position:absolute;left:0;top:8px;width:3px;height:20px;border-radius:2px;background:var(--accent)}
-.views .n{min-width:24px;padding:0 7px;border-radius:999px;background:var(--sunk);color:var(--muted);font-size:12px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
-.views button[aria-pressed="true"] .n{background:var(--surface);color:var(--ink)}
-.sys{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:12px 8px 0;border-top:1px solid var(--line)}
-.sys .chip{white-space:normal}
-.work{min-width:0;padding:20px 24px 48px;display:flex;flex-direction:column;gap:16px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid var(--field);border-radius:8px;background:var(--surface);color:var(--ink);font-size:14px}
-.btn:not(.primary):not(.sync):hover:not([disabled]){border-color:var(--accent);background:var(--hover)}
-.btn.sm{min-height:34px;padding:0 12px;font-size:13px}
-.btn.sync{width:100%;justify-content:center;border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600;border-radius:8px;cursor:pointer}
-.btn.sync:hover:not([disabled]){background:var(--accent);color:var(--on-accent)}
-.btn.sync[disabled]{opacity:.7;cursor:wait}
+.search{position:relative;flex:1;max-width:520px}
+.search input{width:100%;min-height:38px;padding:6px 12px 6px 36px;border:1px solid var(--field);border-radius:10px;background:var(--sunk);font-size:14px}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:10px}
+.icon-btn{position:relative;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none}
+.icon-btn:hover{background:var(--hover)}
+.icon-btn .dotn{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.theme,.icon-btn.menu{display:none}
+.content{padding:24px 24px 56px;display:flex;flex-direction:column;gap:18px;min-width:0}
+/* ── 通用 ── */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid var(--field);border-radius:8px;background:var(--surface);color:var(--ink);font-size:14px;text-decoration:none;white-space:nowrap}
+.btn:not(.primary):hover:not([disabled]){border-color:var(--accent);background:var(--hover)}
+.btn.sm{min-height:32px;padding:0 10px;font-size:13px}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.meta{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;background:var(--sunk);color:var(--muted)}
-button.chip{border:none;cursor:pointer;font:inherit;font-size:12px;min-height:28px}
+button.chip{border:none;cursor:pointer;min-height:28px}
 .chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.bad{background:var(--bad-bg);color:var(--bad)}
 .msg{margin:0;padding:10px 14px;border-radius:8px;font-size:13px}
 .msg.warn{background:var(--warn-bg);color:var(--warn)}
-/* 排队中、没寄出 */
-#outbox{padding:16px}
-.oblist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.ob{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
-.ob .b{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:6.5em;overflow:hidden}
-/* 状态标签 */
-.st{display:inline-flex;align-items:center;justify-content:center;min-width:52px;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap}
-.st.new{background:var(--warn-bg);color:var(--warn)}.st.doing{background:var(--info-bg);color:var(--info)}.st.done{background:var(--done-bg);color:var(--done)}
-/* 工单表 */
-.list-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
-.list-head h2{margin:0;font-size:16px}
-.card h2{text-shadow:none}   /* gold.css 给夜间卡片标题的阴影，这页浅色也会套到 */
-.list-head .cnt{color:var(--muted);font-size:13px}
-.search{margin-left:auto;position:relative;width:min(280px,45%)}
-.search input{width:100%;min-height:34px;padding:6px 10px 6px 32px;border:1px solid var(--field);border-radius:8px;background:var(--bg);font-size:13px}
-.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
-.cols,.list button{display:grid;grid-template-columns:20px 84px minmax(140px,1.1fr) minmax(180px,2fr) 112px 96px;align-items:center;gap:12px;padding:0 16px}
-.cols{min-height:36px;background:var(--sunk);border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:600}
-.list{list-style:none;margin:0;padding:0}
-.list li+li{border-top:1px solid var(--line)}
-.list button{width:100%;min-height:56px;border:none;background:none;text-align:left;font-size:14px}
-.list button:hover{background:var(--hover)}
-.list button[aria-current="true"]{background:var(--accent-soft)}
-.list .who{min-width:0;display:flex;flex-direction:column;line-height:1.3}
-.list .who b,.list .who small,.list .subj,.list .as{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.list .who small{color:var(--muted);font-size:12px}
-.list .subj{color:var(--ink)}
-.list .unread .subj,.list .unread .who b{font-weight:700}
-.list .as{color:var(--muted);font-size:13px}.list .as.none{font-style:italic}
-.list time{color:var(--muted);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.st,.pri,.tag{display:inline-flex;align-items:center;justify-content:center;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap}
+.st.new{background:var(--warn-bg);color:var(--warn)}.st.doing{background:var(--info-bg);color:var(--info)}.st.waiting{background:var(--wait-bg);color:var(--wait)}
+.st.done{background:var(--ok-bg);color:var(--ok)}.st.closed{background:var(--done-bg);color:var(--done)}
+.pri{background:none;padding:2px 0;gap:6px;font-weight:500}
+.pri::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.pri.high{color:var(--bad)}.pri.high::before{background:var(--bad)}.pri.medium::before{background:var(--accent)}.pri.low{color:var(--muted)}
+.tag{background:var(--sunk);color:var(--ink);font-weight:500;border:1px solid var(--line)}
+.tag.none{color:var(--muted);font-style:italic}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+select,textarea,input[type=text],input[type=email],input[type=number]{width:100%;border:1px solid var(--field);border-radius:8px;background:var(--surface);color:var(--ink);padding:8px 10px;font-size:14px}
+select{min-height:36px;padding:6px 10px}
+textarea{min-height:110px;resize:vertical}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 .empty{color:var(--muted);font-size:14px;padding:40px 16px;text-align:center}
-/* 工单页：对话 + 右边工单资料 */
-.tk-head{display:flex;align-items:flex-start;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
-.tk-head h2{margin:0;font-size:18px;line-height:1.4;overflow-wrap:anywhere}
-.meta{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
-.back2{flex:none}
-.tk-body{display:grid;grid-template-columns:minmax(0,1fr) 280px}
-.conv{min-width:0;padding:20px;display:flex;flex-direction:column;gap:16px;border-right:1px solid var(--line)}
-.props{padding:20px;display:flex;flex-direction:column;gap:18px;background:var(--sunk);border-radius:0 0 var(--r) 0}
-.props h3{margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--muted)}
-.prop{display:flex;flex-direction:column;gap:6px}
-.prop>span:first-child{font-size:12px;color:var(--muted)}
-.prop .v{font-size:14px;overflow-wrap:anywhere;white-space:pre-line}
-.seg{display:flex;border:1px solid var(--field);border-radius:8px;overflow:hidden;background:var(--surface)}
-.seg button{flex:1;min-height:34px;padding:0 8px;border:none;background:none;font-size:13px;white-space:nowrap}
-.seg button+button{border-left:1px solid var(--field)}
-.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.pg-h{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.pg-h h1{margin:0;font-size:22px;line-height:1.3}
+.pg-h p{margin:2px 0 0;color:var(--muted);font-size:13px}
+/* KPI 卡 */
+.kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
+.kpi{padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.kpi span{font-size:12px;color:var(--muted)}
+.kpi b{font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
+.kpi.warn b{color:var(--warn)}.kpi.bad b{color:var(--bad)}.kpi.ok b{color:var(--ok)}
+/* 分页签 + 筛选 */
+.tabs{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:0 12px;border:none;background:none;border-bottom:2px solid transparent;color:var(--muted);font-size:14px;white-space:nowrap}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+.tabs .n{min-width:22px;padding:0 6px;border-radius:999px;background:var(--sunk);font-size:12px;text-align:center;font-variant-numeric:tabular-nums}
+.fbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.fbar select{width:auto;min-width:128px}
+.bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 16px;background:var(--accent-soft);border-bottom:1px solid var(--line);font-size:13px}
+.bulk select{width:auto;min-width:120px;min-height:32px;padding:4px 8px}
+/* 工单表 */
+.tblwrap{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{position:sticky;top:0;background:var(--sunk);color:var(--muted);font-size:12px;font-weight:600;text-align:left;padding:0 8px;height:38px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl th button{border:none;background:none;padding:0;color:inherit;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.tbl th button:hover{color:var(--ink)}
+.tbl th[aria-sort] button{color:var(--ink)}
+.tbl td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tbody tr{cursor:pointer}
+.tbl tbody tr:hover{background:var(--hover)}
+.tbl tbody tr.sel{background:var(--accent-soft)}
+.tbl .c-chk{width:36px;padding-right:0}
+.tbl input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+.tbl .no{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--muted);white-space:nowrap}
+.tbl a.subj{display:flex;flex-direction:column;min-width:180px;max-width:320px;color:var(--ink);text-decoration:none}
+.tbl a.subj b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.tbl a.subj small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl tr.unread a.subj b{font-weight:700}
+.tbl .who{display:flex;flex-direction:column;max-width:160px}
+.tbl .who b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl .who small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl .as{color:var(--muted);white-space:nowrap}.tbl .as.me{color:var(--ink);font-weight:600}
+.tbl time{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.skel td span{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--sunk),var(--hover),var(--sunk));background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skel td span{animation:none}}
+.pager{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;font-size:13px;color:var(--muted)}
+.pager .sp{margin-left:auto;display:flex;align-items:center;gap:6px}
+.pager select{width:auto;min-height:32px;padding:4px 8px}
+/* 工单页 */
+.tk-top{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.tk-top h1{margin:2px 0;font-size:20px;line-height:1.35;overflow-wrap:anywhere}
+.tk-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.conv{padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
 .msgs{display:flex;flex-direction:column;gap:12px}
 .bubble{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;background:var(--surface);display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:12px}
 .bubble::before{content:attr(data-i);grid-row:span 3;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--sunk);color:var(--muted);font-weight:700;font-size:13px}
 .bubble.out{background:var(--accent-soft);border-color:transparent}
 .bubble.out::before{background:var(--accent);color:var(--on-accent)}
+.bubble.note{background:var(--note);border:1px dashed var(--note-line)}
+.bubble.note::before{background:var(--note-line);color:var(--ink)}
 .bubble .h{font-size:12px;color:var(--muted);margin-bottom:4px;overflow-wrap:anywhere}
+.bubble .h b{color:var(--ink)}
 .bubble .b{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
-.bubble .files{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.bubble .files .chip{max-width:100%;overflow-wrap:anywhere;text-align:left}
+.files{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.files .chip{max-width:100%;overflow-wrap:anywhere;text-align:left}
 .att{display:flex;flex-direction:column;width:168px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden;text-align:left}
 .att:hover:not([disabled]){border-color:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .att[disabled]{opacity:.6;cursor:wait}
@@ -129,145 +167,349 @@ button.chip{border:none;cursor:pointer;font:inherit;font-size:12px;min-height:28
 .att .cap{display:flex;flex-direction:column;padding:6px 10px;min-width:0}
 .att .nm{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .att .sz{font-size:11px;color:var(--muted)}
-.viewer{width:min(1100px,96vw);height:min(92vh,1000px);max-width:none;max-height:none;padding:0;display:none;flex-direction:column;background:var(--surface)}
+.composer{border:1px solid var(--field);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.composer.note{background:var(--note);border-color:var(--note-line)}
+.composer:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ctabs{display:flex;border-bottom:1px solid var(--line)}
+.ctabs button{min-height:42px;padding:0 16px;border:none;background:none;border-bottom:2px solid transparent;color:var(--muted);font-size:14px}
+.ctabs button[aria-selected="true"]{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+.ctabs button[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.composer .hint{margin:0;padding:8px 14px 0;font-size:12px;color:var(--muted)}
+.composer textarea{border:none;border-radius:0;background:transparent;min-height:120px;padding:8px 14px}
+.composer textarea:focus-visible{outline:none}
+.composer .rfiles{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px}
+.composer .rfiles:empty{display:none}
+.composer .bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);background:var(--sunk)}
+.composer.note .bar{background:transparent}
+.composer .bar .sp{margin-left:auto}
+.props{padding:16px;display:flex;flex-direction:column;gap:14px;position:sticky;top:78px}
+.props h2{margin:0;font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--muted)}
+.prop{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:13px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+hr.sep{border:none;border-top:1px solid var(--line);margin:2px 0}
+/* 报表 */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.panel{padding:16px 18px}
+.panel h2{margin:0 0 12px;font-size:15px}
+.seg{display:inline-flex;border:1px solid var(--field);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{min-height:34px;padding:0 14px;border:none;background:none;font-size:13px}
+.seg button+button{border-left:1px solid var(--field)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.chart{width:100%;height:auto;display:block}
+.chart .ax{fill:var(--muted);font-size:11px;font-family:var(--sans)}
+.chart .gl{stroke:var(--line)}
+.chart .b1{fill:var(--accent)}.chart .b2{fill:var(--info)}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-bottom:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.bars{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.bars li{display:grid;grid-template-columns:96px minmax(0,1fr) 40px;align-items:center;gap:10px;font-size:13px}
+.bars .track{height:10px;border-radius:999px;background:var(--sunk);overflow:hidden}
+.bars .fill{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.bars b{text-align:right;font-variant-numeric:tabular-nums}
+.bars .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl.plain tbody tr{cursor:default}
+.tbl.plain tbody tr:hover{background:none}
+/* 设定 */
+.set{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.set h2{margin:0;font-size:16px}
+.set p{margin:0}
+.oblist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ob{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.ob .b{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:6.5em;overflow:hidden}
+.cat-add{display:grid;grid-template-columns:180px 1fr auto;gap:8px;align-items:end}
+.tbl td input[type=text],.tbl td input[type=number]{min-height:32px;padding:4px 8px;font-size:13px}
+/* 对话框、看附件、小提示 */
+dialog{border:none;border-radius:14px;padding:0;width:min(600px,calc(100vw - 32px));background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:20px;display:flex;flex-direction:column;gap:12px}
+.dlg h2{margin:0;font-size:18px}
+.dlg .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dlg .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.viewer{width:min(1100px,96vw);height:min(92vh,1000px);max-width:none;max-height:none;display:none;flex-direction:column}
 .viewer[open]{display:flex}
 .viewer::backdrop{background:rgba(0,0,0,.7)}
 .v-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
 .v-top b{font-size:14px;overflow-wrap:anywhere}
-.v-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#2B2B2B;overflow:auto}
+.v-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#2B2B2B;overflow:auto}
 .v-body img{max-width:100%;max-height:100%;object-fit:contain}
-.v-body{flex-direction:column}
 .v-body iframe{flex:1;width:100%;min-height:0;border:0;background:#fff}
 .v-hint{display:none;margin:0;padding:8px 14px;width:100%;background:var(--warn-bg);color:var(--warn);font-size:13px}
-a.btn{text-decoration:none}
-.composer{border:1px solid var(--field);border-radius:var(--r);background:var(--surface);overflow:hidden}
-.composer label{display:block;padding:10px 14px 0;font-size:12px;color:var(--muted)}
-.composer textarea{border:none;border-radius:0;min-height:120px;padding:8px 14px}
-.composer textarea:focus-visible{outline:none}
-.composer:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.composer .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-top:1px solid var(--line);background:var(--sunk)}
-textarea,select,input[type=text]{width:100%;border:1px solid var(--field);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;padding:10px 12px}
-textarea{min-height:120px;resize:vertical}
-label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
-dialog{border:none;border-radius:14px;padding:0;width:min(640px,calc(100vw - 32px));background:var(--surface);color:var(--ink)}
-dialog::backdrop{background:rgba(0,0,0,.45)}
-/* 列表和工单页轮流显示 */
-.grid:not(.open) .detail,.grid.open .listwrap{display:none}
-@media (max-width:1100px){
-  .cols,.list button{grid-template-columns:20px 76px minmax(120px,1fr) minmax(140px,1.6fr) 84px}
-  .cols>:nth-child(5),.list .as{display:none}
-  .tk-body{grid-template-columns:1fr}
-  .conv{border-right:none;order:2}
-  .props{order:1;border-radius:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));border-bottom:1px solid var(--line)}
-  .props h3{grid-column:1/-1}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;padding:10px 16px;border-radius:10px;background:var(--ink);color:var(--surface);font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.2);max-width:calc(100vw - 32px)}
+.scrim{display:none}
+/* 版面：平板把右栏放到对话上面；手机导航收起来 */
+@media (max-width:1280px){
+  .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .tbl .c-cat,.tbl .c-new{display:none}
+  .tbl{table-layout:fixed}.tbl .c-chk{width:40px}.tbl .c-no{width:124px}.tbl .c-who{width:18%}.tbl .c-pri{width:64px}.tbl .c-st{width:76px}.tbl .c-asg{width:84px}.tbl .c-new{width:64px}.tbl .c-upd{width:96px}
+  .tbl a.subj{min-width:0;max-width:100%}.tbl .who{max-width:100%}
 }
-@media (max-width:820px){
-  .brand .lead{display:none}
-  .app{grid-template-columns:1fr;min-height:0;align-content:start}
-  .side{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line);padding:12px 16px;gap:10px}
-  .nav-h{display:none}
-  .views{flex-direction:row;overflow-x:auto;gap:6px}
-  .views button{width:auto;flex:none;border:1px solid var(--line);border-radius:999px}
-  .views button[aria-pressed="true"]::before{display:none}
-  .sys{margin-top:0;flex-direction:row;flex-wrap:wrap;align-items:center;border-top:none;padding:0}
-  .btn.sync{width:auto}
-  .work{padding:12px 12px 40px}
-  .cols{display:none}
-  .list button{grid-template-columns:auto 1fr auto;grid-template-areas:"st who time" "subj subj subj";row-gap:4px;padding:12px 14px}
-  .list button>span:first-child{position:absolute;left:4px}
-  .list li{position:relative}
-  .list .st{grid-area:st}.list .who{grid-area:who}.list time{grid-area:time}.list .subj{grid-area:subj}
-  .search{width:100%;margin-left:0}
-  .list-head{flex-wrap:wrap}
-  .tk-head{padding:12px 14px}
-  .conv,.props{padding:14px}
-  .props .x{display:none}
-  .fields{grid-template-columns:1fr}
+@media (max-width:1100px){
+  .tk-grid{grid-template-columns:1fr}
+  .props{position:static;order:-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+  .props h2,.props hr,.props .kv{grid-column:1/-1}
+  .tbl .c-no{display:none}
+  .grid2{grid-template-columns:1fr}
+}
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr}
+  .nav{position:fixed;left:0;top:0;bottom:0;width:272px;z-index:50;transform:translateX(-100%);transition:transform .2s}
+  body.nav-open .nav{transform:none}
+  body.nav-open .scrim{display:block;position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.4)}
+  .icon-btn.menu{display:inline-flex}
+  .top{padding:0 12px;gap:8px}
+  .back span{display:none}
+  .content{padding:14px 12px 40px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tbl .c-asg,.tbl .c-pri,.tbl .c-upd{display:none}
+  .tbl .c-who{width:32%}
+  .cat-add{grid-template-columns:1fr}
+  .dlg .two{grid-template-columns:1fr}
   .att{width:calc(50% - 3px)}
   .viewer{width:100vw;height:100vh;height:100dvh;border-radius:0}
   .v-hint{display:block}
 }
+@media (max-width:600px){
+  .props{grid-template-columns:1fr 1fr;gap:10px 12px;padding:14px}
+  .kv{grid-template-columns:auto 1fr;font-size:12px}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kpi{padding:10px 12px}.kpi b{font-size:22px}
+  #newBtn span{display:none}
+  .tbl .c-who{display:none}
+  .fbar select{flex:1 1 40%;min-width:0}
+}
 </style>
 </head>
 <body>
-<header class="top"><div class="top-in">
-  <a class="back" href="../"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>海外门户</a>
-  <div class="brand"><h1>邮件工单</h1><p class="lead">寄到 csshuyi5796@gmail.com 的信会变成工单；回信由 Gmail 寄出，对方看到的是平常的邮件往来。</p></div>
-  <div class="top-r"><button type="button" class="theme" id="theme" hidden></button><span id="gUser"></span></div>
-</div></header>
-
-<div class="app">
-  <aside class="side" aria-label="视图">
-    <a class="btn primary" id="compose" href="../notice/" title="放文件、勾服务中心，由 Gmail 寄提醒（不会变工单）">通知服务中心 →</a>
-    <div>
-      <p class="nav-h">工单视图</p>
-      <div class="views" id="filters" role="group" aria-label="按状态筛选">
-        <button type="button" data-f="mine" aria-pressed="false">我负责的 <span class="n"></span></button>
-        <button type="button" data-f="new" aria-pressed="true">新的 <span class="n"></span></button>
-        <button type="button" data-f="doing" aria-pressed="false">处理中 <span class="n"></span></button>
-        <button type="button" data-f="done" aria-pressed="false">已解决 <span class="n"></span></button>
-        <button type="button" data-f="all" aria-pressed="false">全部 <span class="n"></span></button>
-      </div>
-    </div>
-    <div class="sys">
-      <span class="chip" id="bridge">正在连线…</span>
-      <button type="button" class="btn sm sync" id="syncNow" hidden title="不用等，马上叫 Gmail 收信、寄信、传附件">⟳ 立即同步</button>
-      <button type="button" class="chip" id="queue" aria-expanded="false" aria-controls="outbox" hidden></button>
-    </div>
-  </aside>
-
-<main class="work">
-  <p class="msg warn" id="off" hidden></p>
-
-  <section class="card" id="outbox" hidden aria-labelledby="ob-h">
-    <h2 id="ob-h" style="margin:0 0 4px;font-size:15px">排队中、没寄出的信（7 天内）</h2>
-    <p class="meta" style="margin:0 0 10px">排队中的可以取消；没寄出的看原因，处理好按「知道了」。</p>
-    <ul class="oblist" id="obList"></ul>
-  </section>
-
-  <div class="grid" id="grid">
-    <section class="card listwrap" aria-labelledby="list-h">
-      <div class="list-head">
-        <h2 id="list-h" tabindex="-1">新的</h2><span class="cnt" id="listCnt"></span>
-        <label class="search"><span class="vh">搜寻工单</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <input type="search" id="q" placeholder="搜寻寄件人、邮箱、主旨" autocomplete="off"></label>
-      </div>
-      <div class="cols" aria-hidden="true"><span></span><span>状态</span><span>寄件人</span><span>主旨</span><span>负责</span><span style="text-align:right">更新</span></div>
-      <ul class="list" id="list"></ul>
-    </section>
-    <section class="card detail" id="detail" aria-live="polite" tabindex="-1">
-      <p class="empty" id="pick" hidden>在列表选一张工单。</p>
-      <div id="tk" hidden>
-        <div class="tk-head">
-          <button type="button" class="btn sm back2" id="back2">← 工单列表</button>
-          <div style="min-width:0"><h2 id="tkSubj"></h2><div class="meta" id="tkWho"></div></div>
-        </div>
-        <div class="tk-body">
-          <div class="conv">
-            <div class="msgs" id="msgs"></div>
-            <form id="replyForm" class="composer">
-              <label for="reply">回信给 <span id="replyTo"></span></label>
-              <textarea id="reply" maxlength="20000" required placeholder="写回信…"></textarea>
-              <div class="bar"><span class="meta">排队后几分钟内由 Gmail 寄出，留在同一个邮件串。</span><button type="submit" class="btn primary">寄出回信</button></div>
-            </form>
-          </div>
-          <aside class="props" aria-label="工单资料">
-            <h3>工单资料</h3>
-            <div class="prop"><span>状态</span>
-              <div class="seg" id="tkStatus" role="group" aria-label="工单状态">
-                <button type="button" data-s="new">新的</button><button type="button" data-s="doing">处理中</button><button type="button" data-s="done">已解决</button>
-              </div></div>
-            <div class="prop"><span>负责</span><span class="v" id="tkAssignee"></span><button type="button" class="btn sm" id="mine">我来处理</button></div>
-            <div class="prop x"><span>寄件人</span><span class="v" id="pWho"></span></div>
-            <div class="prop x"><span>最后更新</span><span class="v" id="pLast"></span></div>
-          </aside>
-        </div>
-      </div>
-    </section>
+<div class="shell">
+<nav class="nav" id="nav" aria-label="工单系统">
+  <a class="nav-brand" href="#overview"><span class="lg"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span><b>邮件工单</b><small>数易 · 海外客服</small></span></a>
+  <p class="nav-h">工单</p>
+  <a class="it" href="#overview" data-r="overview"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>工单总览<span class="n" data-c="overview"></span></a>
+  <a class="it" href="#mine" data-r="mine"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>我的工单<span class="n" data-c="mine"></span></a>
+  <a class="it" href="#todo" data-r="todo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>待我处理<span class="n hot" data-c="todo"></span></a>
+  <a class="it" href="#team" data-r="team"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-2.5-5.1"/></svg>团队工单<span class="n" data-c="team"></span></a>
+  <a class="it" href="#all" data-r="all"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>全部工单<span class="n" data-c="all"></span></a>
+  <p class="nav-h">报表</p>
+  <a class="it" href="#reports" data-r="reports"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>工单报表</a>
+  <a class="it" href="#efficiency" data-r="efficiency"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>服务效率</a>
+  <p class="nav-h">设定</p>
+  <a class="it" href="#settings/mail" data-r="settings/mail"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>邮件设置</a>
+  <a class="it" href="#settings/categories" data-r="settings/categories"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>分类管理</a>
+  <a class="it" href="#settings/users" data-r="settings/users"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg>用户与权限</a>
+  <a class="it" href="#settings/system" data-r="settings/system"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>系统设置</a>
+  <p class="nav-h">工具</p>
+  <a class="it" href="../notice/" id="compose" title="放文件、勾服务中心，由 Gmail 寄提醒（不会变工单）"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>通知服务中心</a>
+  <div class="nav-sys">
+    <span class="chip" id="bridge">正在连线…</span>
+    <button type="button" class="sync" id="syncNow" hidden title="不用等，马上叫 Gmail 收信、寄信、传附件">⟳ 立即同步</button>
+    <button type="button" class="chip" id="queue" hidden></button>
   </div>
-</main>
+</nav>
+<div class="scrim" id="scrim"></div>
+
+<div class="main">
+  <header class="top">
+    <button type="button" class="icon-btn menu" id="menuBtn" aria-label="打开导航" aria-controls="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <a class="back" href="../"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>海外门户</span></a>
+    <label class="search"><span class="vh">搜寻工单</span>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="search" id="q" placeholder="搜寻工单编号、学员、邮箱、主旨" autocomplete="off"></label>
+    <div class="top-r">
+      <a class="icon-btn" id="bell" href="#todo" aria-label="待我处理"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="dotn" id="bellN" hidden></span></a>
+      <button type="button" class="btn primary" id="newBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>新增工单</span></button>
+      <button type="button" class="theme" id="theme" hidden></button><span id="gUser"></span>
+    </div>
+  </header>
+
+  <main class="content" id="main" tabindex="-1">
+    <p class="msg warn" id="off" hidden></p>
+
+    <!-- 工单列表（总览、我的、待我处理、团队、全部） -->
+    <section id="vList">
+      <div class="pg-h"><div><h1 id="listTitle" tabindex="-1">工单总览</h1><p id="listSub"></p></div></div>
+      <div class="kpis" id="kpis" style="margin-top:16px">
+        <div class="card kpi"><span>未结工单</span><b id="kOpen">—</b></div>
+        <div class="card kpi warn"><span>待处理</span><b id="kNew">—</b></div>
+        <div class="card kpi"><span>待回复</span><b id="kWait">—</b></div>
+        <div class="card kpi"><span>处理中</span><b id="kDoing">—</b></div>
+        <div class="card kpi warn"><span>逾期 3 天以上</span><b id="kOver3">—</b></div>
+        <div class="card kpi bad"><span>逾期 7 天以上</span><b id="kOver7">—</b></div>
+        <div class="card kpi ok"><span>今日解决</span><b id="kSolved">—</b></div>
+      </div>
+      <section class="card" style="margin-top:16px" aria-labelledby="listTitle">
+        <div class="tabs" id="filters" role="tablist" aria-label="按状态">
+          <button type="button" role="tab" data-tab="all">全部 <span class="n"></span></button>
+          <button type="button" role="tab" data-tab="new">待处理 <span class="n"></span></button>
+          <button type="button" role="tab" data-tab="doing">处理中 <span class="n"></span></button>
+          <button type="button" role="tab" data-tab="waiting">待回复 <span class="n"></span></button>
+          <button type="button" role="tab" data-tab="done">已解决 <span class="n"></span></button>
+          <button type="button" role="tab" data-tab="closed">已关闭 <span class="n"></span></button>
+        </div>
+        <div class="fbar">
+          <label><span class="vh">服务类型</span><select id="fCat"></select></label>
+          <label><span class="vh">优先级</span><select id="fPri"><option value="">全部优先级</option><option value="high">高</option><option value="medium">中</option><option value="low">低</option></select></label>
+          <label><span class="vh">负责人</span><select id="fAsg"></select></label>
+          <label><span class="vh">建立日期</span><select id="fSince"><option value="0">全部日期</option><option value="1">24 小时内建立</option><option value="7">7 天内建立</option><option value="30">30 天内建立</option></select></label>
+          <button type="button" class="btn sm" id="fReset">重置筛选</button>
+        </div>
+        <div class="bulk" id="bulk" hidden>
+          <b id="bulkN"></b>
+          <label><span class="vh">改状态</span><select id="bStatus"></select></label>
+          <label><span class="vh">指派</span><select id="bAsg"></select></label>
+          <label><span class="vh">改优先级</span><select id="bPri"><option value="">改优先级…</option><option value="high">高</option><option value="medium">中</option><option value="low">低</option></select></label>
+          <button type="button" class="btn sm" id="bClear">取消选取</button>
+        </div>
+        <div class="tblwrap">
+          <table class="tbl">
+            <thead><tr>
+              <th class="c-chk"><input type="checkbox" id="selAll" aria-label="选取这一页"></th>
+              <th class="c-no">工单编号</th><th>主旨</th><th class="c-who">学员</th><th class="c-cat">服务类型</th>
+              <th class="c-pri" data-sort="priority"><button type="button">优先级</button></th><th class="c-st">状态</th><th class="c-asg">负责</th>
+              <th class="c-new" data-sort="created"><button type="button">建立</button></th><th class="c-upd" data-sort="updated"><button type="button">更新</button></th>
+            </tr></thead>
+            <tbody id="list"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <span id="pgInfo"></span>
+          <span class="sp">
+            <label class="row" style="gap:6px">每页<select id="pgSize"><option>20</option><option>50</option><option>100</option></select></label>
+            <button type="button" class="btn sm" id="pgPrev" aria-label="上一页">‹</button><span id="pgNum"></span><button type="button" class="btn sm" id="pgNext" aria-label="下一页">›</button>
+          </span>
+        </div>
+      </section>
+    </section>
+
+    <!-- 一张工单 -->
+    <section id="vTicket" hidden>
+      <div class="tk-top">
+        <a class="btn sm" id="back2" href="#overview">← 返回列表</a>
+        <div style="min-width:0;flex:1"><div class="meta" id="tkNo"></div><h1 id="tkSubj" tabindex="-1"></h1><div class="row" id="tkPills"></div></div>
+      </div>
+      <p class="empty card" id="tkMissing" hidden>找不到这张工单（可能已经删掉，或编号不对）。</p>
+      <div class="tk-grid" id="tkBody" style="margin-top:16px">
+        <section class="card conv" aria-label="往来信件和内部备注">
+          <div class="msgs" id="msgs" aria-live="polite"></div>
+          <form id="replyForm" class="composer">
+            <div class="ctabs" role="tablist" aria-label="写什么">
+              <button type="button" role="tab" id="tabReply" aria-selected="true">回复学员</button>
+              <button type="button" role="tab" id="tabNote" aria-selected="false">内部备注</button>
+            </div>
+            <p class="hint" id="cHint"></p>
+            <label for="reply" class="vh">内容</label>
+            <textarea id="reply" maxlength="20000" required></textarea>
+            <div class="rfiles" id="rFiles"></div>
+            <div class="bar">
+              <label class="btn sm" id="attachL" title="最多 5 个、合计 10 MB">📎 附件<input type="file" id="rFile" multiple class="vh"></label>
+              <span class="meta" id="cBar"></span>
+              <button type="submit" class="btn primary sp" id="send">寄出回信</button>
+            </div>
+          </form>
+        </section>
+        <aside class="card props" aria-label="工单资料">
+          <h2>工单资料</h2>
+          <label class="prop">状态<select id="tkStatus"></select></label>
+          <label class="prop">优先级<select id="tkPri"></select></label>
+          <label class="prop">服务类型<select id="tkCat"></select></label>
+          <div class="prop"><label for="tkAsg">负责</label><select id="tkAsg"></select><button type="button" class="btn sm" id="mine">我来处理</button></div>
+          <hr class="sep">
+          <dl class="kv">
+            <dt>学员</dt><dd id="pWho"></dd>
+            <dt>来源</dt><dd id="pSrc"></dd>
+            <dt>建立</dt><dd id="pCreated"></dd>
+            <dt>最后来信</dt><dd id="pLast"></dd>
+            <dt>第一次回信</dt><dd id="pFirst"></dd>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 工单报表 -->
+    <section id="vReports" hidden>
+      <div class="pg-h"><div><h1 tabindex="-1">工单报表</h1><p>近期工单的数量和分布（已解决、已关闭的只算最近 90 天有动静的）。</p></div>
+        <div class="seg" id="rRange" role="group" aria-label="期间"><button type="button" data-d="7">7 天</button><button type="button" data-d="30">30 天</button><button type="button" data-d="90">90 天</button></div></div>
+      <div class="kpis" style="margin-top:16px;grid-template-columns:repeat(4,minmax(0,1fr))">
+        <div class="card kpi"><span>期间新建</span><b id="rNew">—</b></div>
+        <div class="card kpi ok"><span>期间解决</span><b id="rSolved">—</b></div>
+        <div class="card kpi"><span>目前未结</span><b id="rOpen">—</b></div>
+        <div class="card kpi warn"><span>逾期 3 天以上</span><b id="rOver">—</b></div>
+      </div>
+      <section class="card panel" style="margin-top:18px"><h2>每天新建与解决</h2>
+        <div class="legend"><span><i style="background:var(--accent)"></i>新建</span><span><i style="background:var(--info)"></i>解决</span></div>
+        <svg class="chart" id="chart" role="img" aria-label="每天新建与解决的工单数"></svg></section>
+      <div class="grid2" style="margin-top:18px">
+        <section class="card panel"><h2>服务类型（期间新建）</h2><ul class="bars" id="rCat"></ul></section>
+        <section class="card panel"><h2>优先级与状态（期间新建）</h2><ul class="bars" id="rPri"></ul><hr class="sep" style="margin:14px 0"><ul class="bars" id="rSt"></ul></section>
+      </div>
+    </section>
+
+    <!-- 服务效率 -->
+    <section id="vEff" hidden>
+      <div class="pg-h"><div><h1 tabindex="-1">服务效率</h1><p>回应和解决要多久、每个人手上有多少（未结的全部，加上最近 90 天解决或关闭的）。</p></div></div>
+      <div class="kpis" style="margin-top:16px;grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="card kpi"><span>平均第一次回信</span><b id="eReply">—</b><span id="eReplyN"></span></div>
+        <div class="card kpi"><span>平均解决时间</span><b id="eSolve">—</b><span id="eSolveN"></span></div>
+        <div class="card kpi warn"><span>逾期 3 天以上</span><b id="eOver">—</b><span>待处理或待回复，3 天没人理</span></div>
+      </div>
+      <section class="card" style="margin-top:18px"><div class="tblwrap"><table class="tbl plain">
+        <thead><tr><th>负责人</th><th>未结</th><th>已解决／关闭</th><th style="width:40%">工作量</th></tr></thead>
+        <tbody id="ePeople"></tbody></table></div></section>
+    </section>
+
+    <!-- 设定 -->
+    <section id="vSettings" hidden>
+      <div class="pg-h"><div><h1 id="setTitle" tabindex="-1">设定</h1></div></div>
+      <div data-sec="mail" style="display:flex;flex-direction:column;gap:18px;margin-top:16px">
+        <section class="card set"><h2>Gmail 连线</h2>
+          <p id="sBridge" class="meta"></p>
+          <p class="meta">寄到 csshuyi5796@gmail.com 的信会自动变成工单（系统信、no-reply 不会）。回信由 Gmail 寄出，对方看到的是平常的邮件往来；按左下「立即同步」可以不用等。</p>
+          <p class="meta">寄提醒信给服务中心请用 <a href="../notice/">通知服务中心</a>，那边寄的信不会变成工单。</p></section>
+        <section class="card set" id="outbox" aria-labelledby="ob-h"><h2 id="ob-h">排队中、没寄出的信（7 天内）</h2>
+          <p class="meta">排队中的可以取消；没寄出的看原因，处理好按「知道了」。</p>
+          <ul class="oblist" id="obList"></ul></section>
+      </div>
+      <div data-sec="categories" style="margin-top:16px">
+        <section class="card set"><h2>服务类型</h2>
+          <p class="meta" id="catNote"></p>
+          <form class="cat-add" id="catForm" hidden>
+            <label class="f">名称<input type="text" id="cName" maxlength="20" required></label>
+            <label class="f">关键字（逗号分隔，用来自动猜新工单的类型）<input type="text" id="cKeys" maxlength="500"></label>
+            <button type="submit" class="btn primary">新增</button>
+          </form>
+          <div class="tblwrap"><table class="tbl plain"><thead><tr><th>名称</th><th>关键字</th><th>排序</th><th>使用中</th><th>工单数</th><th></th></tr></thead><tbody id="catList"></tbody></table></div>
+        </section>
+      </div>
+      <div data-sec="users" style="margin-top:16px">
+        <section class="card set"><h2>用户与权限</h2>
+          <p id="uMe"></p>
+          <p class="meta">看得到、处理得了邮件工单的：老板、海外客服账号。国内客服账号看不到。账号和密码由老板在总部管理。</p>
+          <p class="meta">服务类型只有老板能改；其他人都能回信、写备注、改状态和指派。</p>
+          <div class="tblwrap"><table class="tbl plain"><thead><tr><th>负责人（工单上出现过的）</th><th>未结</th><th>已解决／关闭</th></tr></thead><tbody id="uList"></tbody></table></div>
+        </section>
+      </div>
+      <div data-sec="system" style="margin-top:16px">
+        <section class="card set"><h2>系统设置</h2>
+          <label class="f" style="max-width:240px">工单列表每页显示<select id="prefPP"><option value="20">20 张</option><option value="50">50 张</option><option value="100">100 张</option></select></label>
+          <div class="row"><button type="button" class="btn" id="prefTheme" aria-pressed="false"></button><span class="meta">只影响这台电脑</span></div>
+          <p class="meta">工单每分钟自动更新；切到别的分页时暂停，回来马上更新。</p>
+        </section>
+      </div>
+    </section>
+  </main>
 </div>
+</div>
+
+<dialog id="newDlg" aria-labelledby="newH">
+  <form class="dlg" id="newForm" method="dialog">
+    <h2 id="newH">新增工单</h2>
+    <p class="meta" style="margin:0">电话、WhatsApp 来的问题也开成工单，方便追踪。手动的工单没有邮件串，不能从这里回信；进度写在内部备注。</p>
+    <label class="f">主旨<input type="text" id="nSubj" maxlength="250" required></label>
+    <div class="two"><label class="f">学员姓名<input type="text" id="nName" maxlength="120"></label><label class="f">学员邮箱（可不填）<input type="email" id="nEmail" maxlength="200"></label></div>
+    <div class="two"><label class="f">服务类型<select id="nCat"></select></label><label class="f">优先级<select id="nPri"><option value="medium">中</option><option value="high">高</option><option value="low">低</option></select></label></div>
+    <label class="f">说明（会存成内部备注）<textarea id="nNote" maxlength="5000"></textarea></label>
+    <div class="acts"><button type="button" class="btn" id="newCancel">取消</button><button type="submit" class="btn primary" id="newOk">建立工单</button></div>
+  </form>
+</dialog>
 
 <dialog id="viewer" class="viewer" aria-labelledby="vName">
   <div class="v-top">
@@ -276,61 +518,133 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </div>
   <div class="v-body" id="vBody"></div>
 </dialog>
+<div class="toast" id="toast" role="status" hidden></div>
 
-<script src="mail.js?v=20261216j"></script>
+<script src="mail.js?v=20261217a"></script>
 <script>
 (function () {
-  HQAuth.themeButton(document.getElementById('theme'));
-  HQAuth.profile();
   var $ = function (id) { return document.getElementById(id); };
-  var me = (HQAuth.session() || {}).id || '';
-  var state = { tickets: [], filter: 'new', q: '', open: null, blobs: {}, viewing: null, centers: [], tpls: [], values: {} };
+  HQAuth.themeButton($('theme'));
+  HQAuth.profile();
+  var S = HQAuth.session() || {}, me = S.id || '', boss = S.role === 'boss';
+  var DAY = 86400000, OPEN = { 'new': 1, doing: 1, waiting: 1 };
+  var COLS = 'id,subject,counterpart,counterpart_name,status,assignee,unread,last_at,created_at,priority,category,source,snippet,updated_at,first_reply_at,solved_at';
+  var SCOPES = {
+    overview: ['工单总览', '所有工单的状况，每分钟自动更新。'],
+    mine: ['我的工单', '指派给我（' + me + '）的工单。'],
+    todo: ['待我处理', '还没人回、或学员又来信的工单，是我的或还没人接。'],
+    team: ['团队工单', '同事负责、还没结的工单。'],
+    all: ['全部工单', '未结的全部，加上最近 90 天解决或关闭的。']
+  };
+  var SECS = { mail: '邮件设置', categories: '分类管理', users: '用户与权限', system: '系统设置' };
+  var pp = 20;
+  try { pp = Number(localStorage.getItem('shuyi-mail-pp')) || 20; } catch (e) {}
+  if ([20, 50, 100].indexOf(pp) < 0) pp = 20;
+  var state = { tickets: [], cats: [], queue: [], loaded: false, r: {}, lastList: '#overview', f: blankF(), q: '', pg: 1, pp: pp, sel: {},
+    open: null, sig: '', composeFor: null, mode: 'reply', files: [], blobs: {}, viewing: null, rDays: 30, webUrl: '', lastSeen: 0, busy: false };
+  function blankF() { return { tab: 'all', category: '', priority: '', assignee: '', since: 0, sort: 'updated', asc: false }; }
 
+  // ── 小工具 ──
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function svg(tag, a) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
+  function fail(msg) { HQAuth.say(msg, { tone: 'warn' }); }
+  var toastT;
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 3500); }
+  function badge(n) { return n ? (n > 99 ? '99+' : String(n)) : ''; }
+  function p2(x) { return (x < 10 ? '0' : '') + x; }
+  function when(iso) { var t = Date.parse(iso); if (isNaN(t)) return '—'; var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  function full(iso) { var t = Date.parse(iso); if (isNaN(t)) return '—'; var d = new Date(t); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   // 头像圈：「名字 <信箱>」取名字第一个字，没有名字就取信箱第一个字母
   function initial(from) { var s = String(from || '?').replace(/<.*$/, '').replace(/["']/g, '').trim() || String(from || '?'); return s.charAt(0).toUpperCase(); }
-  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function fail(msg) { HQAuth.say(msg, { tone: 'warn' }); }
-  // 页面上认中心：「编号 名称」，名称就是编号时只写一次
   function centerShort(x) { x = x || {}; return (x.code && x.code !== x.name ? x.code + ' ' : '') + (x.name || '服务中心'); }
+  function findT(id) { return state.tickets.filter(function (x) { return x.id === id; })[0]; }
+  // 下拉选单：内容一样就不重建（不打断正在选的人）；原来的值还在就留着
+  function fillSel(sel, items, value) {
+    var key = JSON.stringify(items);
+    if (sel.dataset.k !== key) {
+      clear(sel); items.forEach(function (it) { var o = el('option', null, it[1]); o.value = it[0]; sel.appendChild(o); });
+      sel.dataset.k = key;
+    }
+    if (value != null) sel.value = value;
+  }
+  function people() {
+    var seen = {}; if (me) seen[me] = 1;
+    state.tickets.forEach(function (t) { if (t.assignee) seen[t.assignee] = 1; });
+    return Object.keys(seen).sort();
+  }
+  function catNames(extra) {
+    var seen = {}, out = [];
+    state.cats.forEach(function (c) { if (c.active && !seen[c.name]) { seen[c.name] = 1; out.push(c.name); } });
+    (extra || []).forEach(function (n) { if (n && !seen[n]) { seen[n] = 1; out.push(n); } });
+    return out;
+  }
 
-  // 读写云端：没登入云端 → null；其他错误 throw
+  // ── 云端 ──
+  // 没登入云端 → 显示提示后 throw 'no-cloud'；其他错误把云端说的原因带出来
   function api(path, init) {
     return HQAuth.cloudRest(path, init).then(function (r) {
       if (!r) { offline('要用云端账号登入，才看得到邮件工单。请回首页重新登入。'); throw new Error('no-cloud'); }
-      if (!r.ok) throw new Error('云端回应 ' + r.status);
+      if (!r.ok) return r.text().then(function (t) { var m = ''; try { m = JSON.parse(t).message || ''; } catch (e) {} throw new Error(m || '云端回应 ' + r.status); });
       return r.status === 204 ? null : r.text().then(function (t) { return t ? JSON.parse(t) : null; });
     });
   }
-  function send(method, path, body) {
-    return api(path, { method: method, headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(body) });
-  }
+  function send(method, path, body) { return api(path, { method: method, headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(body) }); }
+  function rpc(name, body) { return api('rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); }
   function offline(msg) { $('off').textContent = msg; $('off').hidden = false; }
+  function report(e) { if (e && e.message !== 'no-cloud') offline('连不上云端（' + e.message + '），稍后会自动再试。'); }
+  function quiet(e) { if (e && e.message !== 'no-cloud') fail('改不了：' + e.message); }
+
+  // 云端一次最多给 1000 列，多的分页拿
+  // shortcut: 最多拿 10 页（一万张），未结工单真的超过这么多再改成伺服器端分页
+  function pages(path) {
+    var out = [];
+    function next(off) {
+      return api(path + '&limit=1000&offset=' + off).then(function (rows) {
+        rows = rows || []; out = out.concat(rows);
+        return rows.length === 1000 && off < 9000 ? next(off + 1000) : out;
+      });
+    }
+    return next(0);
+  }
+  // 未结的全部 + 最近 90 天解决或关闭的
+  function loadTickets() {
+    var since = new Date(Date.now() - 90 * DAY).toISOString();
+    return Promise.all([
+      pages('mail_tickets?select=' + COLS + '&status=in.(new,doing,waiting)&order=id.asc'),
+      pages('mail_tickets?select=' + COLS + '&status=in.(done,closed)&updated_at=gte.' + encodeURIComponent(since) + '&order=id.asc')
+    ]).then(function (r) { state.tickets = r[0].concat(r[1]); state.loaded = true; render(); });
+  }
+  function loadCats() {
+    return api('mail_categories?select=id,name,keywords,sort,active&order=sort.asc,id.asc').then(function (r) { state.cats = r || []; render(); });
+  }
 
   function loadBridge() {
-    return api('rpc/mail_bridge_status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(function (b) {
+    return rpc('mail_bridge_status').then(function (b) {
       var c = $('bridge'), t = b && b.last_seen ? Date.parse(b.last_seen) : 0;
       state.webUrl = b && b.web_url || ''; state.lastSeen = t;
       $('syncNow').hidden = !state.webUrl;
-      if (!t) { c.className = 'chip warn'; c.textContent = 'Gmail 还没接上'; return; }
+      if (!t) { c.className = 'chip warn'; c.textContent = 'Gmail 还没接上'; $('sBridge').textContent = c.textContent; return; }
       var stale = Date.now() - t > 30 * 60000;
       c.className = 'chip ' + (stale ? 'bad' : 'ok');
-      c.textContent = (stale ? 'Gmail 同步停了 · 最后 ' : 'Gmail 同步正常 · ') + Mail.ago(b.last_seen) +
-        (b.skipped ? ' · 已略过 ' + b.skipped + ' 封系统信' : '');
+      c.textContent = (stale ? 'Gmail 同步停了 · 最后 ' : 'Gmail 同步正常 · ') + Mail.ago(b.last_seen);
       // 系统信（no-reply、Google 安全信等）不开工单；万一挡错了，看得到最后略过的是谁
-      c.title = b.skipped ? '最后略过：' + (b.last_skipped_from || '?') + '（' + Mail.ago(b.last_skipped_at) + '）' : '';
+      var skip = b.skipped ? '已略过 ' + b.skipped + ' 封系统信，最后一封：' + (b.last_skipped_from || '?') + '（' + Mail.ago(b.last_skipped_at) + '）' : '';
+      c.title = skip;
+      $('sBridge').textContent = c.textContent + (skip ? '。' + skip : '');
     });
   }
 
   function loadQueue() {
-    return api('mail_outbox?select=id,kind,status,error,subject,body,created_by,created_at,mail_centers(code,name),mail_tickets(counterpart)' +
-      '&status=in.(queued,sending,failed)&created_at=gte.' + new Date(Date.now() - 7 * 86400000).toISOString() + '&order=id.desc').then(function (rows) {
-      rows = rows || [];
+    return api('mail_outbox?select=id,kind,status,error,subject,body,created_by,created_at,ticket_id,mail_centers(code,name),mail_tickets(counterpart)' +
+      '&status=in.(queued,sending,failed)&created_at=gte.' + new Date(Date.now() - 7 * DAY).toISOString() + '&order=id.desc').then(function (rows) {
+      rows = rows || []; state.queue = rows;
       var q = 0, f = 0; rows.forEach(function (r) { if (r.status === 'failed') f++; else q++; });
       var c = $('queue'); c.hidden = !rows.length;
       c.className = 'chip ' + (f ? 'bad' : 'warn');
-      c.textContent = [q ? q + ' 封排队中' : '', f ? f + ' 封没寄出' : ''].filter(Boolean).join(' · ') + '（点开看）';
-      if (!rows.length) { $('outbox').hidden = true; c.setAttribute('aria-expanded', 'false'); }
-      var ul = $('obList'); ul.textContent = '';
+      c.textContent = [q ? q + ' 封排队中' : '', f ? f + ' 封没寄出' : ''].filter(Boolean).join(' · ') + ' →';
+      var ul = clear($('obList'));
+      if (!rows.length) ul.appendChild(el('li', 'meta', '没有排队或没寄出的信。'));
       rows.forEach(function (r) {
         var li = el('li', 'ob'), to = r.kind === 'reply' ? '回信 → ' + ((r.mail_tickets || {}).counterpart || '对方') : (r.kind === 'notice' ? '通知 → ' : '提醒信 → ') + centerShort(r.mail_centers);
         li.appendChild(el('div', 'meta', Mail.OUT[r.status] + ' · ' + to + ' · ' + r.created_by + ' · ' + Mail.ago(r.created_at)));
@@ -346,55 +660,196 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       });
     });
   }
-  $('queue').addEventListener('click', function () {
-    var open = $('outbox').hidden; $('outbox').hidden = !open; this.setAttribute('aria-expanded', String(open));
-  });
+  $('queue').addEventListener('click', function () { location.hash = '#settings/mail'; });
   $('obList').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-ob]'); if (!b) return;
     b.disabled = true;
     // 只改还在排队或没寄出的；桥刚好拿走（寄出中）就改不到，重新整理会看到
     send('PATCH', 'mail_outbox?id=eq.' + b.dataset.ob + '&status=in.(queued,failed)', { status: 'cancelled' })
-      .then(function () { return Promise.all([loadQueue(), state.open ? openTicket(state.open.id, true) : null]); })
-      .catch(function (e2) { b.disabled = false; if (e2.message !== 'no-cloud') fail('改不了：' + e2.message); });
+      .then(function () { state.sig = ''; return Promise.all([loadQueue(), state.open ? openTicket(state.open.id, true) : null]); })
+      .catch(function (e2) { b.disabled = false; quiet(e2); });
   });
 
-  function loadList() {
-    return api('mail_tickets?select=id,subject,counterpart,counterpart_name,status,assignee,unread,last_at&order=last_at.desc&limit=300').then(function (rows) {
-      state.tickets = rows || []; renderList();
+  // ── 网址 → 哪一页 ──
+  function parse() {
+    var p = location.hash.replace(/^#\/?/, '').split('/');
+    if (p[0] === 't' && /^\d+$/.test(p[1] || '')) return { view: 'ticket', id: Number(p[1]) };
+    if (SCOPES[p[0]]) return { view: 'list', scope: p[0] };
+    if (p[0] === 'reports' || p[0] === 'efficiency') return { view: p[0] };
+    if (p[0] === 'settings') return { view: 'settings', sec: SECS[p[1]] ? p[1] : 'mail' };
+    return { view: 'list', scope: 'overview' };
+  }
+  var VIEWS = { list: 'vList', ticket: 'vTicket', reports: 'vReports', efficiency: 'vEff', settings: 'vSettings' };
+  function route(first) {
+    var r = parse(), prev = state.r;
+    if (r.view === 'list' && (prev.view !== 'list' || prev.scope !== r.scope)) { state.sel = {}; state.pg = 1; }
+    if (r.view === 'list') state.lastList = '#' + r.scope;
+    if (r.view !== 'ticket') { state.open = null; state.sig = ''; }
+    state.r = r;
+    Object.keys(VIEWS).forEach(function (v) { $(VIEWS[v]).hidden = v !== r.view; });
+    var key = r.view === 'list' ? r.scope : r.view === 'settings' ? 'settings/' + r.sec : r.view;
+    Array.prototype.forEach.call(document.querySelectorAll('.nav a[data-r]'), function (a) {
+      if (a.dataset.r === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    document.body.classList.remove('nav-open');
+    $('back2').href = state.lastList;
+    render();
+    if (r.view === 'ticket') openTicket(r.id).catch(report);
+    if (!first) { window.scrollTo(0, 0); var h = $(VIEWS[r.view]).querySelector('h1'); if (h) h.focus({ preventScroll: true }); }
+  }
+  window.addEventListener('hashchange', function () { route(false); });
+
+  function render() {
+    renderNav();
+    var v = state.r.view;
+    if (v === 'list') renderList();
+    else if (v === 'ticket') { if (state.open) { state.open = findT(state.open.id) || state.open; fillTicket(state.open); } }
+    else if (v === 'reports') renderReports();
+    else if (v === 'efficiency') renderEff();
+    else if (v === 'settings') renderSettings();
   }
 
-  // 「我负责的」= 我接手、还没解决的
-  function inView(t, f) { return f === 'all' || (f === 'mine' ? t.assignee === me && t.status !== 'done' : t.status === f); }
+  function renderNav() {
+    var c = { overview: 0, mine: 0, todo: 0, team: 0, all: state.tickets.length };
+    state.tickets.forEach(function (t) {
+      if (OPEN[t.status]) { c.overview++; if (t.assignee === me) c.mine++; }
+      if (Mail.inScope(t, 'todo', me)) c.todo++;
+      if (Mail.inScope(t, 'team', me)) c.team++;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.nav [data-c]'), function (n) { n.textContent = state.loaded ? badge(c[n.dataset.c]) : ''; });
+    $('bellN').textContent = badge(c.todo); $('bellN').hidden = !c.todo;
+    $('bell').setAttribute('aria-label', '待我处理' + (c.todo ? '（' + c.todo + ' 张）' : ''));
+  }
+
+  // ── 列表 ──
   function renderList() {
-    var n = {}, q = state.q.toLowerCase();
+    var sc = state.r.scope, base = state.tickets.filter(function (t) { return Mail.inScope(t, sc, me); });
+    $('listTitle').textContent = SCOPES[sc][0]; $('listSub').textContent = SCOPES[sc][1];
+    $('kpis').hidden = sc !== 'overview';
+    if (sc === 'overview' && state.loaded) {
+      var k = Mail.kpis(state.tickets);
+      [['kOpen', 'open'], ['kNew', 'fresh'], ['kWait', 'waiting'], ['kDoing', 'doing'], ['kOver3', 'over3'], ['kOver7', 'over7'], ['kSolved', 'solvedToday']]
+        .forEach(function (x) { $(x[0]).textContent = k[x[1]]; });
+    }
     Array.prototype.forEach.call($('filters').children, function (b) {
-      var f = b.dataset.f; n[f] = state.tickets.filter(function (t) { return inView(t, f); }).length;
-      b.setAttribute('aria-pressed', String(f === state.filter));
-      b.lastElementChild.textContent = n[f] || '';
-      if (f === state.filter) $('list-h').textContent = b.firstChild.textContent.trim();
+      var tab = b.dataset.tab;
+      b.setAttribute('aria-selected', String(tab === state.f.tab));
+      b.lastElementChild.textContent = state.loaded ? (tab === 'all' ? base.length : base.filter(function (t) { return t.status === tab; }).length) : '';
     });
-    var list = $('list'); list.textContent = '';
-    var rows = state.tickets.filter(function (t) {
-      return inView(t, state.filter) && (!q || [t.subject, t.counterpart, t.counterpart_name].join(' ').toLowerCase().indexOf(q) >= 0);
+    var cats = catNames(state.tickets.map(function (t) { return t.category; }));
+    fillSel($('fCat'), [['', '全部服务类型'], ['-', '未分类']].concat(cats.map(function (c) { return [c, c]; })), state.f.category);
+    fillSel($('fAsg'), [['', '全部负责人'], ['-', '未指派']].concat(people().map(function (p) { return [p, p === me ? p + '（我）' : p]; })), state.f.assignee);
+    $('fPri').value = state.f.priority; $('fSince').value = String(state.f.since);
+    $('fReset').disabled = !state.q && JSON.stringify(state.f) === JSON.stringify(Object.assign(blankF(), { tab: state.f.tab, sort: state.f.sort, asc: state.f.asc }));
+
+    var rows = Mail.query(base, Object.assign({ q: state.q }, state.f));
+    var p = Mail.page(rows, state.pg, state.pp); state.pg = p.page;
+    var tb = clear($('list'));
+    if (!state.loaded) {
+      for (var i = 0; i < 6; i++) { var sk = el('tr', 'skel'); for (var j = 0; j < 10; j++) { var td0 = el('td'); td0.appendChild(el('span')); sk.appendChild(td0); } tb.appendChild(sk); }
+    } else if (!rows.length) {
+      var tr0 = el('tr'), td = el('td', 'empty', base.length ? '没有符合条件的工单。可以按「重置筛选」或清掉搜寻。' : (sc === 'todo' ? '没有待你处理的工单 🎉' : '这里没有工单。'));
+      td.colSpan = 10; tr0.appendChild(td); tb.appendChild(tr0);
+    }
+    p.rows.forEach(function (t) { tb.appendChild(row(t)); });
+    $('pgInfo').textContent = state.loaded ? (p.total ? '第 ' + p.from + '–' + p.to + ' 张，共 ' + p.total + ' 张' : '共 0 张') + (state.q ? '（搜寻「' + state.q + '」）' : '') : '载入中…';
+    $('pgNum').textContent = p.page + ' / ' + p.pages;
+    $('pgPrev').disabled = p.page <= 1; $('pgNext').disabled = p.page >= p.pages;
+    $('pgSize').value = String(state.pp);
+    Array.prototype.forEach.call(document.querySelectorAll('.tbl th[data-sort]'), function (th) {
+      if (th.dataset.sort === state.f.sort) th.setAttribute('aria-sort', state.f.asc ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
+      th.firstElementChild.textContent = th.firstElementChild.textContent.replace(/ [↑↓]$/, '') + (th.dataset.sort === state.f.sort ? (state.f.asc ? ' ↑' : ' ↓') : '');
     });
-    $('listCnt').textContent = rows.length + ' 张' + (q ? '（搜寻「' + state.q + '」）' : '');
-    if (!rows.length) { list.appendChild(el('li', 'empty', q ? '找不到符合的工单。' : '这里没有工单。')); return; }
-    rows.forEach(function (t) {
-      var li = el('li'), b = el('button', t.unread ? 'unread' : ''), who = el('span', 'who'), un = el('span');
-      b.type = 'button'; b.dataset.id = t.id;
-      if (state.open && state.open.id === t.id) b.setAttribute('aria-current', 'true');
-      if (t.unread) { un.className = 'dot'; un.setAttribute('aria-label', '有新信'); }
-      who.appendChild(el('b', null, t.counterpart_name || t.counterpart || '（不知道是谁）'));
-      if (t.counterpart_name && t.counterpart) who.appendChild(el('small', null, t.counterpart));
-      var tm = el('time', null, Mail.ago(t.last_at)); tm.dateTime = t.last_at || '';
-      [un, el('span', 'st ' + t.status, Mail.STATUS[t.status] || t.status), who, el('span', 'subj', t.subject || '（没有主旨）'),
-        el('span', 'as' + (t.assignee ? '' : ' none'), t.assignee || '未指派'), tm].forEach(function (x) { b.appendChild(x); });
-      li.appendChild(b); list.appendChild(li);
+    state.pageIds = p.rows.map(function (t) { return t.id; });
+    renderBulk();
+  }
+  function row(t) {
+    var tr = el('tr', (t.unread ? 'unread' : '') + (state.sel[t.id] ? ' sel' : '')); tr.dataset.id = t.id;
+    function td(child, cls) { var c = el('td', cls); if (child) c.appendChild(child); tr.appendChild(c); return c; }
+    var cb = el('input'); cb.type = 'checkbox'; cb.dataset.sel = t.id; cb.checked = !!state.sel[t.id]; cb.setAttribute('aria-label', '选取 ' + Mail.ticketNo(t));
+    td(cb, 'c-chk');
+    td(el('span', 'no', Mail.ticketNo(t)), 'c-no');
+    var a = el('a', 'subj'), b = el('b'); a.href = '#t/' + t.id;
+    if (t.unread) { var d = el('span', 'dot'); d.title = '有新信'; b.appendChild(d); }
+    b.appendChild(document.createTextNode(t.subject || '（没有主旨）'));
+    a.appendChild(b); a.appendChild(el('small', null, (t.source === 'manual' ? '［手动］' : '') + (t.snippet || '')));
+    td(a);
+    var w = el('div', 'who'); w.appendChild(el('b', null, t.counterpart_name || t.counterpart || '（不知道是谁）'));
+    if (t.counterpart_name && t.counterpart) w.appendChild(el('small', null, t.counterpart));
+    td(w, 'c-who');
+    td(el('span', 'tag' + (t.category ? '' : ' none'), t.category || '未分类'), 'c-cat');
+    td(el('span', 'pri ' + t.priority, Mail.PRIORITY[t.priority] || t.priority), 'c-pri');
+    td(el('span', 'st ' + t.status, Mail.STATUS[t.status] || t.status), 'c-st');
+    td(el('span', 'as' + (t.assignee === me ? ' me' : ''), t.assignee || '未指派'), 'c-asg');
+    var c1 = el('time', null, when(t.created_at).split(' ')[0]); c1.dateTime = t.created_at || ''; c1.title = full(t.created_at); td(c1, 'c-new');
+    var c2 = el('time', null, Mail.ago(t.updated_at)); c2.dateTime = t.updated_at || ''; c2.title = full(t.updated_at); td(c2, 'c-upd');
+    return tr;
+  }
+  function renderBulk() {
+    var ids = Object.keys(state.sel).filter(function (id) { return findT(Number(id)); });
+    var s = {}; ids.forEach(function (id) { s[id] = 1; }); state.sel = s;
+    $('bulk').hidden = !ids.length;
+    $('bulkN').textContent = '已选 ' + ids.length + ' 张';
+    fillSel($('bStatus'), [['', '改状态…']].concat(Object.keys(Mail.STATUS).map(function (k) { return [k, Mail.STATUS[k]]; })), '');
+    fillSel($('bAsg'), [['', '指派给…'], ['-', '取消指派']].concat(people().map(function (p) { return [p, p === me ? p + '（我）' : p]; })), '');
+    var on = (state.pageIds || []).filter(function (id) { return state.sel[id]; }).length;
+    $('selAll').checked = !!on && on === (state.pageIds || []).length;
+    $('selAll').indeterminate = !!on && on < state.pageIds.length;
+    Array.prototype.forEach.call($('list').querySelectorAll('tr[data-id]'), function (tr) { tr.classList.toggle('sel', !!state.sel[tr.dataset.id]); });
+  }
+  $('list').addEventListener('click', function (e) {
+    if (e.target.closest('input,a')) return;
+    var tr = e.target.closest('tr[data-id]'); if (tr) location.hash = '#t/' + tr.dataset.id;
+  });
+  $('list').addEventListener('change', function (e) {
+    var cb = e.target.closest('input[data-sel]'); if (!cb) return;
+    if (cb.checked) state.sel[cb.dataset.sel] = 1; else delete state.sel[cb.dataset.sel];
+    renderBulk();
+  });
+  $('selAll').addEventListener('change', function () {
+    var on = this.checked; (state.pageIds || []).forEach(function (id) { if (on) state.sel[id] = 1; else delete state.sel[id]; });
+    Array.prototype.forEach.call($('list').querySelectorAll('input[data-sel]'), function (cb) { cb.checked = on; });
+    renderBulk();
+  });
+  $('bClear').addEventListener('click', function () { state.sel = {}; renderList(); });
+  function bulk(patch, what) {
+    var ids = Object.keys(state.sel).map(Number);
+    if (!ids.length) return;
+    HQAuth.ask('选取的 ' + ids.length + ' 张工单会' + what + '。', { title: '批次修改？', ok: '修改' }).then(function (yes) {
+      $('bStatus').value = ''; $('bAsg').value = ''; $('bPri').value = '';
+      if (!yes) return;
+      return send('PATCH', 'mail_tickets?id=in.(' + ids.join(',') + ')', patch).then(function () {
+        state.sel = {}; toast('已修改 ' + ids.length + ' 张工单'); return loadTickets();
+      }).catch(quiet);
     });
   }
+  $('bStatus').addEventListener('change', function () { if (this.value) bulk({ status: this.value }, '改成「' + Mail.STATUS[this.value] + '」'); });
+  $('bAsg').addEventListener('change', function () { var v = this.value; if (v) bulk({ assignee: v === '-' ? null : v }, v === '-' ? '取消指派' : '指派给 ' + v); });
+  $('bPri').addEventListener('change', function () { if (this.value) bulk({ priority: this.value }, '改成「' + Mail.PRIORITY[this.value] + '」优先'); });
 
-  // 附件：像 Gmail 一样，图片直接显示缩图，图片和 PDF 按了在网页里看；其他档案按了下载。太大的只写原因；还没传完的说一声
+  $('filters').addEventListener('click', function (e) { var b = e.target.closest('button[data-tab]'); if (!b) return; state.f.tab = b.dataset.tab; state.pg = 1; renderList(); });
+  [['fCat', 'category'], ['fPri', 'priority'], ['fAsg', 'assignee'], ['fSince', 'since']].forEach(function (x) {
+    $(x[0]).addEventListener('change', function () { state.f[x[1]] = x[1] === 'since' ? Number(this.value) : this.value; state.pg = 1; renderList(); });
+  });
+  $('fReset').addEventListener('click', function () { var tab = state.f.tab; state.f = blankF(); state.f.tab = tab; state.q = ''; $('q').value = ''; state.pg = 1; renderList(); });
+  Array.prototype.forEach.call(document.querySelectorAll('.tbl th[data-sort] button'), function (b) {
+    b.addEventListener('click', function () {
+      var k = b.parentNode.dataset.sort;
+      if (state.f.sort === k) state.f.asc = !state.f.asc; else { state.f.sort = k; state.f.asc = false; }
+      renderList();
+    });
+  });
+  $('pgPrev').addEventListener('click', function () { state.pg--; renderList(); });
+  $('pgNext').addEventListener('click', function () { state.pg++; renderList(); });
+  function setPP(v) { state.pp = Number(v) || 20; state.pg = 1; try { localStorage.setItem('shuyi-mail-pp', String(state.pp)); } catch (e) {} }
+  $('pgSize').addEventListener('change', function () { setPP(this.value); renderList(); });
+  // 搜寻：在别页打字就带到「全部工单」
+  $('q').addEventListener('input', function () {
+    state.q = this.value.trim(); state.pg = 1;
+    if (state.r.view !== 'list') { if (state.q) location.hash = '#all'; } else renderList();
+  });
+
+  // ── 附件：图片直接显示缩图，图片和 PDF 按了在网页里看；其他档案按了下载。太大的只写原因；还没传完的说一声 ──
   function fileList(m, fs) {
     var box = el('div', 'files');
     if (!fs) { box.appendChild(el('span', 'chip warn', '📎 附件清单读不到，请重新整理，或到 Gmail 看')); return box; }
@@ -409,7 +864,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       b.appendChild(th); b.appendChild(cap);
       if (img) getFile(f).then(function (x) {
         if (!x.type || x.type.indexOf('image/') !== 0) return;
-        var i = el('img'); i.alt = ''; i.src = x.url; th.textContent = ''; th.appendChild(i);
+        var i = el('img'); i.alt = ''; i.src = x.url; clear(th); th.appendChild(i);
       }, function () {});   // 缩图抓不到没关系，按了会再试一次并告诉客服
       b.addEventListener('click', function () { risky ? download(f, b) : view(f, b); });
       box.appendChild(b);
@@ -417,8 +872,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     });
     if (fs.length < m.files && !m.files_closed) {
       var late = Date.now() - new Date(m.sent_at).getTime() > 3600000;
-      box.appendChild(el('span', 'chip', '还有 ' + (m.files - fs.length) + ' 个附件' +
-        (late ? '还没传上来，急的话请到 Gmail 看' : '在传，等一下重新整理')));
+      box.appendChild(el('span', 'chip', '还有 ' + (m.files - fs.length) + ' 个附件' + (late ? '还没传上来，急的话请到 Gmail 看' : '在传，等一下重新整理')));
     }
     return box;
   }
@@ -426,7 +880,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   // shortcut: 抓过的附件留在记忆体到关掉网页为止（每个最多 5 MB），客服一次看上百个附件才需要改成用完就丢
   function getFile(f) {
     if (state.blobs[f.id]) return state.blobs[f.id];
-    var p = api('rpc/mail_file_get', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: f.id }) }).then(function (r) {
+    var p = rpc('mail_file_get', { p_id: f.id }).then(function (r) {
       if (!r || !r.data) throw new Error('找不到这个附件');
       var bin = atob(r.data), bytes = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -443,18 +897,16 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     getFile(f).then(save).catch(function (e) { if (e.message !== 'no-cloud') fail('附件下载不了（' + e.message + '），请到 Gmail 下载'); })
       .then(function () { btn.disabled = false; });
   }
-  // 图片和 PDF 在网页里看；认不出类型的（Word、Excel…）直接下载
   function view(f, btn) {
     if ($('viewer').open) return;
     btn.disabled = true;
     getFile(f).then(function (x) {
       if (!x.type) return save(x);
-      var body = $('vBody'); body.textContent = '';
+      var body = clear($('vBody'));
       if (x.type === 'application/pdf') {
         body.appendChild(el('p', 'v-hint', '手机上可能只看得到第一页，请按「新分页打开」看全部。'));
         var fr = el('iframe'); fr.title = x.name; fr.src = x.url; body.appendChild(fr);
-      }
-      else { var i = el('img'); i.alt = x.name; i.src = x.url; body.appendChild(i); }
+      } else { var i = el('img'); i.alt = x.name; i.src = x.url; body.appendChild(i); }
       $('vName').textContent = x.name; $('vSize').textContent = Mail.size(f.size);
       $('vOpen').href = x.url; state.viewing = x;
       $('viewer').showModal();
@@ -463,23 +915,49 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   }
   $('vSave').addEventListener('click', function () { if (state.viewing) save(state.viewing); });
   $('vClose').addEventListener('click', function () { $('viewer').close(); });
-  $('viewer').addEventListener('close', function () { $('vBody').textContent = ''; state.viewing = null; });
-  $('viewer').addEventListener('click', function (e) { if (e.target === this) this.close(); });   // 按旁边的暗处也关
+  $('viewer').addEventListener('close', function () { clear($('vBody')); state.viewing = null; });
+  $('viewer').addEventListener('click', function (e) { if (e.target === this) this.close(); });
 
-  function openTicket(id, quiet) {
-    var t = state.tickets.filter(function (x) { return x.id === id; })[0];
-    if (!t) return Promise.resolve();
-    state.open = t; renderList();
-    $('grid').classList.add('open'); $('pick').hidden = true; $('tk').hidden = false;
+  // ── 一张工单 ──
+  function openTicket(id, isQuiet) {
+    var t = findT(id);
+    var get = t ? Promise.resolve(t) : api('mail_tickets?select=' + COLS + '&id=eq.' + id).then(function (r) { return (r || [])[0]; });
+    return get.then(function (t) {
+      if (state.r.view !== 'ticket' || state.r.id !== id) return;
+      $('tkMissing').hidden = !!t; $('tkBody').hidden = !t;
+      if (!t) { $('tkSubj').textContent = '找不到工单'; $('tkNo').textContent = ''; clear($('tkPills')); return; }
+      state.open = t; fillTicket(t);
+      // 每分钟重新整理：工单和它排队中的回信都没变就不重抓
+      var sig = t.updated_at + '|' + t.last_at + '|' + JSON.stringify(state.queue.filter(function (o) { return o.ticket_id === id; }).map(function (o) { return o.id + o.status; }));
+      if (isQuiet && sig === state.sig) return;
+      state.sig = sig;
+      return loadConv(t);
+    });
+  }
+  function fillTicket(t) {
+    $('tkNo').textContent = Mail.ticketNo(t) + (t.source === 'manual' ? ' · 手动建立' : '');
     $('tkSubj').textContent = t.subject || '（没有主旨）';
-    $('tkWho').textContent = '#' + t.id + ' · ' + (t.counterpart_name ? t.counterpart_name + ' · ' : '') + t.counterpart;
-    $('replyTo').textContent = t.counterpart || '对方';
-    $('tkAssignee').textContent = t.assignee || '还没有人接手';
-    $('mine').hidden = t.assignee === me;
-    $('pWho').textContent = (t.counterpart_name ? t.counterpart_name + '\n' : '') + (t.counterpart || '');
+    var pills = clear($('tkPills'));
+    pills.appendChild(el('span', 'st ' + t.status, Mail.STATUS[t.status] || t.status));
+    pills.appendChild(el('span', 'pri ' + t.priority, (Mail.PRIORITY[t.priority] || t.priority) + '优先'));
+    if (t.category) pills.appendChild(el('span', 'tag', t.category));
+    document.title = Mail.ticketNo(t) + ' · 邮件工单';
+    fillSel($('tkStatus'), Object.keys(Mail.STATUS).map(function (k) { return [k, Mail.STATUS[k]]; }), t.status);
+    fillSel($('tkPri'), Object.keys(Mail.PRIORITY).map(function (k) { return [k, Mail.PRIORITY[k]]; }), t.priority);
+    fillSel($('tkCat'), [['', '未分类']].concat(catNames([t.category]).map(function (c) { return [c, c]; })), t.category || '');
+    var ppl = people(); if (t.assignee && ppl.indexOf(t.assignee) < 0) ppl.push(t.assignee);
+    fillSel($('tkAsg'), [['', '未指派']].concat(ppl.map(function (p) { return [p, p === me ? p + '（我）' : p]; })), t.assignee || '');
+    $('mine').hidden = !me || t.assignee === me;
+    $('pWho').textContent = (t.counterpart_name ? t.counterpart_name + '\n' : '') + (t.counterpart || '（没有邮箱）');
+    $('pSrc').textContent = t.source === 'manual' ? '手动建立（没有邮件串）' : 'Gmail 来信';
+    $('pCreated').textContent = full(t.created_at);
     $('pLast').textContent = Mail.ago(t.last_at);
-    Array.prototype.forEach.call($('tkStatus').children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.s === t.status)); });
-    if (!quiet) $('detail').focus();
+    $('pFirst').textContent = t.first_reply_at ? full(t.first_reply_at) + '（' + Mail.dur(Date.parse(t.first_reply_at) - Date.parse(t.created_at)) + '）' : '还没回';
+    if (state.composeFor !== t.id) { state.composeFor = t.id; $('reply').value = ''; state.files = []; renderFiles(); setMode(t.source === 'email' ? 'reply' : 'note'); }
+    else setMode(state.mode);
+  }
+  function loadConv(t) {
+    var id = t.id;
     return Promise.all([
       api('mail_messages?select=id,direction,from_addr,to_addr,body,sent_at,files,files_closed&ticket_id=eq.' + id + '&order=sent_at.asc').then(function (ms) {
         var ids = (ms || []).filter(function (m) { return m.files > 0; }).map(function (m) { return m.id; });
@@ -487,86 +965,286 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         return api('mail_files?select=id,message_id,idx,name,size,note&message_id=in.(' + ids.join(',') + ')&order=idx.asc').then(function (fs) { return [ms, fs || []]; },
           function (e) { if (e.message === 'no-cloud') throw e; return [ms, null]; });   // 附件清单读不到，工单照样打开
       }),
-      api('mail_outbox?select=kind,body,status,error,created_by,created_at&ticket_id=eq.' + id + '&status=in.(queued,sending,failed)&order=id.asc')
+      api('mail_outbox?select=id,body,status,error,created_by,created_at,notice_id&ticket_id=eq.' + id + '&status=in.(queued,sending,failed)&order=id.asc'),
+      api('mail_notes?select=id,body,created_by,created_at&ticket_id=eq.' + id + '&order=id.asc')
     ]).then(function (r) {
       if (!state.open || state.open.id !== id) return;
-      var box = $('msgs'); box.textContent = '';
-      var files = r[0][1];
+      var items = [], files = r[0][1];
       (r[0][0] || []).forEach(function (m) {
         var b = el('div', 'bubble' + (m.direction === 'out' ? ' out' : ''));
         b.dataset.i = m.direction === 'out' ? '我' : initial(m.from_addr);
-        b.appendChild(el('div', 'h', (m.direction === 'out' ? '我们 → ' + m.to_addr : m.from_addr) + ' · ' + Mail.ago(m.sent_at)));
+        b.appendChild(el('div', 'h', (m.direction === 'out' ? '我们 → ' + m.to_addr : m.from_addr) + ' · ' + full(m.sent_at)));
         b.appendChild(el('div', 'b', m.body || (m.files ? '（没有文字内容）' : '（没有文字内容，请到 Gmail 看）')));
         if (m.files) b.appendChild(fileList(m, files && files.filter(function (f) { return f.message_id === m.id; })));
-        box.appendChild(b);
+        items.push([m.sent_at, b]);
       });
       (r[1] || []).forEach(function (o) {
         var b = el('div', 'bubble out'); b.dataset.i = '我';
-        b.appendChild(el('div', 'h', Mail.OUT[o.status] + ' · ' + o.created_by + ' · ' + Mail.ago(o.created_at) + (o.error ? ' · ' + o.error : '')));
+        b.appendChild(el('div', 'h', Mail.OUT[o.status] + ' · ' + o.created_by + ' · ' + Mail.ago(o.created_at) + (o.notice_id ? ' · 📎 带附件' : '') + (o.error ? ' · ' + o.error : '')));
         b.appendChild(el('div', 'b', o.body));
-        box.appendChild(b);
+        items.push([o.created_at, b]);
       });
-      if (!box.children.length) box.appendChild(el('p', 'empty', '信还没同步进来。'));
+      (r[2] || []).forEach(function (n) {
+        var b = el('div', 'bubble note'), h = el('div', 'h'); b.dataset.i = '备';
+        h.appendChild(el('b', null, '🔒 内部备注')); h.appendChild(document.createTextNode(' · ' + n.created_by + ' · ' + full(n.created_at) + ' · 只有同事看得到'));
+        b.appendChild(h); b.appendChild(el('div', 'b', n.body));
+        items.push([n.created_at, b]);
+      });
+      items.sort(function (a, b) { return Date.parse(a[0]) - Date.parse(b[0]); });
+      var box = clear($('msgs'));
+      items.forEach(function (x) { box.appendChild(x[1]); });
+      if (!items.length) box.appendChild(el('p', 'empty', t.source === 'manual' ? '这是手动建立的工单，没有邮件往来；进度写在下面的内部备注。' : '信还没同步进来。'));
       if (t.unread) {   // 只在没有更新的信进来时标成已读
-        t.unread = false; renderList();
+        t.unread = false; renderNav();
         send('PATCH', 'mail_tickets?id=eq.' + id + '&last_at=lte.' + encodeURIComponent(t.last_at), { unread: false })
           .catch(function (e) { console.warn('标成已读失败，下次重新整理会再试', e); });
       }
     });
   }
-
-  function setTicket(patch) {
+  function setTicket(patch, msg) {
     var t = state.open; if (!t) return;
     send('PATCH', 'mail_tickets?id=eq.' + t.id, patch).then(function () {
-      Object.assign(t, patch); openTicket(t.id, true);
-    }).catch(function (e) { if (e.message !== 'no-cloud') fail('改不了：' + e.message); });
+      Object.assign(t, patch); toast(msg || '已更新'); return loadTickets();
+    }).catch(function (e) { fillTicket(t); quiet(e); });
   }
-
-  $('filters').addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (!b) return;
-    state.filter = b.dataset.f; closeTicket(false);
-  });
-  $('q').addEventListener('input', function () { state.q = this.value.trim(); renderList(); });
-  $('list').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-id]'); if (b) return openTicket(Number(b.dataset.id)).catch(report);
-  });
-  $('tkStatus').addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (b) setTicket({ status: b.dataset.s });
-  });
+  $('tkStatus').addEventListener('change', function () { setTicket({ status: this.value }, '状态改成「' + Mail.STATUS[this.value] + '」'); });
+  $('tkPri').addEventListener('change', function () { setTicket({ priority: this.value }); });
+  $('tkCat').addEventListener('change', function () { setTicket({ category: this.value }); });
+  $('tkAsg').addEventListener('change', function () { setTicket({ assignee: this.value || null }, this.value ? '指派给 ' + this.value : '已取消指派'); });
   $('mine').addEventListener('click', function () {
-    $('tkStatus').firstElementChild.focus();   // 接手以后这个按钮会藏起来，焦点先放到状态
-    setTicket(state.open && state.open.status === 'new' ? { assignee: me, status: 'doing' } : { assignee: me });
+    $('tkAsg').focus();   // 接手以后这个按钮会藏起来，焦点先放到负责
+    setTicket(state.open && state.open.status === 'new' ? { assignee: me, status: 'doing' } : { assignee: me }, '这张工单由你处理');
   });
-  // 回到列表要清掉 state.open，不然每分钟重新整理会又把工单打开；焦点回到刚才那一列
-  function closeTicket(focusRow) {
-    var id = state.open && state.open.id; state.open = null;
-    $('grid').classList.remove('open'); renderList();
-    var row = focusRow && id && $('list').querySelector('button[data-id="' + id + '"]');
-    if (focusRow) (row || $('list-h')).focus();
-  }
-  $('back2').addEventListener('click', function () { closeTicket(true); });
 
+  // 写回信或内部备注。手动建的工单没有邮件串，只能写备注
+  function setMode(m) {
+    var t = state.open, manual = t && t.source !== 'email';
+    if (manual) m = 'note';
+    state.mode = m;
+    $('tabReply').setAttribute('aria-selected', String(m === 'reply')); $('tabNote').setAttribute('aria-selected', String(m === 'note'));
+    $('tabReply').setAttribute('aria-disabled', String(!!manual));
+    $('tabReply').title = manual ? '手动建立的工单没有邮件串，不能回信' : '';
+    $('replyForm').classList.toggle('note', m === 'note');
+    $('attachL').hidden = m === 'note';
+    $('rFiles').hidden = m === 'note';
+    $('cHint').textContent = m === 'reply' ? '回信给 ' + ((t && t.counterpart) || '对方') + '：排队后几分钟内由 Gmail 寄出，留在同一个邮件串。' : '内部备注只有同事看得到，不会寄给学员。';
+    $('reply').placeholder = m === 'reply' ? '写回信…' : '写给同事的备注（处理进度、电话内容、注意事项）…';
+    $('send').textContent = m === 'reply' ? '寄出回信' : '存备注';
+    $('cBar').textContent = m === 'reply' && state.files.length ? '附件 ' + state.files.length + ' 个' : '';
+  }
+  $('tabReply').addEventListener('click', function () { if (this.getAttribute('aria-disabled') !== 'true') { setMode('reply'); $('reply').focus(); } });
+  $('tabNote').addEventListener('click', function () { setMode('note'); $('reply').focus(); });
+  function renderFiles() {
+    var box = clear($('rFiles'));
+    state.files.forEach(function (f, i) {
+      var c = el('span', 'chip', '📎 ' + Mail.safeName(f.name) + ' · ' + Mail.size(f.size) + ' '), x = el('button', 'chip', '✕');
+      x.type = 'button'; x.dataset.rm = i; x.setAttribute('aria-label', '拿掉 ' + f.name); c.appendChild(x); box.appendChild(c);
+    });
+    var err = Mail.checkFiles(state.files);
+    if (err) box.appendChild(el('span', 'chip bad', err));
+    $('cBar').textContent = state.mode === 'reply' && state.files.length ? '附件 ' + state.files.length + ' 个' : '';
+  }
+  $('rFile').addEventListener('change', function () {
+    Array.prototype.forEach.call(this.files, function (f) { state.files.push({ name: f.name, size: f.size, type: f.type, file: f }); });
+    this.value = ''; renderFiles();
+  });
+  $('rFiles').addEventListener('click', function (e) { var b = e.target.closest('button[data-rm]'); if (b) { state.files.splice(Number(b.dataset.rm), 1); renderFiles(); } });
+  function base64(f) {
+    return new Promise(function (ok, no) {
+      var r = new FileReader();
+      r.onload = function () { ok(String(r.result).replace(/^data:[^,]*,/, '')); };
+      r.onerror = function () { no(new Error('读不到档案「' + f.name + '」')); };
+      r.readAsDataURL(f.file);
+    });
+  }
   $('replyForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var t = state.open, text = $('reply').value.trim();
-    if (!t || !text) return;
-    send('POST', 'mail_outbox', { kind: 'reply', ticket_id: t.id, body: text }).then(function () {
-      $('reply').value = '';
-      HQAuth.say('回信排队了，几分钟内由 Gmail 寄出。', { tone: 'info' });
-      Promise.all([openTicket(t.id, true), loadQueue()]).catch(report);   // 重新整理失败不算没排进去
-    }, function (e2) { if (e2.message !== 'no-cloud') fail('回信没排进去：' + e2.message); });
+    var t = state.open, text = $('reply').value.trim(), btn = $('send');
+    if (!t || !text || btn.disabled) return;
+    var note = state.mode === 'note';
+    if (!note) { var err = Mail.checkFiles(state.files); if (err) return fail(err); }
+    btn.disabled = true;
+    var go = note ? send('POST', 'mail_notes', { ticket_id: t.id, body: text })
+      : Promise.all(state.files.map(base64)).then(function (data) {
+        return rpc('mail_reply_queue', { p_ticket: t.id, p_body: text, p_files: state.files.map(function (f, i) { return { name: f.name, mime: f.type || 'application/octet-stream', data: data[i] }; }) });
+      });
+    go.then(function () {
+      $('reply').value = ''; if (!note) { state.files = []; renderFiles(); }
+      toast(note ? '内部备注存好了（学员看不到）' : '回信排队了，几分钟内由 Gmail 寄出');
+      state.sig = '';
+      Promise.all([loadQueue(), loadTickets()]).then(function () { return openTicket(t.id, true); }).catch(report);   // 重新整理失败不算没存进去
+    }, function (e2) { if (e2.message !== 'no-cloud') fail((note ? '备注没存进去：' : '回信没排进去：') + e2.message); })
+      .then(function () { btn.disabled = false; });
   });
 
-  function report(e) { if (e && e.message !== 'no-cloud') offline('连不上云端（' + e.message + '），稍后会自动再试。'); }
-  function refresh() {
-    if (document.hidden) return;
-    Promise.all([loadBridge(), loadQueue(), loadList()]).then(function () {
-      $('off').hidden = true;
-      if (state.open) {
-        var still = state.tickets.filter(function (x) { return x.id === state.open.id; })[0];
-        if (still) return openTicket(still.id, true);
+  // ── 新增工单（电话、WhatsApp 来的） ──
+  $('newBtn').addEventListener('click', function () {
+    $('newForm').reset();
+    fillSel($('nCat'), [['', '未分类']].concat(catNames().map(function (c) { return [c, c]; })), '');
+    $('newDlg').showModal(); $('nSubj').focus();
+  });
+  $('newCancel').addEventListener('click', function () { $('newDlg').close(); });
+  $('newForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var ok = $('newOk'); if (ok.disabled) return;
+    ok.disabled = true;
+    rpc('mail_ticket_create', { p_subject: $('nSubj').value, p_name: $('nName').value, p_email: $('nEmail').value, p_category: $('nCat').value, p_priority: $('nPri').value, p_note: $('nNote').value })
+      .then(function (id) {
+        $('newDlg').close(); toast('工单建立了');
+        return loadTickets().then(function () { location.hash = '#t/' + id; });
+      }, function (e2) { if (e2.message !== 'no-cloud') fail('工单没建起来：' + e2.message); })
+      .catch(report).then(function () { ok.disabled = false; });
+  });
+
+  // ── 报表 ──
+  function bars(ul, pairs, total, color) {
+    clear(ul);
+    if (!pairs.length) { ul.appendChild(el('li', 'meta', '这段期间没有工单。')); return; }
+    pairs.forEach(function (x) {
+      var li = el('li'), tr = el('span', 'track'), f = el('span', 'fill');
+      f.style.width = (total ? Math.round(x[1] / total * 100) : 0) + '%'; if (color) f.style.background = color;
+      tr.appendChild(f);
+      li.appendChild(el('span', 'nm', x[0])); li.appendChild(tr); li.appendChild(el('b', null, String(x[1])));
+      li.title = x[0] + '：' + x[1] + ' 张';
+      ul.appendChild(li);
+    });
+  }
+  function drawChart(days) {
+    var g = clear($('chart')), W = Math.max(320, Math.round(g.parentNode.clientWidth - 36)), H = 220, L = 30, R = 6, T = 10, B = 26, n = days.length;
+    var max = Math.max(1, Math.max.apply(null, days.map(function (d) { return Math.max(d.created, d.solved); })));
+    var top = max <= 4 ? max : Math.ceil(max / 4) * 4, ch = H - T - B, bw = (W - L - R) / n;
+    g.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    [0, 0.5, 1].forEach(function (f) {
+      var y = T + ch - ch * f, v = Math.round(top * f);
+      if (f && v === Math.round(top * (f - 0.5))) return;
+      g.appendChild(svg('line', { x1: L, x2: W - R, y1: y, y2: y, 'class': 'gl' }));
+      var tx = svg('text', { x: L - 6, y: y + 4, 'text-anchor': 'end', 'class': 'ax' }); tx.textContent = v; g.appendChild(tx);
+    });
+    var every = Math.ceil(n / 10);
+    days.forEach(function (d, i) {
+      var x = L + i * bw, w = Math.max(1.5, bw * 0.36);
+      [[d.created, 'b1', '新建', x + bw * 0.12], [d.solved, 'b2', '解决', x + bw * 0.12 + w + 1]].forEach(function (b) {
+        var h = ch * b[0] / top, r = svg('rect', { x: b[3].toFixed(1), y: (T + ch - h).toFixed(1), width: w.toFixed(1), height: Math.max(0, h).toFixed(1), rx: Math.min(2, w / 2), 'class': b[1] });
+        var tt = svg('title', {}); tt.textContent = d.label + ' ' + b[2] + ' ' + b[0] + ' 张'; r.appendChild(tt); g.appendChild(r);
+      });
+      if (i % every === 0 || i === n - 1) { var lb = svg('text', { x: (x + bw / 2).toFixed(1), y: H - 8, 'text-anchor': 'middle', 'class': 'ax' }); lb.textContent = d.label; g.appendChild(lb); }
+    });
+    var tc = 0, ts = 0; days.forEach(function (d) { tc += d.created; ts += d.solved; });
+    g.setAttribute('aria-label', '最近 ' + n + ' 天新建 ' + tc + ' 张、解决 ' + ts + ' 张');
+  }
+  function renderReports() {
+    Array.prototype.forEach.call($('rRange').children, function (b) { b.setAttribute('aria-pressed', String(Number(b.dataset.d) === state.rDays)); });
+    if (!state.loaded) return;
+    var all = Mail.stats(state.tickets, state.rDays), from = all.days[0].start;
+    var inRange = state.tickets.filter(function (t) { return Date.parse(t.created_at) >= from; }), s = Mail.stats(inRange, state.rDays), k = Mail.kpis(state.tickets);
+    var tc = 0, ts = 0; all.days.forEach(function (d) { tc += d.created; ts += d.solved; });
+    $('rNew').textContent = tc; $('rSolved').textContent = ts; $('rOpen').textContent = k.open; $('rOver').textContent = k.over3;
+    drawChart(all.days);
+    bars($('rCat'), s.byCategory, inRange.length);
+    bars($('rPri'), Object.keys(Mail.PRIORITY).map(function (p) { return [Mail.PRIORITY[p] + '优先', s.byPriority[p]]; }), inRange.length, 'var(--info)');
+    bars($('rSt'), Object.keys(Mail.STATUS).map(function (p) { return [Mail.STATUS[p], s.byStatus[p]]; }), inRange.length, 'var(--ok)');
+  }
+  var rsz; window.addEventListener('resize', function () { clearTimeout(rsz); rsz = setTimeout(function () { if (state.r.view === 'reports') renderReports(); }, 150); });
+  $('rRange').addEventListener('click', function (e) { var b = e.target.closest('button[data-d]'); if (b) { state.rDays = Number(b.dataset.d); renderReports(); } });
+
+  function peopleRows(tb, list, withBar) {
+    clear(tb);
+    var max = 1; list.forEach(function (p) { max = Math.max(max, p.open + p.solved); });
+    if (!list.length) { var tr0 = el('tr'), td0 = el('td', 'meta', '还没有工单。'); td0.colSpan = withBar ? 4 : 3; tr0.appendChild(td0); tb.appendChild(tr0); }
+    list.forEach(function (p) {
+      var tr = el('tr');
+      tr.appendChild(el('td', null, p.name + (p.name === me ? '（我）' : '')));
+      tr.appendChild(el('td', null, String(p.open))); tr.appendChild(el('td', null, String(p.solved)));
+      if (withBar) {
+        var td = el('td'), ul = el('ul', 'bars'), li = el('li'), trk = el('span', 'track'), f = el('span', 'fill');
+        li.style.gridTemplateColumns = '1fr'; f.style.width = Math.round((p.open + p.solved) / max * 100) + '%';
+        trk.appendChild(f); li.appendChild(trk); ul.appendChild(li); td.appendChild(ul); tr.appendChild(td);
       }
-    }).catch(report);
+      tb.appendChild(tr);
+    });
+  }
+  function renderEff() {
+    if (!state.loaded) return;
+    var e = Mail.efficiency(state.tickets), k = Mail.kpis(state.tickets);
+    $('eReply').textContent = Mail.dur(e.reply); $('eReplyN').textContent = e.replyN ? '算 ' + e.replyN + ' 张学员先来信的' : '还没有回过信的工单';
+    $('eSolve').textContent = Mail.dur(e.solve); $('eSolveN').textContent = e.solveN ? '算 ' + e.solveN + ' 张已解决／关闭的' : '还没有解决的工单';
+    $('eOver').textContent = k.over3;
+    peopleRows($('ePeople'), e.people, true);
+  }
+
+  // ── 设定 ──
+  function renderSettings() {
+    var sec = state.r.sec;
+    $('setTitle').textContent = SECS[sec];
+    Array.prototype.forEach.call(document.querySelectorAll('#vSettings [data-sec]'), function (d) { d.hidden = d.dataset.sec !== sec; });
+    if (sec === 'categories') renderCats();
+    if (sec === 'users') {
+      $('uMe').textContent = '目前登入：' + (S.name || me) + '（' + me + '）' + (boss ? '，可以管理服务类型。' : '。');
+      peopleRows($('uList'), Mail.efficiency(state.tickets).people.filter(function (p) { return p.name !== '（未指派）'; }), false);
+    }
+    if (sec === 'system') { $('prefPP').value = String(state.pp); themeLabel(); }
+  }
+  function renderCats() {
+    $('catForm').hidden = !boss;
+    $('catNote').textContent = boss ? '新工单会照关键字自动猜类型（照排序，先中先算），客服可以改。名称建立后不能改，不用的请取消「使用中」，旧工单照样保留。'
+      : '新工单会照关键字自动猜类型，客服可以在工单上改。只有老板能新增或修改服务类型。';
+    var count = {}; state.tickets.forEach(function (t) { if (t.category) count[t.category] = (count[t.category] || 0) + 1; });
+    var tb = clear($('catList'));
+    if (!state.cats.length) { var tr0 = el('tr'), td0 = el('td', 'meta', '还没有服务类型。'); td0.colSpan = 6; tr0.appendChild(td0); tb.appendChild(tr0); }
+    state.cats.forEach(function (c) {
+      var tr = el('tr'); tr.dataset.cat = c.id;
+      tr.appendChild(el('td', null, c.name));
+      if (boss) {
+        var k = el('input'); k.type = 'text'; k.maxLength = 500; k.value = c.keywords; k.dataset.f = 'keywords'; k.setAttribute('aria-label', c.name + ' 的关键字');
+        var s = el('input'); s.type = 'number'; s.value = c.sort; s.dataset.f = 'sort'; s.style.width = '72px'; s.setAttribute('aria-label', c.name + ' 的排序');
+        var a = el('input'); a.type = 'checkbox'; a.checked = c.active; a.dataset.f = 'active'; a.setAttribute('aria-label', c.name + ' 使用中');
+        var b = el('button', 'btn sm', '存'); b.type = 'button'; b.dataset.save = c.id;
+        [k, s, a].forEach(function (x) { var td = el('td'); td.appendChild(x); tr.appendChild(td); });
+        tr.appendChild(el('td', null, String(count[c.name] || 0)));
+        var tdb = el('td'); tdb.appendChild(b); tr.appendChild(tdb);
+      } else {
+        tr.appendChild(el('td', 'meta', c.keywords || '—')); tr.appendChild(el('td', null, String(c.sort)));
+        tr.appendChild(el('td', null, c.active ? '是' : '否')); tr.appendChild(el('td', null, String(count[c.name] || 0))); tr.appendChild(el('td'));
+      }
+      tb.appendChild(tr);
+    });
+  }
+  $('catList').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-save]'); if (!b) return;
+    var tr = b.closest('tr'), v = function (f) { return tr.querySelector('[data-f="' + f + '"]'); };
+    b.disabled = true;
+    send('PATCH', 'mail_categories?id=eq.' + b.dataset.save, { keywords: v('keywords').value.trim(), sort: Number(v('sort').value) || 0, active: v('active').checked })
+      .then(function () { toast('服务类型存好了'); return loadCats(); }).catch(quiet).then(function () { b.disabled = false; });
+  });
+  $('catForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('cName').value.trim(); if (!name) return;
+    var sort = state.cats.reduce(function (m, c) { return Math.max(m, c.sort); }, 0) + 1;
+    send('POST', 'mail_categories', { name: name, keywords: $('cKeys').value.trim(), sort: sort })
+      .then(function () { $('catForm').reset(); toast('新增了「' + name + '」'); return loadCats(); })
+      .catch(function (e2) { if (e2.message !== 'no-cloud') fail('没新增：' + (/duplicate|unique/i.test(e2.message) ? '已经有同名的服务类型' : e2.message)); });
+  });
+  $('prefPP').addEventListener('change', function () { setPP(this.value); toast('工单列表每页 ' + state.pp + ' 张'); });
+  function themeLabel() {
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    $('prefTheme').textContent = dark ? '☀ 换成浅色模式' : '☾ 换成深色模式'; $('prefTheme').setAttribute('aria-pressed', String(dark));
+  }
+  $('prefTheme').addEventListener('click', function () { $('theme').click(); });
+  new MutationObserver(themeLabel).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  // ── 手机导航 ──
+  $('menuBtn').addEventListener('click', function () { document.body.classList.add('nav-open'); var a = document.querySelector('.nav a[aria-current]') || document.querySelector('.nav a.it'); a.focus(); });
+  $('scrim').addEventListener('click', function () { document.body.classList.remove('nav-open'); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.classList.contains('nav-open')) { document.body.classList.remove('nav-open'); $('menuBtn').focus(); } });
+
+  // ── 更新：每分钟一次，切到别的分页暂停 ──
+  function refresh() {
+    if (document.hidden || state.busy) return;
+    state.busy = true;
+    Promise.all([loadBridge(), loadQueue(), loadTickets()]).then(function () {
+      $('off').hidden = true;
+      if (state.r.view === 'ticket') return openTicket(state.r.id, true);
+    }).catch(report).then(function () { state.busy = false; });
   }
   // 立即同步：叫 Apps Script 马上跑一次（它跑完一定会报平安），看到报平安的时间变了就重新整理；最多等 60 秒
   $('syncNow').addEventListener('click', function () {
@@ -587,10 +1265,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     poll().then(function (how) {
       if (how === 'lost') fail('立即同步连不上 Apps Script（网络或网址有问题）。定时同步每分钟照常跑。');
       if (how === 'slow') fail('立即同步 60 秒还没跑完：可能定时同步正在传附件，等一下会自动更新。一直这样的话，请老板看 Apps Script 网页应用程式有没有发布新版本。');
+      if (how === 'done') toast('同步好了');
       refresh();
     }, report).then(function () { b.disabled = false; b.textContent = '⟳ 立即同步'; });
   });
 
+  route(true);
+  loadCats().catch(report);
   refresh();
   setInterval(refresh, 60000);
   document.addEventListener('visibilitychange', refresh);
