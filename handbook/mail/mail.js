@@ -179,6 +179,16 @@
     return k;
   }
 
+  // KPI 数字的颜色看数值：逾期这种坏事，有就红（bad）、没有就青（ok）；待处理／待回复清空了是青；解决有数字是青；其他不上色
+  var TONE = { over3: 'bad', over7: 'bad', fresh: 'clear', waiting: 'clear', solvedToday: 'good' };
+  function tone(key, n) {
+    var r = TONE[key];
+    if (!r || typeof n !== 'number' || isNaN(n)) return '';
+    if (r === 'bad') return n > 0 ? 'bad' : 'ok';
+    if (r === 'clear') return n > 0 ? '' : 'ok';
+    return n > 0 ? 'ok' : '';
+  }
+
   // 列表筛选＋排序。o = {tab, category('-'=未分类), priority, assignee('-'=未指派), since(天), q, sort: created|updated|priority, asc}
   var PRANK = { high: 3, medium: 2, low: 1 };
   function query(list, o, now) {
@@ -281,6 +291,6 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
+  return { tone: tone, replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
     PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });

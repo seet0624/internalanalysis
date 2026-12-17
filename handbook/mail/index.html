@@ -10,17 +10,19 @@
 <style>
 /* 邮件工单（客服工单系统）：寄到 Gmail（csshuyi5796）的信变成工单，在这里分派、回信、写内部备注、看报表。
    真正收寄信的是 Gmail 里的 Apps Script（mail/bridge.gs）。左边深色导航，右边工作区；网址 # 决定显示哪一页 */
-:root{--bg:#F5F2EC;--surface:#FFFFFF;--sunk:#F7F4EE;--hover:#FAF6EE;--ink:#22252B;--muted:#667085;--line:#E7E1D6;--field:#D8D0C1;
-  --accent:#9A6B22;--accent-hover:#7E5718;--accent-soft:#F6ECD9;--on-accent:#FFFFFF;
-  --nav:#14213D;--nav-2:#1B2B4D;--nav-ink:#E6EAF2;--nav-muted:#93A0BA;--nav-on:#26385F;
-  --bad:#B3261E;--bad-bg:#FBE9E7;--warn:#8A4B00;--warn-bg:#FFF1DC;--ok:#137333;--ok-bg:#E6F4EA;--info:#1A5DAB;--info-bg:#E5EEFA;
-  --wait:#6B3FA0;--wait-bg:#F1EAFB;--done:#5F6368;--done-bg:#EEEDEA;--note:#FFF7DB;--note-line:#EFD9A0;
-  --sans:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;--r:12px;--shadow:0 1px 2px rgba(16,24,40,.05)}
-:root[data-theme="dark"]{--bg:#0F1217;--surface:#161A21;--sunk:#12151B;--hover:#1C212A;--ink:#E8EAED;--muted:#9AA7BD;--line:#2A303C;--field:#343B49;
-  --accent:#D4AA5E;--accent-hover:#E2BE7A;--accent-soft:#3A2F1C;--on-accent:#1A1916;
-  --nav:#0B111E;--nav-2:#111A2C;--nav-on:#1D2A45;
-  --bad:#FF8A80;--bad-bg:#3A1C1A;--warn:#F2B866;--warn-bg:#33270F;--ok:#7FCC8C;--ok-bg:#183020;--info:#8AB4F8;--info-bg:#1B2A40;
-  --wait:#C9A7F5;--wait-bg:#2C2140;--done:#BDC1C6;--done-bg:#262A31;--note:#2E2814;--note-line:#5A4A1E;color-scheme:dark}
+:root{--bg:#FAF7F0;--surface:#FFFDF8;--sunk:#F5F0E4;--hover:#F7F0E0;--ink:#14110F;--muted:#6B625A;--line:#E8E1D3;--field:#DCD3C2;
+  --accent:#8C6B24;--accent-hover:#6F5419;--accent-soft:#F3EAD3;--on-accent:#FFFFFF;
+  --nav:#14110F;--nav-2:rgba(233,215,168,.08);--nav-ink:#EDE6D6;--nav-muted:#9C8F7A;--nav-on:rgba(184,147,63,.18);
+  --bad:#B23A2C;--bad-bg:#F8E4DF;--warn:#80550F;--warn-bg:#F8EDD8;--ok:#17767C;--ok-bg:#E2F1F1;--info:#3A3430;--info-bg:#ECE6DA;
+  --wait:#8C6B24;--wait-bg:#F3EAD3;--done:#6B625A;--done-bg:#EFEAE0;--note:#FBF5E6;--note-line:#E6D3A3;
+  --sans:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif;--serif:'Songti SC','STSong','Noto Serif SC','Noto Serif CJK SC','SimSun',serif;
+  --r:10px;--shadow:0 1px 2px rgb(20 17 15/.06),0 8px 24px -16px rgb(20 17 15/.18)}
+:root[data-theme="dark"]{--bg:#12100E;--surface:#1B1815;--sunk:#161411;--hover:#231F1B;--ink:#EFE8DA;--muted:#A89C89;--line:#2E2924;--field:#3B352E;
+  --accent:#D2B06A;--accent-hover:#E2C383;--accent-soft:#33291A;--on-accent:#14110F;
+  --nav:#14110F;--nav-2:rgba(233,215,168,.07);--nav-on:rgba(184,147,63,.16);
+  --bad:#EC8C7C;--bad-bg:#3A1F1A;--warn:#E8B866;--warn-bg:#33270F;--ok:#5FC4C6;--ok-bg:#14302F;--info:#D8CFBF;--info-bg:#2A2520;
+  --wait:#E2C383;--wait-bg:#33291A;--done:#A89C89;--done-bg:#26221D;--note:#2A2416;--note-line:#5A4A1E;
+  --shadow:0 1px 2px rgba(0,0,0,.3);color-scheme:dark}
 *{box-sizing:border-box}
 html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.55}
@@ -35,7 +37,7 @@ h1,h2,h3{text-shadow:none}
 a{color:var(--accent)}
 /* ── 外框：左导航 + 右边（顶栏 + 内容） ── */
 .shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
-.nav{background:var(--nav);color:var(--nav-ink);position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;padding:16px 12px}
+.nav{background:var(--nav) url(mojin-side.jpg) center bottom/100% auto no-repeat;border-right:1px solid #2A2420;color:var(--nav-ink);position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;padding:16px 12px}
 .nav-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;color:var(--nav-ink);text-decoration:none}
 .nav-brand .lg{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
 .nav-brand b{display:block;font-size:15px;line-height:1.2}.nav-brand small{display:block;font-size:11px;color:var(--nav-muted)}
@@ -43,7 +45,7 @@ a{color:var(--accent)}
 .nav a.it{position:relative;display:flex;align-items:center;gap:10px;min-height:38px;padding:0 10px;border-radius:8px;color:var(--nav-ink);text-decoration:none;font-size:14px}
 .nav a.it svg{flex:none;opacity:.85}
 .nav a.it:hover{background:var(--nav-2)}
-.nav a.it[aria-current="page"]{background:var(--nav-on);font-weight:600}
+.nav a.it[aria-current="page"]{background:var(--nav-on);font-weight:600;color:#F3E4BC}
 .nav a.it[aria-current="page"]::before{content:'';position:absolute;left:-12px;top:8px;width:3px;height:22px;border-radius:0 3px 3px 0;background:var(--accent)}
 .nav .n{margin-left:auto;min-width:22px;padding:0 7px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--nav-ink);font-size:12px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
 .nav .n:empty{display:none}
@@ -65,7 +67,7 @@ a{color:var(--accent)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.icon-btn.sync[disabled] svg{animation:none}}
 .main{min-width:0;display:flex;flex-direction:column}
-.top{position:sticky;top:0;z-index:30;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 24px;min-height:60px}
+.top{position:sticky;top:0;z-index:30;background:var(--surface);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 24px;min-height:60px}
 .back{display:inline-flex;align-items:center;gap:4px;color:var(--muted);text-decoration:none;font-size:13px;white-space:nowrap}
 .back:hover{color:var(--ink)}
 .search{position:relative;flex:1;max-width:520px}
@@ -109,11 +111,16 @@ textarea{min-height:110px;resize:vertical}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 .empty{color:var(--muted);font-size:14px;padding:40px 16px;text-align:center}
 .pg-h{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.pg-h h1{margin:0;font-size:22px;line-height:1.3}
+.pg-h h1{margin:0;font-size:24px;line-height:1.3;font-family:var(--serif);font-weight:700;letter-spacing:.06em}
+.pg-h{position:relative;padding-bottom:14px}
+.pg-h::after{content:'';position:absolute;left:0;bottom:0;width:48px;height:2px;border-radius:2px;background:#B8933F}
+h1[tabindex="-1"]:focus{outline:none}
 .pg-h p{margin:2px 0 0;color:var(--muted);font-size:13px}
 /* KPI 卡 */
 .kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
-.kpi{padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.kpi{position:relative;overflow:hidden;padding:14px 16px 14px 18px;display:flex;flex-direction:column;gap:2px}
+.kpi::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--line)}
+.kpi.ok::before{background:var(--ok)}.kpi.bad::before{background:var(--bad)}.kpi.warn::before{background:var(--warn)}
 .kpi span{font-size:12px;color:var(--muted)}
 .kpi b{font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
 .kpi.warn b{color:var(--warn)}.kpi.bad b{color:var(--bad)}.kpi.ok b{color:var(--ok)}
@@ -353,12 +360,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div class="pg-h"><div><h1 id="listTitle" tabindex="-1">工单总览</h1><p id="listSub"></p></div></div>
       <div class="kpis" id="kpis" style="margin-top:16px">
         <div class="card kpi"><span>未结工单</span><b id="kOpen">—</b></div>
-        <div class="card kpi warn"><span>待处理</span><b id="kNew">—</b></div>
+        <div class="card kpi"><span>待处理</span><b id="kNew">—</b></div>
         <div class="card kpi"><span>待回复</span><b id="kWait">—</b></div>
         <div class="card kpi"><span>处理中</span><b id="kDoing">—</b></div>
-        <div class="card kpi warn"><span>逾期 3 天以上</span><b id="kOver3">—</b></div>
-        <div class="card kpi bad"><span>逾期 7 天以上</span><b id="kOver7">—</b></div>
-        <div class="card kpi ok"><span>今日解决</span><b id="kSolved">—</b></div>
+        <div class="card kpi"><span>逾期 3 天以上</span><b id="kOver3">—</b></div>
+        <div class="card kpi"><span>逾期 7 天以上</span><b id="kOver7">—</b></div>
+        <div class="card kpi"><span>今日解决</span><b id="kSolved">—</b></div>
       </div>
       <section class="card" style="margin-top:16px" aria-labelledby="listTitle">
         <div class="tabs" id="filters" role="tablist" aria-label="按状态">
@@ -454,9 +461,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <div class="seg" id="rRange" role="group" aria-label="期间"><button type="button" data-d="7">7 天</button><button type="button" data-d="30">30 天</button><button type="button" data-d="90">90 天</button></div></div>
       <div class="kpis" style="margin-top:16px;grid-template-columns:repeat(4,minmax(0,1fr))">
         <div class="card kpi"><span>期间新建</span><b id="rNew">—</b></div>
-        <div class="card kpi ok"><span>期间解决</span><b id="rSolved">—</b></div>
+        <div class="card kpi"><span>期间解决</span><b id="rSolved">—</b></div>
         <div class="card kpi"><span>目前未结</span><b id="rOpen">—</b></div>
-        <div class="card kpi warn"><span>逾期 3 天以上</span><b id="rOver">—</b></div>
+        <div class="card kpi"><span>逾期 3 天以上</span><b id="rOver">—</b></div>
       </div>
       <section class="card panel" style="margin-top:18px"><h2>每天新建与解决</h2>
         <div class="legend"><span><i style="background:var(--accent)"></i>新建</span><span><i style="background:var(--info)"></i>解决</span></div>
@@ -473,7 +480,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div class="kpis" style="margin-top:16px;grid-template-columns:repeat(3,minmax(0,1fr))">
         <div class="card kpi"><span>平均第一次回信</span><b id="eReply">—</b><span id="eReplyN"></span></div>
         <div class="card kpi"><span>平均解决时间</span><b id="eSolve">—</b><span id="eSolveN"></span></div>
-        <div class="card kpi warn"><span>逾期 3 天以上</span><b id="eOver">—</b><span>待处理或待回复，3 天没人理</span></div>
+        <div class="card kpi"><span>逾期 3 天以上</span><b id="eOver">—</b><span>待处理或待回复，3 天没人理</span></div>
       </div>
       <section class="card" style="margin-top:18px"><div class="tblwrap"><table class="tbl plain">
         <thead><tr><th>负责人</th><th>未结</th><th>已解决／关闭（近 90 天）</th><th style="width:40%">工作量</th></tr></thead>
@@ -564,7 +571,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="mail.js?v=20261217b"></script>
+<script src="mail.js?v=20261217c"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -830,7 +837,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     if (sc === 'overview' && state.loaded) {
       var k = Mail.kpis(state.tickets);
       [['kOpen', 'open'], ['kNew', 'fresh'], ['kWait', 'waiting'], ['kDoing', 'doing'], ['kOver3', 'over3'], ['kOver7', 'over7'], ['kSolved', 'solvedToday']]
-        .forEach(function (x) { $(x[0]).textContent = k[x[1]]; });
+        .forEach(function (x) { kset(x[0], k[x[1]], x[1]); });
     }
     Array.prototype.forEach.call($('filters').children, function (b) {
       var tab = b.dataset.tab;
@@ -1278,7 +1285,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     var all = Mail.stats(state.tickets, state.rDays), from = all.days[0].start;
     var inRange = state.tickets.filter(function (t) { return Date.parse(t.created_at) >= from; }), s = Mail.stats(inRange, state.rDays), k = Mail.kpis(state.tickets);
     var tc = 0, ts = 0; all.days.forEach(function (d) { tc += d.created; ts += d.solved; });
-    $('rNew').textContent = tc; $('rSolved').textContent = ts; $('rOpen').textContent = k.open; $('rOver').textContent = k.over3;
+    $('rNew').textContent = tc; kset('rSolved', ts, 'solvedToday'); $('rOpen').textContent = k.open; kset('rOver', k.over3, 'over3');
     drawChart(all.days);
     bars($('rCat'), s.byCategory, inRange.length);
     bars($('rPri'), Object.keys(Mail.PRIORITY).map(function (p) { return [Mail.PRIORITY[p] + '优先', s.byPriority[p]]; }), inRange.length, 'var(--info)');
@@ -1303,12 +1310,17 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       tb.appendChild(tr);
     });
   }
+  // KPI 格子：写数字，颜色照 Mail.tone（逾期有就红、没有就青…）
+  function kset(id, n, key) {
+    var b = $(id); b.textContent = n;
+    b.parentNode.className = 'card kpi' + (Mail.tone(key, n) ? ' ' + Mail.tone(key, n) : '');
+  }
   function renderEff() {
     if (!state.loaded) return;
     var e = Mail.efficiency(state.tickets), k = Mail.kpis(state.tickets);
     $('eReply').textContent = Mail.dur(e.reply); $('eReplyN').textContent = e.replyN ? '算 ' + e.replyN + ' 张学员先来信的' : '还没有回过信的工单';
     $('eSolve').textContent = Mail.dur(e.solve); $('eSolveN').textContent = e.solveN ? '算 ' + e.solveN + ' 张已解决／关闭的' : '还没有解决的工单';
-    $('eOver').textContent = k.over3;
+    kset('eOver', k.over3, 'over3');
     peopleRows($('ePeople'), e.people, true);
   }
 

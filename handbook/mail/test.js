@@ -660,6 +660,15 @@ t('筛选：分页签、服务类型、优先级、指派人（含未指派）�
   assert.deepStrictEqual(ids({ q: 'u1@x' }), [1]);
 });
 
+t('KPI 颜色看数字：坏事有就红、没有就青；好事有就青', function () {
+  assert.strictEqual(M.tone('over3', 2), 'bad'); assert.strictEqual(M.tone('over7', 0), 'ok');
+  assert.strictEqual(M.tone('fresh', 0), 'ok'); assert.strictEqual(M.tone('fresh', 5), '');   // 有待处理是平常事，不报红
+  assert.strictEqual(M.tone('waiting', 0), 'ok'); assert.strictEqual(M.tone('waiting', 3), '');
+  assert.strictEqual(M.tone('solvedToday', 3), 'ok'); assert.strictEqual(M.tone('solvedToday', 0), '');
+  assert.strictEqual(M.tone('open', 9), ''); assert.strictEqual(M.tone('over3', NaN), '');   // 还没载入、未知的格子不上色
+  assert.strictEqual(M.tone('nope', 1), '');
+});
+
 t('排序：建单、更新、优先级（同级看更新）；分页', function () {
   var list = [tk(1, { created_at: iso(NOW - 3 * DAY), updated_at: iso(NOW - 1 * DAY), priority: 'low' }),
     tk(2, { created_at: iso(NOW - 1 * DAY), updated_at: iso(NOW - 3 * DAY), priority: 'high' }),
