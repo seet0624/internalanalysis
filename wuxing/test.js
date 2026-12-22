@@ -158,6 +158,20 @@ t('页面载入 check.js 的版本号跟 hq/ 共用档案不一样就要换（ch
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.doesNotMatch(html, /check\.js\?v=20261127a"/, 'check.js 这次有改，版本号要换新');
 });
+t('开运吊坠五行最多 6 个：超过就要问；刚好 6 个没问题（老板 2026-12 定）', () => {
+  // 7 对「数字 + 颜色」的版面（假资料）
+  const head = [['开运吊坠配制信息表'], ['订单基本信息', '', '', '配制信息'],
+    ['序号', '订单编号', '商品标题', '数字', '颜色', '数字', '颜色', '数字', '颜色', '数字', '颜色', '数字', '颜色', '数字', '颜色', '数字', '颜色', '配制人']];
+  const row = (no, title, k) => {
+    const r = [String(no), 'T0000000000' + no, title];
+    for (let i = 0; i < 7; i++) r.push(i < k ? String(i + 1) : '', i < k ? '黄' : '');
+    return r.concat(['']);
+  };
+  const m = msgs(head.concat([row(1, '开运吊坠', 7), row(2, '开运吊坠', 6), row(3, '开运五行狮子', 7)]));
+  assert.match(m[0], /开运吊坠五行最多 6 个，现在有 7 个/);
+  assert.strictEqual(m[1], '');
+  assert.doesNotMatch(m[2], /最多 6 个/);   // 狮子不是吊坠
+});
 t('读不懂的表（没有「商品标题」或「配制信息」）回传 ok: false', () => {
   assert.strictEqual(WX.check([['随便一个表'], ['甲', '乙']]).ok, false);
 });
