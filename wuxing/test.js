@@ -167,10 +167,13 @@ t('开运吊坠五行最多 6 个：超过就要问；刚好 6 个没问题（�
     for (let i = 0; i < 7; i++) r.push(i < k ? String(i + 1) : '', i < k ? '黄' : '');
     return r.concat(['']);
   };
-  const m = msgs(head.concat([row(1, '开运吊坠', 7), row(2, '开运吊坠', 6), row(3, '开运五行狮子', 7)]));
+  const m = msgs(head.concat([row(1, '开运吊坠', 7), row(2, '开运吊坠', 6), row(3, '开运五行狮子', 7), row(4, '開運吊墜', 7), row(5, '开运 吊坠（女款）', 7), row(6, '戒指（赠开运吊坠）', 7)]));
   assert.match(m[0], /开运吊坠五行最多 6 个，现在有 7 个/);
   assert.strictEqual(m[1], '');
   assert.doesNotMatch(m[2], /最多 6 个/);   // 狮子不是吊坠
+  assert.match(m[3], /最多 6 个/);   // 繁体
+  assert.match(m[4], /最多 6 个/);   // 中间有空格、后面有括号
+  assert.doesNotMatch(m[5], /最多 6 个/);   // 赠品括号里的不算
 });
 t('读不懂的表（没有「商品标题」或「配制信息」）回传 ok: false', () => {
   assert.strictEqual(WX.check([['随便一个表'], ['甲', '乙']]).ok, false);

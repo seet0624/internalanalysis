@@ -12,7 +12,7 @@
     { has: /狮子/, n: 4, label: '五行狮子' }
   ];
   // 最多几个：开运吊坠只有 6 个五行，超过就有问题（老板 2026-12 定）
-  var MAX = [{ has: /开运吊坠/, n: 6, label: '开运吊坠' }];
+  var MAX = [{ has: /[开開][运運]\s*吊[坠墜]/, n: 6, label: '开运吊坠' }];   // 繁体、中间有空格也算
 
   function text(v) {
     if (v == null) return '';
@@ -84,8 +84,9 @@
           MIN.forEach(function (m) {
             if (m.has.test(product) && filled.length < m.n) add(m.label + '五行最少要 ' + m.n + ' 个，现在只有 ' + filled.length + ' 个，要问', titleCell);
           });
+          // 括号里的不算（套餐「戒指（赠开运吊坠）」审的是戒指）
           MAX.forEach(function (m) {
-            if (m.has.test(product) && filled.length > m.n) add(m.label + '五行最多 ' + m.n + ' 个，现在有 ' + filled.length + ' 个，要问', titleCell);
+            if (m.has.test(product.replace(/[（(][^）)]*[）)]/g, '')) && filled.length > m.n) add(m.label + '五行最多 ' + m.n + ' 个，现在有 ' + filled.length + ' 个，要问', titleCell);
           });
           if (/狮子/.test(product)) filled.forEach(function (f) { if (f.c === '蓝') add('五行狮子没有蓝色（数字 ' + f.n + '）', f.cells); });
           if (/九合/.test(product)) {
