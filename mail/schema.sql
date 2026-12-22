@@ -671,3 +671,75 @@ $$;
 revoke execute on function public.mail_bundle_add(text, int, jsonb), public.mail_reply_queue(bigint, text, jsonb), public.mail_ticket_create(text, text, text, text, text, text, text),
   public.mail_guess_category(text), public.mail_guess_priority(text) from public, anon, authenticated;
 grant execute on function public.mail_reply_queue(bigint, text, jsonb), public.mail_ticket_create(text, text, text, text, text, text, text) to authenticated;
+
+-- ═══ 2026-12：写新邮件、封锁寄件人、客服自己管服务类型和客服名单 ═══
+-- ① 写新邮件（kind = 'compose'）：mail_compose_queue 先建工单（thread_id 先放 'pending-…'、状态处理中），再排一封信；
+--    桥接寄出后 mail_bridge_done 补上 Gmail 邮件串编号，学员回信就进同一张工单。桥接（bridge.gs）不用改：寄新信那段本来就用 job.to
+alter table public.mail_outbox add column to_addr text check (to_addr is null or (length(to_addr) <= 200 and to_addr ~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$'));
+alter table public.mail_outbox drop constraint mail_outbox_kind_check;
+alter table public.mail_outbox add constraint mail_outbox_kind_check check (kind in ('reply', 'new', 'notice', 'compose'));
+alter table public.mail_outbox drop constraint mail_outbox_check;
+alter table public.mail_outbox add constraint mail_outbox_check check ((kind = 'reply' and center_id is null and to_addr is null) or (kind = 'new' and center_id is not null and to_addr is null)
+  or (kind = 'notice' and center_id is not null and notice_id is not null and to_addr is null)
+  or (kind = 'compose' and center_id is null and ticket_id is not null and to_addr is not null));
+
+create function public.mail_compose_queue(p_to text, p_name text, p_subject text, p_body text, p_category text, p_priority text, p_agent text, p_files jsonb)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare tid bigint; nid bigint; v_to text := lower(trim(coalesce(p_to, '')));
+  v_agent text := (select a.name from public.mail_agents a where a.name = p_agent and a.active);
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限寄信' using errcode = '42501'; end if;
+  if v_to !~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$' or length(v_to) > 200 then raise exception '收件人邮箱格式不对' using errcode = '22023'; end if;
+  if trim(coalesce(p_subject, '')) = '' then raise exception '请写主旨' using errcode = '22023'; end if;
+  if p_subject ~ '[\r\n]' then raise exception '主旨不能换行' using errcode = '22023'; end if;
+  if trim(coalesce(p_body, '')) = '' then raise exception '请写内容' using errcode = '22023'; end if;
+  insert into public.mail_tickets (thread_id, subject, counterpart, counterpart_name, source, status, unread, priority, category, snippet, assignee)
+    values ('pending-' || gen_random_uuid(), left(trim(p_subject), 250), v_to, left(trim(coalesce(p_name, '')), 120), 'email', 'doing', false,
+      case when p_priority in ('high', 'medium', 'low') then p_priority else 'medium' end,
+      coalesce((select c.name from public.mail_categories c where c.name = p_category and c.active), ''),
+      left(regexp_replace(p_body, '\s+', ' ', 'g'), 160), v_agent)
+    returning id into tid;
+  if jsonb_array_length(coalesce(p_files, '[]'::jsonb)) > 0 then
+    nid := public.mail_bundle_add(left('新邮件：' || trim(p_subject), 250), 1, p_files);
+  end if;
+  insert into public.mail_outbox (kind, ticket_id, to_addr, notice_id, subject, body) values ('compose', tid, v_to, nid, left(trim(p_subject), 250), p_body);
+  return tid;
+end $$;
+revoke execute on function public.mail_compose_queue(text, text, text, text, text, text, text, jsonb) from public, anon;
+grant execute on function public.mail_compose_queue(text, text, text, text, text, text, text, jsonb) to authenticated;
+-- 同一次也改了（完整内容看云端）：
+--   mail_reply_queue：thread_id like 'pending-%'（新邮件还没寄出）就不让回
+--   mail_bridge_pull：returning 多带 to_addr，'to' = coalesce(服务中心邮箱, to_addr)
+--   mail_bridge_done：kind = 'compose' 寄出后 update mail_tickets set thread_id = p_thread（没被别的工单用掉才换）, last_at, first_reply_at
+--   mail_bridge_push：「新邮件串要不要开工单」那段，寄件人也要 not public.mail_is_blocked(...)
+
+-- ② 封锁寄件人：整个邮箱（a@b.com）或整个网域（@b.com）。只挡新的邮件串变工单，已经有的工单照常收
+create table public.mail_blocked (
+  id bigint generated always as identity primary key,
+  pattern text not null unique check (pattern = lower(pattern) and length(pattern) <= 200
+    and pattern ~ '^([^@[:space:]<>,;"]+)?@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$'),
+  note text not null default '' check (length(note) <= 100),
+  agent text check (agent is null or length(agent) <= 60),
+  created_at timestamptz not null default now()
+);
+alter table public.mail_blocked enable row level security;
+revoke all on public.mail_blocked from anon, authenticated;
+grant select, delete on public.mail_blocked to authenticated;
+create policy mail_blocked_read on public.mail_blocked for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+create policy mail_blocked_del on public.mail_blocked for delete to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+create function public.mail_is_blocked(a text) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.mail_blocked b where b.pattern = lower(coalesce(a, ''))
+    or (left(b.pattern, 1) = '@' and right(lower(coalesce(a, '')), length(b.pattern)) = b.pattern))
+$$;
+revoke execute on function public.mail_is_blocked(text) from public, anon, authenticated;
+-- mail_block_add(p_pattern, p_note, p_agent, p_close)：新增封锁（不能封整个 gmail / outlook / qq… 网域），p_close 时把这个寄件人未结的工单关掉，回传关了几张
+
+-- ③ 服务类型：海外客服也能新增、改关键字、停用；名称建立后谁都不能改（旧工单用名称对应）
+create policy mail_categories_os_add on public.mail_categories for insert to authenticated with check ((select public.hq_role()) = 'os');
+create policy mail_categories_os_edit on public.mail_categories for update to authenticated using ((select public.hq_role()) = 'os') with check ((select public.hq_role()) = 'os');
+-- trigger mail_categories_lock：new.name 跟 old.name 不一样就报错
+-- mail_reclassify()：未分类、还没结的工单照现在的关键字再猜一次，回传分了几张
+
+-- ④ 客服名单：海外客服也能管，但只能透过函数（不能删、不能改名，纪录要留着）
+--   mail_agent_add(p_name)：新增；以前有过的就恢复使用中
+--   mail_agent_leave(p_name)：停用；手上未结的工单一张一张分给当下未结最少的使用中同事，回传 {moved, to: {名字: 张数}}

@@ -164,16 +164,33 @@
     return true;
   }
 
-  // 逾期：跟海外门户同一个定义（待处理/待回复，最后来信超过 3 天）
-  function overdue(t, days, now) { return (t.status === 'new' || t.status === 'waiting') && ms(t.last_at) < (now || Date.now()) - days * DAY; }
+  // 超过 N 天没跟进（跟海外门户同一个定义）：待处理/待回复看最后来信（学员在等我们）；处理中看最后动静（回信、备注、改状态）
+  function since(t) { return t.status === 'doing' ? ms(t.updated_at) : ms(t.last_at); }
+  function stale(t, days, now) { return !!OPEN[t.status] && since(t) < (now || Date.now()) - days * DAY; }
+  function staleDays(t, now) { return Math.floor(((now || Date.now()) - since(t)) / DAY); }
+  // 一进来跳的提醒：选了「我是」就列我的和还没人接的，没选就全部；最久没动的排前面
+  function staleList(list, me, now) {
+    return list.filter(function (t) { return stale(t, 3, now) && (!me || !t.assignee || t.assignee === me); })
+      .sort(function (a, b) { return since(a) - since(b) || a.id - b.id; });
+  }
+  var EMAIL = /^[^@\s<>,;"]+@[^@\s<>,;"]+\.[^@\s<>,;"]+$/;
+  function isEmail(s) { return EMAIL.test(String(s || '').trim()); }
+  // 封锁寄件人：整个邮箱或整个网域（@b.com）；公共邮箱网域不能整个封（学员也用）。跟云端 mail_block_add 同一套规则
+  var PUBLIC = /^@(gmail|googlemail|outlook|hotmail|yahoo|icloud|qq|163|126)\.com$/;
+  function blockPattern(s) {
+    var v = String(s || '').trim(), m = v.match(/<([^<>]+)>/);
+    v = (m ? m[1] : v).trim().toLowerCase();
+    if (v.length > 200 || !/^([^@\s<>,;"]+)?@[^@\s<>,;"]+\.[^@\s<>,;"]+$/.test(v) || PUBLIC.test(v)) return '';
+    return v;
+  }
   function kpis(list, now) {
     now = now || Date.now();
     var k = { open: 0, fresh: 0, doing: 0, waiting: 0, over3: 0, over7: 0, solvedToday: 0 }, today = dayStart(now);
     list.forEach(function (t) {
       if (OPEN[t.status]) k.open++;
       if (t.status === 'new') k.fresh++; else if (t.status === 'doing') k.doing++; else if (t.status === 'waiting') k.waiting++;
-      if (overdue(t, 3, now)) k.over3++;
-      if (overdue(t, 7, now)) k.over7++;
+      if (stale(t, 3, now)) k.over3++;
+      if (stale(t, 7, now)) k.over7++;
       if ((t.status === 'done' || t.status === 'closed') && ms(t.solved_at) >= today) k.solvedToday++;
     });
     return k;
@@ -195,7 +212,8 @@
     o = o || {}; now = now || Date.now();
     var q = String(o.q || '').trim().toLowerCase(), from = o.since ? now - o.since * DAY : 0;
     var rows = list.filter(function (t) {
-      if (o.tab && o.tab !== 'all' && t.status !== o.tab) return false;
+      if (o.tab && o.tab !== 'all' && (o.tab === 'open' ? !OPEN[t.status] : t.status !== o.tab)) return false;
+      if (o.stale && !stale(t, o.stale, now)) return false;
       if (o.category && (o.category === '-' ? t.category : t.category !== o.category)) return false;
       if (o.priority && t.priority !== o.priority) return false;
       if (o.assignee && (o.assignee === '-' ? t.assignee : t.assignee !== o.assignee)) return false;
@@ -291,6 +309,6 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
+  return { stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
     PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });
