@@ -653,9 +653,9 @@ t('超过 3 天没跟进：待处理/待回复看最后来信；处理中看最�
 });
 
 t('弹窗清单：选了「我是」就列我的和还没人接的；没选就全部；最久的排前面', function () {
-  var list = [tk(1, { assignee: 'Moon', last_at: iso(NOW - 4 * DAY) }), tk(2, { assignee: 'Kevin', last_at: iso(NOW - 6 * DAY) }),
-    tk(3, { last_at: iso(NOW - 9 * DAY) }), tk(4, { assignee: 'Moon', last_at: iso(NOW - DAY) })];
-  assert.deepStrictEqual(M.staleList(list, 'Moon', NOW).map(function (x) { return x.id; }), [3, 1]);
+  var list = [tk(1, { assignee: '客服甲', last_at: iso(NOW - 4 * DAY) }), tk(2, { assignee: '客服乙', last_at: iso(NOW - 6 * DAY) }),
+    tk(3, { last_at: iso(NOW - 9 * DAY) }), tk(4, { assignee: '客服甲', last_at: iso(NOW - DAY) })];
+  assert.deepStrictEqual(M.staleList(list, '客服甲', NOW).map(function (x) { return x.id; }), [3, 1]);
   assert.deepStrictEqual(M.staleList(list, '', NOW).map(function (x) { return x.id; }), [3, 2, 1]);
 });
 
@@ -665,6 +665,10 @@ t('总览数字卡可以按：未结、逾期筛选', function () {
   assert.deepStrictEqual(ids({ tab: 'open' }), [1, 2, 4]);
   assert.deepStrictEqual(ids({ tab: 'all', stale: 3 }), [2, 4]);
   assert.deepStrictEqual(ids({ tab: 'all', stale: 7 }), [4]);
+  // 「今日解决」：今天标成已解决或已关闭的（跟卡上的数字一样）
+  var sv = [tk(5, { status: 'done', solved_at: iso(NOW - 3600000) }), tk(6, { status: 'closed', solved_at: iso(NOW - 2 * 3600000) }), tk(7, { status: 'done', solved_at: iso(NOW - 2 * DAY) }), tk(8)];
+  assert.deepStrictEqual(M.query(sv, { tab: 'all', today: 1 }, NOW).map(function (x) { return x.id; }).sort(), [5, 6]);
+  assert.strictEqual(M.query(sv, { tab: 'all', today: 1 }, NOW).length, M.kpis(sv, NOW).solvedToday);
   // 页面：七张数字卡都是按钮，并且说清楚按了筛什么
   var html = read('index.html');
   ['kOpen', 'kNew', 'kWait', 'kDoing', 'kOver3', 'kOver7', 'kSolved'].forEach(function (id) {
@@ -693,6 +697,7 @@ t('页面：设定合成一个，里面分页签；新增工单改成写新邮�
   assert.doesNotMatch(html, /\bconfirm\(/, '用自己的确认弹窗，不用浏览器的 confirm()');
   assert.match(html, /mail_agent_leave/); assert.match(html, /mail_block_add/); assert.match(html, /mail_reclassify/);
   assert.match(html, /<dialog id="staleDlg"/);
+  assert.match(html, /mail_compose_retry/, '没寄出的新邮件可以重寄');
 });
 
 t('回信框可以贴上或拖进图片（变成附件）', function () {

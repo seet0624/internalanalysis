@@ -743,3 +743,12 @@ create policy mail_categories_os_edit on public.mail_categories for update to au
 -- ④ 客服名单：海外客服也能管，但只能透过函数（不能删、不能改名，纪录要留着）
 --   mail_agent_add(p_name)：新增；以前有过的就恢复使用中
 --   mail_agent_leave(p_name)：停用；手上未结的工单一张一张分给当下未结最少的使用中同事，回传 {moved, to: {名字: 张数}}
+--   （没有其他使用中的同事就变未指派）
+
+-- ⑤ 审核部意见（同月）：
+--   mail_tickets_touch：current_setting('mail.keep_updated') = '1' 时不刷新 updated_at。mail_reclassify、mail_agent_leave 会设这个，
+--     系统自动改的不算「有跟进」，逾期提醒才不会被藏起来
+--   mail_compose_retry(p_outbox)：新邮件没寄出（failed／cancelled、工单还是 pending-）就在同一张工单重排一封；附件已经清掉就不带，
+--     回传 {with_files, had_files}；同一张工单已有一封在排队就不让
+--   mail_compose_queue：主旨挡所有控制字元（[[:cntrl:]] 和 U+0085、U+2028、U+2029）
+--   mail_block_add：登记且启用的服务中心邮箱（或它的网域）不能封锁

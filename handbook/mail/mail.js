@@ -214,6 +214,7 @@
     var rows = list.filter(function (t) {
       if (o.tab && o.tab !== 'all' && (o.tab === 'open' ? !OPEN[t.status] : t.status !== o.tab)) return false;
       if (o.stale && !stale(t, o.stale, now)) return false;
+      if (o.today && !((t.status === 'done' || t.status === 'closed') && ms(t.solved_at) >= dayStart(now))) return false;   // 跟 KPI「今日解决」同一个算法
       if (o.category && (o.category === '-' ? t.category : t.category !== o.category)) return false;
       if (o.priority && t.priority !== o.priority) return false;
       if (o.assignee && (o.assignee === '-' ? t.assignee : t.assignee !== o.assignee)) return false;
