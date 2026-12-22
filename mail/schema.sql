@@ -750,5 +750,48 @@ create policy mail_categories_os_edit on public.mail_categories for update to au
 --     系统自动改的不算「有跟进」，逾期提醒才不会被藏起来
 --   mail_compose_retry(p_outbox)：新邮件没寄出（failed／cancelled、工单还是 pending-）就在同一张工单重排一封；附件已经清掉就不带，
 --     回传 {with_files, had_files}；同一张工单已有一封在排队就不让
---   mail_compose_queue：主旨挡所有控制字元（[[:cntrl:]] 和 U+0085、U+2028、U+2029）
---   mail_block_add：登记且启用的服务中心邮箱（或它的网域）不能封锁
+--   下面两个函数的完整定义取代上面同名的（主旨挡所有控制字元；登记的服务中心不能封锁）
+-- 主旨挡所有控制字元；登记的服务中心不能封锁
+create or replace function public.mail_compose_queue(p_to text, p_name text, p_subject text, p_body text, p_category text, p_priority text, p_agent text, p_files jsonb)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare tid bigint; nid bigint; v_to text := lower(trim(coalesce(p_to, '')));
+  v_agent text := (select a.name from public.mail_agents a where a.name = p_agent and a.active);
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限寄信' using errcode = '42501'; end if;
+  if v_to !~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$' or length(v_to) > 200 then raise exception '收件人邮箱格式不对' using errcode = '22023'; end if;
+  if trim(coalesce(p_subject, '')) = '' then raise exception '请写主旨' using errcode = '22023'; end if;
+  if p_subject ~ '[[:cntrl:]\u0085\u2028\u2029]' then raise exception '主旨不能换行' using errcode = '22023'; end if;
+  if trim(coalesce(p_body, '')) = '' then raise exception '请写内容' using errcode = '22023'; end if;
+  insert into public.mail_tickets (thread_id, subject, counterpart, counterpart_name, source, status, unread, priority, category, snippet, assignee)
+    values ('pending-' || gen_random_uuid(), left(trim(p_subject), 250), v_to, left(trim(coalesce(p_name, '')), 120), 'email', 'doing', false,
+      case when p_priority in ('high', 'medium', 'low') then p_priority else 'medium' end,
+      coalesce((select c.name from public.mail_categories c where c.name = p_category and c.active), ''),
+      left(regexp_replace(p_body, '\s+', ' ', 'g'), 160), v_agent)
+    returning id into tid;
+  if jsonb_array_length(coalesce(p_files, '[]'::jsonb)) > 0 then
+    nid := public.mail_bundle_add(left('新邮件：' || trim(p_subject), 250), 1, p_files);
+  end if;
+  insert into public.mail_outbox (kind, ticket_id, to_addr, notice_id, subject, body) values ('compose', tid, v_to, nid, left(trim(p_subject), 250), p_body);
+  return tid;
+end $$;
+
+create or replace function public.mail_block_add(p_pattern text, p_note text, p_agent text, p_close boolean) returns int
+language plpgsql security definer set search_path = '' as $$
+declare v text := lower(trim(coalesce(p_pattern, ''))); n int := 0;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限' using errcode = '42501'; end if;
+  if v !~ '^([^@[:space:]<>,;"]+)?@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$' or length(v) > 200 then
+    raise exception '请输入邮箱（a@b.com）或网域（@b.com）' using errcode = '22023'; end if;
+  if v ~* '@(gmail|googlemail|outlook|hotmail|yahoo|icloud|qq|163|126)\.com$' and left(v, 1) = '@' then
+    raise exception '不能封锁整个 % （学员也用），请输入完整邮箱', v using errcode = '22023'; end if;
+  if exists (select 1 from public.mail_centers c where c.active and (lower(c.email) = v or (left(v, 1) = '@' and right(lower(c.email), length(v)) = v))) then
+    raise exception '这是登记的服务中心邮箱（或网域），不能封锁' using errcode = '22023'; end if;
+  insert into public.mail_blocked (pattern, note, agent) values (v, left(trim(coalesce(p_note, '')), 100),
+    (select a.name from public.mail_agents a where a.name = p_agent)) on conflict (pattern) do nothing;
+  if p_close then
+    update public.mail_tickets t set status = 'closed' where t.status in ('new', 'waiting', 'doing') and t.source = 'email'
+      and (t.counterpart = v or (left(v, 1) = '@' and right(t.counterpart, length(v)) = v));
+    get diagnostics n = row_count;
+  end if;
+  return n;
+end $$;

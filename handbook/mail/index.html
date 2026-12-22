@@ -823,7 +823,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
           if (r.kind === 'compose' && r.status === 'failed') {
             var row2 = el('div', 'row'), again = el('button', 'btn sm primary', '重新寄出'); again.type = 'button'; again.dataset.retry = r.id;
             var go = el('a', 'btn sm', '看工单'); go.href = '#t/' + r.ticket_id;
-            row2.appendChild(again); row2.appendChild(go); row2.appendChild(btn); li.appendChild(row2);
+            row2.appendChild(again); row2.appendChild(go); li.appendChild(row2);   // 不给「知道了」：取消了就看不到、没办法重寄
           } else li.appendChild(btn);
         }
         ul.appendChild(li);
@@ -1189,7 +1189,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         return api('mail_files?select=id,message_id,idx,name,size,note&message_id=in.(' + ids.join(',') + ')&order=idx.asc').then(function (fs) { return [ms, fs || []]; },
           function (e) { if (e.message === 'no-cloud') throw e; return [ms, null]; });   // 附件清单读不到，工单照样打开
       }),
-      api('mail_outbox?select=id,kind,body,status,error,created_by,created_at,notice_id&ticket_id=eq.' + id + '&or=(status.in.(queued,sending,failed),and(kind.eq.compose,status.eq.sent))&order=id.asc'),
+      api('mail_outbox?select=id,kind,body,status,error,created_by,created_at,notice_id&ticket_id=eq.' + id + '&or=(status.in.(queued,sending,failed),and(kind.eq.compose,status.in.(sent,cancelled)))&order=id.asc'),
       api('mail_notes?select=id,body,agent,created_by,created_at&ticket_id=eq.' + id + '&order=id.asc')
     ]).then(function (r) {
       if (!state.open || state.open.id !== id) return;
@@ -1205,12 +1205,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       });
       // 新邮件：还没寄出（排队、寄失败）就不能接着回；寄出了但 Gmail 那封还没同步进来，先显示出去的那封
       var outs = (r[0][0] || []).some(function (m) { return m.direction === 'out'; });
-      state.pendingCompose = (r[1] || []).some(function (o) { return o.kind === 'compose' && o.status !== 'sent'; }) && !(r[0][0] || []).length;
+      var cps = (r[1] || []).filter(function (o) { return o.kind === 'compose'; }), live = cps.filter(function (o) { return o.status !== 'cancelled'; });
+      state.pendingCompose = !!cps.length && !cps.some(function (o) { return o.status === 'sent'; }) && !(r[0][0] || []).length;
+      // 取消掉的新邮件：只有在没有别封（排队、寄出、失败）的时候才列出来，让人可以重寄
       setMode(state.mode);
-      (r[1] || []).filter(function (o) { return o.kind !== 'compose' || o.status !== 'sent' || !outs; }).forEach(function (o) {
+      (r[1] || []).filter(function (o) { return o.kind !== 'compose' || (o.status === 'sent' ? !outs : o.status !== 'cancelled' || (!live.length && o === cps[cps.length - 1])); }).forEach(function (o) {
         var c = chat('out wait ' + o.status, '客', (o.kind === 'compose' ? '新邮件 · ' : '') + Mail.OUT[o.status] + (o.notice_id ? ' · 带附件' : '') + (o.error ? ' · ' + o.error : ''), o.created_by + ' · ' + Mail.ago(o.created_at));
         c[1].appendChild(el('div', 'b', o.body));
-        if (o.kind === 'compose' && o.status === 'failed') { var rt2 = el('button', 'btn sm primary', '重新寄出'); rt2.type = 'button'; rt2.addEventListener('click', function () { retryCompose(o.id, rt2); }); c[1].appendChild(rt2); }
+        if (o.kind === 'compose' && (o.status === 'failed' || o.status === 'cancelled')) { var rt2 = el('button', 'btn sm primary', '重新寄出'); rt2.type = 'button'; rt2.addEventListener('click', function () { retryCompose(o.id, rt2); }); c[1].appendChild(rt2); }
         items.push([o.created_at, c[0]]);
       });
       (r[2] || []).forEach(function (n) {
@@ -1451,7 +1453,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   }
   function renderBlocked() {
     var tb = clear($('blList'));
-    if (!state.blocked.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.blockedOk ? '还没有封锁任何寄件人。' : '读取中…'); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0); }
+    if (!state.blocked.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.blockedOk ? '还没有封锁任何寄件人。' : state.blockedErr ? '封锁名单读不到，请重新整理。' : '读取中…'); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0); }
     state.blocked.forEach(function (b) {
       var tr = el('tr');
       tr.appendChild(el('td', null, b.pattern)); tr.appendChild(el('td', 'meta', b.note || '—')); tr.appendChild(el('td', null, b.agent || '—')); tr.appendChild(el('td', 'meta', when(b.created_at)));
@@ -1584,7 +1586,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   function renderSettings() {
     var sec = state.r.sec;
     Array.prototype.forEach.call(document.querySelectorAll('.set-tabs a'), function (a) { if (a.dataset.tab === sec) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    if (sec === 'mail') { if (!state.blockedOk && !state.blockedTry) { state.blockedTry = true; loadBlocked().catch(report); } else renderBlocked(); }
+    if (sec === 'mail') { if (!state.blockedOk && !state.blockedTry) { state.blockedTry = true; state.blockedErr = false; loadBlocked().catch(function (e) { state.blockedErr = true; renderBlocked(); report(e); }); } else renderBlocked(); }
     Array.prototype.forEach.call(document.querySelectorAll('#vSettings [data-sec]'), function (d) { d.hidden = d.dataset.sec !== sec; });
     if (sec === 'categories') renderCats();
     if (sec === 'templates') renderTplList();
