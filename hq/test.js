@@ -59,17 +59,73 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     ok('没有程序错误', !p.errs.length, p.errs);
   });
   test('多种转场', async () => {
-    const p = await open('handbook/'), fx = [], bg = [];
-    for (let i = 0; i < 9; i++) {
+    const p = await open('handbook/'), fx = [], pic = []; p.on('request', r => { if (/assets\/img\/vt-/.test(r.url())) pic.push(r.url()); });
+    for (let i = 0; i < 7; i++) {
       const to = i % 2 ? 'handbook/' : 'handbook/mail/'; await p.evaluate(u => HQAuth.turn(u), base + to);
-      const g = () => p.evaluate(() => { const d = document.documentElement; return [d.getAttribute('data-vt-f'), d.style.getPropertyValue('--hqvt-img').replace(/.*vt-|\.webp.*/g, '')]; });
-      const a = await g(); fx.push(a[0]); bg.push(a[1]);
-      await p.waitForURL(base + to); await p.waitForFunction(() => document.documentElement.hasAttribute('data-vt-f') || document.readyState === 'complete'); const b = await g(); if (b[0]) ok('第 ' + (i + 1) + ' 次：下一页接着同一种动作、同一张画', eq(a, b), [a, b]);
+      const g = () => p.evaluate(() => document.documentElement.getAttribute('data-vt-f'));
+      const a = await g(); fx.push(a);
+      await p.waitForURL(base + to); await p.waitForFunction(() => document.documentElement.hasAttribute('data-vt-f') || document.readyState === 'complete'); const b = await g(); if (b) ok('第 ' + (i + 1) + ' 次：下一页接着同一种动作', a === b, [a, b]);
       await done(p, '/' + to);
     }
-    ok('前八次是八种不同的动作', new Set(fx.slice(0, 8)).size === 8, fx); ok('前六次是六张不同的画', new Set(bg.slice(0, 6)).size === 6, bg);
-    ok('不会连续两次一样', fx.every((x, i) => x !== fx[i - 1]) && bg.every((x, i) => x !== bg[i - 1]), [fx, bg]);
-    const miss = await p.evaluate(async () => { const bad = []; for (const n of ['hills', 'bamboo', 'lotus', 'clouds', 'plum', 'night', 'hills-d', 'bamboo-d', 'lotus-d', 'clouds-d', 'plum-d']) if (!(await fetch('/handbook/assets/img/vt-' + n + '.webp')).ok) bad.push(n); return bad; }); ok('画都在', !miss.length, miss);
+    ok('前六次是六种不同的动作', new Set(fx.slice(0, 6)).size === 6, fx); ok('不会连续两次一样', fx.every((x, i) => x !== fx[i - 1]), fx); ok('不用背景图', !pic.length, pic);
+    // 每一种停住时都要盖满画面：漏一条缝就会看到下一页载到一半（横、直、很宽的画面都试）
+    for (const [w, h] of [[1440, 900], [390, 844], [2560, 900]]) {
+      await p.setViewportSize({ width: w, height: h });
+      const bad = await p.evaluate(() => { const d = document.documentElement, out = [], ink = 'rgb(14, 22, 38)'; d.setAttribute('data-vt-k', 'paper'); d.setAttribute('data-vt', 'hold');
+        for (const f of ['up', 'side', 'drop', 'ribbon', 'door', 'slant']) { d.setAttribute('data-vt-f', f);
+          for (let x = 0; x <= 20; x++) for (let y = 0; y <= 20; y++) { const e = document.elementFromPoint(Math.min(innerWidth - 1, x * innerWidth / 20), Math.min(innerHeight - 1, y * innerHeight / 20)); if (!e || !e.closest('#hqVt') || getComputedStyle(e).backgroundColor !== ink) out.push([f, x, y]); } }
+        ['data-vt', 'data-vt-k', 'data-vt-f'].forEach(a => d.removeAttribute(a)); return out.slice(0, 5); });
+      ok('盖住时没有缝 ' + w + '×' + h, !bad.length, bad);
+    }
+    const q = await open('cs/', 'dongfangcs'); await q.mouse.click(700, 330); await q.evaluate(u => HQAuth.turn(u), base + 'guide/');
+    ok('墨滴从按下去的地方晕开', await q.evaluate(() => document.getElementById('hqVt').style.getPropertyValue('--x')) === '700px');
+  });
+  test('左栏收合（邮件工单、国内各页）', async () => {
+    const pages = [['handbook/mail/', 'shuyics', '#nav', '.nav a.it >> nth=1'], ...['cs', 'name', 'tech', 'pack', 'overdue', 'manual', 'repair', 'wuxing'].map(x => [x + '/', 'dongfangcs', '.g-side', '.g-side .g-sys >> nth=1'])];
+    for (const [url, id, side, item] of pages) {
+      const p = await open(url, id), w = () => p.locator(side).evaluate(e => Math.round(e.getBoundingClientRect().width)), btn = p.locator('.side-fold'), wide = await w(), to = async n => { for (let k = 0; k < 40 && await w() !== n; k++) await p.waitForTimeout(100); return await w() === n; };   // 机器忙时动画慢，等到为止
+      ok(url + ' 预设展开、按钮叫收合左栏', wide >= 240 && (await btn.innerText()).trim() === '收合左栏', wide);
+      const names = await p.locator(side + ' a').evaluateAll(a => a.map(x => x.textContent.trim()));
+      await btn.click(); const small = await to(76), box = await p.locator(item).boundingBox();
+      ok(url + ' 收起剩 76', small && box.x >= 0 && box.x + box.width <= 76, [await w(), box]);
+      ok(url + ' 功能一个没少', eq(names, await p.locator(side + ' a').evaluateAll(a => a.map(x => x.textContent.trim()))));
+      ok(url + ' 画面没有左右卷动', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await p.locator(item).hover(); await p.waitForTimeout(550); const tip = await p.locator('.os-drip').evaluate(e => [e.classList.contains('on'), e.querySelector('span').textContent]);
+      ok(url + ' 指到图标流出名称', tip[0] && tip[1].length > 1 && !/\d/.test(tip[1]), tip);
+      await p.reload(); await p.waitForTimeout(300); ok(url + ' 重开还是收起', await w() === 76);
+      await btn.click(); ok(url + ' 再按展开', await to(wide)); await p.locator(item).hover(); ok(url + ' 展开时不出现名称牌', !(await p.locator('.os-drip').evaluate(e => e.classList.contains('on'))));
+      await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(150); ok(url + ' 手机没有收合按钮', !(await btn.isVisible()));
+      ok(url + ' 没有程序错误', !p.errs.length, p.errs); await p.context().close();
+    }
+    const p = await open('cs/', 'dongfangcs'); await p.locator('.side-fold').click(); await p.locator('.g-side a', { hasText: '技术单' }).first().click(); await done(p, '/tech/');
+    ok('收起后换页还是收起', await p.locator('.g-side').evaluate(e => e.getBoundingClientRect().width) === 76); ok('技术单左栏重画后按钮还在', await p.locator('.side-fold').count() === 1);
+  });
+  test('工单三栏', async () => {
+    const p = await open('handbook/mail/'), now = Date.now(), iso = h => new Date(now - h * 36e5).toISOString(), J = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'Content-Range', 'content-range': '0-29/30' };
+    const T = [...Array(30)].map((_, i) => ({ id: 201 + i, thread_id: 't' + i, subject: '假主旨' + i, counterpart: 'fake' + i + '@example.com', counterpart_name: '假学员' + i, status: 'new', priority: 'medium', source: 'email', created_at: iso(i + 1), updated_at: iso(i), last_msg_at: iso(i), unread: i === 2 }));
+    const M = [...Array(12)].map((_, i) => ({ id: i + 1, direction: i % 2 ? 'out' : 'in', from_addr: 'fake0@example.com', to_addr: 'x@example.com', body: '假内容第' + i + '封\n\n一\n\n二\n\n三', sent_at: iso(50 - i), files: 0 })), sent = [];
+    await p.context().route(u => /\/rest\/v1\//.test(u.pathname), r => {
+      const u = decodeURIComponent(r.request().url()), id = +(u.match(/[?&]id=eq\.(\d+)/) || [])[1]; let j = [];
+      if (/mail_reply_queue/.test(u)) { sent.push(r.request().postDataJSON()); j = 1; } else if (/mail_tickets\?/.test(u)) j = id ? T.filter(x => x.id === id) : T; else if (/mail_messages\?/.test(u)) j = M;
+      r.fulfill({ status: 200, headers: J, json: j });
+    });
+    await p.goto(base + 'handbook/mail/#t/201'); await p.reload(); await p.locator('.msgs .msg, .msgs > *').nth(5).waitFor(); await p.waitForTimeout(500);
+    await p.locator('button', { hasText: '知道了' }).click({ timeout: 3000 }).catch(() => {});   // 假工单会跳出原本就有的逾期提醒
+    const inView = s => p.locator(s).evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1 && r.width > 0; });
+    ok('左边列表看得到、这张有标出来', await p.locator('#tl a').count() === 30 && await p.locator('#tl a[aria-current]').getAttribute('href') === '#t/201');
+    ok('回信框和寄出按钮不用往下卷', await inView('#reply') && await inView('#send') && await inView('.tk-list'));
+    ok('对话停在最新一封', await p.locator('#msgs').evaluate(e => e.scrollHeight > e.clientHeight && e.scrollHeight - e.scrollTop - e.clientHeight < 3));
+    ok('整页不会卷', await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth));
+    await p.fill('#reply', '写到一半'); await p.setInputFiles('#rFile', { name: '假.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+    await p.locator('#tl a[href="#t/203"]').click(); await p.waitForFunction(() => document.querySelector('#tl a[aria-current]').getAttribute('href') === '#t/203'); await p.waitForTimeout(400);
+    ok('换工单：回信框是空的，不会把 A 的字寄给 B', await p.inputValue('#reply') === ''); ok('列表标出有草稿', /有草稿/.test(await p.locator('#tl a[href="#t/201"]').innerText()));
+    await p.locator('#tl a[href="#t/201"]').click(); await p.waitForFunction(() => document.getElementById('reply').value === '写到一半', null, { timeout: 5000 }).catch(() => {}); ok('切回来字还在', await p.inputValue('#reply') === '写到一半');
+    await p.fill('#tlQ', '假学员7'); await p.waitForTimeout(200); ok('列表里可以找', await p.locator('#tl a').count() === 1); await p.fill('#tlQ', '');
+    await p.locator('.side-fold').click(); await p.waitForTimeout(400); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+    ok('没有通知服务中心的入口', !/通知服务中心/.test(await p.locator('body').innerText()));
+    for (const [w, h, list] of [[1280, 720, true], [1101, 700, false], [1000, 700, false], [390, 844, false]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(250); const o = await p.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, getComputedStyle(document.querySelector('.tk-list')).display !== 'none', document.getElementById('msgs').clientHeight, document.getElementById('back2').offsetWidth > 0]); ok('画面 ' + w + '：没有左右卷动、对话看得到' + (list ? '、有列表' : '、没列表时有返回'), o[0] && o[1] === list && o[2] > 150 && (list || o[3]), o); }
+    await p.evaluate(() => location.hash = '#all'); await p.waitForTimeout(400); ok('回到列表页照旧', await p.evaluate(() => !document.body.classList.contains('tkv')));
+    ok('没有程序错误', !p.errs.length, p.errs);
   });
   test('订购单提醒、通知服务中心在门户里面', async () => {
     const p = await open('handbook/'), nav = t => p.locator('.os-side .os-fn', { hasText: t });

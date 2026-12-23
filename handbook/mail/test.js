@@ -318,14 +318,14 @@ t('桥附件：读不到附件内容只记档名；时间到了不开始新的�
   assert.ok(!g3.calls.some(function (c) { return c[0] === 'mail_bridge_attach' || c[0] === 'mail_bridge_files_done'; }));
 });
 
-t('桥附件：内文里的照片也算附件，太小的签名档小图不算；一般附件排前面', function () {
-  var sent, photo = fakeFile('IMG_0001.jpg', 300 * 1024, 'image/jpeg'), logo = fakeFile('logo.png', 8 * 1024, 'image/png');
-  var g = fakeGas({ inbox: [fakeThread('G', [gmailMsg('m1', 'a@x.test', [pdf('表.pdf')], [photo, logo])])], rpc: function (n, a) { sent = a.p_threads; return { body: 1 }; } });
+t('桥附件：内文里的照片、名片也算附件，太小的签名档图示不算；一般附件排前面', function () {
+  var sent, photo = fakeFile('IMG_0001.jpg', 300 * 1024, 'image/jpeg'), card = fakeFile('名片.png', 12 * 1024, 'image/png'), logo = fakeFile('logo.png', 3 * 1024, 'image/png');
+  var g = fakeGas({ inbox: [fakeThread('G', [gmailMsg('m1', 'a@x.test', [pdf('表.pdf')], [photo, card, logo])])], rpc: function (n, a) { sent = a.p_threads; return { body: 1 }; } });
   assert.strictEqual(g.ctx.syncInbox('KEY', 'hq@x.test'), 1, '回传这次有附件的信封数');
-  assert.strictEqual(sent[0].messages[0].files, 2);
-  var g2 = filesGas({ m1: gmailMsg('m1', 'a@x.test', [pdf('表.pdf')], [photo, logo]) }, ['m1']);
+  assert.strictEqual(sent[0].messages[0].files, 3);
+  var g2 = filesGas({ m1: gmailMsg('m1', 'a@x.test', [pdf('表.pdf')], [photo, card, logo]) }, ['m1']);
   g2.ctx.syncFiles('KEY', Date.now() + 60000);
-  assert.deepStrictEqual(only(g2, 'mail_bridge_attach').map(function (a) { return [a.p_idx, a.p_name]; }), [[0, '表.pdf'], [1, 'IMG_0001.jpg']]);
+  assert.deepStrictEqual(only(g2, 'mail_bridge_attach').map(function (a) { return [a.p_idx, a.p_name]; }), [[0, '表.pdf'], [1, 'IMG_0001.jpg'], [2, '名片.png']]);
 });
 
 t('桥收信：没新信时 5 分钟才报一次平安（每分钟跑也不会超过每天 90 分钟）', function () {
@@ -484,7 +484,7 @@ t('通知页：不用 innerHTML、载入同一份 mail.js、程序用到的元�
   used.forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') > 0, '程序用到 #' + id + ' 但页面没有'); });
   assert.ok(html.indexOf("rpc/mail_notice_queue") > 0 && !/'mail_outbox', \{/.test(html), '通知只能经 mail_notice_queue 排队');
   assert.ok(/HQAuth\.ask\(/.test(html), '寄出前要确认');
-  assert.ok(mail.indexOf('href="../#notice"') > 0, '邮件工单要连到通知页');
+  assert.ok(mail.indexOf('#notice') < 0 && mail.indexOf('kind=neq.notice') > 0, '邮件工单里没有通知服务中心的入口，寄出进度也不列通知');
 });
 
 t('云端：系统信规则（直接拿 schema.sql 的规则测，假地址）', function () {

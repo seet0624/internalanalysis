@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>通知服务中心 · 海外门户</title>
-<script src="../../hq/auth.js?v=20261224e" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261225a" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script>
 // 这一页显示在海外门户右边；直接打开旧网址就转回门户的同一个位置
@@ -490,11 +490,12 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     if (!byFile()) return send();
     // 照文件寄：先重读寄出纪录，同事刚寄过的不要再寄一次
     var before = Object.keys(state.picked).join(); state.checking = true;
-    loadHistory().then(function () {
-      state.checking = false;
-      if (Object.keys(state.picked).join() !== before) return fail('有中心刚刚寄过了，勾选已经更新。请再看一次，再按寄出。');
+    $('send').textContent = '正在核对寄出纪录…';
+    Promise.race([loadHistory(), new Promise(function (_, no) { setTimeout(function () { no(new Error('等了 15 秒没有回应')); }, 15000); })]).then(function () {
+      state.checking = false; renderDraft();
+      if (Object.keys(state.picked).join() !== before) return fail('勾选变了（有中心刚刚寄过，或你自己改了）。请再看一次，再按寄出。');
       send();
-    }, function (e2) { state.checking = false; if (e2.message !== 'no-cloud') fail('读不到寄出纪录（' + e2.message + '），不知道有没有寄过，先没有寄。请稍后再试。'); });
+    }, function (e2) { state.checking = false; renderDraft(); if (e2.message !== 'no-cloud') fail('读不到寄出纪录（' + e2.message + '），不知道有没有寄过，先没有寄。请稍后再试。'); });
   });
   function send() {
     var d = draft();

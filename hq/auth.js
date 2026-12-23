@@ -417,15 +417,15 @@
     d.showModal();
   }
   // ---------- 换页转场（全站同一套） ----------
-  // 按下去马上动：一张水墨画带着金色 logo 盖过来，下一页在画下面载入，好了就揭开。
-  // 像 PPT 那样有好几种动作（FX）配好几张画（BG，handbook/assets/img/vt-*.webp），洗牌轮流：全部出过一轮才会再出现同一个
+  // 按下去马上动：一片金、一片墨带着弧形的边流过来，中间浮出金色 logo；下一页在底下载入，好了就继续往同个方向流走。
+  // 不用背景图，全部是纯色块在动（只动 transform / clip-path，不用等图、也不卡）；六种动作（FX）洗牌轮流，全部出过一轮才会再出现同一个
   // 不用浏览器内建的 @view-transition：它会停住旧画面、等新页面载完才动，大的页面会觉得卡。
   // 登入、退出用金光（跟登入过场接得上）；设了「减少动态」就直接换页。
   // 页面自己决定什么时候算好：<script data-ready="dom"> 等程序跑完，data-ready="某个class" 等 <html> 有那个 class；没写 = 画面读完就揭开
-  var VT = 'hq-vt', COVER = 380, LIFT = 560, SOFT_OUT = 140, SOFT_IN = 280, SOFT_NAV = '.g-side,.g-sysnav,.tabbar', root = document.documentElement, vtKind = 'paper', vtTimer = 0, vtLeaving = false;
-  var FX = ['up', 'side', 'door', 'blind', 'circle', 'slant', 'dots', 'clock'], BG = ['hills', 'bamboo', 'lotus', 'clouds', 'plum', 'night'], vtF = 'up', vtB = 'hills';
+  var VT = 'hq-vt', COVER = 460, LIFT = 640, SOFT_OUT = 140, SOFT_IN = 280, SOFT_NAV = '.g-side,.g-sysnav,.tabbar', root = document.documentElement, vtKind = 'paper', vtTimer = 0, vtLeaving = false;
+  var FX = ['up', 'side', 'drop', 'ribbon', 'door', 'slant'], vtF = 'up', vtBox = null, vtXY = null;
   // 洗好的牌放在这个分页里（跨页记得住），抽完再洗；新一轮的第一张不会跟上一张一样
-  function vtDraw(name, all, peek) {   // peek：只看下一张是什么，不抽走
+  function vtDraw(name, all) {
     var key = VT + '-' + name, d = {};
     try { d = JSON.parse(sessionStorage.getItem(key) || '{}') || {}; } catch (e) {}
     var left = (Array.isArray(d.left) ? d.left : []).filter(function (x) { return all.indexOf(x) >= 0; });
@@ -434,57 +434,60 @@
       for (var i = left.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = left[i]; left[i] = left[j]; left[j] = x; }
       if (left[0] === d.last) left.push(left.shift());
     }
-    var got = peek ? left[0] : left.shift();
-    try { sessionStorage.setItem(key, JSON.stringify({ left: left, last: peek ? d.last : got })); } catch (e) {}
+    var got = left.shift();
+    try { sessionStorage.setItem(key, JSON.stringify({ left: left, last: got })); } catch (e) {}
     return got;
   }
-  function vtImg(b) { return ROOT + 'handbook/assets/img/vt-' + b + (theme() === 'dark' && b !== 'night' ? '-d' : '') + '.webp'; }
   var vtRM = matchMedia('(prefers-reduced-motion: reduce)').matches;   // 载入时问一次：离开页面的那一刻再问不准
   function vtStill() { return vtRM; }
   function vtSet(s, k) {
     clearTimeout(vtTimer);
     if (!s) { ['data-vt', 'data-vt-k', 'data-vt-d', 'data-vt-f'].forEach(function (a) { root.removeAttribute(a); }); return; }
-    root.setAttribute('data-vt-f', vtF); root.style.setProperty('--hqvt-img', 'url("' + vtImg(vtB) + '")');
+    root.setAttribute('data-vt-f', vtF);
+    if (!vtBox) { vtBox = document.createElement('div'); vtBox.id = 'hqVt'; vtBox.setAttribute('aria-hidden', 'true'); vtBox.innerHTML = '<i></i><i></i><i></i><i></i><i></i>'; root.appendChild(vtBox); }
     if (k) root.setAttribute('data-vt-k', k);
     if (theme() === 'dark' && k !== 'bye') root.setAttribute('data-vt-d', '');
     root.setAttribute('data-vt', s);
   }
   function vtLift() { root.removeAttribute('data-soft'); vtSet('lift'); vtTimer = setTimeout(vtSet, LIFT + 40); }   // 幕布揭开时内容区一定要看得到
   function vtStyle() {
-    // --hqvt 是 0→100 的进度；cover 用它盖上，lift 用它揭开，方向一致（从哪边盖来，就往另一边走）
-    var P = 'html[data-vt]', st = document.createElement('style'), css = '', t = 'transparent';
-    var V = 'calc(var(--hqvt)*1%)', mask = function (f, cover, lift) {
-      [['cover', cover], ['lift', lift]].forEach(function (x) { css += 'html[data-vt-k=paper][data-vt-f=' + f + '][data-vt=' + x[0] + ']::before{-webkit-mask:' + x[1] + ';mask:' + x[1] + '}'; });
+    // 每片色块停在盖满画面的位置；--a 是从哪里来，--b 是往哪里走
+    var P = 'html[data-vt]', K = 'html[data-vt-k=paper]', st = document.createElement('style'), css = '', INK = '#0E1626', GOLD = '#D3AC63';
+    var fx = function (f, n, box, a, b, bg, late) {   // late：晚多少毫秒进来
+      var at = K + '[data-vt-f=' + f + ']', me = ' #hqVt i:nth-child(' + n + ')', out = bg === INK ? 0 : 80;   // 走的时候墨先走，金跟在后面
+      if (f === 'ribbon') out = late;
+      css += at + me + '{display:block;' + box + ';background:' + bg + ';--a:' + a + ';--b:' + b + '}' +
+        at + '[data-vt=cover]' + me + '{animation-delay:' + late + 'ms;animation-duration:' + (COVER - 20 - late) + 'ms}' + at + '[data-vt=lift]' + me + '{animation-delay:' + out + 'ms;animation-duration:' + (LIFT - out) + 'ms}';
     };
-    var full = function (g) { return g + ' 0 0/100% 100% no-repeat'; };
-    mask('side', full('linear-gradient(90deg,#000 ' + V + ',' + t + ' 0)'), full('linear-gradient(90deg,' + t + ' ' + V + ',#000 0)'));
-    var h = 'calc(var(--hqvt)*.5%)', h2 = 'calc(100% - var(--hqvt)*.5%)', o1 = 'calc(50% - var(--hqvt)*.5%)', o2 = 'calc(50% + var(--hqvt)*.5%)';
-    mask('door', full('linear-gradient(90deg,#000 ' + h + ',' + t + ' 0 ' + h2 + ',#000 0)'), full('linear-gradient(90deg,#000 ' + o1 + ',' + t + ' 0 ' + o2 + ',#000 0)'));
-    mask('blind', 'linear-gradient(90deg,#000 ' + V + ',' + t + ' 0) 0 0/12.5% 100%', 'linear-gradient(90deg,' + t + ' ' + V + ',#000 0) 0 0/12.5% 100%');
-    mask('circle', full('radial-gradient(circle farthest-corner,#000 ' + V + ',' + t + ' 0)'), full('radial-gradient(circle farthest-corner,' + t + ' ' + V + ',#000 0)'));
-    var e = 'calc(var(--hqvt)*1.2% - 20%)', e2 = 'calc(var(--hqvt)*1.2%)';
-    mask('slant', full('linear-gradient(115deg,#000 ' + e + ',' + t + ' ' + e2 + ')'), full('linear-gradient(115deg,' + t + ' ' + e + ',#000 ' + e2 + ')'));
-    mask('dots', 'radial-gradient(circle farthest-corner,#000 ' + V + ',' + t + ' 0) 0 0/96px 96px', 'radial-gradient(circle farthest-corner,' + t + ' ' + V + ',#000 0) 0 0/96px 96px');
-    mask('clock', full('conic-gradient(#000 ' + V + ',' + t + ' 0)'), full('conic-gradient(' + t + ' ' + V + ',#000 0)'));
-    st.textContent = '@property --hqvt{syntax:"<number>";inherits:false;initial-value:100}' +
+    var wave = 'left:-10vw;top:-30vh;width:120vw;height:160vh;border-radius:50%/18%', tide = 'left:-30vw;top:-10vh;width:160vw;height:120vh;border-radius:18%/50%', big = 'left:calc(50vw - 100vmax);top:calc(50vh - 100vmax);width:200vmax;height:200vmax;border-radius:12%';
+    [[1, GOLD, 0], [2, INK, 70]].forEach(function (x) {
+      fx('up', x[0], wave, 'translateY(132vh)', 'translateY(-132vh)', x[1], x[2]);
+      fx('side', x[0], tide, 'translateX(-132vw)', 'translateX(132vw)', x[1], x[2]);
+      fx('slant', x[0], big, 'rotate(-24deg) translateX(-88%)', 'rotate(-24deg) translateX(88%)', x[1], x[2]);
+      fx('drop', x[0], 'inset:0', 'none', 'none', x[1], x[2]);
+      fx('door', x[0] * 2 - 1, 'left:-85vw;top:-10vh;width:160vw;height:120vh;border-radius:18%/50%', 'translateX(-78vw)', 'translateX(-78vw)', x[1], x[2]);
+      fx('door', x[0] * 2, 'left:25vw;top:-10vh;width:160vw;height:120vh;border-radius:18%/50%', 'translateX(78vw)', 'translateX(78vw)', x[1], x[2]);
+    });
+    for (var i = 0; i < 5; i++) fx('ribbon', i + 1, 'left:' + i * 20 + 'vw;top:0;width:20.2vw;height:100vh;box-shadow:0 -12px 0 ' + GOLD + ',0 12px 0 ' + GOLD, 'translateY(104%)', 'translateY(-104%)', INK, i * 45);
+    st.textContent =
       P + '::before,' + P + '::after{content:"";position:fixed;z-index:2147483646;pointer-events:none}' +
-      P + '::before{inset:-3px 0;pointer-events:auto;border:solid #C9A25A;border-width:3px 0;background:var(--hqvt-img) center/cover no-repeat,radial-gradient(ellipse 60% 55% at 50% 46%,#FFFDF6 0,#F8F0DF 60%,#F1E5CC 100%)}' +
-      P + '[data-vt-d]::before{background:var(--hqvt-img) center/cover no-repeat,radial-gradient(ellipse 60% 55% at 50% 46%,#2A2313 0,#161A21 55%,#0F1217 100%);border-color:#8C6B24}' +
-      'html[data-vt-k=gold]::before,html[data-vt-k=bye]::before{border:0;background:radial-gradient(circle at 50% 50%,#FFF6DD 0,#F7D58C 38%,#E2AE55 75%,#C98E3A 100%)}' +
+      '#hqVt{display:none;position:fixed;inset:0;overflow:hidden;z-index:2147483645}' + K + '[data-vt] #hqVt{display:block}#hqVt i{display:none;position:absolute}' + css +
+      K + '[data-vt=cover] #hqVt i{animation-name:hqVtIn;animation-timing-function:cubic-bezier(.6,0,.2,1);animation-fill-mode:both}' +
+      K + '[data-vt=lift] #hqVt{pointer-events:none}' + K + '[data-vt=lift] #hqVt i{animation-name:hqVtOut;animation-timing-function:cubic-bezier(.65,0,.25,1);animation-fill-mode:both}' +
+      K + '[data-vt-f=drop][data-vt=cover] #hqVt i{animation-name:hqVtDrop}' + K + '[data-vt-f=drop][data-vt=lift] #hqVt i{animation-name:hqVtSip}' +
+      'html:not([data-vt-k=paper])[data-vt]::before{inset:0;pointer-events:auto}' +
+      'html[data-vt-k=gold]::before,html[data-vt-k=bye]::before{background:radial-gradient(circle at 50% 50%,#FFF6DD 0,#F7D58C 38%,#E2AE55 75%,#C98E3A 100%)}' +
       'html[data-vt-k=gold][data-vt-d]::before{background:radial-gradient(circle at 50% 50%,#4A3716 0,#241B10 40%,#0F1217 100%)}' +
-      P + '::after{inset:0;margin:auto;width:110px;height:105px;background:url(' + ROOT + 'hq/brand/shuyi-logo-gold.png) center/contain no-repeat;filter:drop-shadow(0 4px 14px rgba(120,70,10,.3))}' + css +
-      'html[data-vt-k=paper][data-vt=cover]::before{animation:hqVtP ' + COVER + 'ms cubic-bezier(.45,.05,.25,1) both}' +
-      'html[data-vt-k=paper][data-vt=lift]::before{animation:hqVtP ' + LIFT + 'ms cubic-bezier(.5,0,.25,1) both;pointer-events:none}' +
-      'html[data-vt-k=paper][data-vt-f=up][data-vt=cover]::before{animation:hqVtUp ' + COVER + 'ms cubic-bezier(.5,0,.15,1) both}' +
-      'html[data-vt-k=paper][data-vt-f=up][data-vt=lift]::before{animation:hqVtOff ' + LIFT + 'ms cubic-bezier(.7,0,.2,1) both}' +
+      P + '::after{inset:0;margin:auto;width:110px;height:105px;background:url(' + ROOT + 'hq/brand/shuyi-logo-gold.png) center/contain no-repeat;filter:drop-shadow(0 4px 14px rgba(120,70,10,.3))}' +
       P + '[data-vt=cover]::after{animation:hqVtLogo 200ms ' + (COVER - 200) + 'ms ease-out both}' +
       P + '[data-vt=hold]::after{animation:hqVtBreath 1.8s .3s ease-in-out infinite}' +
       P + '[data-vt=lift]::after{animation:hqVtLogoOff 200ms ease-in both}' +
       'html:not([data-vt-k=paper])[data-vt=cover]::before{animation:hqVtFade ' + COVER + 'ms ease reverse both}' +
       'html:not([data-vt-k=paper])[data-vt=lift]::before{animation:hqVtFade ' + LIFT + 'ms ease both}' +
-      '@keyframes hqVtP{from{--hqvt:0}to{--hqvt:100}}@keyframes hqVtUp{from{transform:translateY(101%)}}@keyframes hqVtOff{to{transform:translateY(-101%)}}@keyframes hqVtFade{to{opacity:0}}' +
+      '@keyframes hqVtIn{from{transform:var(--a)}}@keyframes hqVtOut{to{transform:var(--b)}}@keyframes hqVtFade{to{opacity:0}}' +
+      '@keyframes hqVtDrop{from{clip-path:circle(0 at var(--x,50%) var(--y,50%))}to{clip-path:circle(142% at var(--x,50%) var(--y,50%))}}@keyframes hqVtSip{from{clip-path:circle(75%)}to{clip-path:circle(0)}}' +
       '@keyframes hqVtLogo{from{opacity:0;transform:scale(.86)}}@keyframes hqVtLogoOff{to{opacity:0;transform:scale(1.08)}}@keyframes hqVtBreath{50%{opacity:.6}}' +
-      '@media print{' + P + '::before,' + P + '::after{display:none}}' +
+      '@media print{' + P + '::before,' + P + '::after,#hqVt{display:none!important}}' +
       // 同一个模版里换页（左边导航、上面的系统按钮）：边栏、顶栏不动，只有内容区淡出淡入
       'html[data-soft=out] .g-topbg~*{opacity:0;transform:translateY(6px);transition:opacity ' + SOFT_OUT + 'ms ease,transform ' + SOFT_OUT + 'ms ease}' +
       'html[data-soft=in] .g-topbg~*{opacity:0;transform:translateY(10px);transition:none}' +
@@ -511,8 +514,9 @@
       vtTimer = setTimeout(function () { vtLeaving = false; root.removeAttribute('data-soft'); }, 10000);
       return;
     }
-    vtLeaving = true; vtF = vtDraw('fx', FX); vtB = vtDraw('bg', BG);
+    vtLeaving = true; vtF = vtDraw('fx', FX);
     vtSet('cover', vtKind);
+    if (vtXY) { vtBox.style.setProperty('--x', vtXY[0] + 'px'); vtBox.style.setProperty('--y', vtXY[1] + 'px'); }   // 墨滴从按下去的地方晕开
     setTimeout(go, COVER);
     vtTimer = setTimeout(function () { vtLeaving = false; vtLift(); }, 10000);   // 十秒还没换过去（网络断了）：揭开，让人能再按
   }
@@ -521,7 +525,7 @@
     try { m = JSON.parse(sessionStorage.getItem(VT) || 'null'); sessionStorage.removeItem(VT); } catch (e) {}
     vtStyle();
     if (!m || Date.now() - m.t > 15000 || vtStill() || nav.type === 'reload' || /[?&]bye=/.test(location.search)) return false;
-    if (FX.indexOf(m.f) >= 0) vtF = m.f; if (BG.indexOf(m.b) >= 0) vtB = m.b;
+    if (FX.indexOf(m.f) >= 0) vtF = m.f;
     var soft = m.k === 'soft';
     if (soft) root.setAttribute('data-soft', 'in'); else vtSet('hold', m.k);
     var ready = me.getAttribute('data-ready'), done = false;
@@ -549,10 +553,8 @@
   function vtInit() {
     if (framed) return false;
     var on = vtArrive();
-    // 下一张画先载，按下去才不会等图
-    window.addEventListener('load', function () { if (vtStill()) return; setTimeout(function () { new Image().src = vtImg(vtDraw('bg', BG, true)); }, 800); });
     window.addEventListener('pagehide', function () {
-      try { sessionStorage.setItem(VT, JSON.stringify({ t: Date.now(), k: vtKind, f: vtF, b: vtB })); } catch (e) {}
+      try { sessionStorage.setItem(VT, JSON.stringify({ t: Date.now(), k: vtKind, f: vtF })); } catch (e) {}
       if (!vtStill() && vtKind !== 'soft') vtSet('hold', vtKind);   // 按「上一页」回来时，画面是盖着的，再揭开
     });
     window.addEventListener('pageshow', function (e) {
@@ -568,6 +570,7 @@
       return to.href.indexOf(ROOT) === 0 && (to.pathname !== location.pathname || to.search !== location.search) && /(\/|\.html)$/.test(to.pathname) ? to : null;
     };
     document.addEventListener('pointerdown', function (e) {   // 按下去就先载，放开时已经在路上
+      vtXY = [e.clientX, e.clientY];
       var to = e.button === 0 && inside(e); if (!to) return;
       var l = document.createElement('link'); l.rel = 'prefetch'; l.href = to.href.split('#')[0]; document.head.appendChild(l);
     });
