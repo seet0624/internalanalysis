@@ -7,7 +7,7 @@
 <script src="../../hq/auth.js?v=20261214c" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <link rel="stylesheet" href="../../hq/gold.css?v=20261206c">
-<link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223a">
+<link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
 <style>
 /* 邮件工单（客服工单系统）：寄到 Gmail（csshuyi5796）的信变成工单，在这里分派、回信、写内部备注、看报表。
    真正收寄信的是 Gmail 里的 Apps Script（mail/bridge.gs）。左边深色导航，右边工作区；网址 # 决定显示哪一页 */
@@ -16,7 +16,7 @@
   --nav:#14110F;--nav-2:rgba(233,215,168,.08);--nav-ink:#EDE6D6;--nav-muted:#B5A88F;--nav-on:rgba(184,147,63,.18);
   --gold:#B8933F;--nav-hi:#F3E4BC;--nav-edge:#2A2420;--me-av:#14110F;--me-av-ink:#E9D7A8;
   --bad:#B23A2C;--bad-bg:#F8E4DF;--warn:#80550F;--warn-bg:#F8EDD8;--ok:#17767C;--ok-bg:#E2F1F1;--info:#2E5A84;--info-bg:#E5EDF5;
-  --wait:#A8561A;--wait-bg:#FBEAD9;--done:#6B625A;--done-bg:#EFEAE0;--note:#FBF5E6;--note-line:#E6D3A3;
+  --wait:#9A4A12;--wait-bg:#FBEAD9;--done:#6B625A;--done-bg:#EFEAE0;--note:#FBF5E6;--note-line:#E6D3A3;
   /* 字型（老板定的）：大标题思源宋体；卡片标题 Inter＋思源黑体；表格、正文思源黑体；数字 Inter。都放在 hq/fonts，国内打得开 */
   --sans:'Noto Sans SC Variable','Noto Sans SC','Source Han Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
   --serif:'Noto Serif SC Web','Noto Serif SC','Source Han Serif SC','Songti SC','STSong','SimSun',serif;
@@ -427,38 +427,38 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 /* ── 2026-12 工单总览改版（老板的 Option 3 设计图）：背景、左栏山水、金色品牌都不动，只改元件 ── */
 /* 字型 */
 .shell .card h2,.shell .card h3{font-family:var(--f-card)!important}
-.content h1{font-family:var(--serif)}
-.shell .btn.primary,.shell .btn.pri{font-family:var(--sans)}
+:root .btn.primary,:root .btn.pri{font-family:var(--sans)}
 .kpi b,.tabs .n,.nav .n,.tbl time,.tbl .no,.pager,.icon-btn .dotn{font-family:var(--f-num);font-variant-numeric:tabular-nums}
 .kpi .kl,.tpl-card header b,.props .who .av{font-family:var(--f-card)}
 /* 标题 */
 .pg-h h1{font-size:30px;letter-spacing:.04em}
 .pg-h p{font-size:14px}
 /* 统计：一张主卡（未结）＋六张小卡 */
-.kpis{grid-template-columns:minmax(250px,1.25fr) repeat(3,minmax(0,1fr));grid-auto-rows:minmax(86px,auto);gap:14px}
-.kpi{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:14px;row-gap:2px;align-items:center;align-content:center;padding:16px 18px;border-radius:14px}
-.kpi:not(.bad)::before{display:none}
-.kpi .ki{grid-row:1/3;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
-.kpi .ki svg{width:22px;height:22px}
-.kpi .kl{font-size:13px;font-weight:600;color:var(--muted)}
-.kpi b{font-size:28px;font-weight:600;line-height:1.15}
-.kpi[data-go="done"] .ki{background:var(--ok-bg);color:var(--ok)}
-.kpi.bad .ki{background:var(--bad-bg);color:var(--bad)}
-.kpi[data-go="open"]{grid-row:1/3;padding:24px 26px;column-gap:20px;border-color:#E6D2A6;background:linear-gradient(135deg,#FCF3DF,#F2E0B9);isolation:isolate}
-.kpi[data-go="open"]::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+#kpis{grid-template-columns:minmax(250px,1.25fr) repeat(3,minmax(0,1fr));grid-auto-rows:minmax(86px,auto);gap:14px}
+#kpis .kpi{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:14px;row-gap:2px;align-items:center;align-content:center;padding:16px 18px;border-radius:14px}
+#kpis .kpi:not(.bad)::before{display:none}
+#kpis .kpi .ki{grid-row:1/3;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+#kpis .kpi .ki svg{width:22px;height:22px}
+#kpis .kpi .kl{font-size:13px;font-weight:600;color:var(--muted)}
+#kpis .kpi b{font-size:28px;font-weight:600;line-height:1.15}
+#kpis .kpi[data-go="done"] .ki{background:var(--ok-bg);color:var(--ok)}
+#kpis .kpi.bad .ki{background:var(--bad-bg);color:var(--bad)}
+#kpis .kpi[data-go="open"]{grid-row:1/3;padding:24px 26px;column-gap:20px;border-color:#E6D2A6;background:linear-gradient(135deg,#FCF3DF,#F2E0B9);isolation:isolate}
+#kpis .kpi[data-go="open"]::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:radial-gradient(120% 90% at 115% 125%,rgba(184,147,63,.3),transparent 62%),radial-gradient(80% 70% at 100% -10%,rgba(255,255,255,.65),transparent 70%)}
-.kpi[data-go="open"] .ki{width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(184,147,63,.28)}
-.kpi[data-go="open"] .ki svg{width:34px;height:34px}
-.kpi[data-go="open"] .kl{font-size:17px;color:var(--ink)}
-.kpi[data-go="open"] b{font-size:56px;line-height:1;color:var(--ink)}
-:root[data-theme="dark"] .kpi[data-go="open"]{border-color:#4A3C22;background:linear-gradient(135deg,#2B2317,#1D1912)}
-:root[data-theme="dark"] .kpi[data-go="open"] .ki{background:rgba(210,176,106,.12)}
-@media (prefers-reduced-motion:no-preference){button.kpi{transition:border-color .15s,box-shadow .15s,transform .15s}button.kpi:hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgb(110 75 18/.45)}}
+#kpis .kpi[data-go="open"] .ki{width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(184,147,63,.28)}
+#kpis .kpi[data-go="open"] .ki svg{width:34px;height:34px}
+#kpis .kpi[data-go="open"] .kl{font-size:17px;color:var(--ink)}
+#kpis .kpi[data-go="open"] b{font-size:56px;line-height:1;color:var(--ink)}
+:root[data-theme="dark"] #kpis .kpi[data-go="open"]{border-color:#4A3C22;background:linear-gradient(135deg,#2B2317,#1D1912)}
+:root[data-theme="dark"] #kpis .kpi[data-go="open"]::after{background:radial-gradient(120% 90% at 115% 125%,rgba(210,176,106,.2),transparent 62%)}
+:root[data-theme="dark"] #kpis .kpi[data-go="open"] .ki{background:rgba(210,176,106,.12)}
+@media (prefers-reduced-motion:no-preference){#kpis button.kpi{transition:border-color .15s,box-shadow .15s,transform .15s}#kpis button.kpi:hover{transform:translateY(-2px);box-shadow:0 10px 24px -14px rgb(110 75 18/.45)}}
 /* 状态页签：在页面上、数字小圆标、金色底线 */
 .list-wrap #filters{padding:0 4px;margin-bottom:14px}
 .list-wrap #filters button{min-height:48px;padding:0 16px;font-size:15px;position:relative}
 .list-wrap #filters button[aria-selected="true"]{border-bottom-color:transparent}
-.list-wrap #filters button[aria-selected="true"]::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:linear-gradient(90deg,#C99A48,#8C6B24)}
+.list-wrap #filters button[aria-selected="true"]::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:linear-gradient(90deg,#C99A48,#8C6B24)}
 .list-wrap #filters button[aria-selected="true"] .n{background:var(--accent-soft);color:var(--accent);font-weight:700}
 /* 筛选列：一行对齐、看得到名称 */
 .list-wrap .fbar,.list-wrap .bulk{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin-bottom:14px}
@@ -494,8 +494,8 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 /* 平板、手机 */
 @media (min-width:1281px) and (max-width:1440px){.tbl a.subj{max-width:250px}.tbl .who{max-width:140px}}   /* 1366 这种笔电：表格刚好放得下 */
 @media (max-width:1100px){
-  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .kpi[data-go="open"]{grid-column:1/-1;grid-row:auto}
+  #kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #kpis .kpi[data-go="open"]{grid-column:1/-1;grid-row:auto}
 }
 @media (max-width:900px){
   .list-wrap .fbar{gap:8px 12px}
@@ -509,13 +509,13 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 }
 @media (max-width:600px){
   .pg-h h1{font-size:24px}
-  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .kpi{padding:12px 14px;column-gap:10px}
-  .kpi .ki{width:36px;height:36px;border-radius:10px}.kpi .ki svg{width:18px;height:18px}
-  .kpi b{font-size:22px}
-  .kpi[data-go="open"]{padding:18px}
-  .kpi[data-go="open"] .ki{width:52px;height:52px}.kpi[data-go="open"] .ki svg{width:26px;height:26px}
-  .kpi[data-go="open"] b{font-size:40px}
+  #kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #kpis .kpi{padding:12px 14px;column-gap:10px}
+  #kpis .kpi .ki{width:36px;height:36px;border-radius:10px}#kpis .kpi .ki svg{width:18px;height:18px}
+  #kpis .kpi b{font-size:22px}
+  #kpis .kpi[data-go="open"]{padding:18px}
+  #kpis .kpi[data-go="open"] .ki{width:52px;height:52px}#kpis .kpi[data-go="open"] .ki svg{width:26px;height:26px}
+  #kpis .kpi[data-go="open"] b{font-size:40px}
 }
 </style>
 </head>
