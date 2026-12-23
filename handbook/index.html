@@ -1550,12 +1550,12 @@ class Component extends DCLogic {
     box.innerHTML='<svg width="0" height="0" style="position:absolute"><filter id="osGoo" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="6"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -10" result="g"/><feMorphology in="g" operator="dilate" radius="1.2" result="d"/><feFlood flood-color="#D9B66E"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="g"/></feMerge></filter></svg><div class="goo"><i class="root"></i><i class="drop"></i><i class="pill"></i></div><span></span>';
     document.body.appendChild(box);
     const txt=box.querySelector('span'); let cur=null;
-    const off=()=>{ if(!cur) return; if(cur.dataset.tip){ cur.title=cur.dataset.tip; delete cur.dataset.tip; } cur.removeAttribute('aria-label'); cur=null; box.classList.remove('on'); };
+    const off=()=>{ if(!cur) return; if(cur.dataset.tip){ cur.title=cur.dataset.tip; delete cur.dataset.tip; } if(cur._al){ cur.removeAttribute('aria-label'); cur._al=false; } cur=null; box.classList.remove('on'); };
     const at=(e)=>{ const t=e.target.closest&&e.target.closest('.os-side.mini .os-fn,.os-side.mini .os-fold'); return t&&(e.type==='focusin'?t.matches(':focus-visible'):e.pointerType!=='touch')?t:null; };
     const show=(e)=>{
       const t=at(e); if(t===cur) return; const was=box.classList.contains('on'); off(); if(!t) return;
       const name=(t.querySelector('.os-t')||t).textContent.trim(), badge=t.querySelector('.os-badge'); if(!name) return; cur=t;
-      if(t.title){ t.dataset.tip=t.title; t.removeAttribute('title'); } t.setAttribute('aria-label', name+(badge?'，'+badge.getAttribute('aria-label'):''));   // 浏览器自己的小方块提示先收起来，不要两个一起出现
+      if(t.title){ t.dataset.tip=t.title; t.removeAttribute('title'); } if(!t.hasAttribute('aria-label')){ t._al=true; t.setAttribute('aria-label', name+(badge?'，'+badge.getAttribute('aria-label'):'')); }   // 浏览器自己的小方块提示先收起来，不要两个一起出现
       txt.textContent=name; const r=t.getBoundingClientRect(), side=t.closest('.os-side').getBoundingClientRect();
       if(!was) box.classList.add('set');   // 第一次出现：先摆到那个高度，再流出来
       box.style.left=side.right+'px'; box.style.setProperty('--y',(r.top+r.height/2)+'px'); box.style.setProperty('--w',txt.offsetWidth+'px');
@@ -1951,10 +1951,11 @@ class Component extends DCLogic {
   toolTop(){ const b=document.getElementById('osTools'), m=document.querySelector('main'); if(b&&m) b.style.setProperty('--top', m.previousElementSibling.offsetHeight+'px'); }
   toolFrames(){
     const box=document.getElementById('osTools'), r=this.state.route, on=r.type==='tool'&&!(this.state.query||'').trim()?r.id:''; if(!box) return;
-    if(on && !box.querySelector('[data-t="'+on+'"]')){ const f=document.createElement('iframe'); f.dataset.t=on; f.title=this.FUNCS.find(x=>x.tool===on).title; f.src=on+'/'; box.appendChild(f); }
+    if(on && !box.querySelector('[data-t="'+on+'"]')){ const f=document.createElement('iframe'); f.dataset.t=on; f.title=this.FUNCS.find(x=>x.tool===on).title; f.src=on+'/'; box.appendChild(f);
+      f.onload=()=>{ let ok=false; try{ ok=!!f.contentWindow.HQAuth; }catch(e){} f._bad=!ok; }; }   // 断网时载入的是浏览器的错误页
     if(!this._ro && window.ResizeObserver){ this._ro=new ResizeObserver(()=>this.toolTop()); this._ro.observe(document.querySelector('main').previousElementSibling, { box:'border-box' }); }   // 字体晚载入、换行，顶栏会变高
     this.toolTop();
-    box.querySelectorAll('iframe').forEach(f=>{ f.style.display=f.dataset.t===on?'block':'none'; });
+    box.querySelectorAll('iframe').forEach(f=>{ if(f._bad&&f.dataset.t===on&&f.style.display==='none'){ f._bad=false; f.src=on+'/'; } f.style.display=f.dataset.t===on?'block':'none'; });
   }
   onHash(){ const id=location.hash.slice(1); if(id) this.goTool(id); else if(this.state.route.type==='tool') this.home(); }
   home(){ this.setState({ route:{type:'home'}, query:'', nav:false }); try{ window.scrollTo(0,0); }catch(e){} }

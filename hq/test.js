@@ -95,6 +95,12 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     if (process.env.SHOT) { await p.waitForTimeout(500); await p.screenshot({ path: process.env.SHOT.replace('.png', '-result.png') }); }
     const [d] = await Promise.all([p.waitForEvent('download'), f.locator('#dl').click()]); ok('下载 zip', /^订购单提醒_.*\.zip$/.test(d.suggestedFilename()), d.suggestedFilename());
   });
+  test('门户那一格：断网后再点会重新载入', async () => {
+    const p = await open('handbook/'), nav = t => p.locator('.os-side .os-fn', { hasText: t }), h1 = p.frameLocator('iframe[title="订购单提醒"]').locator('h1');
+    await p.route('**/handbook/orders/', r => r.abort()); await nav('订购单提醒').click(); await p.waitForTimeout(800); await p.unroute('**/handbook/orders/');
+    await nav('首页').click(); await nav('订购单提醒').click(); await h1.waitFor({ timeout: 8000 }).catch(() => {}); ok('网络恢复后，切回来就好了', await h1.isVisible());
+    const fold = p.locator('.os-fold'); await fold.click(); await p.mouse.move(700, 400); await fold.hover(); await p.waitForTimeout(100); await p.mouse.move(700, 400); await p.waitForTimeout(100); ok('指过收合键，读屏名称还在', !!(await fold.getAttribute('aria-label')));
+  });
   test('别的网站嵌入：没登入只看到登入页', async () => {
     const out = base.replace('127.0.0.1', 'localhost') + 'hq/gold.css', c = await browser.newContext(); await c.route(u => !/^(127\.0\.0\.1|localhost)$/.test(u.hostname), r => r.fulfill({ status: 200, json: [] }));   // localhost 当外站
     for (const box of ['', ' sandbox="allow-scripts allow-same-origin"']) for (const u of ['name/', 'handbook/notice/', 'handbook/orders/', 'handbook/']) {
