@@ -11,7 +11,7 @@ const FAKE = {
   CS: {
     announcements: [{ tag: '更新 · 01.01.2026', text: '假公告', go: 'hq-qam' }], quicklinks: [], tasks: [], fx: [{ c: 'USD', n: '美金', r: 1 }, { c: 'MYR', n: '马币', r: 4 }], leadRegions: [{ id: 'my', n: '马', ship: [1, 2] }], leadTools: [{ id: 'mzys', n: '名', min: 1, max: 2, cfg: 1 }],
     week: [{ id: 'hq-qam', t: '第一课', d: '', why: '' }],
-    modules: [{ id: 'm1', num: '01', title: '假模块', icon: 'truck', group: '业务', sections: [['hq-qam', '会员常问'], ['bd-sc', '服务中心判定器'], ['rl-rule', '改线判定器'], ['bd-logi', '物流速查'], ['bd-fx', '后台汇率转换器'], ['bd-team', '停运编号对照']].map(x => sec(x[0], x[1])) }]
+    modules: [{ id: 'm0', num: '00', title: '假入门', icon: 'truck', group: '入门', sections: [sec('st-x', '假第一节')] }, { id: 'm1', num: '01', title: '假模块', icon: 'truck', group: '业务', sections: [['hq-qam', '会员常问'], ['bd-sc', '服务中心判定器'], ['rl-rule', '改线判定器'], ['bd-logi', '物流速查'], ['bd-fx', '后台汇率转换器'], ['bd-team', '停运编号对照']].map(x => sec(x[0], x[1])) }]
   },
   tools: { 改线判定器: '<x-dc><div>假</div></x-dc>', 服务中心判定器: '<x-dc><div>假</div></x-dc>' }
 };
@@ -53,7 +53,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
       localStorage.setItem('sb-xmtljgxdzhrptsazklls-auth-token', JSON.stringify({ access_token: 'x', refresh_token: 'y', expires_at: Date.now() / 1000 + 9999 }));
       localStorage.setItem('hq-theme', dark ? 'dark' : 'light');
     }, { dark: !!opt.dark, week: opt.weekDone && Object.fromEntries(WEEK.map(w => [w.id, true])) });
-    const p = await ctx.newPage(); p.errs = [];
+    const p = await ctx.newPage(); p.errs = []; if (opt.clock) await p.clock.install();
     p.on('console', m => { if (m.type() === 'error') p.errs.push(m.text()); });
     p.on('pageerror', e => p.errs.push(e.message));
     p.on('response', r => { if (r.status() >= 400) p.errs.push(r.status() + ' ' + r.url()); });
@@ -63,7 +63,8 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
       if (/mail_tickets/.test(u)) return r.fulfill(opt.fail && opt.fail(u) ? { headers: h, status: 500, ...opt.fail(u) } : { status: 200, headers: { ...h, 'content-range': '*/' + (opt.zero ? 0 : countFor(u)) } });
       return r.fulfill({ status: 200, headers: h, json: [] });
     });
-    await p.goto(url); await p.waitForSelector('.hd-stat'); await p.waitForTimeout(500);
+    await p.goto(url); await p.waitForSelector('.hd-stat');
+    await p.waitForFunction(() => !/正在读取工单/.test(document.querySelector('.hd-home').innerText)); await p.waitForTimeout(100);
     return p;
   }
   const nums = (p) => p.$$eval('.hd-stat', a => a.map(e => e.querySelector('.hd-stat-l').textContent + ' ' + e.querySelector('.hd-stat-n').textContent));
@@ -116,9 +117,16 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
   await Promise.all(Object.entries({
     '全部 500': () => ({ status: 500 }), '只有总数坏掉': u => /id=gt\.0/.test(u) && { status: 500 }, '登入过期 401': () => ({ status: 401 }), '云端没给数字': () => ({ status: 200 })
   }).map(async ([t, fail]) => {
-    const d = await open(1586, 992, { fail, weekDone: true }), n = await nums(d), note = await d.locator('.hd-note[role=status]').textContent(), td = await todo(d);
+    const d = await open(1586, 992, { fail, weekDone: true }), n = await nums(d), note = await d.locator('.hd-note[role=status]').textContent({ timeout: 2000 }).catch(() => ''), td = await todo(d);
     ok('云端读不到（' + t + '）：数字「—」并说明', eq(n.map(x => x.split(' ')[1]), ['—', '—', '—', '—']) && /读不到|看不到/.test(note), [n, note]);
     ok('云端读不到（' + t + '）：待办不说没有工单', /今日待办（—）/.test(td) && /读不到|看不到/.test(td) && !/没有要跟进/.test(td), td);
+  }));
+  // 先读到 0，一分钟后刷新失败：要说清楚是几点的旧数字
+  await Promise.all(['云端 500', '没登入云端'].map(async (t, i) => {
+    const opt = { zero: true, weekDone: true, clock: true }, d = await open(1586, 992, opt);
+    if (i) await d.evaluate(() => { HQAuth.cloudRest = () => Promise.resolve(null); }); else opt.fail = () => ({ status: 500 });
+    await d.clock.fastForward(61000); await d.waitForTimeout(400);
+    const td = await todo(d); ok('旧数字是 0、刷新失败（' + t + '）：待办写明是旧数字', /现在显示的是 \d\d:\d\d 的数字/.test(td) && !/没有要跟进/.test(td), td);
   }));
 
   const size = async ([w, h], dark) => {

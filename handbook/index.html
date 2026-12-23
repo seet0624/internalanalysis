@@ -2308,7 +2308,7 @@ class Component extends DCLogic {
     const dark=(typeof document!=='undefined')&&document.documentElement.getAttribute('data-theme')==='dark';
 
     return Object.assign(this.homeVals(S, goId), this.chatVals(S, flat), {
-      funcs, fnHits, hasFnHits:fnHits.length>0, flows, stats, tkNote, hasTkNote:!!tkNote, todos, todoCount:tc?String(todos.length):'—', noTodo:!!tc&&todos.length===0, todoNote:tc?'':tkNote, hasTodoNote:!tc, quick,
+      funcs, fnHits, hasFnHits:fnHits.length>0, flows, stats, tkNote, hasTkNote:!!tkNote, todos, todoCount:tc?String(todos.length):'—', noTodo:!!tc&&!tkErr&&todos.length===0, todoNote:tkNote, hasTodoNote:!!tkNote, quick,
       tkAlerts, noTkAlerts:tkAlerts.length===0, tkAlertEmpty:tkErr||(!tc?'正在读取工单…':'没有逾期或等回复的工单。'),
       bellDot:bellN>0, bellAria:bellN>0?('通知：'+(tc.fresh?tc.fresh+' 张新工单':'')+(tc.fresh&&tc.waiting?'，':'')+(tc.waiting?tc.waiting+' 封学员来信等回复':'')):'通知与公告',
       kbCats, recentViews, noRecentViews:recentViews.length===0, annTop:annList.slice(0,3), annAllList:annList, annCount:String(annList.length),
