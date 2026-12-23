@@ -489,6 +489,8 @@
     vtKind = o.kind || 'paper';
     // 有没存的资料：页面会先问要不要离开，不能先盖住
     var ask = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(ask);
+    // 门户里那几格（通知服务中心）也要问；别的网站的格子读不到，跳过
+    Array.prototype.forEach.call(window.frames, function (w) { try { w.dispatchEvent(ask); } catch (e) {} });
     if (vtStill() || ask.defaultPrevented) { go(); return; }
     if (root.getAttribute('data-vt') === 'hold') { go(); return; }   // 已经盖着（例如首页马上转走）
     vtLeaving = true; vtF = vtDraw('fx', FX); vtB = vtDraw('bg', BG);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>通知服务中心 · 海外门户</title>
-<script src="../../hq/auth.js?v=20261224b" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261224c" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script>
 // 这一页显示在海外门户右边；直接打开旧网址就转回门户的同一个位置
@@ -185,7 +185,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   HQAuth.themeButton(document.getElementById('theme'));
   HQAuth.profile();
   var $ = function (id) { return document.getElementById(id); };
-  var state = { centers: [], tpls: [], picked: {}, values: {}, files: [], q: '' };
+  var state = { centers: [], tpls: [], picked: {}, values: {}, files: [], q: '', orig: '\n' };
   var OUT = { queued: '排队中', sending: '寄出中', sent: '已寄出', failed: '没寄出', cancelled: '已取消' };
   var TONE = { queued: 'warn', sending: 'info', sent: 'ok', failed: 'bad', cancelled: '' };
 
@@ -252,6 +252,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   function useTpl() {
     var t = currentTpl();
     $('subj').value = t ? t.subject : ''; $('body').value = t ? t.body : '';
+    state.orig = $('subj').value + '\n' + $('body').value;   // 离开时拿来比有没有动过
     renderFields(); renderDraft();
   }
   $('tpl').addEventListener('change', useTpl);
@@ -339,6 +340,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
         loadHistory().catch(report);
       }, function (e2) { done(); renderDraft(); if (e2.message !== 'no-cloud') fail('通知没排进去：' + e2.message); });
     });
+  });
+  // 写到一半、或正在上传：离开前先问。只看自己动过的，刚打开或只换格式不问
+  window.addEventListener('beforeunload', function (e) {
+    if (state.busy || state.files.length || pickedList().length || Object.keys(state.values).some(function (k) { return state.values[k]; }) || $('subj').value + '\n' + $('body').value !== state.orig) { e.preventDefault(); e.returnValue = ''; }
   });
   function done() { state.busy = false; $('form').inert = false; $('clist').inert = false; }
 

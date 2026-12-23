@@ -101,6 +101,14 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await nav('首页').click(); await nav('订购单提醒').click(); await h1.waitFor({ timeout: 8000 }).catch(() => {}); ok('网络恢复后，切回来就好了', await h1.isVisible());
     const fold = p.locator('.os-fold'); await fold.click(); await p.mouse.move(700, 400); await fold.hover(); await p.waitForTimeout(100); await p.mouse.move(700, 400); await p.waitForTimeout(100); ok('指过收合键，读屏名称还在', !!(await fold.getAttribute('aria-label')));
   });
+  test('通知写到一半：离开门户会先问', async () => {
+    const p = await open('handbook/'), nav = t => p.locator('.os-side .os-fn', { hasText: t }), asked = []; p.on('dialog', d => { asked.push(d.type()); d.dismiss(); });
+    await nav('通知服务中心').click(); const f = p.frameLocator('iframe[title="通知服务中心"]'); await f.locator('#subj').click(); await f.locator('#subj').pressSequentially('假主旨');
+    await nav('首页').click(); await nav('邮件工单').click(); await p.waitForTimeout(900);
+    ok('先问、没盖幕布、按取消就留着', eq(asked, ['beforeunload']) && !(await vt(p)) && /handbook\/$/.test(p.url()), [asked, await vt(p), p.url()]);
+    await nav('通知服务中心').click(); ok('写的东西还在', await f.locator('#subj').inputValue() === '假主旨');
+    await f.locator('#subj').fill(''); await nav('邮件工单').click(); await done(p, '/handbook/mail/'); ok('没写东西就不问，照常转场', asked.length === 1 && (await log(p)).length > 0, asked);
+  });
   test('别的网站嵌入：没登入只看到登入页', async () => {
     const out = base.replace('127.0.0.1', 'localhost') + 'hq/gold.css', c = await browser.newContext(); await c.route(u => !/^(127\.0\.0\.1|localhost)$/.test(u.hostname), r => r.fulfill({ status: 200, json: [] }));   // localhost 当外站
     for (const box of ['', ' sandbox="allow-scripts allow-same-origin"']) for (const u of ['name/', 'handbook/notice/', 'handbook/orders/', 'handbook/']) {
