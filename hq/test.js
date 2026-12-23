@@ -72,6 +72,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     ok('左边选单还在、选中的是订购单提醒', await nav('首页').isVisible() && await nav('订购单提醒').getAttribute('aria-current') === 'page' && /handbook\/#orders$/.test(p.url()), p.url());
     ok('里面没有第二条顶栏，按钮在', !(await f.locator('.back').isVisible()) && await f.locator('label[for=file]').isVisible());
     await p.waitForTimeout(450); const box = await p.locator('iframe[title="订购单提醒"]').boundingBox(); ok('那一格刚好填满，外面不用再卷', Math.abs(box.y + box.height - 900) < 2 && await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), [box, await p.evaluate(() => document.documentElement.scrollHeight)]);
+    await p.evaluate(() => { document.querySelector('main').previousElementSibling.style.paddingBottom = '40px'; }); await p.waitForTimeout(150); const b2 = await p.locator('iframe[title="订购单提醒"]').boundingBox(); ok('顶栏变高，那一格跟着变矮', Math.abs(b2.y + b2.height - 900) < 2 && b2.y > box.y + 10, [box, b2]);
     if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT.replace('.png', '-orders.png') }); }
     await p.frames().find(x => /orders\/$/.test(x.url())).evaluate(() => { window.keep = 1; });
     await nav('通知服务中心').click(); await p.frameLocator('iframe[title="通知服务中心"]').locator('#subj').waitFor(); if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT.replace('.png', '-notice.png') }); }
