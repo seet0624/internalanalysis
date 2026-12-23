@@ -295,3 +295,22 @@ test('一单两个人：改第二个人的格子只改他那一行；第一行�
   const [c2] = await E.checkFiles(r2.outputs.map((o) => ({ name: o.name, buffer: Buffer.from(o.buffer) })), {});
   assert.strictEqual(c2.orders, 1);
 });
+
+// 待确认：子时要备注跟着红，但备注只是祝福 → 审核人选；员工红不红都不算错
+test('待确认的备注：员工红了或没红都不算错，另外列出来', async () => {
+  const H = ['序号', '订单编号', '使用人姓名', '会员姓名', '商品标题', '公历生日', '是否子时', '农历时辰', '备注'];
+  const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('技术单');
+  ws.addRow(['技术单']); ws.addRow(H);
+  const r0 = row('甲一', { 是否子时: '是', 农历时辰: '23:30', 备注: '祝福语：身体健康' });
+  ws.addRow(H.map((h) => (h === '序号' ? 1 : r0[h] ?? '')));
+  ws.addRow([]); ws.addRow(['审核人：']); ws.addRow(['制表时间：']); ws.addRow(['回传时间：']);
+  const [res] = await E.processFiles([{ name: '天祥手表技术单 20.11.2026（1）.xlsx', buffer: Buffer.from(await wb.xlsx.writeBuffer()) }], { date: '20.11.2026', reviewer: '小美' });
+  assert.ok(res.orders[0].flags.some((f) => f.kind === 'pending'), '规则要有待确认');
+  const f = { name: res.outputs[0].name, buffer: Buffer.from(res.outputs[0].buffer) };
+  for (const red of [false, true]) {
+    const file = red ? await edit(f, (w) => { const c = cellOf(w, '备注', '甲一'); c.font = Object.assign({}, c.font, { color: { argb: 'FFFF0000' } }); }) : f;
+    const [r] = await E.checkFiles([file], {});
+    assert.deepStrictEqual(r.red.filter((x) => x.h === '备注'), [], JSON.stringify(r.red));
+    assert.deepStrictEqual(r.pending.map((x) => [x.person, x.h, x.red]), [['甲一', '备注', red]]);
+  }
+});
