@@ -184,6 +184,32 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await f.locator('#tpl option', { hasText: '假二' }).waitFor({ state: 'attached' }); await f.locator('#tpl').selectOption('2'); await p.waitForTimeout(3000);
     ok('名单只读一次、格式还是选的那个', n === 1 && await f.locator('#tpl').inputValue() === '2' && await f.locator('#subj').inputValue() === '二', [n, await f.locator('#tpl').inputValue()]);
   });
+  test('通知服务中心：放订单列表，自动写邮件和 WhatsApp', async () => {
+    const X = require('../vendor/xlsx.full.min.js'), ago = n => { const d = new Date(Date.now() - n * 864e5), z = v => ('0' + v).slice(-2); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' 09:00:00.0'; };
+    const file = rows => { const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), '订单'); return { name: '订单列表.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from(X.write(wb, { type: 'buffer', bookType: 'biff8' })) }; };
+    const o = (no, name, code, tool, wrong, date) => ['2026-01-01', no, name, '假身份证', code, code && '假中心' + code, tool, '1', wrong, name, date], HD = ['订单时间', '订单编号', '会员姓名', '身份证', '服务中心编号', '服务中心名称', '商品标题', '购买数量', '提交订单超期', '客户姓名', '财务审核时间'];
+    const p = await open('handbook/'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; let sent = null; await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });
+    await p.context().route(/mail_centers\?/, r => r.fulfill({ status: 200, headers: h, json: ['A100001', 'A100002', 'A100009'].map((code, i) => ({ id: i + 1, code, name: '云端' + code, email: 'c' + i + '@example.com' })) }));
+    await p.context().route(/mail_templates/, r => r.fulfill({ status: 200, headers: h, json: [{ id: 1, title: '假格式', subject: '平常主旨', body: '平常内容' }] }));
+    await p.context().route(/rpc\/mail_notice_queue/, r => { if (r.request().method() === 'POST') sent = r.request().postDataJSON(); return r.fulfill({ status: 200, headers: h, json: 1 }); });
+    await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); const f = p.frameLocator('iframe[title="通知服务中心"]'); await f.locator('#clist label').first().waitFor(); await still(p);
+    await f.locator('#odFile').setInputFiles(file([['姓名', '电话']])); await f.locator('dialog[open]', { hasText: '订单列表' }).waitFor({ timeout: 5000 }).catch(() => {}); ok('不对的文件：讲清楚', /订单编号/.test(await f.locator('dialog[open]').innerText())); await p.keyboard.press('Escape');
+    await f.locator('#odFile').setInputFiles(file([['全部订单列表'], HD, o('T1', '学员甲', 'A100001', '假工具一', '超1天', ago(20)), o('T2', '学员乙', 'A100001', '假工具二', '超9天', ago(40)), o('T3', '学员丙', 'A100002', '假工具三', '超9天', ago(8)), o('T4', '学员丁', 'A100002', '假工具四', '超246天', ago(5)), o('T5', '学员戊', 'A100003', '假工具五', '超9天', ago(30)), o('T6', '学员己', 'A100002', '假工具六', '超9天', '')]));
+    await f.locator('#od').waitFor(); ok('数字：3 个中心、4 单超期、1 单没到、1 单算不出', eq(await f.locator('#odN b').allInnerTexts(), ['3', '4', '1', '1']), await f.locator('#odN b').allInnerTexts());
+    const w = await f.locator('#odWarn').innerText(); ok('没有邮箱的、算不出的都列出来', /A100003/.test(w) && /T6/.test(w), w);
+    ok('自动勾好两个中心、用超期格式', await f.locator('#picked').innerText() === '已勾 2 个' && await f.locator('#tpl').inputValue() === 'file' && !(await f.locator('#fields input').count()));
+    const v = await f.locator('#preview').innerText(); ok('第一封：两单、久的在上、超期 33 天（不是文件写的 9 天）', /T2[\s\S]*Overdue: 33 days[\s\S]*T1[\s\S]*Overdue: 13 days/.test(v) && !/T3|T4/.test(v), v);
+    await f.locator('#pvSel').selectOption('2'); ok('可以换看另一个中心', /T3[\s\S]*Overdue: 1 day\n/.test(await f.locator('#preview').innerText()) && !/T1|T4/.test(await f.locator('#preview').innerText()));
+    if (process.env.SHOT) { await p.setViewportSize({ width: 1440, height: 2500 }); await p.waitForTimeout(400); await p.screenshot({ path: process.env.SHOT.replace('.png', '-o1.png') }); await p.setViewportSize({ width: 390, height: 3400 }); await p.waitForTimeout(400); await p.screenshot({ path: process.env.SHOT.replace('.png', '-o2.png') }); await p.setViewportSize({ width: 1440, height: 900 }); }
+    await f.locator('#wa .btn').first().click(); await p.waitForTimeout(200); const clip = (await p.evaluate(() => navigator.clipboard.readText())).replace(/\r/g, ''); ok('WhatsApp：复制到一条，两单都在', /\*T2\*[\s\S]*\*T1\*/.test(clip) && clip.split('Dear ').length === 2, clip);
+    const [dl] = await Promise.all([p.waitForEvent('download'), f.locator('#waSave').click()]), txt = fs.readFileSync(await dl.path(), 'utf8'); ok('WhatsApp：下载的文件照编号排，没有邮箱的中心也在，没有身份证', /^WhatsApp超期提醒_.*\.txt$/.test(dl.suggestedFilename()) && txt.indexOf('A100001') < txt.indexOf('A100002') && txt.indexOf('A100002') < txt.indexOf('A100003') && !/假身份证/.test(txt), dl.suggestedFilename());
+    await f.locator('#clist label', { hasText: 'A100009' }).click(); ok('多勾了文件里没有的中心：挡下来', /没有超期订单/.test(await f.locator('#problems').innerText()) && await f.locator('#send').isDisabled()); await f.locator('#clist label', { hasText: 'A100009' }).click();
+    await f.locator('#grace').fill('4'); ok('天数改成 4，多一单', eq((await f.locator('#odN b').allInnerTexts()).slice(0, 3), ['3', '5', '0'])); await f.locator('#grace').fill('7');
+    await f.locator('#send').click(); await f.locator('dialog[open] .gn-ok').click(); await p.waitForTimeout(600);
+    ok('寄出去：两封，各自只有自己的订单', sent && sent.p_items.length === 2 && /T1/.test(sent.p_items[0].body) && !/T3/.test(sent.p_items[0].body) && /T3/.test(sent.p_items[1].body) && !/T1|T2|T4|T5|\[/.test(sent.p_items[1].body) && !/\[/.test(sent.p_title + sent.p_items[0].subject), sent);
+    await p.keyboard.press('Escape'); ok('寄完：标示已寄、没有再勾、回到平常格式', await f.locator('.late.ok').count() === 2 && await f.locator('#picked').innerText() === '还没勾' && await f.locator('#subj').inputValue() === '平常主旨');
+    ok('没有程序错误', !p.errs.length, p.errs);
+  });
   test('通知服务中心：云端出错会讲', async () => {
     const p = await open('handbook/'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; let down = true;
     await p.context().route(/mail_centers\?|mail_templates|mail_notice_queue/, r => down && r.request().method() !== 'OPTIONS' ? r.fulfill({ status: 500, headers: h, json: { message: '假故障' } }) : r.fulfill({ status: 200, headers: h, json: /centers/.test(r.request().url()) ? [{ id: 1, code: 'A1', name: '假中心甲', email: 'a@example.com' }] : [] }));

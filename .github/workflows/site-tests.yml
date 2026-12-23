@@ -25,6 +25,7 @@ jobs:
       - run: node cs/test.js
       - run: node handbook/orders/test.js
       - run: node handbook/mail/test.js
+      - run: node handbook/notice/test.js
       # 海外门户首页、名字审核是在浏览器里跑：装 Playwright 和 Chromium（跟本机同一版）
       - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0
       - run: npx playwright install --with-deps chromium

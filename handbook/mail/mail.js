@@ -123,7 +123,8 @@
 
   // 「通知服务中心」：同一份主旨、内文寄给几个中心，每封各自填称呼。有问题就放进 problems，页面挡下来不寄
   var MAX_CENTERS = 30;
-  function noticeDrafts(subject, body, values, picked, all) {
+  // each(c)：每个中心自己的格子（订单列表），没有就不传
+  function noticeDrafts(subject, body, values, picked, all, each) {
     var problems = [], items = [], text = subject + '\n' + body;
     picked = picked || [];
     if (!picked.length) problems.push('请勾选要寄的服务中心。');
@@ -131,13 +132,14 @@
     var needName = missing(text).indexOf(CENTER) >= 0;   // [ Service Center Name ] 有空白也算
     var noName = needName ? picked.filter(function (c) { return !centerText(c); }) : [];
     if (noName.length) problems.push('这些中心名单上没有名字，信里的称呼填不了，请拿掉：' + noName.map(function (c) { return c.code || c.name; }).join('、'));
-    var left = missing(fill(text, values)).filter(function (k) { return k !== CENTER; });
+    var own = each && picked.length ? each(picked[0]) : {};
+    var left = missing(fill(text, values)).filter(function (k) { return k !== CENTER && !(k in own); });
     if (left.length) problems.push('还没填：' + left.join('、'));
     var others = picked.length ? otherCenters(text, all || picked, null) : [];
     if (others.length) problems.push('内文里写了服务中心的名字：' + others.join('、') + '。请改成 [' + CENTER + ']，每封会自己填。');
     if (problems.length) return { items: [], problems: problems };
     picked.forEach(function (c) {
-      var v = Object.assign({}, values); v[CENTER] = centerText(c);
+      var v = Object.assign({}, values, each ? each(c) : {}); v[CENTER] = centerText(c);
       items.push({ center_id: c.id, subject: fill(subject, v).trim(), body: fill(body, v).trim() });
     });
     return { items: items, problems: problems };
