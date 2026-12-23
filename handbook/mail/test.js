@@ -642,6 +642,70 @@ t('KPI：逾期跟海外门户同一个定义（待处理/待回复、最后来�
   assert.deepStrictEqual(M.kpis(list, NOW), { open: 4, fresh: 2, doing: 1, waiting: 1, over3: 2, over7: 1, solvedToday: 1 });
 });
 
+t('超过 3 天没跟进：待处理/待回复看最后来信；处理中看最后动静（回信、备注、改状态）', function () {
+  var list = [tk(1, { status: 'doing', last_at: iso(NOW - 9 * DAY), updated_at: iso(NOW - 4 * DAY) }),
+    tk(2, { status: 'doing', last_at: iso(NOW - 9 * DAY), updated_at: iso(NOW - DAY) }),
+    tk(3, { status: 'waiting', last_at: iso(NOW - 5 * DAY), updated_at: iso(NOW - DAY) }),   // 写了备注也还是没回学员
+    tk(4, { status: 'done', updated_at: iso(NOW - 9 * DAY) })];
+  assert.deepStrictEqual(list.filter(function (x) { return M.stale(x, 3, NOW); }).map(function (x) { return x.id; }), [1, 3]);
+  assert.strictEqual(M.kpis(list, NOW).over3, 2);
+  assert.strictEqual(M.staleDays(list[0], NOW), 4);
+});
+
+t('弹窗清单：选了「我是」就列我的和还没人接的；没选就全部；最久的排前面', function () {
+  var list = [tk(1, { assignee: '客服甲', last_at: iso(NOW - 4 * DAY) }), tk(2, { assignee: '客服乙', last_at: iso(NOW - 6 * DAY) }),
+    tk(3, { last_at: iso(NOW - 9 * DAY) }), tk(4, { assignee: '客服甲', last_at: iso(NOW - DAY) })];
+  assert.deepStrictEqual(M.staleList(list, '客服甲', NOW).map(function (x) { return x.id; }), [3, 1]);
+  assert.deepStrictEqual(M.staleList(list, '', NOW).map(function (x) { return x.id; }), [3, 2, 1]);
+});
+
+t('总览数字卡可以按：未结、逾期筛选', function () {
+  var list = [tk(1), tk(2, { status: 'doing', updated_at: iso(NOW - 4 * DAY) }), tk(3, { status: 'done' }), tk(4, { last_at: iso(NOW - 8 * DAY) })];
+  var ids = function (o) { return M.query(list, o, NOW).map(function (x) { return x.id; }).sort(); };
+  assert.deepStrictEqual(ids({ tab: 'open' }), [1, 2, 4]);
+  assert.deepStrictEqual(ids({ tab: 'all', stale: 3 }), [2, 4]);
+  assert.deepStrictEqual(ids({ tab: 'all', stale: 7 }), [4]);
+  // 「今日解决」：今天标成已解决或已关闭的（跟卡上的数字一样）
+  var sv = [tk(5, { status: 'done', solved_at: iso(NOW - 3600000) }), tk(6, { status: 'closed', solved_at: iso(NOW - 2 * 3600000) }), tk(7, { status: 'done', solved_at: iso(NOW - 2 * DAY) }), tk(8)];
+  assert.deepStrictEqual(M.query(sv, { tab: 'all', today: 1 }, NOW).map(function (x) { return x.id; }).sort(), [5, 6]);
+  assert.strictEqual(M.query(sv, { tab: 'all', today: 1 }, NOW).length, M.kpis(sv, NOW).solvedToday);
+  // 页面：七张数字卡都是按钮，并且说清楚按了筛什么
+  var html = read('index.html');
+  ['kOpen', 'kNew', 'kWait', 'kDoing', 'kOver3', 'kOver7', 'kSolved'].forEach(function (id) {
+    assert.match(html, new RegExp('<button[^>]*class="card kpi"[^>]*data-go="[a-z0-9]+"[^>]*>(?:(?!</button>).)*id="' + id + '"', 's'), id + ' 不是可以按的卡');
+  });
+});
+
+t('封锁寄件人：邮箱或网域，自动转小写；不能封整个公共邮箱网域', function () {
+  assert.strictEqual(M.blockPattern(' Ads@Spam.Example '), 'ads@spam.example');
+  assert.strictEqual(M.blockPattern('@spam.example'), '@spam.example');
+  assert.strictEqual(M.blockPattern('"Promo" <promo@shop.example>'), 'promo@shop.example');   // 从寄件人整段贴过来也行
+  assert.strictEqual(M.blockPattern('spam.example'), '');
+  assert.strictEqual(M.blockPattern('@gmail.com'), '');
+  assert.strictEqual(M.blockPattern('@QQ.com'), '');
+  assert.strictEqual(M.blockPattern('someone@gmail.com'), 'someone@gmail.com');
+  assert.ok(M.isEmail('a@b.co')); assert.ok(!M.isEmail('a@b')); assert.ok(!M.isEmail('a b@c.d')); assert.ok(!M.isEmail('a@b.c,d@e.f'));
+});
+
+t('页面：设定合成一个，里面分页签；新增工单改成写新邮件；动作有确认弹窗', function () {
+  var html = read('index.html');
+  assert.strictEqual((html.match(/class="it" href="#settings\//g) || []).length, 1, '侧边栏只留一个「设定」');
+  ['mail', 'categories', 'templates', 'users', 'system'].forEach(function (k) { assert.match(html, new RegExp('class="set-tabs"[\\s\\S]*href="#settings/' + k + '"'), k); });
+  assert.match(html, /id="newBtn"[^>]*>[\s\S]*?写邮件/);
+  assert.match(html, /mail_compose_queue/);
+  assert.ok((html.match(/HQAuth\.ask\(/g) || []).length >= 6, '离职、恢复、封锁、解除封锁、寄新邮件、重新分类都要先确认');
+  assert.doesNotMatch(html, /\bconfirm\(/, '用自己的确认弹窗，不用浏览器的 confirm()');
+  assert.match(html, /mail_agent_leave/); assert.match(html, /mail_block_add/); assert.match(html, /mail_reclassify/);
+  assert.match(html, /<dialog id="staleDlg"/);
+  assert.match(html, /mail_compose_retry/, '没寄出的新邮件可以重寄');
+});
+
+t('回信框可以贴上或拖进图片（变成附件）', function () {
+  var html = read('index.html');
+  assert.match(html, /addEventListener\('paste'/);
+  assert.match(html, /addEventListener\('drop'/);
+});
+
 t('筛选：分页签、服务类型、优先级、指派人（含未指派）、建单日期、搜寻（含工单编号）', function () {
   var list = [tk(1, { category: '订单查询', priority: 'high' }), tk(2, { status: 'waiting', assignee: 'amy', created_at: iso(NOW - 10 * DAY) }),
     tk(3, { status: 'done', subject: 'Refund please', created_at: iso(NOW - 40 * DAY) })];

@@ -1830,12 +1830,13 @@ class Component extends DCLogic {
     const id=(this._tkId||0)+1; this._tkId=id; this._tkBusy=Date.now();
     const d=new Date(); d.setHours(0,0,0,0);
     const q=(v)=>encodeURIComponent('"'+v+'"');
-    // 待回复超过 3 天 = 新的或学员来信，最后一封信（last_at）已经超过 3 天没人动
+    // 超过 3 天没跟进（跟邮件工单 Mail.stale 同一个定义）：新的或学员来信，最后一封信超过 3 天；或处理中，最后动静（回信、备注、改状态）超过 3 天
+    const t3=new Date(Date.now()-3*86400000).toISOString();
     const ask={
       fresh:'status=eq.new',
       waiting:'status=eq.waiting',
       solved:'status=eq.done&solved_at=gte.'+q(d.toISOString()),
-      overdue:'status=in.(new,waiting)&last_at=lt.'+q(new Date(Date.now()-3*86400000).toISOString())
+      overdue:'or='+encodeURIComponent('(and(status.in.(new,waiting),last_at.lt."'+t3+'"),and(status.eq.doing,updated_at.lt."'+t3+'"))')
     };
     const one=(k)=>A.cloudRest('mail_tickets?select=id&'+ask[k], { method:'HEAD', headers:{ Prefer:'count=exact' } }).then(r=>{
       if(!r){ const e=new Error('没登入云端'); e.kind='auth'; throw e; }
@@ -2249,13 +2250,13 @@ class Component extends DCLogic {
       { l:'待处理工单', k:'fresh', icon:'clipboard-list', tip:'新进来、还没人处理' },
       { l:'待回复', k:'waiting', icon:'clock', tip:'学员来信，等我们回' },
       { l:'今日已解决', k:'solved', icon:'check-circle-2', tone:'ok', tip:'今天（这台电脑的日期）标成已解决' },
-      { l:'逾期工单', k:'overdue', icon:'triangle-alert', tone:'bad', tip:'新的或学员来信，超过 3 天没人动' }
+      { l:'逾期工单', k:'overdue', icon:'triangle-alert', tone:'bad', tip:'超过 3 天没跟进：学员在等回信，或处理中没有新动静' }
     ].map(x=>({ l:x.l, n:num(x.k), tip:x.tip, el:ic(x.icon,18,1.8),
       iconCls:'hd-stat-i'+(x.tone?' '+x.tone:''), numCls:'hd-stat-n'+(x.tone==='bad'&&tc&&tc.overdue>0?' bad':'') }));
     const tkNote=tkErr||(!tc?'正在读取工单数字…':'');
     const tkAlerts=[];
     if(tc){
-      if(tc.overdue) tkAlerts.push({ t:'跟进逾期工单（'+tc.overdue+'）', p:'高', pCls:'hd-p hi' });
+      if(tc.overdue) tkAlerts.push({ t:'有工单超过 3 天没回复，请尽快处理（'+tc.overdue+'）', p:'高', pCls:'hd-p hi' });
       if(tc.waiting) tkAlerts.push({ t:'回复学员来信（'+tc.waiting+'）', p:'中', pCls:'hd-p mid' });
       if(tc.fresh) tkAlerts.push({ t:'处理新工单（'+tc.fresh+'）', p:'中', pCls:'hd-p mid' });
     }
