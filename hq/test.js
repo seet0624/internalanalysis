@@ -22,6 +22,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
   const open = async (url, id = 'shuyics', o = {}) => {
     const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: o.still ? 'reduce' : 'no-preference' });
     await c.addInitScript(({ id, dark }) => {
+      sessionStorage.setItem('mail-intro', '1');   // 邮件工单的开场片不播：会盖住画面最多 3 秒，考题点不到
       if (!localStorage.getItem('t-in')) { localStorage.setItem('t-in', '1'); localStorage.setItem('hq-session', JSON.stringify({ id, exp: Date.now() + 9e6 })); localStorage.setItem('hq-theme', dark ? 'dark' : 'light'); }
       localStorage.setItem('sb-xmtljgxdzhrptsazklls-auth-token', JSON.stringify({ access_token: 'x', refresh_token: 'y', expires_at: Date.now() / 1000 + 1e6 }));
       // 记下每一页的转场经过，跨页留着
@@ -162,7 +163,8 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
   });
   test('不该拦的不拦', async () => {
     const p = await open('handbook/mail/');
-    const [n] = await Promise.all([p.context().waitForEvent('page'), p.locator('a', { hasText: '海外门户' }).first().click({ modifiers: ['Control'] })]);
+    await still(p); const tab = p.context().waitForEvent('page', { timeout: 60000 }).catch(() => null); await p.locator('a', { hasText: '海外门户' }).first().click({ modifiers: ['Control'] }); const n = await Promise.race([tab, p.waitForTimeout(15000)]);   // 点不到、点了没开，要分得出来
+    if (!n) throw new Error('点到了，但没有开新分页：' + p.url());
     ok('按住 Ctrl 开新分页照旧', !(await vt(p)) && /handbook\/$/.test(n.url() === 'about:blank' ? (await n.waitForURL(/handbook\/$/), n.url()) : n.url()));
     const s = await open('handbook/mail/', 'shuyics', { still: true }); await s.locator('a', { hasText: '海外门户' }).first().click(); await s.waitForURL(/handbook\/$/); await s.waitForTimeout(300);
     ok('设了「减少动态」：直接换页', !(await log(s)).length, await log(s));
