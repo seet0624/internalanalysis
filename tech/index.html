@@ -410,7 +410,7 @@ table.dl .fn{overflow-wrap:anywhere}
 <!-- 读 Excel / zip 的组件很大，上传时才用到：defer 不挡住画面先出来（review-engine 是用到时才去拿） -->
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
-<script src="review-engine.js?v=3ef6142fe7"></script>
+<script src="review-engine.js?v=a8824ee1e7"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -680,7 +680,7 @@ table.dl .fn{overflow-wrap:anywhere}
       ['备注', '繁体或子时的单，备注只写祝福语', ['choice'], '「五福临门，越来越好」'],
       ['订单状态备注', '有任何内容；写了加急一样加急', ['red'], '「客户要求加急」→ 红 + 加急'],
       ['任何一格', '写了暂缓 / 暂停', ['red', 'problem'], '「暂缓制作」「先暂停」'],
-      ['生日', '公历生日 / 父亲生日 / 母亲生日写了却读不出日期 → 标红，有问题（写不详 / 无 / 已故 / 农历的不算）', ['red', 'problem'], '「2月19日0年0196」→ 问下单者'],
+      ['生日', '公历生日 / 父亲生日 / 母亲生日写了却读不出日期，或年份不对（1900 年以前、很久以后、父母不比学员早）→ 标红，有问题（写不详 / 无 / 已故 / 农历的不算）', ['red', 'problem'], '「2月19日0年0196」→ 问下单者'],
       ['指环尺寸', '写了暂缓（尺寸晚点给）', ['red'], '照常导出，不算有问题'],
       ['总备注', '和备注一字不差', '清空总备注', '—']
     ] },
