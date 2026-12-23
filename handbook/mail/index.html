@@ -342,6 +342,83 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   .tbl .c-who{display:none}
   .fbar select{flex:1 1 40%;min-width:0}
 }
+
+/* ── 2026-12 设计：按钮、对话、模版、动效 ── */
+/* 按钮：按下去会沉一下、键盘有金色外框；「危险」的（封锁、离职）用红框，不跟主要按钮抢 */
+.btn{transition:background-color .15s,border-color .15s,color .15s,box-shadow .15s,transform .12s}
+.btn:not(.primary):not([disabled]):active{transform:translateY(1px);box-shadow:inset 0 1px 3px rgb(20 17 15/.18)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn svg{flex:none}
+.btn.danger{color:var(--bad);border-color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.btn.danger:hover:not([disabled]){background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+/* 对话：淡淡的水墨远山（Krea 生成）、日期分隔线、泡泡小尾巴 */
+.msgs{position:relative;isolation:isolate}
+.msgs::before{content:"";position:absolute;z-index:-1;inset:-18px -18px 0;pointer-events:none;background:url(chat-bg.webp) center bottom/100% auto no-repeat;opacity:.14;
+  -webkit-mask-image:linear-gradient(transparent 30%,#000 75%);mask-image:linear-gradient(transparent 30%,#000 75%)}
+:root[data-theme="dark"] .msgs::before{filter:invert(1) hue-rotate(180deg);opacity:.1}
+.msgs>.day{align-self:center;display:flex;align-items:center;gap:10px;width:min(100%,420px);color:var(--muted);font-size:12px;letter-spacing:.06em}
+.msgs>.day::before,.msgs>.day::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--line))}
+.msgs>.day::after{background:linear-gradient(90deg,var(--line),transparent)}
+.msgs>.day span{padding:2px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.chat.in .bubble,.chat.out .bubble{border-radius:12px}
+.chat.in .bubble::before,.chat.out .bubble::before{content:"";position:absolute;top:12px;width:10px;height:10px;background:inherit;border:inherit;transform:rotate(45deg)}
+.chat.in .bubble::before{left:-6px;border-top-color:transparent;border-right-color:transparent}
+.chat.out .bubble::before{right:-6px;border-bottom-color:transparent;border-left-color:transparent}
+/* 工单资料：学员卡、状态／优先级的颜色边、金线标题、时间一行一行 */
+.props{background:linear-gradient(180deg,var(--accent-soft),var(--surface) 120px)}
+.shell .props h2{font-size:16px;font-weight:700;letter-spacing:.12em;color:var(--ink);padding-bottom:10px;border-bottom:1px solid var(--line);position:relative}
+.props h2::after{content:"";position:absolute;left:0;bottom:-1px;width:36px;height:2px;border-radius:2px;background:var(--accent)}
+.props .who{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0}
+.props .who .av{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-family:var(--g-kai);font-weight:700;font-size:18px;color:#FFFBEF;background:linear-gradient(180deg,#C99A48,#8C6B24);box-shadow:0 4px 10px -4px rgb(110 75 18/.5)}
+.props .who>div{min-width:0;font-size:13px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
+.props .who>div::first-line{font-weight:700;font-size:14px;color:var(--ink)}
+.prop select{border-left-width:4px}
+.prop select[data-st="new"]{border-left-color:var(--warn)}.prop select[data-st="doing"]{border-left-color:var(--info)}.prop select[data-st="waiting"]{border-left-color:var(--wait)}
+.prop select[data-st="done"]{border-left-color:var(--ok)}.prop select[data-st="closed"]{border-left-color:var(--done)}
+.prop select[data-pri="high"]{border-left-color:var(--bad)}.prop select[data-pri="medium"]{border-left-color:var(--accent)}.prop select[data-pri="low"]{border-left-color:var(--muted)}
+.props .kv{gap:0}
+.props .kv dt,.props .kv dd{padding:7px 0;border-bottom:1px dashed var(--line)}
+.props .kv dd{text-align:right;padding-left:12px}
+.props .kv dt:last-of-type,.props .kv dd:last-of-type{border-bottom:none}
+.btn.soft{color:var(--accent);border-color:var(--accent);background:var(--surface)}
+.btn.soft:hover:not([disabled]){background:var(--accent-soft)}
+/* 回信模版：卡片；格子标颜色（金色 = 自动换成学员名字，红色 = 寄出前要自己换） */
+.tpl-key{margin:2px 0 12px}
+mark.ph{padding:0 2px;border-radius:4px;font:inherit;white-space:nowrap}
+mark.ph.auto{background:var(--accent-soft);color:var(--accent)}
+mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
+.tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.tpl-card{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow)}
+.tpl-card.on-edit{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.tpl-card.off{opacity:.62}
+.tpl-card header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.tpl-card header b{font-family:var(--g-kai);font-size:15px;overflow-wrap:anywhere}
+.tpl-card .chip{flex:none}
+.tpl-pv{margin:10px 12px;padding:0;border-radius:1px;background:var(--sunk);box-shadow:0 0 0 10px var(--sunk);font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.tpl-card footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}
+.tpl-grid>.meta{grid-column:1/-1}
+/* 动效：换页淡入、视窗弹出、提示滑上来、打开工单时信件一封封出现。电脑设了「减少动态」就都不动 */
+@media (prefers-reduced-motion:no-preference){
+  .v-in{animation:mVin .26s cubic-bezier(.2,.8,.2,1) both}
+  dialog[open]:not(.g-notice){animation:mDin .22s cubic-bezier(.2,.8,.2,1)}
+  dialog[open]::backdrop{animation:mFade .22s ease}
+  .toast:not([hidden]){animation:mToast .24s cubic-bezier(.2,.8,.2,1)}
+  .msgs.fresh>.chat,.msgs.fresh>.day{animation:mBub .3s calc(var(--i,0) * 40ms) cubic-bezier(.2,.8,.2,1) both}
+  .tpl-card{transition:transform .15s,box-shadow .15s,border-color .15s}
+  .tpl-card:hover{transform:translateY(-2px)}
+}
+@keyframes mVin{from{opacity:0;transform:translateY(8px)}}
+@keyframes mDin{from{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes mFade{from{opacity:0}}
+@keyframes mToast{from{opacity:0;transform:translate(-50%,10px)}}
+@keyframes mBub{from{opacity:0;transform:translateY(6px)}}
+/* Krea 影片：侧栏山雾（播起来才淡入，盖在静态图上）、开场水墨散开（multiply：米纸白变透明，只看到墨） */
+.nav{isolation:isolate}
+.nav-mist{position:fixed;left:0;bottom:0;width:248px;height:auto;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s;
+  -webkit-mask-image:linear-gradient(transparent,#000 40%);mask-image:linear-gradient(transparent,#000 40%)}
+.nav-mist.on{opacity:1}
+.intro{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;z-index:200;mix-blend-mode:multiply;opacity:0;transition:opacity .3s;cursor:pointer}
+.intro.on{opacity:1}.intro.out{opacity:0}
 </style>
 </head>
 <body>
@@ -474,19 +551,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         </section>
         <aside class="card props" aria-label="工单资料">
           <h2>工单资料</h2>
+          <div class="who"><span class="av" id="pAv" aria-hidden="true"></span><div id="pWho"></div></div>
           <label class="prop">状态<select id="tkStatus"></select></label>
           <label class="prop">优先级<select id="tkPri"></select></label>
           <label class="prop">服务类型<select id="tkCat"></select></label>
-          <div class="prop"><label for="tkAsg">负责</label><select id="tkAsg"></select><button type="button" class="btn sm" id="mine">我来处理</button></div>
+          <div class="prop"><label for="tkAsg">负责</label><select id="tkAsg"></select><button type="button" class="btn sm soft" id="mine">我来处理</button></div>
           <hr class="sep">
           <dl class="kv">
-            <dt>学员</dt><dd id="pWho"></dd>
             <dt>来源</dt><dd id="pSrc"></dd>
             <dt>建立</dt><dd id="pCreated"></dd>
             <dt>最后来信</dt><dd id="pLast"></dd>
             <dt>第一次回信</dt><dd id="pFirst"></dd>
           </dl>
-          <button type="button" class="btn sm" id="tkBlock" hidden title="广告、跟我们业务无关的信：之后这个寄件人的新信不会变成工单">不是我们的业务？封锁寄件人</button>
+          <button type="button" class="btn sm danger" id="tkBlock" hidden title="广告、跟我们业务无关的信：之后这个寄件人的新信不会变成工单">不是我们的业务？封锁寄件人</button>
         </aside>
       </div>
     </section>
@@ -541,7 +618,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
             <label class="f">邮箱或网域<input type="text" id="blPat" maxlength="200" required placeholder="ads@shop.com 或 @shop.com" autocomplete="off"></label>
             <label class="f">备注（为什么封，可不填）<input type="text" id="blNote" maxlength="100"></label>
             <label class="row ck"><input type="checkbox" id="blClose" checked> 同时关掉他还没结的工单</label>
-            <button type="submit" class="btn primary">封锁</button>
+            <button type="submit" class="btn danger">封锁</button>
           </form>
           <div class="tblwrap"><table class="tbl plain"><thead><tr><th>邮箱／网域</th><th>备注</th><th>谁封的</th><th>时间</th><th></th></tr></thead><tbody id="blList"></tbody></table></div>
         </section>
@@ -555,7 +632,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
             <div class="row"><label class="row"><input type="checkbox" id="tActive" checked> 使用中</label>
               <span class="gap"></span><button type="button" class="btn" id="tCancel" hidden>取消修改</button><button type="submit" class="btn primary" id="tSave">新增模版</button></div>
           </form>
-          <div class="tblwrap"><table class="tbl plain"><thead><tr><th>名称</th><th>内容开头</th><th>使用中</th><th>最后修改</th><th></th></tr></thead><tbody id="tplList"></tbody></table></div>
+          <p class="meta tpl-key"><mark class="ph auto">[学员姓名]</mark> 自动换成学员名字 · <mark class="ph fill">[原因]</mark> 寄出前要自己换成真的内容</p>
+          <div class="tpl-grid" id="tplList"></div>
         </section>
       </div>
       <div data-sec="categories" style="margin-top:16px">
@@ -631,7 +709,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="mail.js?v=20261222a"></script>
+<script src="mail.js?v=20261223a"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -870,9 +948,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     var r = parse(), prev = state.r;
     if (r.view === 'list' && (prev.view !== 'list' || prev.scope !== r.scope || prev.who !== r.who)) { state.sel = {}; state.pg = 1; }
     if (r.view === 'list') state.lastList = '#' + (r.who ? 'p/' + encodeURIComponent(r.who) : r.scope);
-    if (r.view !== 'ticket') { state.open = null; state.sig = ''; }
+    if (r.view !== 'ticket') { state.open = null; state.sig = ''; state.convAnim = null; $('msgs').classList.remove('fresh'); }
     state.r = r;
     Object.keys(VIEWS).forEach(function (v) { $(VIEWS[v]).hidden = v !== r.view; });
+    if (!first && prev.view !== r.view) { var vEl = $(VIEWS[r.view]); vEl.classList.remove('v-in'); void vEl.offsetWidth; vEl.classList.add('v-in'); }
     document.body.classList.remove('nav-open');
     $('back2').href = state.lastList;
     render();
@@ -1173,6 +1252,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     $('mine').hidden = !!me && t.assignee === me;
     $('mine').textContent = me ? '我来处理（' + me + '）' : '我来处理';
     $('pWho').textContent = (t.counterpart_name ? t.counterpart_name + '\n' : '') + (t.counterpart || '（没有邮箱）');
+    $('pAv').textContent = initial(t.counterpart_name || t.counterpart || '?');
+    $('tkStatus').dataset.st = t.status; $('tkPri').dataset.pri = t.priority;   // 选单左边的颜色跟着状态、优先级
     $('pSrc').textContent = t.source === 'manual' ? '手动建立（没有邮件串）' : 'Gmail 来信';
     $('pCreated').textContent = full(t.created_at);
     $('pLast').textContent = Mail.ago(t.last_at);
@@ -1222,8 +1303,15 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         items.push([n.created_at, c[0]]);
       });
       items.sort(function (a, b) { return Date.parse(a[0]) - Date.parse(b[0]); });
-      var box = clear($('msgs'));
-      items.forEach(function (x) { box.appendChild(x[1]); });
+      var box = clear($('msgs')), lastDay = '', anim = state.convAnim !== id;
+      state.convAnim = id;   // 每分钟重新整理不再动一次
+      items.forEach(function (x, i) {
+        var k = Mail.dayKey(x[0]);
+        if (k && k !== lastDay) { lastDay = k; var d = el('div', 'day'); d.setAttribute('role', 'separator'); d.appendChild(el('span', null, Mail.dayLabel(x[0]))); box.appendChild(d); }
+        x[1].style.setProperty('--i', Math.min(i, 8));
+        box.appendChild(x[1]);
+      });
+      box.classList.toggle('fresh', anim);
       if (!items.length) box.appendChild(el('p', 'empty', t.source === 'manual' ? '这是手动建立的工单，没有邮件往来；进度写在下面的内部备注。' : '信还没同步进来。'));
       if (t.unread) {   // 只在没有更新的信进来时标成已读
         t.unread = false; renderNav();
@@ -1610,7 +1698,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       tr.appendChild(el('td', null, a.name + (a.name === me ? '（这台电脑）' : '')));
       tr.appendChild(el('td', null)).appendChild(el('span', 'chip ' + (a.active ? 'ok' : ''), a.active ? '使用中' : '已离职'));
       tr.appendChild(el('td', null, String(open[a.name] || 0)));
-      var td = el('td'), b = el('button', 'btn sm', a.active ? '离职' : '恢复'); b.type = 'button';
+      var td = el('td'), b = el('button', 'btn sm' + (a.active ? ' danger' : ''), a.active ? '离职' : '恢复'); b.type = 'button';
       b.dataset[a.active ? 'leave' : 'back'] = a.name; b.setAttribute('aria-label', (a.active ? '离职：' : '恢复：') + a.name);
       td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
     });
@@ -1647,16 +1735,17 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     var k = JSON.stringify([state.tpls, !!state.tplsOk, state.tplEdit]);
     if ($('tplList').dataset.k === k) return;
     $('tplList').dataset.k = k;
-    var tb = clear($('tplList'));
-    if (!state.tpls.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.tplsOk ? '还没有回信模版，在上面新增一个。' : '模版读不到，稍后会自动再试。'); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0); }
+    var box = clear($('tplList'));
+    if (!state.tpls.length) box.appendChild(el('p', 'meta', state.tplsOk ? '还没有回信模版，在上面新增一个。' : '模版读不到，稍后会自动再试。'));
     state.tpls.forEach(function (x) {
-      var tr = el('tr');
-      tr.appendChild(el('td', null, x.title + (x.id === state.tplEdit ? '（修改中）' : '')));
-      var tc = el('td'); tc.appendChild(el('div', 'clip', x.body.replace(/\s+/g, ' ').slice(0, 80))); tr.appendChild(tc);
-      tr.appendChild(el('td', null, x.active ? '是' : '否'));
-      tr.appendChild(el('td', 'meta', (x.updated_by ? x.updated_by + ' · ' : '') + when(x.updated_at)));
-      var td = el('td'), b = el('button', 'btn sm', '修改'); b.type = 'button'; b.dataset.tpl = x.id; b.setAttribute('aria-label', '修改模版 ' + x.title);
-      td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+      var c = el('article', 'tpl-card' + (x.active ? '' : ' off') + (x.id === state.tplEdit ? ' on-edit' : '')), hd = el('header'), ft = el('footer');
+      hd.appendChild(el('b', null, x.title + (x.id === state.tplEdit ? '（修改中）' : '')));
+      hd.appendChild(el('span', 'chip' + (x.active ? ' ok' : ''), x.active ? '使用中' : '停用'));
+      var pv = el('p', 'tpl-pv'), body = x.body.length > 400 ? x.body.slice(0, 400) + '…' : x.body;
+      Mail.tplParts(body).forEach(function (pt) { pv.appendChild(pt[1] ? el('mark', 'ph ' + pt[1], pt[0]) : document.createTextNode(pt[0])); });
+      ft.appendChild(el('span', 'meta', (x.updated_by ? x.updated_by + ' · ' : '') + when(x.updated_at)));
+      var b = el('button', 'btn sm', '修改'); b.type = 'button'; b.dataset.tpl = x.id; b.setAttribute('aria-label', '修改模版 ' + x.title);
+      ft.appendChild(b); c.appendChild(hd); c.appendChild(pv); c.appendChild(ft); box.appendChild(c);
     });
   }
   function tplFormReset() {
@@ -1809,6 +1898,44 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   refresh();
   setInterval(refresh, 60000);
   document.addEventListener('visibilitychange', refresh);
+})();
+</script>
+<script>
+/* 动效（Krea 生成的影片）：侧栏山雾慢慢飘；每次打开浏览器第一次进来，水墨散开一下（点一下就跳过）。
+   电脑设定「减少动态」、手机、深色、影片载不到，都不播，页面照常用 */
+(function () {
+  if (!window.matchMedia || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var wide = matchMedia('(min-width: 901px)');   // 手机侧栏是收起来的，不下载影片
+  function vid(cls, src) {
+    var v = document.createElement('video');
+    v.className = cls; v.muted = true; v.playsInline = true; v.setAttribute('aria-hidden', 'true'); v.src = src;
+    return v;
+  }
+  function mist() {
+    if (!wide.matches || document.querySelector('.nav-mist')) return;
+    var v = vid('nav-mist', 'mojin-mist.mp4?v=1'); v.loop = true;
+    v.addEventListener('playing', function () { v.classList.add('on'); });
+    v.addEventListener('error', function () { v.remove(); });
+    document.getElementById('nav').prepend(v);
+    v.play().catch(function () { v.remove(); });
+  }
+  mist();
+  if (wide.addEventListener) wide.addEventListener('change', mist);
+  document.addEventListener('visibilitychange', function () {   // 切到别的分页就停，省电
+    var v = document.querySelector('.nav-mist'); if (!v) return;
+    if (document.hidden) v.pause(); else v.play().catch(function () {});
+  });
+  if (!wide.matches || document.documentElement.getAttribute('data-theme') === 'dark') return;
+  try { if (sessionStorage.getItem('mail-intro')) return; sessionStorage.setItem('mail-intro', '1'); } catch (e) { return; }
+  var o = vid('intro', 'mojin-intro.mp4?v=1'), gone = false;
+  function done() { if (gone) return; gone = true; o.classList.add('out'); setTimeout(function () { o.remove(); }, 320); }
+  o.addEventListener('playing', function () { if (!gone) o.classList.add('on'); });
+  o.addEventListener('ended', done); o.addEventListener('error', done); o.addEventListener('click', done);
+  setTimeout(function () { if (!o.classList.contains('on')) done(); }, 700);   // 0.7 秒还没开始播（网慢）就不播了，免得突然一片黑
+  setTimeout(done, 3000);
+  document.body.appendChild(o);
+  o.playbackRate = 2;
+  o.play().catch(done);
 })();
 </script>
 </body>

@@ -39,6 +39,30 @@
     STUDENT.forEach(function (k) { v[k] = n; });
     return fill(body, v);
   }
+  // 模版预览：切成一段段，格子标出来——[Student Name] 这种会自动填（auto），其他的客服寄出前要自己换（fill）
+  function tplParts(text) {
+    var out = [], last = 0, m, re = new RegExp(RE.source, 'g');
+    text = String(text);
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.push([text.slice(last, m.index), '']);
+      out.push([m[0], STUDENT.indexOf(m[1].trim()) >= 0 ? 'auto' : 'fill']);
+      last = re.lastIndex;
+    }
+    if (last < text.length || !out.length) out.push([text.slice(last), '']);
+    return out;
+  }
+  // 对话的日期分隔线：今天、昨天、12月21日 星期一；不是今年的加年份
+  var WEEK = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+  function dayKey(iso) { var d = new Date(Date.parse(iso)); return isNaN(d) ? '' : d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+  function dayLabel(iso, now) {
+    var t = Date.parse(iso); if (isNaN(t)) return '';
+    var d = new Date(t), n = new Date(now == null ? Date.now() : now);
+    var day = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+    var diff = Math.round((day(n) - day(d)) / 864e5);
+    if (diff === 0) return '今天';
+    if (diff === 1) return '昨天';
+    return (d.getFullYear() !== n.getFullYear() ? d.getFullYear() + '年' : '') + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()];
+  }
   // 回信寄给谁：跟 bridge.gs 的 lastFromOthers 一样，是邮件串里最后一封对方来信的人（中途可能换人来信）。
   // 名字取那封信的显示名称；没有显示名称、而且是工单上同一个人，才用工单上的名字。
   // 名字像邮箱或编号（Dear A191314）就不填，留着格子让客服自己写
@@ -310,6 +334,6 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
+  return { tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
     PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });
