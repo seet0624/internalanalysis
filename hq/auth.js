@@ -181,17 +181,23 @@
   function here() { return location.href.split('#')[0].split('?')[0].replace(ROOT, ''); }
 
   // 退出前先跳一个确认窗口；按「退出」才登出回首页（Esc、取消都不会登出）
+  // 有没做完的内容，在同一个窗口里讲；按了退出就真的走，浏览器不再问（不然已经登出，画面却还留着）
   function confirmLogout() {
+    var tip = (unsaved() ? '还有没做完的内容，退出会丢掉。' : '') + '退出后要重新输入账号和密码才能使用。';
+    function leave() {
+      wins(function (w) { w.hqBye = 1; });
+      logout(); turn(ROOT + '?bye=1', { kind: 'bye' });
+    }
     if (document.querySelector('link[href*="gold.css"]')) {
-      ask('退出后要重新输入账号和密码才能使用。', { title: '确定要退出吗？', ok: '退出' }).then(function (yes) { if (yes) { logout(); turn(ROOT + '?bye=1', { kind: 'bye' }); } });
+      ask(tip, { title: '确定要退出吗？', ok: '退出' }).then(function (yes) { if (yes) leave(); });
       return;
     }
     var d = document.createElement('dialog');
     d.className = 'g-confirm';
-    d.innerHTML = '<form method="dialog"><h2>确定要退出吗？</h2><p>退出后要重新输入账号和密码才能使用。</p>' +
+    d.innerHTML = '<form method="dialog"><h2>确定要退出吗？</h2><p>' + tip + '</p>' +
       '<div class="g-confirm-acts"><button type="submit" value="no" class="btn" autofocus>取消</button><button type="submit" value="yes" class="btn primary pri">退出</button></div></form>';
     document.body.appendChild(d);
-    d.addEventListener('close', function () { var yes = d.returnValue === 'yes'; d.remove(); if (yes) { logout(); turn(ROOT + '?bye=1', { kind: 'bye' }); } });   // ?bye：回到登入页时播退出过场
+    d.addEventListener('close', function () { var yes = d.returnValue === 'yes'; d.remove(); if (yes) leave(); });   // ?bye：回到登入页时播退出过场
     d.showModal();
   }
   // 系统提醒框（取代浏览器的 alert / confirm）：回传 Promise，'ok' 继续、'back' 返回、'close' 关掉。所有文字都会 esc
@@ -481,6 +487,11 @@
       '@media print{' + P + '::before,' + P + '::after{display:none}}';
     document.head.appendChild(st);
   }
+  // 已经按了退出：不再问。auth.js 最先载入，这个排在各页自己的前面
+  window.addEventListener('beforeunload', function (e) { if (window.hqBye) e.stopImmediatePropagation(); });
+  // 这一页，加上门户里那几格（通知服务中心）；别的网站的格子读不到，跳过
+  function wins(f) { f(window); Array.prototype.forEach.call(window.frames, function (w) { try { f(w); } catch (e) {} }); }
+  function unsaved() { var ask = new Event('beforeunload', { cancelable: true }); wins(function (w) { w.dispatchEvent(ask); }); return ask.defaultPrevented; }
   // 换到站内另一页。o = { replace, kind: 'paper'（预设）| 'gold' | 'bye' }
   function turn(url, o) {
     o = o || {};
@@ -488,8 +499,7 @@
     var go = function () { if (o.replace) location.replace(url); else location.href = url; };
     vtKind = o.kind || 'paper';
     // 有没存的资料：页面会先问要不要离开，不能先盖住
-    var ask = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(ask);
-    if (vtStill() || ask.defaultPrevented) { go(); return; }
+    if (unsaved() || vtStill()) { go(); return; }
     if (root.getAttribute('data-vt') === 'hold') { go(); return; }   // 已经盖着（例如首页马上转走）
     vtLeaving = true; vtF = vtDraw('fx', FX); vtB = vtDraw('bg', BG);
     vtSet('cover', vtKind);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>通知服务中心 · 海外门户</title>
-<script src="../../hq/auth.js?v=20261224b" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261224c" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script>
 // 这一页显示在海外门户右边；直接打开旧网址就转回门户的同一个位置
@@ -12,7 +12,7 @@ if (window.top === window) { if (HQAuth.session()) location.replace('../#notice'
 else { document.documentElement.setAttribute('data-in', ''); window.addEventListener('storage', function (e) { if (e.key === 'hq-theme') document.documentElement.setAttribute('data-theme', HQAuth.theme()); }); }
 </script>
 <link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
-<link rel="stylesheet" href="../../hq/gold.css?v=20261224b">
+<link rel="stylesheet" href="../../hq/gold.css?v=20261224c">
 <style>:root{--g-kai:"Noto Serif SC Web","Songti SC","SimSun",serif}</style>
 <style>
 /* 通知服务中心：放文件、勾几个服务中心，由 Gmail（csshuyi5796）每个中心各寄一封提醒。寄出去不开工单；对方回信才会在「邮件工单」变工单 */
@@ -37,74 +37,112 @@ button{cursor:pointer}
 .brand h1{margin:0;font-size:17px;line-height:1.3}
 .lead{margin:0;font-size:12px;color:var(--muted)}
 .top-r{margin-left:auto;display:flex;align-items:center;gap:8px}
-.wrap{max-width:1180px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:16px}
-.cols{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:16px;align-items:start}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px}
-.card h2{margin:0;font-size:15px;text-shadow:none}
-.step{display:inline-flex;width:22px;height:22px;border-radius:50%;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:700;margin-right:6px}
-.meta{color:var(--muted);font-size:12px;margin:0}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid var(--field);border-radius:8px;background:var(--surface);color:var(--ink);font-size:14px}
-.btn:hover:not([disabled]){background:var(--hover)}
+.in-hero{background:linear-gradient(90deg,rgba(10,16,29,.82),rgba(10,16,29,.45) 48%,transparent 72%),#0E1626 url(hero.webp) right center/cover no-repeat}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:22px;overflow-wrap:anywhere}
+.cols{display:grid;grid-template-columns:minmax(290px,390px) minmax(0,1fr);gap:22px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 1px 2px rgba(90,64,20,.05),0 14px 34px -22px rgba(90,64,20,.28)}
+.card h2{margin:0;font:700 20px/1.35 var(--g-kai);text-shadow:none!important}
+.in-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px;font-size:13px;color:#D9CBAB;text-shadow:0 1px 8px rgba(6,10,20,.8)}
+.meta{color:var(--muted);font-size:13px;margin:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border:1px solid var(--field);border-radius:10px;background:var(--surface);color:var(--ink);font-size:14px}
+.btn:hover:not([disabled]){background:var(--hover);border-color:var(--accent)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
 .btn.primary:hover:not([disabled]){background:var(--accent-hover)}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
-.btn.sm{min-height:30px;padding:0 10px;font-size:13px}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-textarea,select,input[type=text],input[type=search]{width:100%;border:1px solid var(--field);border-radius:8px;background:var(--surface);color:var(--ink);padding:9px 12px}
-textarea{min-height:200px;resize:vertical}
-label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
-.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;background:var(--sunk);color:var(--muted)}
+textarea,select,input[type=text],input[type=search]{width:100%;border:1px solid var(--field);border-radius:10px;background:var(--surface);color:var(--ink);padding:11px 14px;font-size:15px;transition:border-color .15s,box-shadow .15s}
+textarea:focus,select:focus,input[type=text]:focus,input[type=search]:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+textarea{min-height:220px;line-height:1.7;resize:vertical}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}label.f>*{font-weight:400}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fields:not(:empty){padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}
+.chip{max-width:100%;display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:999px;font-size:13px;background:var(--sunk);color:var(--muted)}
+.in-hero .chip{text-shadow:none;font-weight:600}
+.chip::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
 .chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.bad{background:var(--bad-bg);color:var(--bad)}.chip.info{background:var(--info-bg);color:var(--info)}
-.msg{margin:0;padding:10px 12px;border-radius:8px;font-size:13px}
+.msg{margin:0;padding:11px 14px;border-radius:10px;font-size:14px}
 .msg.warn{background:var(--warn-bg);color:var(--warn)}
 .msg.bad{background:var(--bad-bg);color:var(--bad)}
-/* 中心清单 */
-.clist{list-style:none;margin:0;padding:0;max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:8px}
-.clist li+li{border-top:1px solid var(--line)}
-.clist label{display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:44px;cursor:pointer}
-.clist label:hover{background:var(--hover)}
-.clist input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.ic{flex:none;display:inline-block;width:17px;height:17px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.ic.clip{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-9 9a5.5 5.5 0 0 1-8-8l9-9a3.7 3.7 0 0 1 5.2 5.200l-9 9a1.8 1.8 0 0 1-2.6-2.600l8.3-8.3"/></svg>')}
+.ic.plane{--i:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>')}
+/* 中心清单：勾到的整行变金色 */
+.pickbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+#picked{padding:4px 12px;border-radius:99px;background:var(--sunk);font-weight:600}
+#picked.on{background:var(--accent);color:var(--on-accent)}
+.clist{list-style:none;margin:0;padding:6px;max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--sunk)}
+.clist li+li{margin-top:4px}
+.clist label{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:52px;border:1px solid transparent;border-radius:10px;cursor:pointer;transition:background-color .15s,border-color .15s}
+.clist label:hover{background:var(--surface)}
+.clist label:has(:checked){border-color:var(--accent);background:var(--accent-soft)}
+.clist input{width:19px;height:19px;accent-color:var(--accent);flex:none}
 .clist .nm{display:flex;flex-direction:column;min-width:0}
-.clist .nm small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.code{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+.clist .nm b{font-size:15px}
+.clist .nm small{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.code{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
 /* 附件 */
-.drop{border:1.5px dashed var(--field);border-radius:var(--r);padding:16px;text-align:center;color:var(--muted);font-size:13px}
-.drop.on{border-color:var(--accent);background:var(--accent-soft)}
-.files{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.files li{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:8px}
-.files li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.preview{background:var(--sunk);border-radius:8px;padding:12px 14px;white-space:pre-wrap;font-size:13px;max-height:260px;overflow:auto}
-.sendbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.drop{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px 16px;border:2px dashed var(--field);border-radius:14px;background:radial-gradient(ellipse 60% 90% at 50% 0,var(--accent-soft),transparent 70%),var(--sunk);text-align:center;color:var(--muted);font-size:14px;transition:border-color .2s,transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.drop p{margin:0}
+.drop.on{border-color:var(--accent);border-style:solid;transform:scale(1.01);box-shadow:0 0 0 5px var(--accent-soft)}
+.files{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.files:empty,.fields:empty{display:none}
+.files li{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
+.files .ic{color:var(--accent)}
+.files li>.fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 预览：像一封真的信 */
+.letter{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface);box-shadow:0 18px 40px -28px rgba(90,64,20,.6)}
+.letter::before{content:"";display:block;height:4px;background:linear-gradient(90deg,#8F5C14,#E2C27E 50%,#8F5C14)}
+.letter-h{padding:14px 18px;border-bottom:1px solid var(--line);background:var(--sunk)}
+.letter-h b{display:block;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+.letter-h span{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.letter-b{padding:18px;max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.75}
+.letter-f{display:flex;flex-wrap:wrap;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+.att{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:5px 12px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.sendbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:16px}
+.sendbar .btn{min-height:50px;padding:0 28px;font-size:16px}
 /* 寄出纪录 */
-.hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
-.hist>li{border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
-.hist .to{display:flex;flex-wrap:wrap;gap:6px}
-.empty{color:var(--muted);font-size:13px;padding:12px 0;text-align:center}
+.hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.hist>li:not(.empty){border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;background:var(--sunk)}
+.hist b{font-size:16px}
+.bar{display:flex;gap:3px;height:6px;border-radius:99px;overflow:hidden;background:var(--line)}
+.bar i{background:var(--done)}.bar .ok{background:#2E8B57}.bar .warn{background:#D9A02B}.bar .info{background:#4A86D8}.bar .bad{background:#C0392B}
+.hist .to{display:flex;flex-wrap:wrap;gap:8px}
+.empty{color:var(--muted);font-size:14px;padding:26px 14px;text-align:center}
 @media (max-width:860px){
-  .cols{grid-template-columns:1fr}
-  .fields{grid-template-columns:1fr}
-  .wrap{padding:12px}
-  .lead{display:none}
+  .cols,.fields{grid-template-columns:minmax(0,1fr)}
+  .card{padding:16px}
+  .in-hero{background-image:linear-gradient(rgba(10,16,29,.72),rgba(10,16,29,.72)),url(hero.webp);background-position:0 0,72% center}
+  .sendbar .btn{width:100%}
 }
 </style>
 </head>
 <body>
 <header class="top"><div class="top-in">
   <a class="back" href="../"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>海外门户</a>
-  <div class="brand"><p class="in-crumb"><b>业务功能</b> / 通知服务中心</p><h1>通知服务中心</h1><p class="lead">放文件、勾服务中心，由 Gmail 每个中心各寄一封提醒。寄出去不开工单，对方回信才会进「邮件工单」。</p></div>
   <div class="top-r"><button type="button" class="theme" id="theme" hidden></button><span id="gUser"></span></div>
 </div></header>
 
 <main class="wrap">
   <p class="msg warn" id="off" hidden></p>
-  <div class="row"><span class="chip" id="bridge">正在连线…</span><span class="meta">Gmail 一天最多寄给 100 个收件人（回信也算），超过的明天自动接着寄。</span></div>
+  <section class="in-hero" aria-label="通知服务中心">
+    <p class="in-crumb"><b>业务功能</b> / 通知服务中心</p>
+    <h1>通知服务中心</h1>
+    <p class="lead">放文件、勾服务中心，由 Gmail 每个中心各寄一封。寄出去不开工单，对方回信才会进「邮件工单」。</p>
+    <div class="in-foot"><span class="chip" id="bridge">正在连线…</span><span>一天最多寄 100 个收件人（回信也算），超过的明天自动接着寄</span></div>
+  </section>
+
+  <ol class="in-steps" id="steps" aria-label="三个步骤">
+    <li class="on"><i>1</i><div><b>选服务中心</b><span>打编号、名称或邮箱找，可以一次勾多个</span></div></li>
+    <li><i>2</i><div><b>写通知、放文件</b><span>选格式、填格子，称呼自动换成各中心</span></div></li>
+    <li><i>3</i><div><b>看过再寄出</b><span>先看信的样子，按下去还会再问一次</span></div></li>
+  </ol>
 
   <div class="cols">
     <section class="card" aria-labelledby="c-h">
-      <h2 id="c-h"><span class="step">1</span>寄给哪些服务中心</h2>
+      <h2 id="c-h">寄给哪些服务中心</h2>
       <input type="search" id="q" placeholder="打编号、名称或邮箱找" aria-label="找服务中心" autocomplete="off">
-      <div class="row" style="justify-content:space-between">
+      <div class="pickbar">
         <span class="meta" id="picked">还没勾</span>
         <span class="row"><button type="button" class="btn sm" id="pickAll">勾选列出的</button><button type="button" class="btn sm" id="pickNone">全部取消</button></span>
       </div>
@@ -112,20 +150,20 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     </section>
 
     <form class="card" id="form" aria-labelledby="w-h" novalidate>
-      <h2 id="w-h"><span class="step">2</span>写通知、放文件</h2>
+      <h2 id="w-h">写通知、放文件</h2>
       <label class="f">用哪个格式<select id="tpl"></select></label>
       <div class="fields" id="fields"></div>
       <label class="f">主旨<input type="text" id="subj" maxlength="250"></label>
       <label class="f">内容（[Service Center Name] 寄出时会换成每个中心的名称）<textarea id="body" maxlength="20000"></textarea></label>
       <div class="drop" id="drop">
-        <p style="margin:0 0 8px">把文件拖到这里，或 <button type="button" class="btn sm" id="pickFile">选择文件</button></p>
+        <p>把文件拖到这里，或 <button type="button" class="btn sm" id="pickFile">选择文件</button></p>
         <p class="meta">最多 5 个、合计 10 MB。每个中心都会收到这些附件。</p>
         <input type="file" id="file" multiple hidden>
       </div>
       <ul class="files" id="files"></ul>
       <div>
-        <p class="meta" id="pvH" style="margin-bottom:6px">寄出的样子</p>
-        <div class="preview" id="preview" aria-live="polite"></div>
+        <p class="meta" id="pvH" style="margin-bottom:8px;font-weight:600">寄出的样子</p>
+        <div class="letter" id="preview" aria-live="polite"></div>
       </div>
       <p class="msg warn" id="problems" hidden></p>
       <div class="sendbar">
@@ -147,11 +185,12 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
   HQAuth.themeButton(document.getElementById('theme'));
   HQAuth.profile();
   var $ = function (id) { return document.getElementById(id); };
-  var state = { centers: [], tpls: [], picked: {}, values: {}, files: [], q: '' };
+  var state = { centers: [], tpls: [], picked: {}, values: {}, files: [], q: '', orig: '\n' };
   var OUT = { queued: '排队中', sending: '寄出中', sent: '已寄出', failed: '没寄出', cancelled: '已取消' };
   var TONE = { queued: 'warn', sending: 'info', sent: 'ok', failed: 'bad', cancelled: '' };
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function att(text) { var s = el('span', 'att'); s.appendChild(el('i', 'ic clip')); s.appendChild(el('span', null, text)); return s; }
   function fail(msg) { HQAuth.say(msg, { tone: 'warn' }); }
   function api(path, init) {
     return HQAuth.cloudRest(path, init).then(function (r) {
@@ -175,7 +214,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
   function renderCenters() {
     var ul = $('clist'); ul.textContent = '';
     var list = shown();
-    if (!list.length) ul.appendChild(el('li', 'empty', state.centers.length ? '找不到符合的服务中心' : '还没有登记服务中心的邮箱，请老板先给名单。'));
+    if (!list.length) ul.appendChild(el('li', 'empty', state.centers.length ? '找不到符合的服务中心' : !state.loaded ? '名单没读到，请按下面的「重新整理」再试。' : '还没有登记服务中心的邮箱，请老板先给名单。'));
     list.forEach(function (c) {
       var li = el('li'), l = el('label'), i = el('input'), nm = el('span', 'nm');
       i.type = 'checkbox'; i.value = c.id; i.checked = !!state.picked[c.id];
@@ -184,6 +223,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
       l.appendChild(i); l.appendChild(nm); li.appendChild(l); ul.appendChild(li);
     });
     var n = pickedList().length;
+    $('picked').classList.toggle('on', n > 0);
     $('picked').textContent = n ? '已勾 ' + n + ' 个' + (n > Mail.MAX_CENTERS ? '（最多 ' + Mail.MAX_CENTERS + ' 个）' : '') : '还没勾';
     renderDraft();
   }
@@ -212,6 +252,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
   function useTpl() {
     var t = currentTpl();
     $('subj').value = t ? t.subject : ''; $('body').value = t ? t.body : '';
+    state.orig = $('subj').value + '\n' + $('body').value;   // 离开时拿来比有没有动过
     renderFields(); renderDraft();
   }
   $('tpl').addEventListener('change', useTpl);
@@ -231,13 +272,19 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     var d = draft(), first = d.items[0];
     $('problems').hidden = !d.problems.length; $('problems').textContent = d.problems.join(' ');
     var c = first && state.centers.filter(function (x) { return x.id === first.center_id; })[0];
-    $('pvH').textContent = c ? '寄给 ' + centerShort(c) + ' 的样子' + (d.items.length > 1 ? '（其他 ' + (d.items.length - 1) + ' 个中心只换称呼）' : '') : '寄出的样子（勾了服务中心才看得到）';
-    $('preview').textContent = first ? '主旨：' + first.subject + '\n\n' + first.body + (state.files.length ? '\n\n📎 ' + state.files.map(function (f) { return f.name; }).join('、') : '') : '';
+    $('pvH').textContent = c ? '寄给 ' + centerShort(c) + ' 的样子' + (d.items.length > 1 ? '（其他 ' + (d.items.length - 1) + ' 个中心只换称呼）' : '') : '寄出的样子（勾了服务中心、填好格子才看得到）';
+    var pv = $('preview'); pv.textContent = '';
+    if (first) {
+      var h = el('div', 'letter-h'); h.appendChild(el('b', null, first.subject || '（没有主旨）')); h.appendChild(el('span', null, '寄给 ' + (c ? centerShort(c) + ' · ' + c.email : ''))); pv.appendChild(h);
+      pv.appendChild(el('div', 'letter-b', first.body));
+      if (state.files.length) { var a = el('div', 'letter-f'); state.files.forEach(function (f) { a.appendChild(att(f.name)); }); pv.appendChild(a); }
+    }
     $('preview').hidden = !first;
     var n = d.items.length;
+    var ready = n > 0 && !d.problems.length; [true, pickedList().length > 0, ready].forEach(function (on, i) { $('steps').children[i].classList.toggle('on', on); });
     if (state.busy) return;   // 上传中：键保持关着，不会送两次
     $('send').disabled = !!d.problems.length || !n;
-    $('send').textContent = n ? '寄给 ' + n + ' 个服务中心' : '寄出';
+    $('send').textContent = ''; if (n) $('send').appendChild(el('i', 'ic plane')); $('send').appendChild(document.createTextNode(n ? '寄给 ' + n + ' 个服务中心' : '寄出'));
     $('sum').textContent = state.files.length ? state.files.length + ' 个附件 · ' + Mail.size(state.files.reduce(function (s, f) { return s + f.size; }, 0)) : '没有附件';
   }
 
@@ -251,7 +298,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     state.files.forEach(function (f, i) {
       var li = el('li'), b = el('button', 'btn sm', '拿掉'); b.type = 'button'; b.dataset.i = i;
       b.setAttribute('aria-label', '拿掉 ' + f.name);
-      li.appendChild(el('span', null, '📎 ' + f.name)); li.appendChild(el('span', 'code', Mail.size(f.size))); li.lastChild.style.flex = 'none';
+      li.appendChild(el('i', 'ic clip')); li.appendChild(el('span', 'fn', f.name)); li.appendChild(el('span', 'code', Mail.size(f.size))); 
       li.appendChild(b); ul.appendChild(li);
     });
     renderDraft();
@@ -294,6 +341,10 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
       }, function (e2) { done(); renderDraft(); if (e2.message !== 'no-cloud') fail('通知没排进去：' + e2.message); });
     });
   });
+  // 写到一半、或正在上传：离开前先问。只看自己动过的，刚打开或只换格式不问
+  window.addEventListener('beforeunload', function (e) {
+    if (state.busy || state.files.length || pickedList().length || Object.keys(state.values).some(function (k) { return state.values[k]; }) || $('subj').value + '\n' + $('body').value !== state.orig) { e.preventDefault(); e.returnValue = ''; }
+  });
   function done() { state.busy = false; $('form').inert = false; $('clist').inert = false; }
 
   // ---- 寄出纪录 ----
@@ -319,7 +370,10 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
       head.appendChild(el('b', null, g.n.subject || '（没有主旨）'));
       head.appendChild(el('span', 'meta', (g.n.created_by || '') + ' · ' + Mail.ago(g.n.created_at) + ' · ' + Object.keys(count).map(function (k) { return OUT[k] + ' ' + count[k]; }).join('、')));
       li.appendChild(head);
-      if (g.files.length) li.appendChild(el('span', 'meta', '📎 ' + g.files.map(function (f) { return f.name + '（' + Mail.size(f.size) + '）'; }).join('、')));
+      var bar = el('div', 'bar'); bar.setAttribute('aria-hidden', 'true');   // 一眼看出寄了几成；字在下面
+      ['sent', 'sending', 'queued', 'failed', 'cancelled'].forEach(function (k) { if (count[k]) { var p = el('i', TONE[k]); p.style.flexGrow = count[k]; bar.appendChild(p); } });
+      li.appendChild(bar);
+      if (g.files.length) { var fl = el('div', 'to'); g.files.forEach(function (f) { fl.appendChild(att(f.name + '（' + Mail.size(f.size) + '）')); }); li.appendChild(fl); }
       var to = el('div', 'to');
       g.rows.forEach(function (r) {
         var c = el('span', 'chip ' + (TONE[r.status] || ''), centerShort(r.mail_centers) + ' · ' + OUT[r.status]);
@@ -345,10 +399,10 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
       b.disabled = true;
       // 只改还在排队的；桥刚好拿走（寄出中）的就会寄出
       return api('mail_outbox?notice_id=eq.' + b.dataset.notice + '&status=eq.queued', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'cancelled' }) })
-        .then(loadHistory, function (e2) { b.disabled = false; if (e2.message !== 'no-cloud') fail('取消不了：' + e2.message); });
+        .then(function () { return loadHistory().catch(report); }, function (e2) { b.disabled = false; if (e2.message !== 'no-cloud') fail('取消不了：' + e2.message); });
     });
   });
-  $('reload').addEventListener('click', function () { loadBridge().then(loadHistory).catch(report); });
+  $('reload').addEventListener('click', load);
 
   function loadBridge() {
     return json('POST', 'rpc/mail_bridge_status', {}).then(function (b) {
@@ -361,17 +415,22 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     });
   }
 
-  Promise.all([
+  // 名单和格式读到一次就好（重读会盖掉正在写的）；没读到的，按「重新整理」再读
+  function load() {
+    return (state.lists = state.lists || loadLists().catch(function (e) { state.lists = null; throw e; })).then(loadBridge).then(loadHistory).then(function () { $('off').hidden = true; }).catch(report);
+  }
+  function loadLists() { return Promise.all([
     api('mail_centers?select=id,code,name,email&active=is.true&order=code.asc.nullslast,name.asc'),
     api('mail_templates?select=id,title,subject,body&kind=eq.notice&active=is.true&order=sort.asc')
   ]).then(function (r) {
-    state.centers = r[0] || []; state.tpls = r[1] || [];
+    state.centers = r[0] || []; state.tpls = r[1] || []; state.loaded = true;
     var t = $('tpl'); t.textContent = '';
     state.tpls.forEach(function (x) { var o = el('option', null, x.title); o.value = x.id; t.appendChild(o); });
     var o = el('option', null, '空白（自己写）'); o.value = ''; t.appendChild(o);
-    useTpl(); renderCenters();
-    return loadBridge().then(loadHistory);
-  }).catch(report);
+    if ($('subj').value + '\n' + $('body').value === state.orig) useTpl(); else t.value = '';   // 没读到名单时就先写了的，不盖掉
+    renderCenters();
+  }); }
+  load();
 })();
 </script>
 </body>
