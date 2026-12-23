@@ -181,7 +181,7 @@ for (const col of ['公历生日', '父亲生日']) {
 
 // 年份不对 → 有问题（OPTS 制作日期 10.11.2026）
 const yr = (o) => o.flags.filter((f) => /年份不对/.test(f.text));
-for (const [col, v] of [['公历生日', '1890年01月01日'], ['父亲生日', '1890年02月19日'], ['母亲生日', '2030年01月01日'], ['父亲生日', '2021年05月01日'], ['母亲生日', '2020年01月01日']]) {
+for (const [col, v] of [['公历生日', '1890年01月01日'], ['父亲生日', '1930年02月19日'], ['母亲生日', '2030年01月01日'], ['父亲生日', '2021年05月01日'], ['母亲生日', '2020年01月01日']]) {
   test(`${col}「${v}」年份不对 → 有问题`, async () => {
     const o = await one({ 使用人姓名: '陈大明', 公历生日: '2020年01月01日', [col]: v });
     assert.ok(o.problem && yr(o).length === 1 && yr(o)[0].who === '下单者', o.flags.map((f) => f.text).join(' | '));
@@ -200,4 +200,14 @@ test('学员公历生日年份打错（1890）→ 只提醒公历生日，不怪
 test('母亲生日写农历 → 不查年份', async () => {
   const o = await one({ 使用人姓名: '陈大明', 公历生日: '2020年01月01日', 母亲生日: '农历2025年5月6日' });
   assert.strictEqual(yr(o).length + bad(o).length, 0, o.flags.map((f) => f.text).join(' | '));
+});
+
+test('老人学员（1925 年生）父亲 1895 年、母亲 1898 年 → 不误报', async () => {
+  const o = await one({ 使用人姓名: '陈大明', 公历生日: '1925年03月01日', 父亲生日: '1895年01月01日', 母亲生日: '1898-6-1' });
+  assert.strictEqual(yr(o).length, 0, o.flags.map((f) => f.text).join(' | '));
+  assert.ok(!o.problem);
+});
+test('学员生日空、父亲 1880 年 → 不误报；父亲 1840 年 → 年份不对', async () => {
+  assert.strictEqual(yr(await one({ 使用人姓名: '陈大明', 公历生日: '', 父亲生日: '1880年01月01日' })).length, 0);
+  assert.strictEqual(yr(await one({ 使用人姓名: '陈大明', 公历生日: '', 父亲生日: '1840年01月01日' })).length, 1);
 });

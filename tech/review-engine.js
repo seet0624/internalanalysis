@@ -1043,9 +1043,10 @@
         if (!/生日/.test(h) || h === '公历生日' || /农历|農曆|阴历|陰曆/.test(h)) return;
         var v = get(h).trim(), pb = /农历|農曆|阴历|陰曆/.test(v) ? null : parseBirthday(v);
         if (pb) {
-          // 父母的生日：1900 年以前、比制作日期晚、或不比学员早 → 年份不对
+          // 父母的生日：比学员早 80 年以上（学员生日不可信时：1850 年以前）、比制作日期晚、或不比学员早 → 年份不对
           var pT = Date.UTC(pb.y, pb.m - 1, pb.d);
-          var why = pb.y < 1900 ? '1900 年以前' : pT > madeT ? '是以后的日期' : bdOk && /父|母/.test(h) && pT >= Date.UTC(bd.y, bd.m - 1, bd.d) ? '不比学员公历生日 ' + bdText + ' 早' : '';
+          var tooOld = bdOk && /父|母/.test(h) ? bd.y - pb.y > 80 : pb.y < 1850; // 老人学员的父母可以早于 1900
+          var why = tooOld ? (bdOk && /父|母/.test(h) ? '比学员早 ' + (bd.y - pb.y) + ' 年' : '1850 年以前') : pT > madeT ? '是以后的日期' : bdOk && /父|母/.test(h) && pT >= Date.UTC(bd.y, bd.m - 1, bd.d) ? '不比学员公历生日 ' + bdText + ' 早' : '';
           if (why) { redCell(h); addAnyRow({ kind: 'ask', level: 'high', problem: true, who: '下单者', text: h + '「' + v + '」年份不对（' + why + '）— 问下单者' }); }
           return;
         }
