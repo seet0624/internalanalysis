@@ -132,6 +132,8 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     const v = await f.locator('#preview').innerText(); ok('信的样子：主旨、收件人、称呼、附件都在', /提醒 学员假/.test(v) && /c1@example\.com/.test(v) && /Dear 假中心甲/.test(v) && /假\.pdf/.test(v), v);
     ok('寄出纪录：一条四封、没寄出的写原因', /假通知/.test(await f.locator('#hist').innerText()) && /假错误/.test(await f.locator('#hist').innerText()) && await f.locator('#hist .bar i').count() === 3);
     if (process.env.SHOT) { await p.setViewportSize({ width: 1440, height: 2050 }); await p.waitForTimeout(500); await p.screenshot({ path: process.env.SHOT.replace('.png', '-n1.png') }); await p.evaluate(() => { localStorage.setItem('hq-theme', 'dark'); }); await p.frames().find(x => /notice\/$/.test(x.url())).evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.waitForTimeout(300); await p.screenshot({ path: process.env.SHOT.replace('.png', '-n2.png') }); await p.setViewportSize({ width: 390, height: 2050 }); await p.waitForTimeout(500); await p.screenshot({ path: process.env.SHOT.replace('.png', '-n3.png') }); await p.setViewportSize({ width: 1440, height: 900 }); }
+    await f.locator('#hist b').first().evaluate(b => { const w = 'W'.repeat(60); b.textContent = w; document.querySelector('#hist .chip').textContent = w; document.querySelector('#hist .msg').textContent = w; document.querySelector('#clist b').textContent = w; });
+    await p.setViewportSize({ width: 320, height: 900 }); await p.waitForTimeout(200); ok('手机上超长的名字不会撑宽', await f.locator('html').evaluate(e => e.scrollWidth <= innerWidth), await f.locator('html').evaluate(e => e.scrollWidth)); await p.setViewportSize({ width: 1440, height: 900 });
     await f.locator('#send').click(); await f.locator('dialog[open] .gn-ok').click(); await p.waitForTimeout(500);
     ok('寄出去的内容：两封、各自称呼、附件一个', sent && sent.p_title === '提醒 [Student Name]' && sent.p_items.length === 2 && /Dear 假中心甲/.test(sent.p_items[0].body) && /Dear 假中心丙/.test(sent.p_items[1].body) && sent.p_files.length === 1 && sent.p_files[0].name === '假.pdf', sent);
     ok('没有程序错误', !p.errs.length, p.errs);
@@ -170,6 +172,22 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     const p = await open('handbook/mail/'); await p.context().route(/\/handbook\/$/, r => r.fulfill({ status: 204 }));   // 按了却没换过去
     await p.locator('a', { hasText: '海外门户' }).first().click({ noWaitAfter: true }); await p.waitForTimeout(2000); const a = await vt(p);
     await p.waitForTimeout(9500); ok('下一页一直不来：十秒后揭开，还能操作', a === 'cover' && !(await vt(p)), [a, await vt(p)]);
+  });
+  test('通知服务中心：云端出错会讲', async () => {
+    const p = await open('handbook/'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; let down = true;
+    await p.context().route(/mail_centers\?|mail_templates|mail_notice_queue/, r => down && r.request().method() !== 'OPTIONS' ? r.fulfill({ status: 500, headers: h, json: { message: '假故障' } }) : r.fulfill({ status: 200, headers: h, json: /centers/.test(r.request().url()) ? [{ id: 1, code: 'A1', name: '假中心甲', email: 'a@example.com' }] : [] }));
+    await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); const f = p.frameLocator('iframe[title="通知服务中心"]'); await f.locator('#off').waitFor();
+    await f.locator('#q').fill('甲'); ok('名单没读到：不会说成没登记', /假故障/.test(await f.locator('#off').innerText()) && /没读到/.test(await f.locator('#clist').innerText()));
+    await f.locator('#body').fill('先写的'); down = false; await f.locator('#reload').click(); await f.locator('#clist label').waitFor({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300); ok('按重新整理：名单回来、提示收掉、先写的还在', await f.locator('#body').inputValue() === '先写的' && await f.locator('#clist label').count() === 1 && !(await f.locator('#off').isVisible()));
+    await f.locator('#clist label').click(); await f.locator('#subj').fill('假主旨'); await f.locator('#body').fill('假内容'); await f.locator('#reload').click(); await p.waitForTimeout(400); ok('写到一半按重新整理，写的还在', await f.locator('#body').inputValue() === '假内容');
+    down = true; await f.locator('#send').click(); await f.locator('dialog[open] .gn-ok').click(); const d = f.locator('dialog[open]', { hasText: '没排进去' }); await d.waitFor({ timeout: 5000 }).catch(() => {}); ok('寄不出去：讲原因，写的还在', /假故障/.test(await d.innerText()) && await f.locator('#body').inputValue() === '假内容');
+  });
+  test('通知写到一半按退出：只问一次', async () => {
+    const p = await open('handbook/'), asked = []; p.on('dialog', d => { asked.push(d.type()); d.dismiss(); }); const signed = () => p.evaluate(() => !!localStorage.getItem('hq-session')), out = () => p.evaluate(() => { HQAuth.confirmLogout(); });
+    await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); const s = p.frameLocator('iframe[title="通知服务中心"]').locator('#subj'); await s.click(); await s.pressSequentially('假主旨');
+    await out(); const box = p.locator('dialog[open]'); ok('会说没做完的会丢掉', /会丢掉/.test(await box.innerText()), await box.innerText());
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok('取消：还登入着、写的还在', await signed() && await s.inputValue() === '假主旨');
+    await out(); await box.locator('.gn-ok').click(); await p.waitForFunction(() => document.getElementById('loginForm'), null, { timeout: 15000 }).catch(() => {}); ok('退出：真的回到登入页，浏览器没有再问', !(await signed()) && !asked.length && !/handbook/.test(p.url()), [asked, p.url()]);
   });
   test('退出', async () => {
     const p = await open('handbook/mail/'); await p.evaluate(() => { HQAuth.confirmLogout(); }); await p.locator('.gn-ok').click();

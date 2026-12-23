@@ -38,7 +38,7 @@ button{cursor:pointer}
 .lead{margin:0;font-size:12px;color:var(--muted)}
 .top-r{margin-left:auto;display:flex;align-items:center;gap:8px}
 .in-hero{background:linear-gradient(90deg,rgba(10,16,29,.82),rgba(10,16,29,.45) 48%,transparent 72%),#0E1626 url(hero.webp) right center/cover no-repeat}
-.wrap{max-width:1180px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:22px}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 16px 64px;display:flex;flex-direction:column;gap:22px;overflow-wrap:anywhere}
 .cols{display:grid;grid-template-columns:minmax(290px,390px) minmax(0,1fr);gap:22px;align-items:start}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 1px 2px rgba(90,64,20,.05),0 14px 34px -22px rgba(90,64,20,.28)}
 .card h2{margin:0;font:700 20px/1.35 var(--g-kai);text-shadow:none!important}
@@ -57,9 +57,9 @@ textarea{min-height:220px;line-height:1.7;resize:vertical}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}label.f>*{font-weight:400}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .fields:not(:empty){padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}
-.chip{display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:999px;font-size:13px;background:var(--sunk);color:var(--muted)}
+.chip{max-width:100%;display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:999px;font-size:13px;background:var(--sunk);color:var(--muted)}
 .in-hero .chip{text-shadow:none;font-weight:600}
-.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
 .chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.bad{background:var(--bad-bg);color:var(--bad)}.chip.info{background:var(--info-bg);color:var(--info)}
 .msg{margin:0;padding:11px 14px;border-radius:10px;font-size:14px}
 .msg.warn{background:var(--warn-bg);color:var(--warn)}
@@ -214,7 +214,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   function renderCenters() {
     var ul = $('clist'); ul.textContent = '';
     var list = shown();
-    if (!list.length) ul.appendChild(el('li', 'empty', state.centers.length ? '找不到符合的服务中心' : '还没有登记服务中心的邮箱，请老板先给名单。'));
+    if (!list.length) ul.appendChild(el('li', 'empty', state.centers.length ? '找不到符合的服务中心' : !state.loaded ? '名单没读到，请按下面的「重新整理」再试。' : '还没有登记服务中心的邮箱，请老板先给名单。'));
     list.forEach(function (c) {
       var li = el('li'), l = el('label'), i = el('input'), nm = el('span', 'nm');
       i.type = 'checkbox'; i.value = c.id; i.checked = !!state.picked[c.id];
@@ -272,7 +272,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     var d = draft(), first = d.items[0];
     $('problems').hidden = !d.problems.length; $('problems').textContent = d.problems.join(' ');
     var c = first && state.centers.filter(function (x) { return x.id === first.center_id; })[0];
-    $('pvH').textContent = c ? '寄给 ' + centerShort(c) + ' 的样子' + (d.items.length > 1 ? '（其他 ' + (d.items.length - 1) + ' 个中心只换称呼）' : '') : '寄出的样子（勾了服务中心才看得到）';
+    $('pvH').textContent = c ? '寄给 ' + centerShort(c) + ' 的样子' + (d.items.length > 1 ? '（其他 ' + (d.items.length - 1) + ' 个中心只换称呼）' : '') : '寄出的样子（勾了服务中心、填好格子才看得到）';
     var pv = $('preview'); pv.textContent = '';
     if (first) {
       var h = el('div', 'letter-h'); h.appendChild(el('b', null, first.subject || '（没有主旨）')); h.appendChild(el('span', null, '寄给 ' + (c ? centerShort(c) + ' · ' + c.email : ''))); pv.appendChild(h);
@@ -399,10 +399,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
       b.disabled = true;
       // 只改还在排队的；桥刚好拿走（寄出中）的就会寄出
       return api('mail_outbox?notice_id=eq.' + b.dataset.notice + '&status=eq.queued', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'cancelled' }) })
-        .then(loadHistory, function (e2) { b.disabled = false; if (e2.message !== 'no-cloud') fail('取消不了：' + e2.message); });
+        .then(function () { return loadHistory().catch(report); }, function (e2) { b.disabled = false; if (e2.message !== 'no-cloud') fail('取消不了：' + e2.message); });
     });
   });
-  $('reload').addEventListener('click', function () { loadBridge().then(loadHistory).catch(report); });
+  $('reload').addEventListener('click', load);
 
   function loadBridge() {
     return json('POST', 'rpc/mail_bridge_status', {}).then(function (b) {
@@ -415,17 +415,22 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     });
   }
 
-  Promise.all([
+  // 名单和格式读到一次就好（重读会盖掉正在写的）；没读到的，按「重新整理」再读
+  function load() {
+    return (state.loaded ? Promise.resolve() : loadLists()).then(loadBridge).then(loadHistory).then(function () { $('off').hidden = true; }).catch(report);
+  }
+  function loadLists() { return Promise.all([
     api('mail_centers?select=id,code,name,email&active=is.true&order=code.asc.nullslast,name.asc'),
     api('mail_templates?select=id,title,subject,body&kind=eq.notice&active=is.true&order=sort.asc')
   ]).then(function (r) {
-    state.centers = r[0] || []; state.tpls = r[1] || [];
+    state.centers = r[0] || []; state.tpls = r[1] || []; state.loaded = true;
     var t = $('tpl'); t.textContent = '';
     state.tpls.forEach(function (x) { var o = el('option', null, x.title); o.value = x.id; t.appendChild(o); });
     var o = el('option', null, '空白（自己写）'); o.value = ''; t.appendChild(o);
-    useTpl(); renderCenters();
-    return loadBridge().then(loadHistory);
-  }).catch(report);
+    if ($('subj').value + '\n' + $('body').value === state.orig) useTpl(); else t.value = '';   // 没读到名单时就先写了的，不盖掉
+    renderCenters();
+  }); }
+  load();
 })();
 </script>
 </body>
