@@ -153,7 +153,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     <li><i>3</i><div><b>看过再寄出</b><span>先看信的样子，按下去还会再问一次</span></div></li>
   </ol>
 
-  <section class="card" aria-labelledby="o-h">
+  <section class="card" id="odCard" aria-labelledby="o-h">
     <div class="pickbar"><h2 id="o-h">有「订单列表」文件？自动写超期提醒</h2><button type="button" class="btn sm" id="odClear" hidden>拿掉文件</button></div>
     <div class="drop" id="odDrop">
       <p id="odName">把后台导出的「订单列表」拖到这里，或 <button type="button" class="btn sm" id="odPick">选择文件</button></p>
@@ -221,7 +221,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   HQAuth.themeButton(document.getElementById('theme'));
   HQAuth.profile();
   var $ = function (id) { return document.getElementById(id); };
-  var state = { centers: [], tpls: [], picked: {}, values: {}, files: [], q: '', orig: '\n', auto: '', od: null, mailed: {} };
+  var state = { centers: [], tpls: [], picked: {}, values: {}, files: [], q: '', orig: '\n', auto: '', od: null, mailed: {}, hand: {}, sentOn: {} };
   var OUT = { queued: '排队中', sending: '寄出中', sent: '已寄出', failed: '没寄出', cancelled: '已取消' };
   var TONE = { queued: 'warn', sending: 'info', sent: 'ok', failed: 'bad', cancelled: '' };
 
@@ -257,7 +257,11 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
       nm.appendChild(el('b', null, c.name === c.code ? c.code : c.name));
       nm.appendChild(el('small', null, (c.code && c.code !== c.name ? c.code + ' · ' : '') + c.email));
       l.appendChild(i); l.appendChild(nm);
-      var o = odOf(c); if (o) l.appendChild(state.mailed[c.id] ? el('span', 'late ok', '已排队寄出') : el('span', 'late', o.orders.length + ' 单 · 最久 ' + o.orders[0].over + ' 天'));
+      var o = odOf(c); if (o) {
+        var left = unsent(c), on = state.sentOn[o.code];
+        if (!left.length) l.appendChild(el('span', 'late ok', '已排队寄出'));
+        else l.appendChild(el('span', 'late', (state.mailed[c.id] ? '另有 ' + left.length + ' 单没寄' : left.length + ' 单') + ' · 最久 ' + left[0].over + ' 天' + (on && !state.mailed[c.id] ? ' · ' + (on === today() ? '今天' : on.slice(5)) + '寄过' : '')));
+      }
       li.appendChild(l); ul.appendChild(li);
     });
     var n = pickedList().length;
@@ -269,10 +273,11 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   $('clist').addEventListener('change', function (e) {
     if (e.target.type !== 'checkbox') return;
     if (e.target.checked) state.picked[e.target.value] = 1; else delete state.picked[e.target.value];
+    if (byFile()) state.hand[e.target.value] = e.target.checked;   // 自己勾的、取消的，之后自动勾都照旧
     renderCenters();
   });
-  $('pickAll').addEventListener('click', function () { shown().forEach(function (c) { state.picked[c.id] = 1; }); renderCenters(); });
-  $('pickNone').addEventListener('click', function () { state.picked = {}; renderCenters(); });
+  $('pickAll').addEventListener('click', function () { shown().forEach(function (c) { state.picked[c.id] = 1; if (byFile()) state.hand[c.id] = true; }); renderCenters(); });
+  $('pickNone').addEventListener('click', function () { state.picked = {}; if (byFile()) state.centers.forEach(function (c) { state.hand[c.id] = false; }); renderCenters(); });
 
   // ---- 2 格式、格子、内容 ----
   function renderFields() {
@@ -293,7 +298,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     state.orig = $('subj').value + '\n' + $('body').value;   // 离开时拿来比有没有动过
     renderFields(); renderDraft();
   }
-  $('tpl').addEventListener('change', useTpl);
+  $('tpl').addEventListener('change', function () { useTpl(); pickFile(); renderCenters(); });
   $('fields').addEventListener('input', function (e) { var k = e.target.dataset.k; if (!k) return; state.values[k] = e.target.value; renderDraft(); });
   $('subj').addEventListener('input', function () { renderFields(); renderDraft(); });
   $('body').addEventListener('input', function () { renderFields(); renderDraft(); });
@@ -301,8 +306,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   function draft() {
     // 照文件写的信：没有超期订单的中心不能寄，不然信里会空着
     var none = byFile() ? pickedList().filter(function (c) { return !odOf(c); }) : [];
-    var d = none.length ? { items: [], problems: ['这些中心在文件里没有超期订单，请取消勾选：' + none.map(centerShort).join('、') + '。'] }
-      : Mail.noticeDrafts($('subj').value, $('body').value, state.values, pickedList(), state.centers, byFile() ? function (c) { return Overdue.values(odOf(c)); } : null);
+    var d = byFile() && !pickedList().length ? { items: [], problems: ['请勾选要寄的服务中心。'] } : none.length ? { items: [], problems: ['这些中心在文件里没有超期订单，请取消勾选：' + none.map(centerShort).join('、') + '。'] }
+      : Mail.noticeDrafts($('subj').value, $('body').value, state.values, pickedList(), state.centers, byFile() ? function (c) { return Overdue.values({ orders: toSend(c) }); } : null);
     var fileErr = Mail.checkFiles(state.files);
     if (fileErr) d.problems.push(fileErr);
     if (!$('subj').value.trim()) d.problems.push('请写主旨。');
@@ -338,7 +343,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   // ---- 订单列表 ----
   function odOf(c) { return state.od && state.od.centers.filter(function (x) { return x.code === String(c.code || '').trim().toUpperCase(); })[0]; }
   function byFile() { return !!state.od && $('tpl').value === 'file'; }
-  function today() { var d = new Date(), p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function today(at) { var d = at || new Date(), p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
   function renderTpls() {
     var t = $('tpl'), was = t.options.length ? t.value : null; t.textContent = '';   // 第一次载入：用第一个格式
     var add = function (v, text) { var o = el('option', null, text); o.value = v; t.appendChild(o); };
@@ -347,39 +352,68 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     add('', '空白（自己写）');
     if (Array.prototype.some.call(t.options, function (o) { return o.value === was; })) t.value = was;
   }
-  // 自动勾文件里有超期、名单上有、还没寄的；一次最多 30 个，寄完再自动勾下一批
+  // 记到「哪个中心的哪一单」：之后多出来的单才看得出还没寄
+  function unsent(c) { var o = odOf(c), m = state.mailed[c.id] || {}; return o ? o.orders.filter(function (x) { return !m[x.no]; }) : []; }
+  function toSend(c) { var u = unsent(c); return u.length ? u : odOf(c).orders; }   // 全寄过了还特意勾：再寄一次全部
+  function sameCode(c) { return state.centers.filter(function (x) { return c.code && String(x.code || '').toUpperCase() === c.code.toUpperCase(); }).length > 1; }
+  // 自动勾：文件里有没寄过的超期单、今天没寄过、编号只有一个邮箱。自己勾的、取消的照旧；一次最多 30 个，寄完再勾下一批
   function pickFile() {
-    state.picked = {};
-    state.centers.filter(function (c) { return odOf(c) && !state.mailed[c.id]; }).slice(0, Mail.MAX_CENTERS).forEach(function (c) { state.picked[c.id] = 1; });
+    if (!byFile()) return;   // 在写平常的通知，不动他勾的
+    var n = 0; state.picked = {};
+    state.centers.forEach(function (c) { if (state.hand[c.id] && odOf(c)) { state.picked[c.id] = 1; n++; } });
+    state.centers.forEach(function (c) {
+      if (n < Mail.MAX_CENTERS && state.hand[c.id] === undefined && !sameCode(c) && unsent(c).length && (state.mailed[c.id] || state.sentOn[odOf(c).code] !== today())) { state.picked[c.id] = 1; n++; }
+    });
     state.auto = Object.keys(state.picked).join();
   }
+  function dirty() { return state.files.length || Object.keys(state.picked).join() !== state.auto || Object.keys(state.values).some(function (k) { return state.values[k]; }) || $('subj').value + '\n' + $('body').value !== state.orig; }
   function readFile(f) {
     if (!f) return;
     if (!/\.xlsx?$/i.test(f.name)) return fail('请选 .xls 或 .xlsx 文件（后台导出的「订单列表」）。');
     if (!window.XLSX) return fail('读 Excel 的程序还没载入，请等几秒再试。');
+    var turn = state.turn = (state.turn || 0) + 1, rows;
     f.arrayBuffer().then(function (buf) {
-      var wb = XLSX.read(buf, { type: 'array', cellNF: true }), rows = null;
-      wb.SheetNames.some(function (n) { var ws = Orders.fixNumbers(wb.Sheets[n], XLSX), x = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }); if (!rows || Overdue.headRow(x) >= 0) rows = x; return Overdue.headRow(x) >= 0; });
-      Overdue.read(rows, today());   // 先读一次：不对的文件在这里就挡下来，不动画面
-      state.rows = rows; state.mailed = {}; $('grace').value = Overdue.GRACE; $('odName').textContent = f.name; $('odClear').hidden = false;
-      useFile(true);
+      var b = new Uint8Array(buf), sheets, bad = '文件坏了，或不是真的 Excel。请重新从后台导出「订单列表」。';
+      if (!(b[0] === 0xd0 && b[1] === 0xcf) && !(b[0] === 0x50 && b[1] === 0x4b)) throw new Error(bad);   // 网页改名的假 .xls 会把长订单号读错
+      try {
+        var wb = XLSX.read(buf, { type: 'array', cellNF: true });
+        sheets = wb.SheetNames.map(function (n) { var ws = Orders.fixNumbers(wb.Sheets[n], XLSX), as = function (raw) { return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', blankrows: true, raw: raw }); }; return { text: as(false), raw: as(true) }; });
+      } catch (e) { throw new Error(bad); }
+      rows = Overdue.slim(sheets);   // 不对的文件在这里就挡下来，不动画面
+      return dirty() ? HQAuth.ask('下面正在写的内容、勾好的中心会换成这个文件的超期提醒。', { title: '换成超期提醒？', ok: '换掉', cancel: '先不要' }) : true;
+    }).then(function (yes) {
+      if (!yes || turn !== state.turn) return;
+      if (state.busy) return fail('正在寄出，等寄完再放文件。');
+      state.rows = rows; state.hand = {}; state.values = {}; state.files = []; $('grace').value = Overdue.GRACE; $('odName').textContent = f.name; $('odClear').hidden = false;
+      useFile(true); renderFiles();
     }).catch(function (e) { fail('这个文件读不了：' + e.message); });
   }
   function useFile(fresh) {
-    var n = $('grace').value; if (n === '' || !(+n >= 0)) return;
-    state.od = Overdue.read(state.rows, today(), Math.floor(+n));
-    renderTpls(); pickFile();
+    var n = $('grace').value;
+    if (n === '' || !(+n >= 0)) { $('odWarn').textContent = '请填 0 以上的天数。现在还是照 ' + state.grace + ' 天算的。'; $('odWarn').hidden = false; return; }
+    state.grace = Math.floor(+n); state.day = today();
+    state.od = Overdue.read(state.rows, state.day, state.grace);
+    renderTpls();
     if (fresh) { $('tpl').value = 'file'; useTpl(); }
-    renderFile(); renderFields(); renderCenters();
+    pickFile(); renderFile(); renderFields(); renderCenters();
   }
+  // 页面开过午夜：天数重算
+  function newDay() { if (!state.od || state.busy || state.day === today()) return false; $('grace').value = state.grace; useFile(); return true; }
+  setInterval(newDay, 60000);
   function renderFile() {
     var od = state.od; $('od').hidden = !od; if (!od) return;
     var box = $('odN'); box.textContent = '';
-    [[od.centers.length, '个服务中心要提醒'], [od.late, '单超期', 1], [od.notYet, '单还没到天数，不放'], [od.noDate.length + od.noCode.length, '单算不出，要人看']].forEach(function (x) { var d = el('div', x[2] ? 'hot' : ''); d.appendChild(el('b', null, x[0])); d.appendChild(el('span', null, x[1])); box.appendChild(d); });
+    [[od.centers.length, '个服务中心要提醒'], [od.late, '单超期', 1], [od.notYet, '单还没到天数，不放'], [od.noDate.length + od.odd.length + od.noCode.length + od.noNo, '单算不出，要人看']].forEach(function (x) { var d = el('div', x[2] ? 'hot' : ''); d.appendChild(el('b', null, x[0])); d.appendChild(el('span', null, x[1])); box.appendChild(d); });
     var w = [], no = state.loaded ? od.centers.filter(function (o) { return !state.centers.some(function (c) { return odOf(c) === o; }); }) : [];
+    if (!state.loaded) w.push('服务中心的名单还没读到，先不能寄邮件；WhatsApp 可以先用。一直这样的话，请按最下面的「重新整理」。');
     if (no.length) w.push('名单上没有这些中心的邮箱，寄不了邮件，请用下面的 WhatsApp：' + no.map(function (o) { return o.code; }).join('、'));
     if (od.noDate.length) w.push('没有财务审核时间，算不出超期，没放进信里：' + od.noDate.join('、'));
+    if (od.odd.length) w.push('财务审核时间看不懂，或是以后的日期，没放进信里：' + od.odd.join('、'));
     if (od.noCode.length) w.push('没有服务中心编号，没放进信里：' + od.noCode.join('、'));
+    if (od.noNo) w.push('有 ' + od.noNo + ' 行没有订单编号，没放进信里，请打开文件看一下。');
+    if (od.closed.length) w.push('订单状态已经是提交、完成、取消或退款，没放进信里：' + od.closed.join('、'));
+    var two = state.centers.filter(function (c) { return odOf(c) && sameCode(c); });
+    if (two.length) w.push('同一个编号登记了几个邮箱，没有自动勾，请在名单里自己选：' + two.map(function (c) { return c.code + '（' + c.email + '）'; }).join('、'));
     $('odWarn').textContent = w.join('\n'); $('odWarn').hidden = !w.length;
     var ul = $('wa'); ul.textContent = ''; $('waSave').disabled = !od.centers.length;
     if (!od.centers.length) ul.appendChild(el('li', 'empty', '没有超期的订单'));
@@ -387,7 +421,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
       var li = el('li'), h = el('div', 'wa-h'), d = el('details'), m = el('summary', null, o.code + ' ' + o.name), b = el('button', 'btn sm', '复制');
       m.appendChild(el('small', null, o.orders.length + ' 单 · 最久 ' + o.orders[0].over + ' 天')); d.appendChild(m); d.appendChild(el('pre', null, Overdue.whatsapp(o)));
       b.type = 'button'; b.setAttribute('aria-label', '复制 ' + o.code + ' 的 WhatsApp 信息');
-      b.addEventListener('click', function () { navigator.clipboard.writeText(Overdue.whatsapp(o)).then(function () { b.textContent = '已复制'; }, function () { d.open = true; fail('浏览器不让复制，请打开这条信息，自己选起来复制。'); }); });
+      b.addEventListener('click', function () { (navigator.clipboard ? navigator.clipboard.writeText(Overdue.whatsapp(o)) : Promise.reject()).then(function () { b.textContent = '已复制'; }, function () { d.open = true; fail('浏览器不让复制，请打开这条信息，自己选起来复制。'); }); });
       h.appendChild(d); h.appendChild(b); li.appendChild(h); ul.appendChild(li);
     });
   }
@@ -395,12 +429,13 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   $('odFile').addEventListener('change', function () { readFile(this.files[0]); this.value = ''; });
   $('grace').addEventListener('input', function () { useFile(); });
   $('odClear').addEventListener('click', function () {
-    var was = byFile(); state.od = state.rows = null; state.picked = {}; state.auto = ''; $('odName').textContent = '文件拿掉了，可以再拖一个进来，或 '; $('odName').appendChild(pickBtn); this.hidden = true;
+    var was = byFile(); state.od = state.rows = null; state.hand = {}; if (was) { state.picked = {}; state.auto = ''; } $('odName').textContent = '文件拿掉了，可以再拖一个进来，或 '; $('odName').appendChild(pickBtn); this.hidden = true;
     renderTpls(); if (was) useTpl(); renderFile(); renderCenters();
   });
   var pickBtn = $('odPick');
   dropZone($('odDrop'), function (fs) { readFile(fs[0]); });
   $('waSave').addEventListener('click', function () {
+    newDay();
     var a = el('a'); a.href = URL.createObjectURL(new Blob([Overdue.whatsappFile(state.od.centers, today())], { type: 'text/plain;charset=utf-8' }));
     a.download = 'WhatsApp超期提醒_' + today() + '.txt'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
   });
@@ -442,44 +477,60 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   // ---- 寄出 ----
   $('form').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (newDay() && byFile()) return fail('过了一天，超期天数重新算过了。请再看一次信，再按寄出。');
     var d = draft();
     if (d.problems.length || !d.items.length) return;
-    var names = pickedList().map(centerShort);
+    var names = pickedList().map(function (c) { return centerShort(c) + (sameCode(c) ? '（' + c.email + '）' : ''); });
+    var file = byFile(), went = {}; if (file) pickedList().forEach(function (c) { went[c.id] = toSend(c).map(function (o) { return o.no; }); });   // 按下去那一刻的单，寄完照这个记
     HQAuth.ask('会由 Gmail 寄给这 ' + names.length + ' 个服务中心，每个中心一封' + (state.files.length ? '，都附上 ' + state.files.length + ' 个文件' : '') + '：\n' + names.join('、') + '\n\n寄出后收不回来。', { title: '确定寄出通知？', ok: '寄出' }).then(function (yes) {
       if (!yes || state.busy) return;
-      state.busy = true; $('form').inert = true; $('clist').inert = true;
+      state.busy = true; $('form').inert = $('clist').inert = $('odCard').inert = true;
       $('send').disabled = true; $('send').textContent = '正在上传…';
       return Promise.all(state.files.map(base64)).then(function (data) {
         var files = state.files.map(function (f, i) { return { name: f.name, mime: f.type || 'application/octet-stream', data: data[i] }; });
-        return json('POST', 'rpc/mail_notice_queue', { p_title: byFile() ? '超期订单提醒（照订单列表，' + d.items.length + ' 个中心）' : $('subj').value.trim(), p_items: d.items, p_files: files });
+        return json('POST', 'rpc/mail_notice_queue', { p_title: file ? '超期订单提醒（照订单列表，' + d.items.length + ' 个中心）' : $('subj').value.trim(), p_items: d.items, p_files: files });
       }).then(function () {
         done();
-        if (byFile()) { d.items.forEach(function (x) { state.mailed[x.center_id] = 1; }); pickFile(); if (!pickedList().length) $('tpl').value = state.tpls.length ? state.tpls[0].id : ''; } else { state.picked = {}; state.auto = ''; }
-        state.files = []; state.values = {}; $('fields').textContent = '';
-        renderFiles(); useTpl(); renderCenters();
-        HQAuth.say('通知排队了，几分钟内由 Gmail 一个一个寄出。寄出情况看下面的「最近 7 天寄出的通知」。', { tone: 'info' });
+        if (file) Object.keys(went).forEach(function (id) { var m = state.mailed[id] = state.mailed[id] || {}; went[id].forEach(function (no) { m[no] = 1; }); delete state.hand[id]; });
+        else { state.picked = {}; state.auto = ''; }
+        pickFile();
+        var more = file ? pickedList().length : 0;   // 还有下一批：改过的字、附件都照旧
+        if (!more) { state.files = []; state.values = {}; $('fields').textContent = ''; useTpl(); }
+        renderFiles(); renderCenters();
+        HQAuth.say('通知排队了，几分钟内由 Gmail 一个一个寄出。寄出情况看下面的「最近 7 天寄出的通知」。' + (more ? '\n\n还有 ' + more + ' 个中心没寄，已经勾好，内容和附件照旧。看过再按一次寄出。' : ''), { tone: 'info' });
         loadHistory().catch(report);
-      }, function (e2) { done(); renderDraft(); if (e2.message !== 'no-cloud') fail('通知没排进去：' + e2.message); });
+      }, function (e2) { done(); renderDraft(); if (e2 instanceof TypeError) { fail('没收到云端的回应，通知可能已经排进去了。请先看下面的「最近 7 天寄出的通知」，没有这一封再寄。'); loadHistory().catch(report); } else if (e2.message !== 'no-cloud') fail('通知没排进去：' + e2.message); });
     });
   });
   // 写到一半、或正在上传：离开前先问。只看自己动过的，刚打开或只换格式不问
   window.addEventListener('beforeunload', function (e) {
-    if (state.busy || state.files.length || Object.keys(state.picked).join() !== state.auto || Object.keys(state.values).some(function (k) { return state.values[k]; }) || $('subj').value + '\n' + $('body').value !== state.orig) { e.preventDefault(); e.returnValue = ''; }
+    if (state.busy || dirty()) { e.preventDefault(); e.returnValue = ''; }
   });
-  function done() { state.busy = false; $('form').inert = false; $('clist').inert = false; }
+  function done() { state.busy = false; $('form').inert = $('clist').inert = $('odCard').inert = false; }
 
   // ---- 寄出纪录 ----
   function loadHistory() {
     var since = new Date(Date.now() - 7 * 86400000).toISOString();
     return api('mail_outbox?select=id,notice_id,status,error,mail_centers(code,name),mail_notices(subject,created_by,created_at)&kind=eq.notice&created_at=gte.' + since + '&order=id.asc').then(function (rows) {
       rows = rows || [];
-      var ids = [], by = {};
+      var ids = [], by = {}; noteSent(rows);
       rows.forEach(function (r) { if (!by[r.notice_id]) { by[r.notice_id] = { n: r.mail_notices || {}, rows: [], files: [] }; ids.push(r.notice_id); } by[r.notice_id].rows.push(r); });
       return (ids.length ? api('mail_notice_files?select=notice_id,name,size&order=idx.asc&notice_id=in.(' + ids.join(',') + ')') : Promise.resolve([])).then(function (fs) {
         (fs || []).forEach(function (f) { if (by[f.notice_id]) by[f.notice_id].files.push(f); });
         renderHistory(ids.reverse().map(function (id) { by[id].id = id; return by[id]; }));
       });
     });
+  }
+  // 7 天内寄过的超期提醒：名单上标日期，今天寄过的不再自动勾。取消了、没寄出的不算寄过
+  function noteSent(rows) {
+    var last = {};
+    rows.forEach(function (r) { if (r.mail_centers && r.mail_centers.code && /^超期订单提醒/.test((r.mail_notices || {}).subject)) last[r.mail_centers.code.toUpperCase()] = r; });
+    state.sentOn = {};
+    Object.keys(last).forEach(function (code) {
+      if (!/failed|cancelled/.test(last[code].status)) { state.sentOn[code] = today(new Date(last[code].mail_notices.created_at)); return; }
+      state.centers.forEach(function (c) { if (String(c.code).toUpperCase() === code && state.mailed[c.id]) { delete state.mailed[c.id]; state.hand[c.id] = false; } });
+    });
+    if (state.od) { pickFile(); renderCenters(); }
   }
   function renderHistory(list) {
     var ul = $('hist'); ul.textContent = '';

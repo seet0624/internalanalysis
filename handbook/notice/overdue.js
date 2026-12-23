@@ -4,9 +4,10 @@
   if (typeof module === 'object' && module.exports) module.exports = factory(require('../orders/orders.js'));
   else root.Overdue = factory(root.Orders);
 })(this, function (Orders) {
-  var s = function (v) { return v == null ? '' : String(v).trim(); };
+  var s = function (v) { return v == null ? '' : String(v).replace(/\s+/g, ' ').trim(); };   // 换行也变空格：名字里带换行不能多写出一单
   var GRACE = 7;   // 后台自己的「提交订单超期」就是 7 天后才开始算（但它从下单日算，不准）
-  var NEED = ['订单编号', '会员姓名', '服务中心编号', '商品标题', '财务审核时间'];
+  var NEED = ['订单编号', '会员姓名', '服务中心编号', '商品标题', '财务审核时间'], KEEP = NEED.concat('客户姓名', '服务中心名称', '购买数量', '订单状态');
+  var CLOSED = /已提交|已完成|取消|作废|退款/;
 
   function headRow(rows) {
     for (var i = 0; i < Math.min((rows || []).length, 10); i++) {
@@ -16,24 +17,45 @@
     return -1;
   }
 
-  // rows：一列一个阵列；today：'2026-12-08'。天数一律从财务审核那天算，不看文件里的「提交订单超期」
+  // sheets：每个工作表 { text: 文字的列, raw: 原值的列 }。合成一份，只留用得到的栏（身份证、银行卡、地址、电话在这里就丢掉）
+  // 后台的文件第一张是全部订单，后面几张是分类：后面的只补前面没有的单
+  function slim(sheets) {
+    var out = [KEEP], err = '', seen = Object.create(null), found = false;
+    sheets.forEach(function (sh) {
+      var hi = headRow(sh.text); if (hi < 0) return;
+      var head = sh.text[hi].map(s), miss = NEED.filter(function (n) { return head.indexOf(n) < 0; }), own = [], rows = Object.create(null);
+      if (miss.length) { err = err || '文件里少了这几栏：' + miss.join('、') + '。请重新从后台导出「订单列表」。'; return; }
+      found = true;
+      var no = head.indexOf('订单编号');
+      sh.text.slice(hi + 1).forEach(function (r, i) {
+        var v = ((sh.raw || [])[hi + 1 + i] || [])[no];
+        if (typeof v === 'number' && Math.abs(v) >= 1e15) throw new Error('订单编号在文件里存成了数字，后面几位已经不准。请重新从后台导出，不要先用 Excel 另存。');
+        var x = KEEP.map(function (n) { var j = head.indexOf(n); return j < 0 ? '' : s((r || [])[j]); }), key = JSON.stringify(x);
+        if (!x.join('') || (x[0] && seen[x[0]]) || (x[0] && rows[key])) return;   // 空行、前面的表已有、完全一样的行
+        rows[key] = 1; if (x[0]) own.push(x[0]); out.push(x);
+      });
+      own.forEach(function (n) { seen[n] = 1; });
+    });
+    if (!found) throw new Error(err || '找不到「订单编号」「服务中心编号」这两栏。请确认是后台导出的「订单列表」。');
+    return out;
+  }
+
+  // rows：slim() 的结果；today：'2026-12-08'。天数一律从财务审核那天算，不看文件里的「提交订单超期」
   function read(rows, today, grace) {
-    var hi = headRow(rows);
-    if (hi < 0) throw new Error('找不到「订单编号」「服务中心编号」这两栏。请确认是后台导出的「订单列表」。');
-    var head = rows[hi].map(s), miss = NEED.filter(function (n) { return head.indexOf(n) < 0; });
-    if (miss.length) throw new Error('文件里少了这几栏：' + miss.join('、') + '。请重新从后台导出「订单列表」。');
-    var g = grace == null ? GRACE : grace, map = Object.create(null), out = { centers: [], late: 0, notYet: 0, noDate: [], noCode: [] };
-    rows.slice(hi + 1).forEach(function (r) {
-      var at = function (n) { var j = head.indexOf(n); return j < 0 ? '' : s((r || [])[j]); };
-      var no = at('订单编号'); if (!no) return;
-      var code = at('服务中心编号').toUpperCase(), name = at('会员姓名'), who = at('客户姓名'), days = Orders.overdueDays(at('财务审核时间'), today);
+    var g = grace == null ? GRACE : grace, map = Object.create(null), out = { centers: [], late: 0, notYet: 0, noDate: [], odd: [], noCode: [], closed: [], noNo: 0 };
+    rows.slice(1).forEach(function (r) {
+      var at = function (n) { return r[KEEP.indexOf(n)]; };
+      var no = at('订单编号'); if (!no) { if (at('服务中心编号') || at('会员姓名')) out.noNo++; return; }
+      var code = at('服务中心编号').toUpperCase(), name = at('会员姓名'), who = at('客户姓名'), when = at('财务审核时间'), days = Orders.overdueDays(when, today);
+      if (CLOSED.test(at('订单状态'))) { out.closed.push(no); return; }
       if (!code) { out.noCode.push(no); return; }
-      if (days == null) { out.noDate.push(no + '（' + code + '）'); return; }
+      if (!when) { out.noDate.push(no + '（' + code + '）'); return; }
+      var m = when.match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/), date = m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : '';
+      if (days == null || date > today) { out.odd.push(no + '（' + code + '，写着 ' + when + '）'); return; }   // 认不得，或打成以后的日期
       if (days <= g) { out.notYet++; return; }
       if (!map[code]) out.centers.push(map[code] = { code: code, name: at('服务中心名称'), orders: [] });
       var qty = Number(at('购买数量'));
-      map[code].orders.push({ no: no, name: name + (who && who !== name ? '（' + who + '）' : ''), tool: at('商品标题') + (qty > 1 ? ' × ' + qty : ''),
-        date: at('财务审核时间').slice(0, 10).replace(/[\/.]/g, '-'), days: days, over: days - g });
+      map[code].orders.push({ no: no, name: name + (who && who !== name ? '（' + who + '）' : ''), tool: at('商品标题') + (qty > 1 ? ' × ' + qty : ''), date: date, days: days, over: days - g });
       out.late++;
     });
     out.centers.forEach(function (c) { c.orders.sort(function (a, b) { return b.days - a.days; }); });
@@ -44,8 +66,9 @@
   var d = function (n) { return n + (n === 1 ? ' day' : ' days'); };
   // 一个中心的全部订单，超期最久的在最上面。b：WhatsApp 用 *粗体*
   function list(c, b) {
+    var t = function (x) { return b ? x.replace(/\*/g, '') : x; };
     return c.orders.map(function (o, i) {
-      return (i + 1) + '. Order No.: ' + (b ? '*' + o.no + '*' : o.no) + '\n   Name: ' + o.name + '\n   Tool: ' + o.tool + '\n   Finance approved: ' + o.date + ' (' + d(o.days) + ' ago)\n   Overdue: ' + (b ? '*' + d(o.over) + '*' : d(o.over));
+      return (i + 1) + '. Order No.: ' + (b ? '*' + t(o.no) + '*' : o.no) + '\n   Name: ' + t(o.name) + '\n   Tool: ' + t(o.tool) + '\n   Finance approved: ' + o.date + ' (' + d(o.days) + ' ago)\n   Overdue: ' + (b ? '*' + d(o.over) + '*' : d(o.over));
     }).join('\n\n');
   }
 
@@ -68,5 +91,5 @@
     }).join('\n\n\n') + '\n').replace(/\n/g, '\r\n');
   }
 
-  return { GRACE: GRACE, headRow: headRow, read: read, values: values, whatsapp: whatsapp, whatsappFile: whatsappFile, SUBJECT: SUBJECT, BODY: BODY };
+  return { GRACE: GRACE, slim: slim, read: read, values: values, whatsapp: whatsapp, whatsappFile: whatsappFile, SUBJECT: SUBJECT, BODY: BODY };
 });

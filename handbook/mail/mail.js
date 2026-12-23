@@ -142,6 +142,9 @@
       var v = Object.assign({}, values, each ? each(c) : {}); v[CENTER] = centerText(c);
       items.push({ center_id: c.id, subject: fill(subject, v).trim(), body: fill(body, v).trim() });
     });
+    // 云端一封最多 20000 字，有一封超过整批都排不进去
+    var long = items.filter(function (x) { return x.body.length > 20000 || x.subject.length > 250; }).map(function (x) { var c = picked.filter(function (p) { return p.id === x.center_id; })[0]; return c.code || c.name; });
+    if (long.length) return { items: [], problems: ['这些中心的信太长，寄不出去，请取消勾选：' + long.join('、') + '。'] };
     return { items: items, problems: problems };
   }
 

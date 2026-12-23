@@ -207,8 +207,45 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await f.locator('#grace').fill('4'); ok('天数改成 4，多一单', eq((await f.locator('#odN b').allInnerTexts()).slice(0, 3), ['3', '5', '0'])); await f.locator('#grace').fill('7');
     await f.locator('#send').click(); await f.locator('dialog[open] .gn-ok').click(); await p.waitForTimeout(600);
     ok('寄出去：两封，各自只有自己的订单', sent && sent.p_items.length === 2 && /T1/.test(sent.p_items[0].body) && !/T3/.test(sent.p_items[0].body) && /T3/.test(sent.p_items[1].body) && !/T1|T2|T4|T5|\[/.test(sent.p_items[1].body) && !/\[/.test(sent.p_title + sent.p_items[0].subject), sent);
-    await p.keyboard.press('Escape'); ok('寄完：标示已寄、没有再勾、回到平常格式', await f.locator('.late.ok').count() === 2 && await f.locator('#picked').innerText() === '还没勾' && await f.locator('#subj').inputValue() === '平常主旨');
+    await p.keyboard.press('Escape'); ok('寄完：标示已寄、没有再勾、内容回到原样', await f.locator('.late.ok').count() === 2 && await f.locator('#picked').innerText() === '还没勾' && await f.locator('#send').isDisabled() && /请勾选/.test(await f.locator('#problems').innerText()));
     ok('没有程序错误', !p.errs.length, p.errs);
+  });
+  test('通知服务中心：订单列表，人手勾的不被盖掉、不漏不重寄', async () => {
+    const X = require('../vendor/xlsx.full.min.js'), ago = n => { const d = new Date(Date.now() - n * 864e5), z = v => ('0' + v).slice(-2); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' 09:00:00'; };
+    const HD = ['订单编号', '会员姓名', '服务中心编号', '服务中心名称', '商品标题', '财务审核时间'], code = i => 'A2000' + ('0' + i).slice(-2);
+    const file = rows => { const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([HD].concat(rows)), '订单'); return { name: '订单列表.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from(X.write(wb, { type: 'buffer', bookType: 'biff8' })) }; };
+    const o = (no, c, d) => [no, '学员假', c, '假中心' + c, '假工具', ago(d)];
+    const p = await open('handbook/'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; let sent = null, hist = [], drop = false, hold = null;
+    const cs = []; for (let i = 1; i <= 35; i++) cs.push({ id: i, code: code(i), name: '假中心' + i, email: 'c' + i + '@example.com' }); cs.push({ id: 90, code: 'A200090', name: '假双', email: 'x@example.com' }, { id: 91, code: 'A200090', name: '假双', email: 'y@example.com' });
+    let late; const gate = new Promise(g => { late = g; });   // 名单比文件晚到
+    await p.context().route(/mail_centers\?/, async r => { await gate; return r.fulfill({ status: 200, headers: h, json: cs }); });
+    await p.context().route(/mail_templates/, r => r.fulfill({ status: 200, headers: h, json: [{ id: 1, title: '假格式', subject: '平常主旨', body: '平常内容' }] }));
+    await p.context().route(/mail_outbox/, r => r.fulfill({ status: 200, headers: h, json: hist })); await p.context().route(/mail_notice_files/, r => r.fulfill({ status: 200, headers: h, json: [] }));
+    await p.context().route(/rpc\/mail_notice_queue/, async r => { if (r.request().method() !== 'POST') return r.fulfill({ status: 200, headers: h }); if (drop) return r.abort(); sent = r.request().postDataJSON(); if (hold) await hold; return r.fulfill({ status: 200, headers: h, json: 1 }); });
+    await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); const f = p.frameLocator('iframe[title="通知服务中心"]'), $ = (s, o) => f.locator(s, o), picked = () => $('#picked').innerText(), row = c => $('#clist li', { hasText: c + ' ·' });
+    const yes = async () => { await $('dialog[open] .gn-ok').click(); await p.waitForTimeout(500); }, close = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); }, put = async x => { await $('#odFile').setInputFiles(x); await p.waitForTimeout(500); };
+    await $('#odPick').waitFor(); await still(p); await p.waitForTimeout(500);
+    await put({ name: '假.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('<table><tr><td>订单编号</td></tr></table>') }); ok('网页改名的假文件：挡下来', /不是真的 Excel/.test(await $('dialog[open]').innerText())); await close();
+    const many = []; for (let i = 1; i <= 35; i++) many.push(o('N' + i + '.', code(i), 20 + i)); many.push(o('D1.', 'A200090', 30), o('E1.', code(2), 6));
+    await put(file(many)); ok('名单还没到：讲清楚', /名单还没读到/.test(await $('#odWarn').innerText())); late(); await $('#clist label').first().waitFor(); await p.waitForTimeout(300);
+    ok('名单后到也会勾，最多 30 个；两个邮箱的不自动勾', await picked() === '已勾 30 个' && !(await row('A200090').first().locator('input').isChecked()) && /几个邮箱.*x@example.com/.test(await $('#odWarn').innerText()), await picked());
+    await row(code(1)).locator('label').click(); await $('#grace').fill('8'); ok('取消的中心，改天数不会勾回来', !(await row(code(1)).locator('input').isChecked()) && await picked() === '已勾 30 个'); await $('#grace').fill('7');
+    await $('#subj').fill('改过的主旨 [Order Count]'); await $('#send').click(); await yes();
+    ok('寄完第一批：剩下 4 个自动勾、改过的字还在、取消的没勾', sent.p_items.length === 30 && await picked() === '已勾 4 个' && /^改过的主旨/.test(await $('#subj').inputValue()) && !(await row(code(1)).locator('input').isChecked()) && /还有 4 个中心没寄/.test(await $('dialog[open]').innerText()), await picked()); await close();
+    await $('#grace').fill('4'); ok('多出来的单：说还没寄、会再勾', /另有 1 单没寄/.test(await row(code(2)).innerText()) && await picked() === '已勾 5 个', await picked()); await $('#pickNone').click(); await $('#grace').fill('5'); await $('#grace').fill('4');
+    ok('按过「全部取消」就不自动勾', await picked() === '还没勾', await picked()); await row(code(2)).locator('label').click(); ok('只寄没寄过的那一单', /E1\./.test(await $('#preview').innerText()) && !/N2\./.test(await $('#preview').innerText()));
+    await $('#grace').fill(''); ok('天数清空：说还照几天算', /还是照 4 天/.test(await $('#odWarn').innerText())); await $('#grace').fill('4');
+    drop = true; await $('#send').click(); await yes(); ok('断线：叫人先看寄出纪录，不当成已寄', /可能已经排进去/.test(await $('dialog[open]').innerText()) && /另有 1 单/.test(await row(code(2)).innerText())); await close(); drop = false;
+    let go; hold = new Promise(g => { go = g; }); await $('#send').click(); await yes(); ok('上传中：订单列表那块锁住', await $('#odCard').evaluate(e => e.inert)); go(); hold = null; await p.waitForTimeout(500); await close();
+    await $('#tpl').selectOption('1'); await $('#pickNone').click(); await row(code(3)).locator('label').click(); await $('#body').fill('给三号的通知'); await $('#grace').fill('6');
+    ok('写平常通知时改天数：勾的、写的都不动', await picked() === '已勾 1 个' && await row(code(3)).locator('input').isChecked() && await $('#body').inputValue() === '给三号的通知');
+    await put(file([o('Z1.', code(3), 30), o('N4.', code(4), 24)])); ok('写到一半放文件：先问', /换成超期提醒/.test(await $('dialog[open]').innerText())); await close(); ok('不要：原样', await $('#body').inputValue() === '给三号的通知' && await $('#tpl').inputValue() === '1');
+    await put(file([o('Z1.', code(3), 30), o('N4.', code(4), 24)])); await yes(); ok('换掉：寄过的单不再勾，新的单才勾', await picked() === '已勾 1 个' && await row(code(3)).locator('input').isChecked() && /已排队寄出/.test(await row(code(4)).innerText()), await picked());
+    const at = new Date().toISOString(); hist = [['sent', 3], ['cancelled', 4]].map(([status, i]) => ({ id: i, notice_id: 9, status, error: null, mail_centers: { code: code(i), name: '假' }, mail_notices: { subject: '超期订单提醒（假）', created_by: '假客服', created_at: at } }));
+    await $('#reload').click(); await p.waitForTimeout(700); ok('取消了的那封：不再标已寄', !/已排队寄出/.test(await row(code(4)).innerText()));
+    await p.reload(); await p.waitForTimeout(500); if (!(await $('#odPick').count())) await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); await $('#clist label').first().waitFor(); await still(p); await p.waitForTimeout(500);
+    await put(file([o('Z1.', code(3), 30), o('N5.', code(5), 24)])); ok('重开页面：今天寄过的标出来、不自动勾', /今天寄过/.test(await row(code(3)).innerText()) && !(await row(code(3)).locator('input').isChecked()) && await picked() === '已勾 1 个', await picked());
+    ok('没有程序错误', !p.errs.filter(e => !/Failed to load|ERR_FAILED/.test(e)).length, p.errs);
   });
   test('通知服务中心：云端出错会讲', async () => {
     const p = await open('handbook/'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; let down = true;
