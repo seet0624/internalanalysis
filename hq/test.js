@@ -39,6 +39,8 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
   const done = (p, to) => p.waitForFunction((to) => location.pathname.endsWith(to) && !document.documentElement.hasAttribute('data-vt') && document.readyState === 'complete', to, { timeout: 15000 });
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const full = (from, to, k = 'paper') => ['/' + from + ' cover:' + k, '/' + from + ' hold:' + k, '/' + to + ' hold:' + k, '/' + to + ' lift:' + k, '/' + to + ' end'];
+  // 等到那一格的底刚好贴着画面底（机器忙时动画慢），太久没到就照实回报
+  const fit = async (p, y) => { const l = p.locator('iframe[title="订购单提醒"]'); let b; for (let i = 0; i < 50; i++) { b = await l.boundingBox(); if (Math.abs(b.y + b.height - 900) < 2 && b.y > y) break; await p.waitForTimeout(100); } return b; };
   const cases = [];
   const test = (name, fn) => cases.push([name, fn]);
 
@@ -71,8 +73,8 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await nav('订购单提醒').click(); const f = p.frameLocator('iframe[title="订购单提醒"]'); await f.locator('h1').waitFor();
     ok('左边选单还在、选中的是订购单提醒', await nav('首页').isVisible() && await nav('订购单提醒').getAttribute('aria-current') === 'page' && /handbook\/#orders$/.test(p.url()), p.url());
     ok('里面没有第二条顶栏，按钮在', !(await f.locator('.back').isVisible()) && await f.locator('label[for=file]').isVisible());
-    await p.waitForTimeout(450); const box = await p.locator('iframe[title="订购单提醒"]').boundingBox(); ok('那一格刚好填满，外面不用再卷', Math.abs(box.y + box.height - 900) < 2 && await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), [box, await p.evaluate(() => document.documentElement.scrollHeight)]);
-    await p.evaluate(() => { document.querySelector('main').previousElementSibling.style.paddingBottom = '40px'; }); await p.waitForTimeout(150); const b2 = await p.locator('iframe[title="订购单提醒"]').boundingBox(); ok('顶栏变高，那一格跟着变矮', Math.abs(b2.y + b2.height - 900) < 2 && b2.y > box.y + 10, [box, b2]);
+    const box = await fit(p, 0); ok('那一格刚好填满，外面不用再卷', Math.abs(box.y + box.height - 900) < 2 && await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), [box, await p.evaluate(() => document.documentElement.scrollHeight)]);
+    await p.evaluate(() => { document.querySelector('main').previousElementSibling.style.paddingBottom = '40px'; }); const b2 = await fit(p, box.y + 10); ok('顶栏变高，那一格跟着变矮', Math.abs(b2.y + b2.height - 900) < 2 && b2.y > box.y + 10, [box, b2]);
     if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT.replace('.png', '-orders.png') }); }
     await p.frames().find(x => /orders\/$/.test(x.url())).evaluate(() => { window.keep = 1; });
     await nav('通知服务中心').click(); await p.frameLocator('iframe[title="通知服务中心"]').locator('#subj').waitFor(); if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT.replace('.png', '-notice.png') }); }
@@ -149,7 +151,8 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
       await done(p, '/' + to).catch(() => {}); const v = await log(p); ok(from + ' → ' + to, eq(v, full(from, to)), v);
     }
   });
-  await Promise.all(cases.filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY)).map(([n, f]) => { const t0 = Date.now(); return f().then(() => process.env.T && console.log('  ' + n + ' ' + (Date.now() - t0) + 'ms')).catch(e => ok(n + ' 跑不完', false, String(e.message).slice(0, 200))); }));
+  const todo = cases.filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY)), run = ([n, f]) => { const t0 = Date.now(); return f().then(() => process.env.T && console.log('  ' + n + ' ' + (Date.now() - t0) + 'ms')).catch(e => ok(n + ' 跑不完', false, String(e.message).slice(0, 200))); };
+  await Promise.all([0, 1].map(async () => { while (todo.length) await run(todo.shift()); }));   // 一次两题：全部一起跑，测试机跟不上会误报
   await browser.close(); srv.close();
   console.log(bad ? '\n' + bad + ' 题不对' : '\n全部通过'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
