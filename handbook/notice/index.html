@@ -340,7 +340,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   function byFile() { return !!state.od && $('tpl').value === 'file'; }
   function today() { var d = new Date(), p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
   function renderTpls() {
-    var t = $('tpl'), was = t.value; t.textContent = '';
+    var t = $('tpl'), was = t.options.length ? t.value : null; t.textContent = '';   // 第一次载入：用第一个格式
     var add = function (v, text) { var o = el('option', null, text); o.value = v; t.appendChild(o); };
     if (state.od) add('file', '超期订单提醒（照订单列表文件）');
     state.tpls.forEach(function (x) { add(x.id, x.title); });
