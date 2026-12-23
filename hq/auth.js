@@ -422,7 +422,7 @@
   // 不用浏览器内建的 @view-transition：它会停住旧画面、等新页面载完才动，大的页面会觉得卡。
   // 登入、退出用金光（跟登入过场接得上）；设了「减少动态」就直接换页。
   // 页面自己决定什么时候算好：<script data-ready="dom"> 等程序跑完，data-ready="某个class" 等 <html> 有那个 class；没写 = 画面读完就揭开
-  var VT = 'hq-vt', COVER = 380, LIFT = 560, root = document.documentElement, vtKind = 'paper', vtTimer = 0, vtLeaving = false;
+  var VT = 'hq-vt', COVER = 380, LIFT = 560, SOFT_OUT = 140, SOFT_IN = 280, SOFT_NAV = '.g-side,.g-sysnav,.tabbar', root = document.documentElement, vtKind = 'paper', vtTimer = 0, vtLeaving = false;
   var FX = ['up', 'side', 'door', 'blind', 'circle', 'slant', 'dots', 'clock'], BG = ['hills', 'bamboo', 'lotus', 'clouds', 'plum', 'night'], vtF = 'up', vtB = 'hills';
   // 洗好的牌放在这个分页里（跨页记得住），抽完再洗；新一轮的第一张不会跟上一张一样
   function vtDraw(name, all, peek) {   // peek：只看下一张是什么，不抽走
@@ -484,7 +484,11 @@
       'html:not([data-vt-k=paper])[data-vt=lift]::before{animation:hqVtFade ' + LIFT + 'ms ease both}' +
       '@keyframes hqVtP{from{--hqvt:0}to{--hqvt:100}}@keyframes hqVtUp{from{transform:translateY(101%)}}@keyframes hqVtOff{to{transform:translateY(-101%)}}@keyframes hqVtFade{to{opacity:0}}' +
       '@keyframes hqVtLogo{from{opacity:0;transform:scale(.86)}}@keyframes hqVtLogoOff{to{opacity:0;transform:scale(1.08)}}@keyframes hqVtBreath{50%{opacity:.6}}' +
-      '@media print{' + P + '::before,' + P + '::after{display:none}}';
+      '@media print{' + P + '::before,' + P + '::after{display:none}}' +
+      // 同一个模版里换页（左边导航、上面的系统按钮）：边栏、顶栏不动，只有内容区淡出淡入
+      'html[data-soft=out] .g-topbg~*{opacity:0;transform:translateY(6px);transition:opacity ' + SOFT_OUT + 'ms ease,transform ' + SOFT_OUT + 'ms ease}' +
+      'html[data-soft=in] .g-topbg~*{opacity:0;transform:translateY(10px);transition:none}' +
+      'html[data-soft=show] .g-topbg~*{transition:opacity ' + SOFT_IN + 'ms ease,transform ' + SOFT_IN + 'ms cubic-bezier(.2,.8,.2,1)}';
     document.head.appendChild(st);
   }
   // 已经按了退出：不再问。auth.js 最先载入，这个排在各页自己的前面
@@ -501,6 +505,12 @@
     // 有没存的资料：页面会先问要不要离开，不能先盖住
     if (unsaved() || vtStill()) { go(); return; }
     if (root.getAttribute('data-vt') === 'hold') { go(); return; }   // 已经盖着（例如首页马上转走）
+    if (vtKind === 'soft') {   // 同一个模版：不盖幕布，内容区淡出就换
+      vtLeaving = true; root.setAttribute('data-soft', 'out');
+      setTimeout(go, SOFT_OUT);
+      vtTimer = setTimeout(function () { vtLeaving = false; root.removeAttribute('data-soft'); }, 10000);
+      return;
+    }
     vtLeaving = true; vtF = vtDraw('fx', FX); vtB = vtDraw('bg', BG);
     vtSet('cover', vtKind);
     setTimeout(go, COVER);
@@ -512,9 +522,14 @@
     vtStyle();
     if (!m || Date.now() - m.t > 15000 || vtStill() || nav.type === 'reload' || /[?&]bye=/.test(location.search)) return false;
     if (FX.indexOf(m.f) >= 0) vtF = m.f; if (BG.indexOf(m.b) >= 0) vtB = m.b;
-    vtSet('hold', m.k);
+    var soft = m.k === 'soft';
+    if (soft) root.setAttribute('data-soft', 'in'); else vtSet('hold', m.k);
     var ready = me.getAttribute('data-ready'), done = false;
-    var lift = function () { if (done) return; done = true; if (vtLeaving) return; vtLift(); enter(); };
+    var show = function () {   // 内容区淡入；边栏、顶栏一直在
+      root.setAttribute('data-soft', 'show');
+      setTimeout(function () { if (root.getAttribute('data-soft') === 'show') root.removeAttribute('data-soft'); }, SOFT_IN + 60);
+    };
+    var lift = function () { if (done) return; done = true; if (vtLeaving) return; if (soft) { requestAnimationFrame(function () { requestAnimationFrame(show); }); return; } vtLift(); enter(); };
     var ok = function () { return !ready ? document.readyState !== 'loading' : ready === 'dom' ? vtDom : root.classList.contains(ready); }, vtDom = false;
     document.addEventListener('DOMContentLoaded', function () { vtDom = true; });
     var wait = setInterval(function () { if (ok() || done) { clearInterval(wait); setTimeout(lift, 60); } }, 30);
@@ -523,6 +538,14 @@
   }
   // 放在门户右边那一格里的页面（订购单提醒、通知服务中心）：转场、登入都交给外面那一页
   var framed = window.top !== window;
+  // 按的是边栏 / 系统按钮，而且这一页是同一个模版（有顶栏）：换页只动内容区
+  // 客服手册、商城教程（docs/）、审核总部首页是别的模版：照样用幕布
+  function softLink(e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || !a.closest(SOFT_NAV) || !document.querySelector('.g-topbg')) return false;
+    var p = new URL(a.href, location.href).pathname.slice(new URL(ROOT).pathname.length);
+    return !!p && !/^(index\.html$|handbook\/|docs\/)/.test(p);
+  }
   function vtInit() {
     if (framed) return false;
     var on = vtArrive();
@@ -530,12 +553,13 @@
     window.addEventListener('load', function () { if (vtStill()) return; setTimeout(function () { new Image().src = vtImg(vtDraw('bg', BG, true)); }, 800); });
     window.addEventListener('pagehide', function () {
       try { sessionStorage.setItem(VT, JSON.stringify({ t: Date.now(), k: vtKind, f: vtF, b: vtB })); } catch (e) {}
-      if (!vtStill()) vtSet('hold', vtKind);   // 按「上一页」回来时，画面是盖着的，再揭开
+      if (!vtStill() && vtKind !== 'soft') vtSet('hold', vtKind);   // 按「上一页」回来时，画面是盖着的，再揭开
     });
     window.addEventListener('pageshow', function (e) {
       if (!e.persisted) return;
       vtLeaving = false; vtKind = 'paper'; try { sessionStorage.removeItem(VT); } catch (x) {}
       if (root.hasAttribute('data-vt')) vtLift();
+      root.removeAttribute('data-soft');
     });
     var inside = function (e) {   // 这一下会不会换到站内另一页
       var a = e.target.closest && e.target.closest('a[href]');
@@ -550,7 +574,7 @@
     document.addEventListener('click', function (e) {
       if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       var to = inside(e); if (!to) return;
-      e.preventDefault(); turn(to.href);
+      e.preventDefault(); turn(to.href, { kind: softLink(e) ? 'soft' : 'paper' });
     });
     return on;
   }
@@ -585,7 +609,7 @@
       if (!a) return;
       var to = new URL(a.getAttribute('href'), location.href), home = new URL(ROOT).pathname;
       if (to.origin === location.origin && (to.pathname === home || to.pathname === home + 'index.html')) {
-        e.preventDefault(); turn(ROOT + (s.role === 'os' ? 'handbook/' : 'cs/'));
+        e.preventDefault(); turn(ROOT + (s.role === 'os' ? 'handbook/' : 'cs/'), { kind: softLink(e) ? 'soft' : 'paper' });
       }
     }, true);
   }

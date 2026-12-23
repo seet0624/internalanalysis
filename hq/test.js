@@ -205,6 +205,22 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await p.waitForFunction(() => document.getElementById('loginForm') && document.getElementById('loginForm').offsetParent, null, { timeout: 15000 }); const v = await log(p);
     ok('退出：金光接到登入页的过场，登入页不再盖一次', eq(v, ['/handbook/mail/ cover:bye', '/handbook/mail/ hold:bye']), v);
   });
+  test('同一个模版（左边导航）：不盖幕布，边栏不动，只有内容区淡入', async () => {
+    const p = await open('cs/', 'dongfangcs');
+    const b0 = await p.locator('.g-side').boundingBox();
+    await p.click('.g-side a[href="../pack/"]');
+    await done(p, '/pack/').catch(() => {});
+    await p.waitForFunction(() => !document.documentElement.hasAttribute('data-soft'), null, { timeout: 8000 }).catch(() => {});
+    const b1 = await p.locator('.g-side').boundingBox(), v = await log(p);
+    ok('左边导航换页：没有幕布', v.length === 0, v);
+    ok('左边导航换页：边栏位置不变', JSON.stringify(b0) === JSON.stringify(b1), [b0, b1]);
+    await p.waitForFunction(() => getComputedStyle(document.querySelector('.g-topbg~*')).opacity === '1', null, { timeout: 3000 }).catch(() => {});   // 淡入还在跑（测试机忙）就等它跑完
+    const st = await p.evaluate(() => ({ soft: document.documentElement.getAttribute('data-soft'), op: getComputedStyle(document.querySelector('.g-topbg~*')).opacity, el: document.querySelector('.g-topbg~*').className }));
+    ok('左边导航换页：内容区淡入完成', st.op === '1' && st.soft === null, st);
+    await p.click('.g-side a[href="../docs/dongfang/"]'); await p.waitForTimeout(60);
+    ok('左边导航到别的模版（商城教程）：照样有幕布', (await vt(p)) === 'cover', await vt(p));
+    ok('没有错误', !p.errs.length, p.errs);
+  });
   const CS = ['cs/', 'name/', 'tech/', 'pack/', 'wuxing/', 'manual/', 'repair/', 'overdue/', 'guide/', 'numera/', 'docs/dongfang/'], OS = ['handbook/', 'handbook/mail/'];
   for (const [id, list] of [['dongfangcs', CS], ['shuyics', OS], ['martin', ['command/', 'cs/', 'handbook/']]]) test('每一页都有：' + id, async () => {
     const p = await open(list[0], id, { dark: id === 'martin' });
