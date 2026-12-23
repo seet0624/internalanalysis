@@ -1030,18 +1030,25 @@
         var bdT = Date.UTC(bd.y, bd.m - 1, bd.d);
         if (bdT > yearAgo && bdT <= madeT) nb(bdText + '，未满一岁');
         else if (bdT > madeT && bdT <= madeT + 300 * 864e5) nb(bdText + '，还没出生');
-        else if (bdT > madeT) add({ kind: 'birth-odd', level: 'high', text: '公历生日「' + bdText + '」是很久以后的日期 — 可能写错了，请确认' });
+        else if (bdT > madeT || bd.y < 1900) { redCell('公历生日'); addAnyRow({ kind: 'birth-odd', level: 'high', problem: true, who: '下单者', text: '公历生日「' + bdText + '」年份不对（' + (bd.y < 1900 ? '1900 年以前' : '是很久以后的日期') + '）— 问下单者' }); }
         // 名字栏像新生儿，生日却已满一岁：两边说法不同，问清楚再做
         if (nbName && bdT <= yearAgo) add({ kind: 'ask', level: 'high', problem: true, who: '下单者', text: '使用人姓名写「' + get('使用人姓名').trim() + '」像新生儿，但公历生日 ' + bdText + ' 已满一岁 — 问下单者是不是新生儿' });
       } else if (!isBlank(bdText)) {
         if (/未出生|未出世|待产|待產|预产|預產|待定|还没出生|還沒出生/.test(bdText)) nb('公历生日写「' + bdText + '」');
         else { redCell('公历生日'); addAnyRow({ kind: 'birth-odd', level: 'high', problem: true, who: '下单者', text: '公历生日「' + bdText + '」日期格式不对（会不会是新生儿）— 问下单者' }); }
       }
-      // 父亲生日 / 母亲生日 …：写了却读不出日期 → 标红，有问题（不详 / 无 / 已故 / 写农历的不算错）
+      // 父亲生日 / 母亲生日 …：写了却读不出日期、或年份不对 → 标红，有问题（不详 / 无 / 已故 / 写农历的不算错）
       Object.keys(C).forEach(function (h) {
         if (!/生日/.test(h) || h === '公历生日' || /农历|農曆|阴历|陰曆/.test(h)) return;
-        var v = get(h).trim();
-        if (isBlank(v) || parseBirthday(v) || /不详|不詳|不清楚|未知|不知道|不记得|不記得|忘记|忘記|已故|过世|過世|去世|农历|農曆|阴历|陰曆|^(无|無|没有|沒有|否|\/|n\/?a|nil)$/i.test(v)) return;
+        var v = get(h).trim(), pb = parseBirthday(v);
+        if (pb) {
+          // 父母的生日：1900 年以前、比制作日期晚、或不比学员早 → 年份不对
+          var pT = Date.UTC(pb.y, pb.m - 1, pb.d);
+          var why = pb.y < 1900 ? '1900 年以前' : pT > madeT ? '是以后的日期' : bd && pT >= Date.UTC(bd.y, bd.m - 1, bd.d) ? '不比学员公历生日 ' + bdText + ' 早' : '';
+          if (why) { redCell(h); addAnyRow({ kind: 'ask', level: 'high', problem: true, who: '下单者', text: h + '「' + v + '」年份不对（' + why + '）— 问下单者' }); }
+          return;
+        }
+        if (isBlank(v) || /不详|不詳|不清楚|未知|不知道|不记得|不記得|忘记|忘記|已故|过世|過世|去世|农历|農曆|阴历|陰曆|^(无|無|没有|沒有|否|\/|n\/?a|nil)$/i.test(v)) return;
         redCell(h);
         addAnyRow({ kind: 'ask', level: 'high', problem: true, who: '下单者', text: h + '「' + v + '」日期格式不对 — 问下单者' });
       });

@@ -71,9 +71,9 @@ test('生日不是真的日期（2月30日）→ 提醒看不懂', async () => {
   const o = await one({ 使用人姓名: '陈大明', 公历生日: '2026年02月30日' });
   assert.ok(!o.newborn && o.flags.some((f) => f.kind === 'birth-odd'));
 });
-test('生日是很久以后（年份打错）→ 提醒', async () => {
+test('生日是很久以后（年份打错）→ 有问题', async () => {
   const o = await one({ 使用人姓名: '陈大明', 公历生日: '2062年10月01日' });
-  assert.ok(!o.newborn && o.flags.some((f) => f.kind === 'birth-odd'));
+  assert.ok(!o.newborn && o.problem && o.flags.some((f) => f.kind === 'birth-odd' && /年份不对/.test(f.text)));
 });
 test('新生儿文件名：新生儿开头、不写学员名', async () => {
   const [r] = await E.processFiles([await sheet('名正言顺技术单 10.11.2026（1）.xlsx', [order({ 使用人姓名: '陈BB' })])], OPTS);
@@ -178,3 +178,17 @@ for (const col of ['公历生日', '父亲生日']) {
     assert.ok(!bad(r.orders[0])[0].text.includes('第二行'));
   });
 }
+
+// 年份不对 → 有问题（OPTS 制作日期 10.11.2026）
+const yr = (o) => o.flags.filter((f) => /年份不对/.test(f.text));
+for (const [col, v] of [['公历生日', '1890年01月01日'], ['父亲生日', '1890年02月19日'], ['母亲生日', '2030年01月01日'], ['父亲生日', '2021年05月01日'], ['母亲生日', '2020年01月01日']]) {
+  test(`${col}「${v}」年份不对 → 有问题`, async () => {
+    const o = await one({ 使用人姓名: '陈大明', 公历生日: '2020年01月01日', [col]: v });
+    assert.ok(o.problem && yr(o).length === 1 && yr(o)[0].who === '下单者', o.flags.map((f) => f.text).join(' | '));
+  });
+}
+test('父母生日比学员早、学员是老人 → 年份对，不提醒', async () => {
+  const o = await one({ 使用人姓名: '陈大明', 公历生日: '1935年03月01日', 父亲生日: '1905年01月01日', 母亲生日: '1910-6-1' });
+  assert.strictEqual(yr(o).length, 0, o.flags.map((f) => f.text).join(' | '));
+  assert.ok(!o.problem);
+});
