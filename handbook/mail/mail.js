@@ -207,12 +207,14 @@
     if (v.length > 200 || !/^([^@\s<>,;"]+)?@[^@\s<>,;"]+\.[^@\s<>,;"]+$/.test(v) || PUBLIC.test(v)) return '';
     return v;
   }
-  // 同步前后比一比：新开了几张、几张旧工单有学员新来信。had = { 工单 id: 同步前的 last_at }；我们自己回信（处理中）不算
+  // 同步前后比一比：新开了几张、几张旧工单有新邮件。had = { 工单 id: 同步前的 last_at }；手动建的、我们自己寄的（处理中）不算。
+  // 画面上原本没有、但很久以前就建的（关了超过 90 天又来信）算新邮件，不算新开
   function arrived(had, list) {
     var n = { fresh: 0, reply: 0 };
     list.forEach(function (t) {
-      if (!Object.prototype.hasOwnProperty.call(had, t.id)) n.fresh++;
-      else if ((t.status === 'waiting' || t.status === 'new') && ms(t.last_at) > ms(had[t.id])) n.reply++;
+      if (t.source === 'manual' || (t.status !== 'waiting' && t.status !== 'new')) return;
+      if (!Object.prototype.hasOwnProperty.call(had, t.id)) { if (ms(t.last_at) - ms(t.created_at) > 864e5) n.reply++; else n.fresh++; }
+      else if (ms(t.last_at) > ms(had[t.id])) n.reply++;
     });
     return n;
   }

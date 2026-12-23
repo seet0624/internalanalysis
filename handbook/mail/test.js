@@ -11,8 +11,9 @@ var TPL = { subject: 'Reminder – [Student Name] ([Order No.])', body: 'Dear [S
 
 t('同步前后：新开的、学员新来信各算几张；我们自己回信、没变的不算', function () {
   var a = '2026-01-01T00:00:00Z', b = '2026-01-01T01:00:00Z', had = { 1: a, 2: a, 3: a, 4: a };
-  assert.deepStrictEqual(M.arrived(had, [{ id: 1, status: 'waiting', last_at: b }, { id: 2, status: 'doing', last_at: b }, { id: 3, status: 'waiting', last_at: a }, { id: 4, status: 'done', last_at: a }, { id: 5, status: 'new', last_at: b }]), { fresh: 1, reply: 1 });
+  assert.deepStrictEqual(M.arrived(had, [{ id: 1, status: 'waiting', last_at: b }, { id: 2, status: 'doing', last_at: b }, { id: 3, status: 'waiting', last_at: a }, { id: 4, status: 'done', last_at: a }, { id: 5, status: 'new', created_at: b, last_at: b }]), { fresh: 1, reply: 1 });
   assert.deepStrictEqual(M.arrived(had, []), { fresh: 0, reply: 0 });
+  assert.deepStrictEqual(M.arrived({}, [{ id: 6, status: 'waiting', created_at: '2025-06-01T00:00:00Z', last_at: b }, { id: 7, status: 'new', source: 'manual', created_at: a, last_at: a }, { id: 8, status: 'doing', created_at: b, last_at: b }]), { fresh: 0, reply: 1 }, '关了很久又来信算新邮件；手动建的、自己写的不算');
 });
 t('格子：照顺序、不重复、服务中心名称不用填', function () {
   assert.deepStrictEqual(M.fields(TPL), ['Student Name', 'Order No.', 'Payment Date']);
