@@ -830,4 +830,20 @@ t('回信模版：名字自动填，中英文格子都换；没名字就留着�
   assert.deepStrictEqual(M.tplLeft('Dear Amy,\nsee [link]', en), []);   // 客服自己打的 [ ] 不挡
   assert.deepStrictEqual(M.tplLeft(M.replyFill(zh, {}), zh), ['学员姓名']);
 });
+t('dayLabel: 对话里的日期分隔线', function () {
+  var now = new Date(2026, 11, 23, 9, 0).getTime();   // 2026-12-23 星期三
+  assert.strictEqual(M.dayLabel(new Date(2026, 11, 23, 0, 5).toISOString(), now), '今天');
+  assert.strictEqual(M.dayLabel(new Date(2026, 11, 22, 23, 59).toISOString(), now), '昨天');
+  assert.strictEqual(M.dayLabel(new Date(2026, 11, 21, 8, 0).toISOString(), now), '12月21日 星期一');
+  assert.strictEqual(M.dayLabel(new Date(2025, 0, 2, 8, 0).toISOString(), now), '2025年1月2日 星期四');
+  assert.strictEqual(M.dayLabel('坏掉的', now), '');
+  assert.strictEqual(M.dayKey(new Date(2026, 11, 21, 8, 0).toISOString()), M.dayKey(new Date(2026, 11, 21, 23, 0).toISOString()));
+});
+t('tplParts: 模版预览把格子标出来（自动填的、要自己换的）', function () {
+  assert.deepStrictEqual(M.tplParts('Dear [Student Name],\nReason: [ Reason ].'),
+    [['Dear ', ''], ['[Student Name]', 'auto'], [',\nReason: ', ''], ['[ Reason ]', 'fill'], ['.', '']]);
+  assert.deepStrictEqual(M.tplParts('[学员姓名] 您好'), [['[学员姓名]', 'auto'], [' 您好', '']]);
+  assert.deepStrictEqual(M.tplParts('没有格子'), [['没有格子', '']]);
+  assert.strictEqual(M.tplParts('a [b] c').map(function (x) { return x[0]; }).join(''), 'a [b] c');   // 拼回去跟原文一样
+});
 console.log(n + ' passed');
