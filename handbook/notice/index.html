@@ -417,7 +417,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 
   // 名单和格式读到一次就好（重读会盖掉正在写的）；没读到的，按「重新整理」再读
   function load() {
-    return (state.loaded ? Promise.resolve() : loadLists()).then(loadBridge).then(loadHistory).then(function () { $('off').hidden = true; }).catch(report);
+    return (state.lists = state.lists || loadLists().catch(function (e) { state.lists = null; throw e; })).then(loadBridge).then(loadHistory).then(function () { $('off').hidden = true; }).catch(report);
   }
   function loadLists() { return Promise.all([
     api('mail_centers?select=id,code,name,email&active=is.true&order=code.asc.nullslast,name.asc'),
