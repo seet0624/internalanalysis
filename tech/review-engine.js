@@ -1037,14 +1037,15 @@
         if (/未出生|未出世|待产|待產|预产|預產|待定|还没出生|還沒出生/.test(bdText)) nb('公历生日写「' + bdText + '」');
         else { redCell('公历生日'); addAnyRow({ kind: 'birth-odd', level: 'high', problem: true, who: '下单者', text: '公历生日「' + bdText + '」日期格式不对（会不会是新生儿）— 问下单者' }); }
       }
+      var bdOk = bd && bd.y >= 1900 && Date.UTC(bd.y, bd.m - 1, bd.d) <= madeT + 300 * 864e5;
       // 父亲生日 / 母亲生日 …：写了却读不出日期、或年份不对 → 标红，有问题（不详 / 无 / 已故 / 写农历的不算错）
       Object.keys(C).forEach(function (h) {
         if (!/生日/.test(h) || h === '公历生日' || /农历|農曆|阴历|陰曆/.test(h)) return;
-        var v = get(h).trim(), pb = parseBirthday(v);
+        var v = get(h).trim(), pb = /农历|農曆|阴历|陰曆/.test(v) ? null : parseBirthday(v);
         if (pb) {
           // 父母的生日：1900 年以前、比制作日期晚、或不比学员早 → 年份不对
           var pT = Date.UTC(pb.y, pb.m - 1, pb.d);
-          var why = pb.y < 1900 ? '1900 年以前' : pT > madeT ? '是以后的日期' : bd && pT >= Date.UTC(bd.y, bd.m - 1, bd.d) ? '不比学员公历生日 ' + bdText + ' 早' : '';
+          var why = pb.y < 1900 ? '1900 年以前' : pT > madeT ? '是以后的日期' : bdOk && /父|母/.test(h) && pT >= Date.UTC(bd.y, bd.m - 1, bd.d) ? '不比学员公历生日 ' + bdText + ' 早' : '';
           if (why) { redCell(h); addAnyRow({ kind: 'ask', level: 'high', problem: true, who: '下单者', text: h + '「' + v + '」年份不对（' + why + '）— 问下单者' }); }
           return;
         }

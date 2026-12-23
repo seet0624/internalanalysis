@@ -192,3 +192,12 @@ test('父母生日比学员早、学员是老人 → 年份对，不提醒', asy
   assert.strictEqual(yr(o).length, 0, o.flags.map((f) => f.text).join(' | '));
   assert.ok(!o.problem);
 });
+
+test('学员公历生日年份打错（1890）→ 只提醒公历生日，不怪父母', async () => {
+  const o = await one({ 使用人姓名: '陈大明', 公历生日: '1890年01月01日', 父亲生日: '1960年02月19日', 母亲生日: '1962年03月01日' });
+  assert.deepStrictEqual(yr(o).map((f) => f.kind), ['birth-odd'], o.flags.map((f) => f.text).join(' | '));
+});
+test('母亲生日写农历 → 不查年份', async () => {
+  const o = await one({ 使用人姓名: '陈大明', 公历生日: '2020年01月01日', 母亲生日: '农历2025年5月6日' });
+  assert.strictEqual(yr(o).length + bad(o).length, 0, o.flags.map((f) => f.text).join(' | '));
+});
