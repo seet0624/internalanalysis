@@ -109,6 +109,25 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
       ok('外站嵌入 ' + u + (box && '（sandbox）'), at.startsWith(base + '?next=') && p.url() === out, [at, p.url()]); await p.close();
     }
   });
+  test('通知服务中心：选中心、写信、寄出', async () => {
+    const p = await open('handbook/'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, now = new Date().toISOString(); let sent = null;
+    const cs = ['甲', '乙', '丙', '丁', '戊', '己', '庚'].map((n, i) => ({ id: i + 1, code: 'A10000' + (i + 1), name: '假中心' + n, email: 'c' + (i + 1) + '@example.com' }));
+    const reply = (re, json) => p.context().route(re, r => r.fulfill({ status: 200, headers: h, json }));
+    await reply(/mail_centers\?/, cs); await reply(/mail_templates/, [{ id: 1, title: '假格式', subject: '提醒 [Student Name]', body: 'Dear [Service Center Name],\n\n假内容：[Student Name]' }]);
+    await reply(/mail_bridge_status/, { last_seen: now, notice_pull_at: now }); await reply(/mail_notice_files/, [{ notice_id: 9, name: '假附件.pdf', size: 20480 }]);
+    await reply(/mail_outbox/, ['sent', 'sent', 'queued', 'failed'].map((status, i) => ({ id: i, notice_id: 9, status, error: status === 'failed' ? '假错误' : null, mail_centers: cs[i], mail_notices: { subject: '假通知', created_by: '假客服', created_at: now } })));
+    await p.context().route(/rpc\/mail_notice_queue/, r => { if (r.request().method() === 'POST') sent = r.request().postDataJSON(); return r.fulfill({ status: 200, headers: h, json: 1 }); });
+    await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); const f = p.frameLocator('iframe[title="通知服务中心"]'), on = () => f.locator('#steps .on').count(); await f.locator('#clist label').first().waitFor();
+    ok('一开始只亮第一步、不能寄', await on() === 1 && await f.locator('#send').isDisabled());
+    await f.locator('#clist label', { hasText: '假中心甲' }).click(); await f.locator('#clist label', { hasText: '假中心丙' }).click(); ok('勾了中心，亮到第二步', await on() === 2 && await f.locator('#picked').innerText() === '已勾 2 个', await on());
+    await f.locator('#fields input').fill('学员假'); await f.locator('#file').setInputFiles({ name: '假.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1') }); ok('写好了，三步都亮、可以寄', await on() === 3 && /寄给 2 个服务中心/.test(await f.locator('#send').innerText()));
+    const v = await f.locator('#preview').innerText(); ok('信的样子：主旨、收件人、称呼、附件都在', /提醒 学员假/.test(v) && /c1@example\.com/.test(v) && /Dear 假中心甲/.test(v) && /假\.pdf/.test(v), v);
+    ok('寄出纪录：一条四封、没寄出的写原因', /假通知/.test(await f.locator('#hist').innerText()) && /假错误/.test(await f.locator('#hist').innerText()) && await f.locator('#hist .bar i').count() === 3);
+    if (process.env.SHOT) { await p.setViewportSize({ width: 1440, height: 2050 }); await p.waitForTimeout(500); await p.screenshot({ path: process.env.SHOT.replace('.png', '-n1.png') }); await p.evaluate(() => { localStorage.setItem('hq-theme', 'dark'); }); await p.frames().find(x => /notice\/$/.test(x.url())).evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await p.waitForTimeout(300); await p.screenshot({ path: process.env.SHOT.replace('.png', '-n2.png') }); await p.setViewportSize({ width: 390, height: 2050 }); await p.waitForTimeout(500); await p.screenshot({ path: process.env.SHOT.replace('.png', '-n3.png') }); await p.setViewportSize({ width: 1440, height: 900 }); }
+    await f.locator('#send').click(); await f.locator('dialog[open] .gn-ok').click(); await p.waitForTimeout(500);
+    ok('寄出去的内容：两封、各自称呼、附件一个', sent && sent.p_title === '提醒 [Student Name]' && sent.p_items.length === 2 && /Dear 假中心甲/.test(sent.p_items[0].body) && /Dear 假中心丙/.test(sent.p_items[1].body) && sent.p_files.length === 1 && sent.p_files[0].name === '假.pdf', sent);
+    ok('没有程序错误', !p.errs.length, p.errs);
+  });
   test('左栏收起：名称牌', async () => {
     const p = await open('handbook/'); await p.locator('.os-side .os-fold').click(); await p.waitForTimeout(400); const box = p.locator('.os-drip'), at = t => p.locator('.os-side .os-fn[data-tip*="' + t + '"], .os-side .os-fn[title*="' + t + '"]').first();
     await p.mouse.move(700, 500); await at('邮件工单').hover();
