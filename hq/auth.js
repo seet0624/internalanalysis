@@ -449,7 +449,7 @@
     if (theme() === 'dark' && k !== 'bye') root.setAttribute('data-vt-d', '');
     root.setAttribute('data-vt', s);
   }
-  function vtLift() { vtSet('lift'); vtTimer = setTimeout(vtSet, LIFT + 40); }
+  function vtLift() { root.removeAttribute('data-soft'); vtSet('lift'); vtTimer = setTimeout(vtSet, LIFT + 40); }   // 幕布揭开时内容区一定要看得到
   function vtStyle() {
     // --hqvt 是 0→100 的进度；cover 用它盖上，lift 用它揭开，方向一致（从哪边盖来，就往另一边走）
     var P = 'html[data-vt]', st = document.createElement('style'), css = '', t = 'transparent';
@@ -540,10 +540,10 @@
   var framed = window.top !== window;
   // 按的是边栏 / 系统按钮，而且这一页是同一个模版（有顶栏）：换页只动内容区
   // 客服手册、商城教程（docs/）、审核总部首页是别的模版：照样用幕布
-  function softLink(e) {
+  function softLink(e, to) {   // to：真正要去的地方（非老板点 logo 会被改去 cs/）
     var a = e.target.closest && e.target.closest('a[href]');
     if (!a || !a.closest(SOFT_NAV) || !document.querySelector('.g-topbg')) return false;
-    var p = new URL(a.href, location.href).pathname.slice(new URL(ROOT).pathname.length);
+    var p = new URL(to || a.href, location.href).pathname.slice(new URL(ROOT).pathname.length);
     return !!p && !/^(index\.html$|handbook\/|docs\/)/.test(p);
   }
   function vtInit() {
@@ -609,7 +609,8 @@
       if (!a) return;
       var to = new URL(a.getAttribute('href'), location.href), home = new URL(ROOT).pathname;
       if (to.origin === location.origin && (to.pathname === home || to.pathname === home + 'index.html')) {
-        e.preventDefault(); turn(ROOT + (s.role === 'os' ? 'handbook/' : 'cs/'), { kind: softLink(e) ? 'soft' : 'paper' });
+        var home = ROOT + (s.role === 'os' ? 'handbook/' : 'cs/');
+        e.preventDefault(); turn(home, { kind: softLink(e, home) ? 'soft' : 'paper' });
       }
     }, true);
   }
