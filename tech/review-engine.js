@@ -1653,8 +1653,9 @@
           if (want.v !== got.v) rep.errors.push(who(p[0]) + ' 的「' + p[2] + '」应该是「' + (want.v || '（空）') + '」，你写「' + (got.v || '（空）') + '」');
           // 待确认（规则交给审核人选的格子）：员工红不红都不算错，另外列出来
           var po = asMade.orders.filter(function (x) { return x.key === p[0]; })[0];
-          var pf = po && po.flags.filter(function (x) { return x.kind === 'pending' && x.pending && x.pending.h === p[2]; })[0];
-          if (pf) { rep.pending.push({ key: p[0], person: who(p[0]), row: +p[1], h: p[2], value: got.v, red: got.red, why: pf.text.replace(/ — [^—]*$/, '') }); return; }
+          var pf = po ? po.flags.filter(function (x) { return x.kind === 'pending' && x.pending && x.pending.h === p[2]; }) : [];
+          // 规则要红的格子（例如第二行备注写了子时出生）照样算，不能藏进待确认
+          if (pf.length && !want.red) { rep.pending.push({ key: p[0], person: who(p[0]), row: +p[1], h: p[2], value: got.v, red: got.red, why: pf.map(function (x) { return x.text.replace(/ — [^—]*$/, ''); }).join('；') }); return; }
           if (want.red !== got.red) rep.red.push({ key: p[0], person: who(p[0]), row: +p[1], h: p[2], value: got.v, want: want.red, why: want.red ? redWhy(p[0], p[2]) : '规则看不出这一格要红' });
         });
       } catch (err) { rep.errors.push('检查失败：' + (err && err.message || err)); }

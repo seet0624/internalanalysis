@@ -314,3 +314,21 @@ test('待确认的备注：员工红了或没红都不算错，另外列出来',
     assert.deepStrictEqual(r.pending.map((x) => [x.person, x.h, x.red]), [['甲一', '备注', red]]);
   }
 });
+
+test('同一单两行：第一行备注只是祝福（待确认），第二行写子时出生（规则要红）→ 第二行没红照样算错', async () => {
+  const H = ['序号', '订单编号', '使用人姓名', '会员姓名', '商品标题', '公历生日', '是否子时', '农历时辰', '备注'];
+  const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('技术单');
+  ws.addRow(['技术单']); ws.addRow(H);
+  const r1 = row('甲一', { 是否子时: '是', 农历时辰: '23:30', 备注: '祝福语：身体健康' });
+  const r2 = { ...r1, 备注: '子时出生' };
+  [r1, r2].forEach((r, i) => ws.addRow(H.map((h) => (h === '序号' ? i + 1 : r[h] ?? ''))));
+  ws.addRow([]); ws.addRow(['审核人：']); ws.addRow(['制表时间：']); ws.addRow(['回传时间：']);
+  const [res] = await E.processFiles([{ name: '天祥手表技术单 20.11.2026（1）.xlsx', buffer: Buffer.from(await wb.xlsx.writeBuffer()) }], { date: '20.11.2026', reviewer: '小美' });
+  assert.strictEqual(res.orders.length, 1);
+  const f = await edit({ name: res.outputs[0].name, buffer: Buffer.from(res.outputs[0].buffer) }, (w) => {
+    w.eachRow((rr) => rr.eachCell((c) => { if (c.value === '子时出生') c.font = Object.assign({}, c.font, { color: { argb: 'FF000000' } }); }));
+  });
+  const [r] = await E.checkFiles([f], {});
+  assert.deepStrictEqual(r.red.filter((x) => x.h === '备注').map((x) => [x.row, x.want]), [[2, true]], JSON.stringify(r.red));
+  assert.deepStrictEqual(r.pending.map((x) => x.row), [1]);
+});
