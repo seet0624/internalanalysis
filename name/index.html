@@ -619,7 +619,7 @@ body:not(.light) .qi.on{background:#3A2F1C;border-color:#B8873A}
   <div class="fieldrow"><label for="extraTaboo">额外禁忌字（全局，空格或逗号分隔）</label><textarea id="extraTaboo" placeholder="例如：凶 煞 衰"></textarea></div>
   <div class="fieldrow"><label for="fourSur">名字最后一字要 4 笔的姓（直接写姓，不用分隔）</label><input id="fourSur" placeholder="邓罗郑谭关薛庞"></div>
   <div class="fieldrow"><label for="fourOk">专家另外认可算 4 笔的字（例：之）</label><input id="fourOk" placeholder="之"></div>
-  <div class="fieldrow"><label for="blockEdit">不能上系统的单（每行：订单编号或新名，再写原因，例：A26… 之前加急已经下了；只管普通技术单，单独发、加急、二次命名的文件可以上）</label><textarea id="blockEdit" placeholder="A26000000000001 之前加急，已经下了"></textarea></div>
+  <div class="fieldrow"><label for="blockEdit">不能上系统的单（每行：订单编号或新名，再写原因，例：A26… 之前加急已经下了；只管普通技术单，单独发、加急、二次命名、新生儿的文件可以上）</label><textarea id="blockEdit" placeholder="A26000000000001 之前加急，已经下了"></textarea></div>
   <div class="fieldrow"><label for="polyEdit">多音字清单（每行：字:读音1,读音2）</label><textarea id="polyEdit"></textarea></div>
   <div class="fieldrow"><label for="yueEdit">粤语避讳音（每行：粤拼:说明；两字音用空格，如 o sei）</label><textarea id="yueEdit" placeholder="sei:粤语「死/四」音（不吉）"></textarea></div>
   <div class="mfoot"><button type="button" class="btn" id="setClose">关闭</button><button type="button" class="btn pri" id="reRun">重新检查</button></div>
@@ -866,8 +866,8 @@ function buildOrderDB(parsedFiles, extra){ var db={}; parsedFiles.forEach(functi
 var window_reuseMap=null;
 function blockList(){ return String(RULES.BLOCK||'').split(/\r?\n/).map(function(l){ var m=l.match(/^\s*([^\s|｜:：,，]+)[\s|｜:：,，]*(.*)$/); return m?{key:m[1],why:m[2].trim()}:null; }).filter(Boolean); } // 每行第一段是订单编号或新名，后面是原因
 function mergeBlock(text){ var have={}; blockList().forEach(function(b){ have[b.key.toUpperCase()]=1; }); var add=String(text||'').split(/\r?\n/).filter(function(l){ var k=(l.match(/^\s*([^\s|｜:：,，]+)/)||[])[1]; if(!k||have[k.toUpperCase()])return false; have[k.toUpperCase()]=1; return true; }); if(add.length){ RULES.BLOCK=(RULES.BLOCK?RULES.BLOCK+'\n':'')+add.join('\n'); store('mzys_block',RULES.BLOCK); } } // 读同事的存档只加没有的，不盖掉自己登记的
-// 不能上清单只管普通技术单；单独发、加急、二次命名的文件可以上（blockOk）
-function auditParsed(pf, orderDB, fname){ var blockOk=(String(fname||'').match(/单独发|加急|二次命名/)||[])[0]; var data=pf.data,cols=pf.cols,groups=pf.groups,orderCols=pf.orderCols;
+// 不能上清单只管普通技术单；单独发、加急、二次命名、新生儿的文件可以上（blockOk）
+function auditParsed(pf, orderDB, fname){ var blockOk=(String(fname||'').match(/单独发|加急|二次命名|新生儿/)||[])[0]; var data=pf.data,cols=pf.cols,groups=pf.groups,orderCols=pf.orderCols;
   window_reuseMap={}; if(orderDB){ for(var od in orderDB){ (orderDB[od]||[]).forEach(function(nm){ if(!nm)return; (window_reuseMap[nm]||(window_reuseMap[nm]=[])).push(od.toUpperCase()); }); } }
   var orderIndex={}; groups.forEach(function(grp){ if(grp._order)orderIndex[grp._order.toUpperCase()]=grp; });
   var memberIndex={}; groups.forEach(function(grp){ if(grp._member)memberIndex[grp._member.toUpperCase()]=grp; });
@@ -1324,7 +1324,7 @@ function issuesOf(r){ var list=[], seen={};
     rw.msgs.forEach(function(m){ if(CLASH_RE.test(m))return; var t=msgTier(m), c=cleanMsg(m);
       if(/订单状态备注/.test(m)){ var body=c.replace(/^有订单状态备注/,'').replace(/[，,]?\s*请人工检查这单状态再决定\s*$/,'');
         add('check','m|'+m,'<b>订单状态备注</b>　'+hlText(esc(body)),'这单会卡住不能上传，人工看过再决定',rw.neu,'状态备注'); }
-      else if(m.indexOf('🚫 这个不能上')===0&&rw.block)add(t,'m|'+m,'<b class="blockT">🚫 不能上</b>　'+(rw.block.why?esc(rw.block.why)+'　':'')+'不能上清单登记了'+esc(rw.block.what),'普通技术单不能上；单独发、加急、二次命名的文件可以上',rw.neu,'不能上');
+      else if(m.indexOf('🚫 这个不能上')===0&&rw.block)add(t,'m|'+m,'<b class="blockT">🚫 不能上</b>　'+(rw.block.why?esc(rw.block.why)+'　':'')+'不能上清单登记了'+esc(rw.block.what),'普通技术单不能上；单独发、加急、二次命名、新生儿的文件可以上',rw.neu,'不能上');
       else add(t,'m|'+m,hlText(esc(c)),'',rw.neu,c.slice(0,20)); });
     rw.warns.forEach(function(w){ var t=warnTier(w), c=cleanMsg(w); var om=/^\s*\uD83D\uDD0D/.test(w)&&c.match(/订单「([^」]+)」/);
       if(om){ add('check','w|'+w,'<b>要查订单 '+hlText(esc(om[1]))+'</b>　名字下来了就在右边「关联编号」填进去比对','还没下来先不填，不算问题',rw.neu,'要查订单 '+om[1]); return; }
@@ -2100,6 +2100,9 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-23', title:'新生儿的文件也可以上不能上清单的名字', items:[
+    '文件名有「新生儿」的，跟单独发、加急、二次命名一样：不能上清单只写一句参考，不再判有问题'
+  ]},
   {date:'2026-12-23', title:'家人栏写繁体「沒有」不再当成人名', items:[
     '子女、兄弟姐妹、父母栏写「沒有」「暫無」「不詳」这类繁体的，跟简体「没有」「暂无」「不详」一样当作没写，不会再把「宥」跟「沒有」的「有」判撞音','「尚未出生」「未育」「無兒女」「冇仔女」这类也当作没写']},
   {date:'2026-12-15', title:'不能上清单：只管普通技术单，提醒写清楚', items:[
