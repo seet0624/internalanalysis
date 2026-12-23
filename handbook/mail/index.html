@@ -366,7 +366,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .chat.out .bubble::before{right:-6px;border-bottom-color:transparent;border-left-color:transparent}
 /* 工单资料：学员卡、状态／优先级的颜色边、金线标题、时间一行一行 */
 .props{background:linear-gradient(180deg,var(--accent-soft),var(--surface) 120px)}
-.props h2{font-family:var(--g-kai);font-size:16px;font-weight:700;letter-spacing:.12em;color:var(--ink);padding-bottom:10px;border-bottom:1px solid var(--line);position:relative}
+.shell .props h2{font-size:16px;font-weight:700;letter-spacing:.12em;color:var(--ink);padding-bottom:10px;border-bottom:1px solid var(--line);position:relative}
 .props h2::after{content:"";position:absolute;left:0;bottom:-1px;width:36px;height:2px;border-radius:2px;background:var(--accent)}
 .props .who{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0}
 .props .who .av{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-family:var(--g-kai);font-weight:700;font-size:18px;color:#FFFBEF;background:linear-gradient(180deg,#C99A48,#8C6B24);box-shadow:0 4px 10px -4px rgb(110 75 18/.5)}
@@ -414,7 +414,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 @keyframes mBub{from{opacity:0;transform:translateY(6px)}}
 /* Krea 影片：侧栏山雾（播起来才淡入，盖在静态图上）、开场水墨散开（multiply：米纸白变透明，只看到墨） */
 .nav{isolation:isolate}
-.nav-mist{position:absolute;left:0;bottom:0;width:100%;height:auto;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s;
+.nav-mist{position:fixed;left:0;bottom:0;width:248px;height:auto;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s;
   -webkit-mask-image:linear-gradient(transparent,#000 40%);mask-image:linear-gradient(transparent,#000 40%)}
 .nav-mist.on{opacity:1}
 .intro{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;z-index:200;mix-blend-mode:multiply;opacity:0;transition:opacity .3s;cursor:pointer}
@@ -948,7 +948,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var r = parse(), prev = state.r;
     if (r.view === 'list' && (prev.view !== 'list' || prev.scope !== r.scope || prev.who !== r.who)) { state.sel = {}; state.pg = 1; }
     if (r.view === 'list') state.lastList = '#' + (r.who ? 'p/' + encodeURIComponent(r.who) : r.scope);
-    if (r.view !== 'ticket') { state.open = null; state.sig = ''; state.convAnim = null; }
+    if (r.view !== 'ticket') { state.open = null; state.sig = ''; state.convAnim = null; $('msgs').classList.remove('fresh'); }
     state.r = r;
     Object.keys(VIEWS).forEach(function (v) { $(VIEWS[v]).hidden = v !== r.view; });
     if (!first && prev.view !== r.view) { var vEl = $(VIEWS[r.view]); vEl.classList.remove('v-in'); void vEl.offsetWidth; vEl.classList.add('v-in'); }
