@@ -50,7 +50,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await ctx.addInitScript(({ dark, week }) => {
       if (week) localStorage.setItem('shuyi-cs-week', JSON.stringify(week));
       localStorage.setItem('hq-session', JSON.stringify({ id: 'shuyics', exp: Date.now() + 9e6 }));
-      localStorage.setItem('sb-xmtljgxdzhrptsazklls-auth-token', JSON.stringify({ access_token: 'x', refresh_token: 'y', expires_at: Date.now() / 1000 + 9999 }));
+      localStorage.setItem('sb-xmtljgxdzhrptsazklls-auth-token', JSON.stringify({ access_token: 'x', refresh_token: 'y', expires_at: Date.now() / 1000 + 1e6 }));
       localStorage.setItem('hq-theme', dark ? 'dark' : 'light');
     }, { dark: !!opt.dark, week: opt.weekDone && Object.fromEntries(WEEK.map(w => [w.id, true])) });
     const p = await ctx.newPage(); p.errs = []; if (opt.clock) await p.clock.install();
@@ -59,7 +59,9 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     p.on('response', r => { if (r.status() >= 400) p.errs.push(r.status() + ' ' + r.url()); });
     await ctx.route(u => u.hostname !== 'localhost', r => {
       const u = decodeURIComponent(r.request().url()), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'Content-Range' };
-      if (/cs_docs/.test(u)) return r.fulfill({ status: 200, headers: h, json: [{ data: { v: 1, gz } }] });
+      if (/cs_docs/.test(u)) return r.fulfill({ status: 200, headers: h, json: [{ data: { v: 1, gz: opt.gz || gz } }] });
+      if (/auth\/v1\/token/.test(u)) return opt.auth ? r.fulfill({ status: opt.auth, headers: h, json: {} }) : r.abort();
+      if (/mail_tickets/.test(u)) { p.asked = (p.asked || 0) + 1; if (opt.hang) return; }
       if (/mail_tickets/.test(u)) return r.fulfill(opt.fail && opt.fail(u) ? { headers: h, status: 500, ...opt.fail(u) } : { status: 200, headers: { ...h, 'content-range': '*/' + (opt.zero ? 0 : countFor(u)) } });
       return r.fulfill({ status: 200, headers: h, json: [] });
     });
@@ -128,6 +130,31 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await d.clock.fastForward(61000); await d.waitForTimeout(400);
     const td = await todo(d); ok('旧数字是 0、刷新失败（' + t + '）：待办写明是旧数字', /现在显示的是 \d\d:\d\d 的数字/.test(td) && !/没有要跟进/.test(td), td);
   }));
+
+  // 登入凭证要换新的时候：断网、云端太忙或出错不能叫人退出；真的被拒才要重新登入
+  await Promise.all([[0, false], [429, false], [500, false], [400, true]].map(async ([auth, relog]) => {
+    const d = await open(1586, 992, { auth, clock: true });
+    await d.evaluate(() => { const k = 'sb-xmtljgxdzhrptsazklls-auth-token', t = JSON.parse(localStorage.getItem(k)); t.expires_at = 1; localStorage.setItem(k, JSON.stringify(t)); });
+    await d.clock.fastForward(61000); await d.waitForTimeout(400);
+    const n = await d.locator('.hd-note[role=status]').textContent({ timeout: 2000 }).catch(() => '');
+    ok('换凭证时' + (auth ? '云端回 ' + auth : '断网') + (relog ? '：请重新登入' : '：不叫人退出'), relog ? /退出再登入/.test(n) : /自动再试/.test(n) && !/退出/.test(n), n);
+  }));
+
+  // 手册拿掉一节：明说找不到，不打开别节
+  const cut = JSON.parse(zlib.gunzipSync(Buffer.from(gz, 'base64'))); cut.CS.modules.forEach(m => { m.sections = m.sections.filter(s => s.id !== 'hq-qam'); });
+  const c = await open(1586, 992, { gz: zlib.gzipSync(JSON.stringify(cut)).toString('base64') });
+  await c.locator('.hd-q', { hasText: '常见问题' }).click(); await c.waitForTimeout(120);
+  v = await c.locator('main article').innerText(); ok('手册少了一节：说明找不到，不打开别节', /这一节不在手册里/.test(v) && /hq-qam/.test(v) && !c.errs.length, [v, c.errs]);
+
+  // 分页在背景不刷新，切回来马上重读；过了一夜，昨天的数字不能当今天的
+  const nightOpt = { clock: true }, g = await open(1586, 992, nightOpt);
+  const hide = (x) => g.evaluate((x) => { Object.defineProperty(document, 'hidden', { value: x, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, x);
+  await hide(true); g.asked = 0; await g.clock.fastForward(300000); await g.waitForTimeout(200); const idle = g.asked;
+  await hide(false); await g.waitForTimeout(200); ok('切回来马上重读工单数字', idle === 0 && g.asked === 6, [idle, g.asked]);
+  await hide(true); nightOpt.hang = true; await g.clock.fastForward(24 * 3600e3); await hide(false); await g.waitForTimeout(200);
+  v = [await nums(g), await todo(g)]; ok('过了一夜：不显示昨天的数字', v[0].every(x => / —$/.test(x)) && /正在读取/.test(v[1]), v);
+  nightOpt.hang = false; nightOpt.fail = () => ({ status: 500 }); await g.clock.fastForward(90000); await g.waitForTimeout(300);
+  v = [await nums(g), await todo(g)]; ok('过了一夜又读不到：说明原因，不拿昨天的数字', v[0].every(x => / —$/.test(x)) && /读不到/.test(v[1]) && !/现在显示的是/.test(v[1]), v);
 
   const size = async ([w, h], dark) => {
     const q = await open(w, h, { dark });

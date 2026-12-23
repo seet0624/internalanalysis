@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html><head>
-<script src="../hq/auth.js?v=20261214c" data-nobadge></script>
+<script src="../hq/auth.js?v=20261224a" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <style>x-dc{display:none!important}/* 载入中：接着登入过场的金光和金色 logo，logo 呼吸发光；载好就淡出 */body::before,body::after{content:"";position:fixed;z-index:9999;pointer-events:none;transition:opacity .5s ease,visibility 0s .5s}body::before{inset:0;background:radial-gradient(circle at 50% 50%,#FFF6DD 0,#F7D58C 38%,#E2AE55 75%,#C98E3A 100%)}body::after{inset:0;margin:auto;width:110px;height:105px;background:url(../hq/brand/shuyi-logo-gold.png) center/contain no-repeat;filter:drop-shadow(0 4px 14px rgba(120,70,10,.35));animation:osBreath 1.8s ease-in-out infinite}html[data-theme=dark] body::before{background:radial-gradient(circle at 50% 50%,#4A3716 0,#241B10 40%,#0F1217 100%)}html[data-theme=dark] body::after{filter:drop-shadow(0 0 18px rgba(233,194,122,.45))}html.os-ready body::before,html.os-ready body::after{opacity:0;visibility:hidden}@keyframes osBreath{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.07);opacity:1;filter:drop-shadow(0 0 30px rgba(255,236,180,.95))}}@media (prefers-reduced-motion:reduce){body::after{animation:none}}</style>
 
@@ -1502,6 +1502,9 @@ class Component extends DCLogic {
     try{ const m=localStorage.getItem('shuyi-os-mini'); if(m==='1'||m==='0') this.setState({ mini:m==='1' }); }catch(e){}
     try{ const r=JSON.parse(localStorage.getItem('shuyi-os-recent')||'[]'); if(Array.isArray(r)) this.setState({ seen:r.filter(x=>typeof x==='string').slice(0,6) }); }catch(e){}
     this.loadTk(); this._tk=setInterval(()=>this.loadTk(), 60000);
+    // 分页在背景时不刷新：切回来，数字超过一分钟就马上重读
+    this._onVis=()=>{ const tk=this.state.tk; if(!document.hidden && !(tk&&tk.at>Date.now()-60000)) this.loadTk(); };
+    document.addEventListener('visibilitychange', this._onVis);
     // 深浅色可能从右上角个人选单切换：跟着重画，设置页的按钮字才对
     try{ this._mo=new MutationObserver(()=>this.setState({ themeAt:Date.now() })); this._mo.observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] }); }catch(e){}
     try{ const raw=localStorage.getItem('shuyi-cs-week'); if(raw){ const w=JSON.parse(raw); if(w&&typeof w==='object') this.setState({ week:w }); } }catch(e){}
@@ -1519,7 +1522,7 @@ class Component extends DCLogic {
     try{ window.scrollTo(0,0); }catch(e){}
   }
   doPrint(){ try{ window.print(); }catch(e){} }
-  componentWillUnmount(){ this._dead=true; clearInterval(this._tk); if(this._mo) this._mo.disconnect(); window.removeEventListener('resize', this._onR); window.removeEventListener('keydown', this._onKey); clearInterval(this._tick); if(this._ct) clearTimeout(this._ct); if(this._cc) clearTimeout(this._cc); const a=this._abort; this._abort=null; if(a) a.abort(); }
+  componentWillUnmount(){ this._dead=true; clearInterval(this._tk); document.removeEventListener('visibilitychange', this._onVis); if(this._mo) this._mo.disconnect(); window.removeEventListener('resize', this._onR); window.removeEventListener('keydown', this._onKey); clearInterval(this._tick); if(this._ct) clearTimeout(this._ct); if(this._cc) clearTimeout(this._cc); const a=this._abort; this._abort=null; if(a) a.abort(); }
 
   // ═══ 首页 ═══
   brandIcon(size){
@@ -1825,6 +1828,7 @@ class Component extends DCLogic {
   // 合并过的旧章节代号 → 现在的位置（旧链接、旧书签照样能用）
   ALIAS = { 'sc-lead':'os-leadtime', 'dm-tool':'os-leadtime', 'lg-recv':'hq-repair', 'hq-qab':'lb-faq' };
   go(id){ id=this.ALIAS[id]||id; const m=this.DATA.find(x=>x.sections.some(s=>s.id===id));
+    if(!m) console.warn('[海外门户] 手册里没有这一节', id);
     // 最近浏览（知识中心用）：只记手册章节，不记业务功能
     let seen=this.state.seen||[];
     if(m && !this.FUNCS.some(f=>f.id===id)){ seen=[id].concat(seen.filter(x=>x!==id)).slice(0,6); try{ localStorage.setItem('shuyi-os-recent', JSON.stringify(seen)); }catch(e){} }
@@ -1868,13 +1872,15 @@ class Component extends DCLogic {
         const err=e&&e.kind==='auth'?'登入凭证过期，工单数字看不到。请退出再登入一次。'
           : e&&e.kind==='setup'?'工单数字读不到（'+why+'），这不会自己好，请通知老板。'
           : '工单数字暂时读不到（'+why+'），一分钟后自动再试。';
-        const prev=this.state.tk&&this.state.tk.c?this.state.tk:null;
+        const now=this.tkToday(), prev=now&&now.c?now:null;
         if(prev){ const t=new Date(prev.at), p=(x)=>(x<10?'0':'')+x; this.setState({ tk:{ c:prev.c, at:prev.at, err:err+' 现在显示的是 '+p(t.getHours())+':'+p(t.getMinutes())+' 的数字。' } }); }
         else this.setState({ tk:{ err } });
       })
       .then(()=>{ if(id===this._tkId) this._tkBusy=0; });
   }
-  tkCounts(){ const tk=this.state.tk; return tk&&tk.c?tk.c:null; }
+  // 昨天读的数字不算数（网页开着过夜）：当成还没读到
+  tkToday(){ const tk=this.state.tk; return tk&&tk.at&&new Date(tk.at).toDateString()!==new Date().toDateString()?null:tk; }
+  tkCounts(){ const tk=this.tkToday(); return tk&&tk.c?tk.c:null; }
   openProfile(){ setTimeout(()=>{ try{ const b=document.querySelector('.g-prof-btn'); if(b){ b.click(); b.focus(); } }catch(e){} }, 0); }
   toggleTheme(){ try{ const b=document.getElementById('theme'); if(b) b.click(); }catch(e){} }
   scrollToId(id){ try{ const el=document.getElementById(id); if(el) el.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){} }
@@ -2171,8 +2177,9 @@ class Component extends DCLogic {
 
     let cur=null;
     if(isSection){
-      const f=flat.find(x=>x.s.id===route.id)||flat[0];
-      const idx=flat.indexOf(f); const prev=flat[idx-1], next=flat[idx+1]; const s=f.s;
+      // 找不到就明说，不要悄悄打开别的章节
+      const f=flat.find(x=>x.s.id===route.id)||{ m:{ title:'找不到' }, s:{ id:route.id, title:'这一节不在手册里', intro:'手册可能更新过，这一节改名或拿掉了。请用上面的搜索找找看，也请通知老板（代号 '+route.id+'）。' } };
+      const idx=flat.indexOf(f); const prev=idx<0?null:flat[idx-1], next=idx<0?null:flat[idx+1]; const s=f.s;
       const isTool=this.FUNCS.some(x=>x.id===s.id);
       cur={
         num:s.num||'', title:s.title, moduleTitle:isTool?s.title:f.m.title,
@@ -2237,7 +2244,7 @@ class Component extends DCLogic {
     const sectionCount=flat.length;
 
     // ═══ 业务功能（左栏、首页卡片、搜索共用一份）═══
-    const tc=this.tkCounts(), tkErr=S.tk&&S.tk.err;
+    const tc=this.tkCounts(), tkErr=(this.tkToday()||{}).err;
     const pd=(fn)=>(e)=>{ if(e&&e.preventDefault) e.preventDefault(); fn(); };
     const hasSec=(id)=>flat.some(x=>x.s.id===(this.ALIAS[id]||id));
     const funcs=this.FUNCS.filter(f=>f.href||hasSec(f.id)).map(f=>{
