@@ -82,6 +82,10 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
   const KEY = { 服务中心判定器: '判定', 改线判定器: '判定', 物流速查: '速查', 后台汇率转换器: '汇率转换器', 停运编号对照: '停运编号' };   // 真手册的章节标题跟按钮名字略有不同
   for (const where of ['.hd-grid .hd-fn', '.os-side .os-fn']) for (const t of FN) {
     const el = p.locator(where, { hasText: t }).first(), href = await el.getAttribute('href');
+    if (/^#\w/.test(href)) {   // 订购单提醒、通知服务中心：开在右边那一格，左栏留着
+      await el.click(); await p.frameLocator('iframe[title="' + t + '"]').locator('h1').waitFor(); ok(where + ' ' + t + ' 开在门户里', await p.locator('iframe[title="' + t + '"]').isVisible() && await p.locator('.os-side').isVisible());
+      await p.locator('.os-side .os-fn', { hasText: '首页' }).click(); await p.waitForSelector('.hd-hero'); continue;
+    }
     if (href !== '#') { ok(where + ' ' + t + ' → ' + href, fs.existsSync(path.join(__dirname, href, 'index.html')), href); continue; }
     await el.click(); await p.waitForTimeout(120);
     const got = await p.locator('main h1').first().textContent().catch(() => ''); ok(where + ' ' + t + ' 打得开', got.includes(KEY[t]), got);

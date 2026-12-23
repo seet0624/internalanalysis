@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>文件整理</title>
-<script src="../hq/auth.js?v=20261224a" data-nobadge></script>
+<script src="../hq/auth.js?v=20261224b" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script src="../hq/bus.js?v=20261127a"></script>
 <style>
@@ -429,10 +429,13 @@ p{margin:0}
 // 三张卡片切换工具：网址 #bjp / #factory 记住是哪一个（旧的 bjp/、factory/ 会跳来这里）
 (function () {
   var ids = ['pack', 'bjp', 'factory'], tabs = ids.map(function (id) { return document.getElementById('t-' + id); });
+  var was = '';
   function show(id, focus) {
     if (ids.indexOf(id) < 0) id = 'pack';
     ids.forEach(function (x, i) { var on = x === id; tabs[i].setAttribute('aria-selected', on ? 'true' : 'false'); tabs[i].tabIndex = on ? 0 : -1; document.getElementById('p-' + x).hidden = !on; });
     if (focus) tabs[ids.indexOf(id)].focus();
+    if (was && was !== id) HQAuth.viewIn(document.getElementById('p-' + id));
+    was = id;
   }
   tabs.forEach(function (t, i) {
     t.addEventListener('click', function () { history.replaceState(null, '', i ? '#' + ids[i] : location.pathname + location.search); show(ids[i]); });

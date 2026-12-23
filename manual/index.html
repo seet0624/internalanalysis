@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>客服手册</title>
 <meta name="robots" content="noindex, nofollow">
-<script src="../hq/auth.js?v=20261224a" data-nobadge></script>
+<script src="../hq/auth.js?v=20261224b" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script src="../hq/bus.js?v=20261127a"></script>
 <style>
@@ -601,7 +601,7 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
     if (no && chap(no)) { $('out').innerHTML = article(no); visit(no); updateHelpers(); watchOtp(); watchShots(); window.scrollTo(0, 0); var h = $('artH'); h.tabIndex = -1; h.focus({ preventScroll: true }); document.title = chap(no).title + ' · 客服手册'; }
     else { $('out').innerHTML = home(); results(); watchOtp(); document.title = '客服手册'; }
   }
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', function () { route(); HQAuth.viewIn($('out')); });
   document.addEventListener('input', function (e) {
     if (e.target.id === 'q') { Q = e.target.value.trim(); results(); }
     if (/^(dlP|dlD|tnT|tnD)$/.test(e.target.id)) updateHelpers();

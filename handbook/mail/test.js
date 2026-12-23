@@ -484,7 +484,7 @@ t('通知页：不用 innerHTML、载入同一份 mail.js、程序用到的元�
   used.forEach(function (id) { assert.ok(html.indexOf('id="' + id + '"') > 0, '程序用到 #' + id + ' 但页面没有'); });
   assert.ok(html.indexOf("rpc/mail_notice_queue") > 0 && !/'mail_outbox', \{/.test(html), '通知只能经 mail_notice_queue 排队');
   assert.ok(/HQAuth\.ask\(/.test(html), '寄出前要确认');
-  assert.ok(mail.indexOf('href="../notice/"') > 0, '邮件工单要连到通知页');
+  assert.ok(mail.indexOf('href="../#notice"') > 0, '邮件工单要连到通知页');
 });
 
 t('云端：系统信规则（直接拿 schema.sql 的规则测，假地址）', function () {
@@ -508,7 +508,7 @@ t('云端：系统信规则（直接拿 schema.sql 的规则测，假地址）',
 t('知行堂首页有「邮件工单」入口，海外客服进得去', function () {
   var hb = read('../index.html');
   assert.ok(/\{ href:'mail\/', title:'邮件工单'/.test(hb), '海外门户的业务功能要有邮件工单');
-  assert.ok(/\{ href:'notice\/', title:'通知服务中心'/.test(hb), '海外门户的业务功能要有通知服务中心');
+  assert.ok(/\{ tool:'notice', title:'通知服务中心'/.test(hb), '海外门户的业务功能要有通知服务中心');
   assert.ok(/os: \[[^\]]*'handbook\/'/.test(read('../../hq/auth.js')));
 });
 

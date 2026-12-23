@@ -1,0 +1,164 @@
+// 换页转场的考题（浏览器里跑）：node hq/test.js；ONLY=名称 只跑名字有这几个字的。云端全部挡掉，不碰真资料
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
+const { chromium } = require('playwright');
+const ROOT = path.join(__dirname, '..');
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const sec = (id, title) => ({ id, num: '', title, intro: '假', blocks: [] });
+const gz = zlib.gzipSync(JSON.stringify({ CS: { announcements: [], quicklinks: [], tasks: [], fx: [{ c: 'USD', n: '美金', r: 1 }], leadRegions: [{ id: 'my', n: '马', ship: [1, 2] }], leadTools: [{ id: 'mzys', n: '名', min: 1, max: 2, cfg: 1 }], week: [], modules: [{ id: 'm1', num: '01', title: '假', icon: 'truck', group: '业务', sections: [sec('hq-qam', '会员常问')] }] }, tools: {} })).toString('base64');
+let bad = 0;
+const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' : '✗ ') + name + (pass ? '' : '  → ' + JSON.stringify(got))); };
+
+(async () => {
+  let slow = 0;
+  const srv = http.createServer((q, r) => {
+    let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith(path.sep)) p += 'index.html';
+    if (!p.startsWith(ROOT + path.sep)) { r.writeHead(403); return r.end(); }
+    fs.readFile(p, (e, b) => { if (e) { r.writeHead(404); return r.end(); } setTimeout(() => { r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(b); }, p.endsWith('.html') ? slow : 0); });
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + srv.address().port + '/';
+  const browser = await chromium.launch({ env: Object.assign({}, process.env, { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }) });
+  const open = async (url, id = 'shuyics', o = {}) => {
+    const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: o.still ? 'reduce' : 'no-preference' });
+    await c.addInitScript(({ id, dark }) => {
+      if (!localStorage.getItem('t-in')) { localStorage.setItem('t-in', '1'); localStorage.setItem('hq-session', JSON.stringify({ id, exp: Date.now() + 9e6 })); localStorage.setItem('hq-theme', dark ? 'dark' : 'light'); }
+      localStorage.setItem('sb-xmtljgxdzhrptsazklls-auth-token', JSON.stringify({ access_token: 'x', refresh_token: 'y', expires_at: Date.now() / 1000 + 1e6 }));
+      // 记下每一页的转场经过，跨页留着
+      const log = (s) => { const a = JSON.parse(sessionStorage.getItem('t-log') || '[]'); a.push(location.pathname + ' ' + s); sessionStorage.setItem('t-log', JSON.stringify(a)); };
+      new MutationObserver(() => { const s = document.documentElement.getAttribute('data-vt'); if (s !== window.tLast) { window.tLast = s; log(s ? s + ':' + document.documentElement.getAttribute('data-vt-k') : 'end'); } }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-vt'] });
+    }, { id, dark: o.dark });
+    const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'Content-Range', 'content-range': '*/0' };
+    await c.route(u => u.hostname !== '127.0.0.1', r => r.fulfill({ status: 200, headers: h, json: /cs_docs/.test(r.request().url()) ? [{ data: { v: 1, gz } }] : [] }));
+    const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
+    await p.goto(base + url); await p.waitForTimeout(700); await p.evaluate(() => sessionStorage.removeItem('t-log'));
+    return p;
+  };
+  const vt = (p) => p.evaluate(() => document.documentElement.getAttribute('data-vt'));
+  const log = (p) => p.evaluate(() => JSON.parse(sessionStorage.getItem('t-log') || '[]'));
+  const done = (p, to) => p.waitForFunction((to) => location.pathname.endsWith(to) && !document.documentElement.hasAttribute('data-vt') && document.readyState === 'complete', to, { timeout: 15000 });
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const full = (from, to, k = 'paper') => ['/' + from + ' cover:' + k, '/' + from + ' hold:' + k, '/' + to + ' hold:' + k, '/' + to + ' lift:' + k, '/' + to + ' end'];
+  // 等到那一格的底刚好贴着画面底（机器忙时动画慢），太久没到就照实回报
+  const fit = async (p, y) => { const l = p.locator('iframe[title="订购单提醒"]'); let b; for (let i = 0; i < 50; i++) { b = await l.boundingBox(); if (Math.abs(b.y + b.height - 900) < 2 && b.y > y) break; await p.waitForTimeout(100); } return b; };
+  const cases = [];
+  const test = (name, fn) => cases.push([name, fn]);
+
+  test('邮件工单 ⇄ 海外门户', async () => {
+    const p = await open('handbook/mail/');
+    await p.locator('a.back, a', { hasText: '海外门户' }).first().click(); await p.waitForTimeout(60);
+    ok('按「海外门户」马上有幕布', await vt(p) === 'cover', await vt(p));
+    await done(p, '/handbook/'); let v = await log(p); ok('邮件工单 → 海外门户：盖上、换页、揭开', eq(v.filter(x => !/hold:paper$/.test(x) || true), full('handbook/mail/', 'handbook/')), v);
+    await p.evaluate(() => sessionStorage.removeItem('t-log'));
+    await p.locator('.os-side .os-fn', { hasText: '邮件工单' }).click(); await done(p, '/handbook/mail/'); v = await log(p); ok('海外门户 → 邮件工单', eq(v, full('handbook/', 'handbook/mail/')), v);
+    await p.goBack(); await done(p, '/handbook/'); ok('按上一页：画面正常、没有卡在幕布', await p.locator('.hd-hero').isVisible());
+    await p.reload(); await p.waitForTimeout(300); ok('重新整理不播转场', !(await vt(p)));
+    ok('没有程序错误', !p.errs.length, p.errs);
+  });
+  test('多种转场', async () => {
+    const p = await open('handbook/'), fx = [], bg = [];
+    for (let i = 0; i < 9; i++) {
+      const to = i % 2 ? 'handbook/' : 'handbook/mail/'; await p.evaluate(u => HQAuth.turn(u), base + to);
+      const g = () => p.evaluate(() => { const d = document.documentElement; return [d.getAttribute('data-vt-f'), d.style.getPropertyValue('--hqvt-img').replace(/.*vt-|\.webp.*/g, '')]; });
+      const a = await g(); fx.push(a[0]); bg.push(a[1]);
+      await p.waitForURL(base + to); await p.waitForFunction(() => document.documentElement.hasAttribute('data-vt-f') || document.readyState === 'complete'); const b = await g(); if (b[0]) ok('第 ' + (i + 1) + ' 次：下一页接着同一种动作、同一张画', eq(a, b), [a, b]);
+      await done(p, '/' + to);
+    }
+    ok('前八次是八种不同的动作', new Set(fx.slice(0, 8)).size === 8, fx); ok('前六次是六张不同的画', new Set(bg.slice(0, 6)).size === 6, bg);
+    ok('不会连续两次一样', fx.every((x, i) => x !== fx[i - 1]) && bg.every((x, i) => x !== bg[i - 1]), [fx, bg]);
+    const miss = await p.evaluate(async () => { const bad = []; for (const n of ['hills', 'bamboo', 'lotus', 'clouds', 'plum', 'night', 'hills-d', 'bamboo-d', 'lotus-d', 'clouds-d', 'plum-d']) if (!(await fetch('/handbook/assets/img/vt-' + n + '.webp')).ok) bad.push(n); return bad; }); ok('画都在', !miss.length, miss);
+  });
+  test('订购单提醒、通知服务中心在门户里面', async () => {
+    const p = await open('handbook/'), nav = t => p.locator('.os-side .os-fn', { hasText: t });
+    await nav('订购单提醒').click(); const f = p.frameLocator('iframe[title="订购单提醒"]'); await f.locator('h1').waitFor();
+    ok('左边选单还在、选中的是订购单提醒', await nav('首页').isVisible() && await nav('订购单提醒').getAttribute('aria-current') === 'page' && /handbook\/#orders$/.test(p.url()), p.url());
+    ok('里面没有第二条顶栏，按钮在', !(await f.locator('.back').isVisible()) && await f.locator('label[for=file]').isVisible());
+    const box = await fit(p, 0); ok('那一格刚好填满，外面不用再卷', Math.abs(box.y + box.height - 900) < 2 && await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), [box, await p.evaluate(() => document.documentElement.scrollHeight)]);
+    await p.evaluate(() => { document.querySelector('main').previousElementSibling.style.paddingBottom = '40px'; }); const b2 = await fit(p, box.y + 10); ok('顶栏变高，那一格跟着变矮', Math.abs(b2.y + b2.height - 900) < 2 && b2.y > box.y + 10, [box, b2]);
+    if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT.replace('.png', '-orders.png') }); }
+    await p.frames().find(x => /orders\/$/.test(x.url())).evaluate(() => { window.keep = 1; });
+    await nav('通知服务中心').click(); await p.frameLocator('iframe[title="通知服务中心"]').locator('#subj').waitFor(); if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT.replace('.png', '-notice.png') }); }
+    await nav('首页').click(); await p.locator('.hd-hero').waitFor(); ok('回首页：网址的 # 拿掉', !/#/.test(p.url()), p.url());
+    await nav('订购单提醒').click(); await p.waitForTimeout(200); ok('切走再回来，已选的文件还在', await p.frames().find(x => /orders\/$/.test(x.url())).evaluate(() => window.keep === 1));
+    await p.evaluate(() => { localStorage.setItem('hq-theme', 'dark'); }); await p.reload(); await f.locator('h1').waitFor(); ok('重新整理还在同一页，深色也跟着', /#orders$/.test(p.url()) && await p.frames().find(x => /orders\/$/.test(x.url())).evaluate(() => document.documentElement.getAttribute('data-theme') === 'dark'));
+    if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT.replace('.png', '-orders-dark.png') }); }
+    await p.goto(base + 'handbook/notice/'); await p.waitForURL(/handbook\/#notice$/); await p.frameLocator('iframe[title="通知服务中心"]').locator('#subj').waitFor(); ok('旧网址转回门户的同一个位置', true);
+    ok('没有程序错误', !p.errs.length, p.errs);
+    const o = await p.context().newPage(); await o.goto(base + 'handbook/'); await o.locator('.hd-hero').waitFor(); await o.evaluate(() => { localStorage.removeItem('hq-session'); location.hash = '#orders'; }); await o.waitForURL(/next=/); ok('登入过期：整页回到登入，不是只有那一格', /next=handbook/.test(o.url()), o.url());
+  });
+  test('订购单提醒：放文件、看结果', async () => {
+    const X = require('../vendor/xlsx.full.min.js'), day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['服务中心（团）', '学员', '创建时间', '是否新增工具'], ['假中心甲/A100001', '假一', day(12), '否'], ['假中心甲/A100001', '假二', day(2), '否'], ['假中心乙/A100002', '假三', day(5), '否'], ['假中心乙/A100002', '假四', day(9), '是'], ['假中心丙/A100003', '假五', day(1), '否']]), '列表');
+    const p = await open('handbook/#orders'), f = p.frameLocator('iframe[title="订购单提醒"]'); await f.locator('#file').setInputFiles({ name: '假.xlsx', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from(X.write(wb, { type: 'array', bookType: 'xlsx' })) });
+    await f.locator('#result').waitFor(); const k = await f.locator('#kpis').innerText(), t = await f.locator('#rows tr').allInnerTexts();
+    ok('四个数字对', /要提醒的学员\s*4/.test(k) && /服务中心\s*3/.test(k) && /最久超期\s*12/.test(k) && /不用提醒\s*1/.test(k), k); ok('超期颜色：红、橘、一般', eq(await f.locator('#rows .tag').evaluateAll(a => a.map(e => e.className.trim())), ['tag bad', 'tag warn', 'tag']), t);
+    if (process.env.SHOT) { await p.waitForTimeout(500); await p.screenshot({ path: process.env.SHOT.replace('.png', '-result.png') }); }
+    const [d] = await Promise.all([p.waitForEvent('download'), f.locator('#dl').click()]); ok('下载 zip', /^订购单提醒_.*\.zip$/.test(d.suggestedFilename()), d.suggestedFilename());
+  });
+  test('门户那一格：断网后再点会重新载入', async () => {
+    const p = await open('handbook/'), nav = t => p.locator('.os-side .os-fn', { hasText: t }), h1 = p.frameLocator('iframe[title="订购单提醒"]').locator('h1');
+    await p.route('**/handbook/orders/', r => r.abort()); await nav('订购单提醒').click(); await p.waitForTimeout(800); await p.unroute('**/handbook/orders/');
+    await nav('首页').click(); await nav('订购单提醒').click(); await h1.waitFor({ timeout: 8000 }).catch(() => {}); ok('网络恢复后，切回来就好了', await h1.isVisible());
+    const fold = p.locator('.os-fold'); await fold.click(); await p.mouse.move(700, 400); await fold.hover(); await p.waitForTimeout(100); await p.mouse.move(700, 400); await p.waitForTimeout(100); ok('指过收合键，读屏名称还在', !!(await fold.getAttribute('aria-label')));
+  });
+  test('别的网站嵌入：没登入只看到登入页', async () => {
+    const out = base.replace('127.0.0.1', 'localhost') + 'hq/gold.css', c = await browser.newContext(); await c.route(u => !/^(127\.0\.0\.1|localhost)$/.test(u.hostname), r => r.fulfill({ status: 200, json: [] }));   // localhost 当外站
+    for (const box of ['', ' sandbox="allow-scripts allow-same-origin"']) for (const u of ['name/', 'handbook/notice/', 'handbook/orders/', 'handbook/']) {
+      const p = await c.newPage(); await p.goto(out); await p.evaluate(h => { document.body.innerHTML = h; }, '<iframe src="' + base + u + '"' + box + '></iframe>');
+      let at = ''; for (let i = 0; i < 60 && !/next=/.test(at); i++) { await p.waitForTimeout(100); at = p.frames()[1].url(); }
+      ok('外站嵌入 ' + u + (box && '（sandbox）'), at.startsWith(base + '?next=') && p.url() === out, [at, p.url()]); await p.close();
+    }
+  });
+  test('左栏收起：名称牌', async () => {
+    const p = await open('handbook/'); await p.locator('.os-side .os-fold').click(); await p.waitForTimeout(400); const box = p.locator('.os-drip'), at = t => p.locator('.os-side .os-fn[data-tip*="' + t + '"], .os-side .os-fn[title*="' + t + '"]').first();
+    await p.mouse.move(700, 500); await at('邮件工单').hover();
+    if (process.env.SHOT) for (let i = 0; i < 6; i++) await p.screenshot({ path: process.env.SHOT.replace('.png', '-drip' + i + '.png'), clip: { x: 0, y: 90, width: 330, height: 240 } });
+    await p.waitForTimeout(500); ok('指到图标：流出名称', await box.evaluate(e => e.classList.contains('on') && e.querySelector('span').textContent) === '邮件工单'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-drip6.png'), clip: { x: 0, y: 90, width: 330, height: 240 } });
+    const a = p.locator('.os-side .os-fn[data-tip]'); ok('浏览器自己的提示收起来、读屏软件念得到', !(await a.getAttribute('title')) && /邮件工单/.test(await a.getAttribute('aria-label')));
+    await at('订购单提醒').hover(); if (process.env.SHOT) { await p.waitForTimeout(60); await p.screenshot({ path: process.env.SHOT.replace('.png', '-drip7.png'), clip: { x: 0, y: 90, width: 330, height: 240 } }); }
+    ok('移到下一个：换名称', await box.locator('span').textContent() === '订购单提醒');
+    await p.mouse.move(700, 500); await p.waitForTimeout(100); ok('移开就收、提示还原', !(await box.evaluate(e => e.classList.contains('on'))) && !(await p.locator('[data-tip]').count()));
+    await p.locator('.os-side .os-fold').click(); await p.waitForTimeout(400); await at('邮件工单').hover(); ok('左栏打开时不出现', !(await box.evaluate(e => e.classList.contains('on'))));
+  });
+  test('同一页里切换', async () => {
+    const p = await open('handbook/');
+    await p.evaluate(() => { window.tIn = 0; const f = HQAuth.viewIn; HQAuth.viewIn = el => { window.tIn++; f(el); }; });
+    const count = () => p.evaluate(() => window.tIn);
+    await p.locator('.os-side .os-fn', { hasText: '手册与指引' }).click(); await p.locator('h1', { hasText: '客服知识中心' }).waitFor(); await p.waitForTimeout(100); const n1 = await count(); ok('门户：首页 → 知识中心淡入一次', n1 === 1, n1);
+    await p.fill('header input', '假'); await p.waitForTimeout(200); await p.fill('header input', '假内'); await p.waitForTimeout(200); ok('门户：打字搜索不会一直闪', await count() === 1, await count());
+    const m = await open('handbook/mail/'); await m.evaluate(() => { location.hash = '#settings'; }); await m.waitForTimeout(60);
+    ok('邮件工单：总览 → 设定有淡入', await m.evaluate(() => document.getAnimations().some(a => a.effect.getTiming().duration === 380)));
+  });
+  test('不该拦的不拦', async () => {
+    const p = await open('handbook/mail/');
+    const [n] = await Promise.all([p.context().waitForEvent('page'), p.locator('a', { hasText: '海外门户' }).first().click({ modifiers: ['Control'] })]);
+    ok('按住 Ctrl 开新分页照旧', !(await vt(p)) && /handbook\/$/.test(n.url() === 'about:blank' ? (await n.waitForURL(/handbook\/$/), n.url()) : n.url()));
+    const s = await open('handbook/mail/', 'shuyics', { still: true }); await s.locator('a', { hasText: '海外门户' }).first().click(); await s.waitForURL(/handbook\/$/); await s.waitForTimeout(300);
+    ok('设了「减少动态」：直接换页', !(await log(s)).length, await log(s));
+    const w = await open('name/', 'dongfangcs'); await w.evaluate(() => { window.addEventListener('beforeunload', e => { e.preventDefault(); }); });
+    w.on('dialog', d => d.dismiss()); await w.locator('a[href="../cs/"], a[href="../tech/"]').first().click(); await w.waitForTimeout(500);
+    ok('有没存的资料：先问，不盖幕布；取消就留在原页', !(await vt(w)) && /name\/$/.test(w.url()), [await vt(w), w.url()]);
+  });
+  test('网络断了', async () => {
+    const p = await open('handbook/mail/'); await p.context().route(/\/handbook\/$/, r => r.fulfill({ status: 204 }));   // 按了却没换过去
+    await p.locator('a', { hasText: '海外门户' }).first().click({ noWaitAfter: true }); await p.waitForTimeout(2000); const a = await vt(p);
+    await p.waitForTimeout(9500); ok('下一页一直不来：十秒后揭开，还能操作', a === 'cover' && !(await vt(p)), [a, await vt(p)]);
+  });
+  test('退出', async () => {
+    const p = await open('handbook/mail/'); await p.evaluate(() => { HQAuth.confirmLogout(); }); await p.locator('.gn-ok').click();
+    await p.waitForFunction(() => document.getElementById('loginForm') && document.getElementById('loginForm').offsetParent, null, { timeout: 15000 }); const v = await log(p);
+    ok('退出：金光接到登入页的过场，登入页不再盖一次', eq(v, ['/handbook/mail/ cover:bye', '/handbook/mail/ hold:bye']), v);
+  });
+  const CS = ['cs/', 'name/', 'tech/', 'pack/', 'wuxing/', 'manual/', 'repair/', 'overdue/', 'guide/', 'numera/', 'docs/dongfang/'], OS = ['handbook/', 'handbook/mail/'];
+  for (const [id, list] of [['dongfangcs', CS], ['shuyics', OS], ['martin', ['command/', 'cs/', 'handbook/']]]) test('每一页都有：' + id, async () => {
+    const p = await open(list[0], id, { dark: id === 'martin' });
+    for (const to of list.slice(1).concat(list[0])) {
+      const from = new URL(p.url()).pathname.slice(1); await p.evaluate((u) => { sessionStorage.removeItem('t-log'); HQAuth.turn(u); }, base + to);
+      await done(p, '/' + to).catch(() => {}); const v = await log(p); ok(from + ' → ' + to, eq(v, full(from, to)), v);
+    }
+  });
+  const todo = cases.filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY)), run = ([n, f]) => { const t0 = Date.now(); return f().then(() => process.env.T && console.log('  ' + n + ' ' + (Date.now() - t0) + 'ms')).catch(e => ok(n + ' 跑不完', false, String(e.message).slice(0, 200))); };
+  await Promise.all([0, 1].map(async () => { while (todo.length) await run(todo.shift()); }));   // 一次两题：全部一起跑，测试机跟不上会误报
+  await browser.close(); srv.close();
+  console.log(bad ? '\n' + bad + ' 题不对' : '\n全部通过'); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

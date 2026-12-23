@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>邮件工单 · 海外门户</title>
-<script src="../../hq/auth.js?v=20261224a" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261224b" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <link rel="stylesheet" href="../../hq/gold.css?v=20261223a">
 <link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
@@ -417,7 +417,6 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 @media (max-width:420px){.sync-pop{left:12px;right:12px;margin:0;width:auto}}
 /* 动效：换页淡入、视窗弹出、提示滑上来、打开工单时信件一封封出现。电脑设了「减少动态」就都不动 */
 @media (prefers-reduced-motion:no-preference){
-  .v-in{animation:mVin .26s cubic-bezier(.2,.8,.2,1) both}
   dialog[open]:not(.g-notice){animation:mDin .22s cubic-bezier(.2,.8,.2,1)}
   dialog[open]::backdrop{animation:mFade .22s ease}
   .sync-pop:not([hidden]){animation:mPop .46s cubic-bezier(.2,1.25,.35,1) both}
@@ -428,7 +427,6 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   .tpl-card{transition:transform .15s,box-shadow .15s,border-color .15s}
   .tpl-card:hover{transform:translateY(-2px)}
 }
-@keyframes mVin{from{opacity:0;transform:translateY(8px)}}
 @keyframes mDin{from{opacity:0;transform:translateY(8px) scale(.98)}}
 @keyframes mFade{from{opacity:0}}
 @keyframes mPop{from{opacity:0;transform:translateY(-26px) scale(.9)}}
@@ -557,7 +555,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   <p class="nav-h">管理</p>
   <a class="it" href="#settings/mail" data-r="settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>设定</a>
   <p class="nav-h">工具</p>
-  <a class="it" href="../notice/" id="compose" title="放文件、勾服务中心，由 Gmail 寄提醒（不会变工单）"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>通知服务中心</a>
+  <a class="it" href="../#notice" id="compose" title="放文件、勾服务中心，由 Gmail 寄提醒（不会变工单）"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>通知服务中心</a>
   <div class="nav-sys">
     <span class="chip" id="bridge">正在连线…</span>
     <button type="button" class="chip" id="queue" hidden></button>
@@ -729,7 +727,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
         <section class="card set"><h2>Gmail 连线</h2>
           <p id="sBridge" class="meta"></p>
           <p class="meta">寄到 csshuyi5796@gmail.com 的信会自动变成工单（系统信、no-reply 不会）。回信由 Gmail 寄出，对方看到的是平常的邮件往来；按右上角的同步图示（转圈箭头）可以马上收信寄信，不用等。</p>
-          <p class="meta">寄提醒信给服务中心请用 <a href="../notice/">通知服务中心</a>，那边寄的信不会变成工单。</p></section>
+          <p class="meta">寄提醒信给服务中心请用 <a href="../#notice">通知服务中心</a>，那边寄的信不会变成工单。</p></section>
         <section class="card set" id="outbox" aria-labelledby="ob-h"><h2 id="ob-h">排队中、没寄出的信（7 天内）</h2>
           <p class="meta">排队中的可以取消；没寄出的看原因，处理好按「知道了」。</p>
           <ul class="oblist" id="obList"></ul></section>
@@ -1073,7 +1071,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (r.view !== 'ticket') { state.open = null; state.sig = ''; state.convAnim = null; $('msgs').classList.remove('fresh'); }
     state.r = r;
     Object.keys(VIEWS).forEach(function (v) { $(VIEWS[v]).hidden = v !== r.view; });
-    if (!first && prev.view !== r.view) { var vEl = $(VIEWS[r.view]); vEl.classList.remove('v-in'); void vEl.offsetWidth; vEl.classList.add('v-in'); }
+    if (!first && prev.view !== r.view) { HQAuth.viewIn($(VIEWS[r.view])); }
     document.body.classList.remove('nav-open');
     $('back2').href = state.lastList;
     render();
@@ -2016,14 +2014,15 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   $('syncPop').addEventListener('mouseleave', function () { if (!$('syncPop').classList.contains('out')) popWait(2500); });
   // 立即同步：叫 Apps Script 马上跑一次（它跑完一定会报平安），看到报平安的时间变了就重新整理；最多等 60 秒
   $('syncNow').addEventListener('click', function () {
-    var b = $('syncNow'), before = 0, until = Date.now() + 60000;
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(state.webUrl)) return;
+    var b = $('syncNow'), before = 0, until = Date.now() + 60000, url = state.webUrl;
+    var bridge = function () { return Promise.race([loadBridge(), new Promise(function (ok, no) { setTimeout(function () { no(new Error('云端 20 秒没有回应')); }, 20000); })]); };
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) return;
     var had = {}; state.tickets.forEach(function (t) { had[t.id] = t.last_at || ''; }); var knew = state.loaded;   // 同步前的样子，等一下算多了几张
     b.disabled = true; b.setAttribute('aria-label', '同步中…'); b.title = '同步中…';
     // 跨网域拿不到回应内容，只要送到就好；结果看报平安的时间
     var lost = false;
     function poll() {
-      return loadBridge().then(function () {
+      return bridge().then(function () {
         if (state.lastSeen > before) return 'done';
         if (lost) return 'lost';
         if (Date.now() > until) return 'slow';
@@ -2031,9 +2030,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       });
     }
     // 先读最新的报平安时间再叫它跑：不然刚好跑过的定时同步会被当成这一次的，太早说「没有新来信」
-    loadBridge().then(function () {
+    bridge().then(function () {
       before = state.lastSeen;
-      fetch(state.webUrl, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(function () { lost = true; });
+      fetch(url, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(function () { lost = true; });
       return poll();
     }).then(function (how) {
       if (how === 'lost') fail('立即同步连不上 Apps Script（网络或网址有问题）。定时同步每分钟照常跑。');
@@ -2078,6 +2077,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   });
   if (!wide.matches || document.documentElement.getAttribute('data-theme') === 'dark') return;
   try { if (sessionStorage.getItem('mail-intro')) return; sessionStorage.setItem('mail-intro', '1'); } catch (e) { return; }
+  if (document.documentElement.hasAttribute('data-vt')) return;   // 从别页转场进来的，不再接着播一段
   var o = vid('intro', 'mojin-intro.mp4?v=1'), gone = false;
   function done() { if (gone) return; gone = true; o.classList.add('out'); setTimeout(function () { o.remove(); }, 320); }
   o.addEventListener('playing', function () { if (!gone) o.classList.add('on'); });
