@@ -1028,8 +1028,16 @@
         if (nbName && bdT <= yearAgo) add({ kind: 'ask', level: 'high', problem: true, who: '下单者', text: '使用人姓名写「' + get('使用人姓名').trim() + '」像新生儿，但公历生日 ' + bdText + ' 已满一岁 — 问下单者是不是新生儿' });
       } else if (!isBlank(bdText)) {
         if (/未出生|未出世|待产|待產|预产|預產|待定|还没出生|還沒出生/.test(bdText)) nb('公历生日写「' + bdText + '」');
-        else add({ kind: 'birth-odd', level: 'high', text: '公历生日「' + bdText + '」看不懂 — 请确认日期（会不会是新生儿）' });
+        else { redCell('公历生日'); add({ kind: 'birth-odd', level: 'high', problem: true, who: '下单者', text: '公历生日「' + bdText + '」日期格式不对（会不会是新生儿）— 问下单者' }); }
       }
+      // 父亲生日 / 母亲生日 …：写了却读不出日期 → 标红，有问题（写「不详」不算错）
+      Object.keys(C).forEach(function (h) {
+        if (!/生日/.test(h) || h === '公历生日' || /农历|農曆|阴历|陰曆/.test(h)) return;
+        var v = get(h).trim();
+        if (isBlank(v) || parseBirthday(v) || /不详|不詳|不清楚|未知|不知道/.test(v)) return;
+        redCell(h);
+        ask(h + '「' + v + '」日期格式不对', '下单者');
+      });
       // 名字和生日都空，备注写了预产期 → 还没出生的新生儿
       if (!o.newborn && !bd && /预产|預產/.test(remarks) && (nbName || isBlank(get('使用人姓名')))) nb('备注写了预产期');
 
