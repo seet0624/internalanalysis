@@ -101,12 +101,13 @@
   var CLOUD_TOKEN = 'sb-xmtljgxdzhrptsazklls-auth-token';   // 跟 supabase-js 预设的存法一样，指挥中心直接接着用
   function post(path, body) {
     return fetch(CLOUD_URL + path, { method: 'POST', headers: { apikey: CLOUD_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); });
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, body: j }; }); });
   }
   // 读云端的内部资料（cs_docs 表：业务手册、店铺名单…）。登入凭证过期就先换新的。拿不到回传 null
   function cloudToken() { try { return JSON.parse(localStorage.getItem(CLOUD_TOKEN) || 'null'); } catch (e) { return null; } }
   function refreshToken(tok) {
     return post('/auth/v1/token?grant_type=refresh_token', { refresh_token: tok.refresh_token }).then(function (r) {
+      if (r.status === 429 || r.status >= 500) return null;   // 云端太忙或自己出错：不是凭证被拒，当成连不上
       if (!r.ok || !r.body || !r.body.access_token) return false;   // 云端拒绝换新（false），跟网络不通（null）分开
       var sess = r.body; if (!sess.expires_at) sess.expires_at = Math.floor(Date.now() / 1000) + (sess.expires_in || 3600);
       try { localStorage.setItem(CLOUD_TOKEN, JSON.stringify(sess)); } catch (e) {}
@@ -132,16 +133,18 @@
   // 读云端的内部资料（cs_docs 表：业务手册、店铺名单…）。拿不到回传 null
   function cloudGet(key) { return cloudRead(key).then(function (r) { return r.status === 'ok' ? r.data : null; }); }
   // 拿一个有效的云端登入凭证（快过期就先换新），给要证明身份的后端用（例如数易助手）。拿不到回传 null
-  function cloudAccess() {
+  function cloudAccess() { return accessOrThrow().catch(function () { return null; }); }
+  // 同上，但连不上就 reject：没凭证、被拒（要重新登入）才是 null，断网不要叫人退出重登
+  function accessOrThrow() {
     var tok = cloudToken();
     if (!tok || !tok.access_token) return Promise.resolve(null);
     var fresh = tok.expires_at && tok.expires_at * 1000 < Date.now() + 60000 ? refreshToken(tok) : Promise.resolve(tok);
-    return fresh.then(function (t) { return t ? t.access_token : null; }).catch(function () { return null; });
+    return fresh.then(function (t) { if (t === null) throw new Error('网络不通或云端没回应'); return t ? t.access_token : null; });
   }
   // 读写云端的表（例如 cs_overdue 超期报告）。path 是 /rest/v1/ 后面那段；没登入云端回传 null，连不上就 reject
   function cloudRest(path, init) {
     init = init || {};
-    return cloudAccess().then(function (tok) {
+    return accessOrThrow().then(function (tok) {
       if (!tok) return null;
       var h = init.headers || {}; h.apikey = CLOUD_KEY; h.Authorization = 'Bearer ' + tok;
       return fetch(CLOUD_URL + '/rest/v1/' + path, { method: init.method || 'GET', headers: h, body: init.body });
