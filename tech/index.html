@@ -410,7 +410,7 @@ table.dl .fn{overflow-wrap:anywhere}
 <!-- 读 Excel / zip 的组件很大，上传时才用到：defer 不挡住画面先出来（review-engine 是用到时才去拿） -->
 <script src="../vendor/exceljs.min.js" defer></script>
 <script src="../vendor/jszip.min.js" defer></script>
-<script src="review-engine.js?v=e0c1816964"></script>
+<script src="review-engine.js?v=7ebea278ef"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -626,8 +626,8 @@ table.dl .fn{overflow-wrap:anywhere}
   function productNameOf(o) { return String(o.title || '').replace(/[（(][^）)]*[）)]/g, '').replace(/命名$/, '').trim() || '?'; }
   // 新生儿 count as 特殊加急 only when the reviewer pressed 加急; 加急 words keep them in the 新生儿 file
   function isUrg(o) { return o.newborn ? !!o.babyUrgent : !!o.urgent; }
-  var PROB_LABEL = { hold: '暂缓 / 暂停', product: '先问能不能做', exchange: '换购要原单号', ask: '要问下单者', zodiac: '要问下单者', 'engrave-no': '刻名字要确认', 'dup-order': '重复的单', 'dup-row': '文件里重复' };
-  var OK_LABEL = { hold: '已恢复，放回普通文件', product: '可以做，放回普通文件', exchange: '已有原单号，放回普通文件', ask: '已问过，没问题', zodiac: '已问过，没问题', 'engrave-no': '已确认，放回普通文件', 'dup-order': '不是重复，保留', 'dup-row': '不是重复，保留' };
+  var PROB_LABEL = { hold: '暂缓 / 暂停', product: '先问能不能做', exchange: '换购要原单号', ask: '要问下单者', zodiac: '要问下单者', 'birth-odd': '要问下单者', 'engrave-no': '刻名字要确认', 'dup-order': '重复的单', 'dup-row': '文件里重复' };
+  var OK_LABEL = { hold: '已恢复，放回普通文件', product: '可以做，放回普通文件', exchange: '已有原单号，放回普通文件', ask: '已问过，没问题', zodiac: '已问过，没问题', 'birth-odd': '已问过，没问题', 'engrave-no': '已确认，放回普通文件', 'dup-order': '不是重复，保留', 'dup-row': '不是重复，保留' };
   // Things only the reviewer can decide: orders the rules sent to 有问题, and 备注 that may or may not turn red.
   function todos() {
     var out = [];
@@ -680,6 +680,7 @@ table.dl .fn{overflow-wrap:anywhere}
       ['备注', '繁体或子时的单，备注只写祝福语', ['choice'], '「五福临门，越来越好」'],
       ['订单状态备注', '有任何内容；写了加急一样加急', ['red'], '「客户要求加急」→ 红 + 加急'],
       ['任何一格', '写了暂缓 / 暂停', ['red', 'problem'], '「暂缓制作」「先暂停」'],
+      ['生日', '公历生日 / 父亲生日 / 母亲生日写了却读不出日期 → 标红，有问题（写不详 / 无 / 已故 / 农历的不算）', ['red', 'problem'], '「2月19日0年0196」→ 问下单者'],
       ['指环尺寸', '写了暂缓（尺寸晚点给）', ['red'], '照常导出，不算有问题'],
       ['总备注', '和备注一字不差', '清空总备注', '—']
     ] },

@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const ExcelJS = require('exceljs');
 const E = require('../review-engine.js');
 
-const HEAD = ['序号', '订单编号', '使用人姓名', '会员姓名', '商品标题', '新名字姓氏', '公历生日', '父亲名字', '母亲名字', '名册展示', '备注'];
+const HEAD = ['序号', '订单编号', '使用人姓名', '会员姓名', '商品标题', '新名字姓氏', '公历生日', '父亲名字', '母亲名字', '父亲生日', '母亲生日', '名册展示', '备注'];
 let seq = 0;
 const no = () => '2611' + String(3000000000 + ++seq);
 const OPTS = { date: '10.11.2026' };
@@ -123,4 +123,40 @@ test('没有名册展示这一栏（手表）→ 照文件名的 H，不提醒',
 test('审核人自己选的国内 / 海外最优先', async () => {
   const r = await region('名正言顺技术单 10.11.2026（1）.xlsx', [adult('简体')], { ...OPTS, region: 'domestic' });
   assert.strictEqual(r.overseas, false);
+});
+
+// 生日格式不对 → 标红、有问题（问下单者）；写对的格式、空的、不详 → 不提醒
+const bad = (o) => o.flags.filter((f) => /日期格式不对/.test(f.text));
+for (const [col, v] of [['父亲生日', '2月19日0年0196'], ['母亲生日', '1985年13月01日'], ['父亲生日', '2月19日'], ['公历生日', '2020年1月']]) {
+  test(`${col}「${v}」格式不对 → 有问题、标红`, async () => {
+    const [r] = await E.processFiles([await sheet('名正言顺技术单 10.11.2026（1）.xlsx', [order({ 使用人姓名: '陈大明', 公历生日: '2020年01月01日', [col]: v })])], OPTS);
+    const o = r.orders[0];
+    assert.ok(o.problem && bad(o).length === 1 && bad(o)[0].who === '下单者', o.flags.map((f) => f.text).join(' | '));
+    const reds = [];
+    for (const f of r.outputs) {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(f.buffer);
+      wb.worksheets[0].eachRow((row) => row.eachCell((c) => { if (c.text === v && String((c.font && c.font.color && c.font.color.argb) || '').toUpperCase() === 'FFFF0000') reds.push(c.text); }));
+    }
+    assert.ok(reds.length >= 1, col + ' 没标红');
+  });
+}
+for (const v of ['1960年02月19日', '1960-2-19', '19.2.1960', '19600219', '不详', '', '无', '/', 'N/A', '已故', '不记得', '农历1960年正月初三']) {
+  test(`父亲生日「${v}」→ 不提醒格式`, async () => {
+    const o = await one({ 使用人姓名: '陈大明', 公历生日: '2020年01月01日', 父亲生日: v, 母亲生日: v });
+    assert.strictEqual(bad(o).length, 0, o.flags.map((f) => f.text).join(' | '));
+    assert.ok(!o.problem);
+  });
+}
+
+test('父亲生日是公式格子、结果是日期 → 读得懂，不提醒', async () => {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('命名');
+  const head = [...HEAD];
+  ws.addRow(['命名配制信息表']);
+  ws.addRow(head);
+  const r = order({ 使用人姓名: '陈大明', 公历生日: '2020年01月01日' });
+  ws.addRow(head.map((h) => (h === '序号' ? 1 : h === '父亲生日' ? { formula: 'DATE(1960,2,19)', result: new Date(Date.UTC(1960, 1, 19)) } : r[h] ?? '')));
+  const [res] = await E.processFiles([{ name: '名正言顺技术单 10.11.2026（1）.xlsx', buffer: Buffer.from(await wb.xlsx.writeBuffer()) }], OPTS);
+  assert.strictEqual(bad(res.orders[0]).length, 0, res.orders[0].flags.map((f) => f.text).join(' | '));
 });
