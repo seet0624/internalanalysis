@@ -41,6 +41,7 @@
     if (typeof v === 'object') {
       if (v.richText) return v.richText.map(function (r) { return r.text; }).join('');
       if (v.text != null) return String(v.text);
+      if (v.result instanceof Date) return v.result.toISOString().slice(0, 10);
       if (v.result != null) return String(v.result);
       if (v instanceof Date) return v.toISOString().slice(0, 10);
     }
@@ -1030,11 +1031,11 @@
         if (/未出生|未出世|待产|待產|预产|預產|待定|还没出生|還沒出生/.test(bdText)) nb('公历生日写「' + bdText + '」');
         else { redCell('公历生日'); add({ kind: 'birth-odd', level: 'high', problem: true, who: '下单者', text: '公历生日「' + bdText + '」日期格式不对（会不会是新生儿）— 问下单者' }); }
       }
-      // 父亲生日 / 母亲生日 …：写了却读不出日期 → 标红，有问题（写「不详」不算错）
+      // 父亲生日 / 母亲生日 …：写了却读不出日期 → 标红，有问题（不详 / 无 / 已故 / 写农历的不算错）
       Object.keys(C).forEach(function (h) {
         if (!/生日/.test(h) || h === '公历生日' || /农历|農曆|阴历|陰曆/.test(h)) return;
         var v = get(h).trim();
-        if (isBlank(v) || parseBirthday(v) || /不详|不詳|不清楚|未知|不知道/.test(v)) return;
+        if (isBlank(v) || parseBirthday(v) || /不详|不詳|不清楚|未知|不知道|不记得|不記得|忘记|忘記|已故|过世|過世|去世|农历|農曆|阴历|陰曆|^(无|無|没有|沒有|否|\/|n\/?a|nil)$/i.test(v)) return;
         redCell(h);
         ask(h + '「' + v + '」日期格式不对', '下单者');
       });
