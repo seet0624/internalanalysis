@@ -1152,6 +1152,7 @@
       pend.forEach(function (p) {
         var pc = cell(p.h);
         if (redHeads[p.h] || !pc || filledCells[pc.address] || isRedCell(pc)) return; // already red (rule or source)
+        (o.pendCells = o.pendCells || []).push({ h: p.h, row: o.rows.length, why: p.why });   // 每一行都记（检查页第二行要用）
         var on = choice[p.h] === true, decided = Object.prototype.hasOwnProperty.call(choice, p.h);
         add({ kind: 'pending', level: 'mid', pending: { h: p.h, on: on, decided: decided },
           text: '「' + p.why + '」要备注跟着红，但备注看来只是祝福语 — ' + (decided ? (on ? '已选：标红' : '已选：不标红') : '要不要标红？（现在没标红）') });
@@ -1182,7 +1183,7 @@
     });
     result.orders = orderList.map(function (o) {
       return { key: o.key, seq: o.seq, person: o.person, title: o.title, flags: o.flags, urgent: o.urgent, autoUrgent: o.autoUrgent, babyUrgent: o.babyUrgent, solo: o.solo, skip: o.skip, gender: o.gender,
-        autoProblem: o.autoProblem, problem: o.problem, newborn: !!o.newborn, family: o.family || null, fields: o.fields || [] };
+        autoProblem: o.autoProblem, problem: o.problem, newborn: !!o.newborn, family: o.family || null, fields: o.fields || [], pendCells: o.pendCells || [], rowCount: o.rows.length };
     });
     result.isWatch = isWatch; result.splitBrand = splitBrand;
 
@@ -1653,9 +1654,10 @@
           if (want.v !== got.v) rep.errors.push(who(p[0]) + ' 的「' + p[2] + '」应该是「' + (want.v || '（空）') + '」，你写「' + (got.v || '（空）') + '」');
           // 待确认（规则交给审核人选的格子）：员工红不红都不算错，另外列出来
           var po = asMade.orders.filter(function (x) { return x.key === p[0]; })[0];
-          var pf = po ? po.flags.filter(function (x) { return x.kind === 'pending' && x.pending && x.pending.h === p[2]; }) : [];
+          // 这一行的待确认（只有一行的名正言顺会复制成两行：第二行跟第一行一样）
+          var pf = po ? (po.pendCells || []).filter(function (x) { return x.h === p[2] && (x.row === +p[1] || (x.row === 1 && po.rowCount === 1)); }) : [];
           // 规则要红的格子（例如第二行备注写了子时出生）照样算，不能藏进待确认
-          if (pf.length && !want.red) { rep.pending.push({ key: p[0], person: who(p[0]), row: +p[1], h: p[2], value: got.v, red: got.red, why: pf.map(function (x) { return x.text.replace(/ — [^—]*$/, ''); }).join('；') }); return; }
+          if (pf.length && !want.red) { rep.pending.push({ key: p[0], person: who(p[0]), row: +p[1], h: p[2], value: got.v, red: got.red, why: pf.map(function (x) { return '「' + x.why + '」要备注跟着红，但备注看来只是祝福语'; }).join('；') }); return; }
           if (want.red !== got.red) rep.red.push({ key: p[0], person: who(p[0]), row: +p[1], h: p[2], value: got.v, want: want.red, why: want.red ? redWhy(p[0], p[2]) : '规则看不出这一格要红' });
         });
       } catch (err) { rep.errors.push('检查失败：' + (err && err.message || err)); }
