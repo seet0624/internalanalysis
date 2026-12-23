@@ -169,10 +169,12 @@ for (const col of ['公历生日', '父亲生日']) {
     const only2 = await run({ [col]: '2月19日0年0196' });
     assert.strictEqual(only2.length, 1);
     assert.ok(only2[0].problem && bad(only2[0]).length === 1, only2[0].flags.map((f) => f.text).join(' | '));
+    assert.ok(bad(only2[0])[0].text.endsWith('（第二行）'));
     const both = await run({});
     assert.ok(!both[0].problem);
     const r1bad = order({ ...row1, [col]: '2月19日0年0196' });
     const [r] = await E.processFiles([await sheet('名正言顺技术单 10.11.2026（1）.xlsx', [r1bad, { ...r1bad }])], OPTS);
     assert.strictEqual(bad(r.orders[0]).length, 1, r.orders[0].flags.map((f) => f.text).join(' | '));
+    assert.ok(!bad(r.orders[0])[0].text.includes('第二行'));
   });
 }

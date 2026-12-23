@@ -749,7 +749,11 @@
       }
       var add = function (f) { if (first) o.flags.push(f); };
       // 生日写错：第二行写错也算有问题（两行写一样只记一次）
-      var addAnyRow = function (f) { if (!o.flags.some(function (g) { return g.text === f.text; })) o.flags.push(f); };
+      var addAnyRow = function (f) {
+        if (o.flags.some(function (g) { return g.text === f.text || g.text === f.text + '（第二行）'; })) return;
+        if (!first) f.text += '（第二行）';
+        o.flags.push(f);
+      };
       if (first) {
         var orig = originals[key] || {};
         o.fields = headerOrder.map(function (h) {
