@@ -215,13 +215,13 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     const HD = ['订单编号', '会员姓名', '服务中心编号', '服务中心名称', '商品标题', '财务审核时间'], code = i => 'A2000' + ('0' + i).slice(-2);
     const file = rows => { const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([HD].concat(rows)), '订单'); return { name: '订单列表.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from(X.write(wb, { type: 'buffer', bookType: 'biff8' })) }; };
     const o = (no, c, d) => [no, '学员假', c, '假中心' + c, '假工具', ago(d)];
-    const p = await open('handbook/'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; let sent = null, hist = [], drop = false, hold = null;
+    const p = await open('handbook/'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; let sent = null, hist = [], drop = false, hold = null, nid = 1;
     const cs = []; for (let i = 1; i <= 35; i++) cs.push({ id: i, code: code(i), name: '假中心' + i, email: 'c' + i + '@example.com' }); cs.push({ id: 90, code: 'A200090', name: '假双', email: 'x@example.com' }, { id: 91, code: 'A200090', name: '假双', email: 'y@example.com' });
     let late; const gate = new Promise(g => { late = g; });   // 名单比文件晚到
     await p.context().route(/mail_centers\?/, async r => { await gate; return r.fulfill({ status: 200, headers: h, json: cs }); });
     await p.context().route(/mail_templates/, r => r.fulfill({ status: 200, headers: h, json: [{ id: 1, title: '假格式', subject: '平常主旨', body: '平常内容' }] }));
-    await p.context().route(/mail_outbox/, r => r.fulfill({ status: 200, headers: h, json: hist })); await p.context().route(/mail_notice_files/, r => r.fulfill({ status: 200, headers: h, json: [] }));
-    await p.context().route(/rpc\/mail_notice_queue/, async r => { if (r.request().method() !== 'POST') return r.fulfill({ status: 200, headers: h }); if (drop) return r.abort(); sent = r.request().postDataJSON(); if (hold) await hold; return r.fulfill({ status: 200, headers: h, json: 1 }); });
+    await p.context().route(/mail_outbox/, r => r.fulfill(hist ? { status: 200, headers: h, json: hist } : { status: 500, headers: h, body: '' })); await p.context().route(/mail_notice_files/, r => r.fulfill({ status: 200, headers: h, json: [] }));
+    await p.context().route(/rpc\/mail_notice_queue/, async r => { if (r.request().method() !== 'POST') return r.fulfill({ status: 200, headers: h }); if (drop) return r.abort(); sent = r.request().postDataJSON(); if (hold) await hold; return r.fulfill({ status: 200, headers: h, json: nid }); });
     await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); const f = p.frameLocator('iframe[title="通知服务中心"]'), $ = (s, o) => f.locator(s, o), picked = () => $('#picked').innerText(), row = c => $('#clist li', { hasText: c + ' ·' });
     const yes = async () => { await $('dialog[open] .gn-ok').click(); await p.waitForTimeout(500); }, close = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); }, put = async x => { await $('#odFile').setInputFiles(x); await p.waitForTimeout(500); };
     await $('#odPick').waitFor(); await still(p); await p.waitForTimeout(500);
@@ -241,10 +241,21 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     ok('写平常通知时改天数：勾的、写的都不动', await picked() === '已勾 1 个' && await row(code(3)).locator('input').isChecked() && await $('#body').inputValue() === '给三号的通知');
     await put(file([o('Z1.', code(3), 30), o('N4.', code(4), 24)])); ok('写到一半放文件：先问', /换成超期提醒/.test(await $('dialog[open]').innerText())); await close(); ok('不要：原样', await $('#body').inputValue() === '给三号的通知' && await $('#tpl').inputValue() === '1');
     await put(file([o('Z1.', code(3), 30), o('N4.', code(4), 24)])); await yes(); ok('换掉：寄过的单不再勾，新的单才勾', await picked() === '已勾 1 个' && await row(code(3)).locator('input').isChecked() && /已排队寄出/.test(await row(code(4)).innerText()), await picked());
-    const at = new Date().toISOString(); hist = [['sent', 3], ['cancelled', 4]].map(([status, i]) => ({ id: i, notice_id: 9, status, error: null, mail_centers: { code: code(i), name: '假' }, mail_notices: { subject: '超期订单提醒（假）', created_by: '假客服', created_at: at } }));
-    await $('#reload').click(); await p.waitForTimeout(700); ok('取消了的那封：不再标已寄', !/已排队寄出/.test(await row(code(4)).innerText()));
-    await p.reload(); await p.waitForTimeout(500); if (!(await $('#odPick').count())) await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); await $('#clist label').first().waitFor(); await still(p); await p.waitForTimeout(500);
-    await put(file([o('Z1.', code(3), 30), o('N5.', code(5), 24)])); ok('重开页面：今天寄过的标出来、不自动勾', /今天寄过/.test(await row(code(3)).innerText()) && !(await row(code(3)).locator('input').isChecked()) && await picked() === '已勾 1 个', await picked());
+    const at = new Date().toISOString(), H = l => { hist = l.map(([status, i, nid], k) => ({ id: k, notice_id: nid, center_id: i, status, error: null, mail_centers: { code: code(i), name: '假' }, mail_notices: { subject: '超期订单提醒（假）', created_by: '假客服', created_at: at } })); }, re = async () => { await $('#reload').click(); await p.waitForTimeout(700); }, tag = c => row(c).innerText();
+    // 同一个中心寄两封：先寄旧单（通知 101），多出来的单再寄（通知 102）
+    const two = file([o('P20.', code(6), 20), o('P6.', code(6), 6)]), send = async () => { await $('#send').click(); await yes(); await close(); };
+    const fresh = async () => { hist = []; await p.reload(); await p.waitForTimeout(500); if (!(await $('#odPick').count())) await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); await $('#clist label').first().waitFor(); await still(p); await p.waitForTimeout(500); };
+    const both = async () => { await fresh(); await put(two); nid = 101; await send(); await $('#grace').fill('5'); nid = 102; await send(); };
+    await both(); ok('两封都寄了：已排队', /已排队寄出/.test(await tag(code(6))));
+    H([['cancelled', 6, 101], ['sent', 6, 102]]); await re(); ok('第一封取消：只有那一单变回没寄', /另有 1 单没寄 · 最久 15 天/.test(await tag(code(6))), await tag(code(6)));
+    await both(); H([['sent', 6, 101], ['failed', 6, 102]]); await re(); ok('第二封没寄出：只有第二单没寄，讲出来', /另有 1 单没寄 · 最久 1 天 · 上次没寄出/.test(await tag(code(6))), await tag(code(6)));
+    await fresh(); H([['sent', 6, 101], ['cancelled', 6, 102]]); await re(); await put(two); ok('重开页面：有一封寄过，标今天寄过、不自动勾', /今天寄过/.test(await tag(code(6))) && await picked() === '还没勾', await tag(code(6)));
+    await fresh(); await put(file([o('Q1.', code(7), 30), o('Q2.', code(8), 30)])); ok('两个中心勾好', await picked() === '已勾 2 个'); sent = null; H([['queued', 7, 200]]); await $('#send').click(); await p.waitForTimeout(600);
+    ok('同事刚寄过：拿掉、叫人再看，没有寄', /刚刚寄过/.test(await $('dialog[open]').innerText()) && await picked() === '已勾 1 个' && !sent); await close();
+    await $('#body').fill('Dear [Service Center Name], 没有单'); ok('订单清单被删掉：不能寄', await $('#send').isDisabled() && /Order List/.test(await $('#problems').innerText()));
+    await row(code(9)).locator('label').click(); await $('#tpl').selectOption('1'); ok('换成平常格式：自动勾的拿掉，自己勾的留着', await picked() === '已勾 1 个' && await row(code(9)).locator('input').isChecked(), await picked());
+    hist = null; await p.reload(); await p.waitForTimeout(500); if (!(await $('#odPick').count())) await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); await $('#clist label').first().waitFor(); await still(p); await p.waitForTimeout(500);
+    await put(two); ok('纪录读不到：讲出来、不自动勾', /不知道今天寄过/.test(await $('#odWarn').innerText()) && await picked() === '还没勾', await picked());
     ok('没有程序错误', !p.errs.filter(e => !/Failed to load|ERR_FAILED/.test(e)).length, p.errs);
   });
   test('通知服务中心：云端出错会讲', async () => {

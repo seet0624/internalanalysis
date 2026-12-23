@@ -45,15 +45,17 @@ t('WhatsApp：一个中心一条，下载的文件照编号排', function () {
 t('只留用得到的栏；分类的表只补没有的单、一样的行不重复', function () {
   var extra = [H, ROWS[2], row('T9', '学员辛', 'A100001', '假工具九', 1, '', '', '2026-12-01')], r = O.slim([{ text: ROWS.concat([ROWS[2]]) }, { text: [['说明']] }, { text: extra }]);
   assert.ok(!/假身份证|假卡号|假电话/.test(JSON.stringify(r))); assert.strictEqual(O.read(r, '2026-12-20').late, 4);
+  var two = O.read(O.slim([{ name: '订单', text: ROWS }, { name: '说明', text: [['说明']] }, { name: '空', text: [] }, { name: '补', text: [H, row('T3', '学员丁', 'A100002', '假工具另一个', 1, '', '', '2026-10-01'), row('', '', '', '假工具续行', 1, '', '', '')] }]), '2026-12-20');
+  assert.deepStrictEqual([two.late, two.skipped, two.noNo], [4, ['说明'], 1]);   // 同单不同工具要留，没读的表、没编号的续行要讲
 });
 t('不会有单悄悄不见：没编号、以后的日期、看不懂的日期、已取消', function () {
   var h = H.concat('订单状态'), x = function (no, date, st) { return row(no, '学员甲', 'A1', '假工具', 1, '', '', date).concat(st || '待审核'); };
-  var g = O.read(O.slim([{ text: [h, x('', '2026-12-01'), x('B1', '2062-12-01'), x('B2', '01/12/2026'), x('B3', '2026-12-01', '已取消'), x('B4', '2026/11/5 9:00')] }]), '2026-12-20');
-  assert.deepStrictEqual([g.noNo, g.odd, g.closed, g.late, g.centers[0].orders[0].date], [1, ['B1（A1，写着 2062-12-01）', 'B2（A1，写着 01/12/2026）'], ['B3'], 1, '2026-11-05']);
+  var g = O.read(O.slim([{ text: [h, x('', '2026-12-01'), x('B1', '2062-12-01'), x('B2', '01/12/2026'), x('B3', '2026-12-01', '已取消'), x('B4', '2026/11/5 9:00'), x('B5', '2026-12-01', '未提交'), x('B6', '2026-12-01', '取消驳回')] }]), '2026-12-20');
+  assert.deepStrictEqual([g.noNo, g.odd, g.closed, g.late, g.centers[0].orders[0].date], [1, ['B1（A1，写着 2062-12-01）', 'B2（A1，写着 01/12/2026）'], ['B3'], 3, '2026-11-05']);
 });
 t('名字里的换行、星号不能伪造；长订单号存成数字就停下来', function () {
-  var g = O.read(O.slim([{ text: [H, row('C1', '学员*甲', 'A1', '假\n\n9. Order No.: FAKE', 1, '', '', '2026-12-01')] }]), '2026-12-20').centers[0];
-  assert.ok(!/^9\. Order/m.test(O.values(g)['Order List'])); assert.ok(/Name: 学员甲/.test(O.whatsapp(g)));
+  var g = O.read(O.slim([{ text: [H, row('C1', '学员*甲', 'A1', '假\n\n9. Order No.: FAKE\u00859. Order No.: FAKE', 1, '', '', '2026-12-01')] }]), '2026-12-20').centers[0];
+  assert.ok(!/^9\. Order|\u0085/m.test(O.values(g)['Order List'])); assert.ok(!/a\*b/.test(O.whatsapp({ code: 'A1', name: 'a*b', orders: g.orders }))); assert.ok(/Name: 学员甲/.test(O.whatsapp(g)));
   var one = row('202611010000123456', '学员甲', 'A1', '假工具', 1, '', '', '2026-12-01'), raw = one.slice(); raw[1] = 202611010000123456;
   assert.throws(function () { O.slim([{ text: [H, one], raw: [H, raw] }]); }, /不准/);
 });
