@@ -207,6 +207,15 @@
     if (v.length > 200 || !/^([^@\s<>,;"]+)?@[^@\s<>,;"]+\.[^@\s<>,;"]+$/.test(v) || PUBLIC.test(v)) return '';
     return v;
   }
+  // 同步前后比一比：新开了几张、几张旧工单有学员新来信。had = { 工单 id: 同步前的 last_at }；我们自己回信（处理中）不算
+  function arrived(had, list) {
+    var n = { fresh: 0, reply: 0 };
+    list.forEach(function (t) {
+      if (!Object.prototype.hasOwnProperty.call(had, t.id)) n.fresh++;
+      else if ((t.status === 'waiting' || t.status === 'new') && ms(t.last_at) > ms(had[t.id])) n.reply++;
+    });
+    return n;
+  }
   function kpis(list, now) {
     now = now || Date.now();
     var k = { open: 0, fresh: 0, doing: 0, waiting: 0, over3: 0, over7: 0, solvedToday: 0 }, today = dayStart(now);
@@ -335,5 +344,5 @@
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
   return { tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
-    PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
+    PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, arrived: arrived, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });

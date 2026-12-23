@@ -401,11 +401,28 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 .tpl-pv{margin:10px 12px;padding:0;border-radius:1px;background:var(--sunk);box-shadow:0 0 0 10px var(--sunk);font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .tpl-card footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}
 .tpl-grid>.meta{grid-column:1/-1}
+/* 同步好了：上面跳出一张小卡（信封插图是 Krea 画的），几秒后自己收起；滑鼠停在上面就不收 */
+.sync-pop{position:fixed;left:50%;top:84px;margin-left:-180px;z-index:70;width:360px;overflow:hidden;border-radius:20px;border:1px solid #D4B47A;color:#3B2A14;background:linear-gradient(#FAF6ED,#FFFDF8 70%);
+  box-shadow:0 34px 80px -26px rgba(60,40,8,.5),0 2px 10px rgba(60,40,8,.08);text-align:center}
+.sync-pop::after{content:"";position:absolute;inset:6px;border:1px solid rgba(184,135,58,.3);border-radius:14px;pointer-events:none}
+.sync-pop img{display:block;width:100%;height:186px;object-fit:cover;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.sync-pop b{display:block;margin-top:4px;font:700 24px/1.3 'Noto Serif SC','Songti SC',serif;letter-spacing:.06em}
+.sync-pop p{margin:8px 28px 0;font-size:14.5px;line-height:1.6;color:#5F4B2C}
+.sync-pop small{display:block;margin:6px 0 24px;font-size:12.5px;color:#7A6538}
+.sync-pop button{position:absolute;z-index:1;top:14px;right:14px;width:32px;height:32px;border:1px solid rgba(184,135,58,.35);border-radius:50%;background:rgba(255,253,248,.85);color:#7A5A22;font:300 18px/1 system-ui,sans-serif;cursor:pointer}
+.sync-pop i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:linear-gradient(90deg,#E2C27E,#B8873A);transform-origin:left}
+[data-theme="dark"] .sync-pop{background:#1B1712;border-color:#6E5A34;color:#F1E3C4;box-shadow:0 34px 80px -20px rgba(0,0,0,.8)}
+[data-theme="dark"] .sync-pop img{filter:brightness(.82)}
+[data-theme="dark"] .sync-pop p{color:#D5C6A6}[data-theme="dark"] .sync-pop small{color:#B5A27C}
+@media (max-width:420px){.sync-pop{left:12px;right:12px;margin:0;width:auto}}
 /* 动效：换页淡入、视窗弹出、提示滑上来、打开工单时信件一封封出现。电脑设了「减少动态」就都不动 */
 @media (prefers-reduced-motion:no-preference){
   .v-in{animation:mVin .26s cubic-bezier(.2,.8,.2,1) both}
   dialog[open]:not(.g-notice){animation:mDin .22s cubic-bezier(.2,.8,.2,1)}
   dialog[open]::backdrop{animation:mFade .22s ease}
+  .sync-pop:not([hidden]){animation:mPop .46s cubic-bezier(.2,1.25,.35,1) both}
+  .sync-pop.out{animation:mPopOut .24s ease-in both}
+  .sync-pop img{animation:mPopImg .9s cubic-bezier(.2,.8,.2,1) both}
   .toast:not([hidden]){animation:mToast .24s cubic-bezier(.2,.8,.2,1)}
   .msgs.fresh>.chat,.msgs.fresh>.day{animation:mBub .3s calc(var(--i,0) * 40ms) cubic-bezier(.2,.8,.2,1) both}
   .tpl-card{transition:transform .15s,box-shadow .15s,border-color .15s}
@@ -414,6 +431,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 @keyframes mVin{from{opacity:0;transform:translateY(8px)}}
 @keyframes mDin{from{opacity:0;transform:translateY(8px) scale(.98)}}
 @keyframes mFade{from{opacity:0}}
+@keyframes mPop{from{opacity:0;transform:translateY(-26px) scale(.9)}}
+@keyframes mPopOut{to{opacity:0;transform:translateY(-18px) scale(.97)}}
+@keyframes mPopImg{from{transform:scale(1.12)}}
 @keyframes mToast{from{opacity:0;transform:translate(-50%,10px)}}
 @keyframes mBub{from{opacity:0;transform:translateY(6px)}}
 /* Krea 影片：侧栏山雾（播起来才淡入，盖在静态图上）、开场水墨散开（multiply：米纸白变透明，只看到墨） */
@@ -809,8 +829,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   <div class="v-body" id="vBody"></div>
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
+<div role="status"><div class="sync-pop" id="syncPop" hidden><img src="sync-done.webp" width="720" height="372" alt=""><button type="button" id="syncPopX" aria-label="关掉">×</button><b>同步好了</b><p id="syncPopT"></p><small id="syncPopS"></small><i></i></div></div>
 
-<script src="mail.js?v=20261223a"></script>
+<script src="mail.js?v=20261224a"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -1971,10 +1992,32 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (state.r.view === 'ticket') return openTicket(state.r.id, true);
     }).catch(report).then(function () { state.busy = false; });
   }
+  // 「同步好了」小卡：n = { fresh: 新开几张, reply: 几张有学员新回信 }；不知道就不写数字
+  var popT, popEnd;
+  function synced(n) {
+    var p = $('syncPop'), parts = [];
+    if (n && n.fresh) parts.push('新开 ' + n.fresh + ' 张工单');
+    if (n && n.reply) parts.push(n.reply + ' 张有学员新回信');
+    $('syncPopT').textContent = !n ? '工单已经更新。' : parts.length ? parts.join('，') + '。' : '没有新来信，已经是最新的。';
+    var d = new Date(); $('syncPopS').textContent = 'Gmail · ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    clearTimeout(popEnd); p.classList.remove('out'); p.hidden = false; popWait(5000);
+  }
+  function popWait(ms) {
+    var bar = $('syncPop').querySelector('i'); clearTimeout(popT);
+    if (bar.getAnimations) bar.getAnimations().forEach(function (a) { a.cancel(); });
+    if (!ms) return;
+    if (bar.animate) bar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ms, fill: 'forwards' });
+    popT = setTimeout(popClose, ms);
+  }
+  function popClose() { popWait(0); var p = $('syncPop'); p.classList.add('out'); popEnd = setTimeout(function () { p.hidden = true; }, 240); }
+  $('syncPopX').addEventListener('click', popClose);
+  $('syncPop').addEventListener('mouseenter', function () { popWait(0); });
+  $('syncPop').addEventListener('mouseleave', function () { if (!$('syncPop').classList.contains('out')) popWait(2500); });
   // 立即同步：叫 Apps Script 马上跑一次（它跑完一定会报平安），看到报平安的时间变了就重新整理；最多等 60 秒
   $('syncNow').addEventListener('click', function () {
     var b = $('syncNow'), before = state.lastSeen, until = Date.now() + 60000;
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(state.webUrl)) return;
+    var had = {}; state.tickets.forEach(function (t) { had[t.id] = t.last_at || ''; }); var knew = state.loaded;   // 同步前的样子，等一下算多了几张
     b.disabled = true; b.setAttribute('aria-label', '同步中…'); b.title = '同步中…';
     // 跨网域拿不到回应内容，只要送到就好；结果看报平安的时间
     var lost = false;
@@ -1990,8 +2033,8 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     poll().then(function (how) {
       if (how === 'lost') fail('立即同步连不上 Apps Script（网络或网址有问题）。定时同步每分钟照常跑。');
       if (how === 'slow') fail('立即同步 60 秒还没跑完：可能定时同步正在传附件，等一下会自动更新。一直这样的话，请老板看 Apps Script 网页应用程式有没有发布新版本。');
-      if (how === 'done') toast('同步好了');
-      refresh();
+      if (how !== 'done') return refresh();
+      return loadTickets().then(function () { synced(knew ? Mail.arrived(had, state.tickets) : null); refresh(); });
     }).catch(report).then(function () { b.disabled = false; b.setAttribute('aria-label', '立即同步'); b.title = '立即同步：不用等，马上叫 Gmail 收信、寄信、传附件'; });
   });
 
