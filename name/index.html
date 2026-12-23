@@ -727,12 +727,13 @@ function stripRel(t){ if(REL_FULL[t])return ''; var arr=Array.from(t);
 // 只是称呼、不是人名的词（例如「爱人：刘一二」里的「爱人」），不能拿去比对撞字撞音
 var REL_WORDS={}; '爱人 配偶 伴侣 前任 现任 前夫 前妻 丈夫 妻子 老公 老婆 先生 太太 对象 公公 婆婆 岳父 岳母 继父 继母 继子 继女 姥姥 姥爷 孩子 健在 未婚 原配 调整名 数易名 第一任 第二任 第三任 曾用名 原名 现用名'.split(' ').forEach(function(w){REL_WORDS[w]=1;});
 // 「不详 / 不清楚 / 不知道」这类是说不知道名字，不是人名
-var NO_NAME_RE=/不详|不祥|不清楚|不知道|不晓得|未知|不记得|记不得|忘记|忘了|暂无|没有|保密|待定|未定|未取|没取|不明|路上|没下来|未下来|还没|唐氏/;
+var NO_NAME_RE=/不详|不祥|不清楚|不知道|不晓得|未知|不记得|记不得|忘记|忘了|暂无|没有|保密|待定|未定|未取|没取|不明|路上|没下来|未下来|还没|唐氏|未出生|尚未|暂未|未育|未有|无儿女|无子女|冇|独生/;
+function noName(c){ return NO_NAME_RE.test(c)||NO_NAME_RE.test(Array.from(String(c)).map(norm).join('')); } // 繁体「沒有」「暫無」「不詳」也算没写名字
 // 括号里的名字：「名正言顺：蒋小朋，蒋小苇」后面写几个都认；「李小花（李小冬）」「张小雪（曾用名：张小雨，张小月）」这种另一个名字也拿来比
 var BR_KEY=/(名正言[顺順]|新名字?|改名[为為]?|更名[为為]?|改[为為成]|换成|曾用名|原名|现用名|现在用|现任|前任|原)\s*[\uff1a:\u4e2d为]?/g;
 function bracketNames(inner){ var out=[], s=String(inner||''), after=s.search(/名正言[顺順]|新名|改名|更名|改[为為成]|换成/);
   s.replace(BR_KEY,'，').split(/[\uff0c,\u3001\uff1b;\/\s\uff1a:和及]+/).forEach(function(tok,i){ var c=cjkOnly(tok); var n=Array.from(c).length;
-    if(n<2||n>4||NULLS[c]||REL_WORDS[c]||NO_NAME_RE.test(c)||/^[属屬已与與跟同继繼前现現大小二三老]/.test(c))return;
+    if(n<2||n>4||NULLS[c]||REL_WORDS[c]||noName(c)||/^[属屬已与與跟同继繼前现現大小二三老]/.test(c))return;
     if(isSurname(c[0])||(after>=0&&s.indexOf(tok)>after)){ if(out.indexOf(c)<0)out.push(c); } });
   return out; }
 function splitNames(text){ var t=String(text==null?'':text); if(NULLS[t.trim()])return [];
@@ -746,7 +747,7 @@ function splitNames(text){ var t=String(text==null?'':text); if(NULLS[t.trim()])
   t=t.replace(/([\u4e00-\u9fff]{2,3})[和与與及跟改]([\u4e00-\u9fff]{2,3})/g,function(m,x,y){ return isSurname(x[0])&&isSurname(y[0])?x+'，'+y:m; }); // 括号拿掉要留分隔，不然「罗小红（…）配偶」会黏成「罗小红配偶」
   for(var i=0;i<NOISE.length;i++)t=t.split(NOISE[i]).join('，'); // 留分隔，「张三孩子李四」不会黏成一个名字
   var parts=t.split(/[@\uff0c,\u3001\uff1b;\uff1a:\u3000\s\/&\uff06+\uff0b\u2192\u21d2>\-]+/).concat(extra),out=[];
-  for(var j=0;j<parts.length;j++){var c=cjkOnly(parts[j]);if(!c||NULLS[c])continue; c=stripRel(c); if(c&&!NULLS[c]&&!REL_WORDS[c]&&!NO_NAME_RE.test(c)&&Array.from(c).length>=2&&!junk4(c)&&out.indexOf(c)<0)out.push(c);} return out; }
+  for(var j=0;j<parts.length;j++){var c=cjkOnly(parts[j]);if(!c||NULLS[c])continue; c=stripRel(c); if(c&&!NULLS[c]&&!REL_WORDS[c]&&!noName(c)&&Array.from(c).length>=2&&!junk4(c)&&out.indexOf(c)<0)out.push(c);} return out; }
 // 刚好四个字、开头不是姓也不是称呼（「爱人钱玉」要留）、又有吉祥词：是吉祥话，不当人名
 // 只丢含吉祥词的（扎西多吉、阿依古丽这类没有常见姓的真名要留）
 var BLESS2_RE=/健康|平安|顺利|顺畅|顺遂|幸福|快乐|如意|吉祥|富贵|发财|兴旺|兴隆|进步|长寿|安康|美满|喜乐|好运|大吉|有成|有余|满满|滚滚|临门|越好|精神|聪明|伶俐|万事|事业|财源|财运|学业|身体|常在|常乐/;
@@ -2099,6 +2100,8 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-23', title:'家人栏写繁体「沒有」不再当成人名', items:[
+    '子女、兄弟姐妹、父母栏写「沒有」「暫無」「不詳」这类繁体的，跟简体「没有」「暂无」「不详」一样当作没写，不会再把「宥」跟「沒有」的「有」判撞音','「尚未出生」「未育」「無兒女」「冇仔女」这类也当作没写']},
   {date:'2026-12-15', title:'不能上清单：只管普通技术单，提醒写清楚', items:[
     '单独发、加急、二次命名的文件可以上：不再判有问题，参考资料写一句「不能上清单登记了…，这是二次命名的文件，可以上」',
     '普通技术单照样判有问题，红字写「🚫 不能上」，并写清楚登记的是这张订单（订单号）还是这个名字']},
