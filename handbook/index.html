@@ -639,6 +639,7 @@ input::placeholder{color:var(--ink-faint);}
                 </sc-for>
               </ul>
               <sc-if value="{{ noTodo }}" hint-placeholder-val="{{ false }}"><p class="hd-empty">今天没有要跟进的工单。</p></sc-if>
+              <sc-if value="{{ hasTodoNote }}" hint-placeholder-val="{{ false }}"><p class="hd-empty">{{ todoNote }}</p></sc-if>
               <p class="hd-note">订单审核（工作日 9:00–11:30）：{{ rhythm.status }} · {{ rhythm.statusSub }}</p>
             </section>
           </div>
@@ -1847,7 +1848,7 @@ class Component extends DCLogic {
       doing:'status=eq.doing',
       fresh:'status=eq.new',
       waiting:'status=eq.waiting',
-      solved:'status=eq.done&solved_at=gte.'+q(d.toISOString()),
+      solved:'status=in.(done,closed)&solved_at=gte.'+q(d.toISOString()),
       overdue:'or='+encodeURIComponent('(and(status.in.(new,waiting),last_at.lt."'+t3+'"),and(status.eq.doing,updated_at.lt."'+t3+'"))')
     };
     const one=(k)=>A.cloudRest('mail_tickets?select=id&'+ask[k], { method:'HEAD', headers:{ Prefer:'count=exact' } }).then(r=>{
@@ -2261,7 +2262,7 @@ class Component extends DCLogic {
     const stats=[
       { l:'工单总数', k:'total', icon:'layers', tip:'全部邮件工单，包括已解决和已关闭的' },
       { l:'处理中', k:'doing', icon:'refresh-ccw', tone:'info', tip:'我们回了信、还没解决的' },
-      { l:'今日解决', k:'solved', icon:'check-circle-2', tone:'ok', tip:'今天（这台电脑的日期）标成已解决' },
+      { l:'今日解决', k:'solved', icon:'check-circle-2', tone:'ok', tip:'今天（这台电脑的日期）标成已解决或已关闭，跟邮件工单页同一个算法' },
       { l:'逾期工单', k:'overdue', icon:'triangle-alert', tone:'bad', tip:'超过 3 天没跟进：学员在等回信，或处理中没有新动静' }
     ].map(x=>({ l:x.l, n:num(x.k), tip:x.tip, el:ic(x.icon,34,1.7),
       iconCls:'hd-stat-i'+(x.tone?' '+x.tone:''), numCls:'hd-stat-n'+(x.tone==='bad'&&tc&&tc.overdue>0?' bad':'') }));
@@ -2307,7 +2308,7 @@ class Component extends DCLogic {
     const dark=(typeof document!=='undefined')&&document.documentElement.getAttribute('data-theme')==='dark';
 
     return Object.assign(this.homeVals(S, goId), this.chatVals(S, flat), {
-      funcs, fnHits, hasFnHits:fnHits.length>0, flows, stats, tkNote, hasTkNote:!!tkNote, todos, todoCount:String(todos.length), noTodo:todos.length===0, quick,
+      funcs, fnHits, hasFnHits:fnHits.length>0, flows, stats, tkNote, hasTkNote:!!tkNote, todos, todoCount:tc?String(todos.length):'—', noTodo:!!tc&&!tkErr&&todos.length===0, todoNote:tkNote, hasTodoNote:!!tkNote, quick,
       tkAlerts, noTkAlerts:tkAlerts.length===0, tkAlertEmpty:tkErr||(!tc?'正在读取工单…':'没有逾期或等回复的工单。'),
       bellDot:bellN>0, bellAria:bellN>0?('通知：'+(tc.fresh?tc.fresh+' 张新工单':'')+(tc.fresh&&tc.waiting?'，':'')+(tc.waiting?tc.waiting+' 封学员来信等回复':'')):'通知与公告',
       kbCats, recentViews, noRecentViews:recentViews.length===0, annTop:annList.slice(0,3), annAllList:annList, annCount:String(annList.length),

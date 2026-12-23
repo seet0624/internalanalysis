@@ -5,3 +5,6 @@ repair/*.json
 # 测试脚本不小心留下的截图资料夹
 undefined/
 __pycache__/
+# 真的海外手册内容（handbook/test.js 可以拿来试），不能公开
+*.b64
+os_handbook*
