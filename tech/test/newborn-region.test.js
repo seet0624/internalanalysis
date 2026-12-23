@@ -160,3 +160,19 @@ test('父亲生日是公式格子、结果是日期 → 读得懂，不提醒', 
   const [res] = await E.processFiles([{ name: '名正言顺技术单 10.11.2026（1）.xlsx', buffer: Buffer.from(await wb.xlsx.writeBuffer()) }], OPTS);
   assert.strictEqual(bad(res.orders[0]).length, 0, res.orders[0].flags.map((f) => f.text).join(' | '));
 });
+
+for (const col of ['公历生日', '父亲生日']) {
+  test(`名正言顺第二行${col}写错 → 也算有问题；两行都错只记一次`, async () => {
+    const no2 = no();
+    const row1 = order({ 订单编号: no2, 使用人姓名: '陈大明', 公历生日: '2020年01月01日', 父亲生日: '1960年02月19日' });
+    const run = async (r2) => (await E.processFiles([await sheet('名正言顺技术单 10.11.2026（1）.xlsx', [row1, { ...row1, ...r2 }])], OPTS))[0].orders;
+    const only2 = await run({ [col]: '2月19日0年0196' });
+    assert.strictEqual(only2.length, 1);
+    assert.ok(only2[0].problem && bad(only2[0]).length === 1, only2[0].flags.map((f) => f.text).join(' | '));
+    const both = await run({});
+    assert.ok(!both[0].problem);
+    const r1bad = order({ ...row1, [col]: '2月19日0年0196' });
+    const [r] = await E.processFiles([await sheet('名正言顺技术单 10.11.2026（1）.xlsx', [r1bad, { ...r1bad }])], OPTS);
+    assert.strictEqual(bad(r.orders[0]).length, 1, r.orders[0].flags.map((f) => f.text).join(' | '));
+  });
+}

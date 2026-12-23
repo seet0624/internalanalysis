@@ -748,6 +748,8 @@
         o.dupRow.text = '这一单在这个文件里有 ' + o.sameRows.length + ' 行一模一样（第 ' + o.sameRows.join('、') + ' 行）— 重复了，请删掉多的那行' + (isNaming ? '（名正言顺留两行）' : '');
       }
       var add = function (f) { if (first) o.flags.push(f); };
+      // 生日写错：第二行写错也算有问题（两行写一样只记一次）
+      var addAnyRow = function (f) { if (!o.flags.some(function (g) { return g.text === f.text; })) o.flags.push(f); };
       if (first) {
         var orig = originals[key] || {};
         o.fields = headerOrder.map(function (h) {
@@ -1029,7 +1031,7 @@
         if (nbName && bdT <= yearAgo) add({ kind: 'ask', level: 'high', problem: true, who: '下单者', text: '使用人姓名写「' + get('使用人姓名').trim() + '」像新生儿，但公历生日 ' + bdText + ' 已满一岁 — 问下单者是不是新生儿' });
       } else if (!isBlank(bdText)) {
         if (/未出生|未出世|待产|待產|预产|預產|待定|还没出生|還沒出生/.test(bdText)) nb('公历生日写「' + bdText + '」');
-        else { redCell('公历生日'); add({ kind: 'birth-odd', level: 'high', problem: true, who: '下单者', text: '公历生日「' + bdText + '」日期格式不对（会不会是新生儿）— 问下单者' }); }
+        else { redCell('公历生日'); addAnyRow({ kind: 'birth-odd', level: 'high', problem: true, who: '下单者', text: '公历生日「' + bdText + '」日期格式不对（会不会是新生儿）— 问下单者' }); }
       }
       // 父亲生日 / 母亲生日 …：写了却读不出日期 → 标红，有问题（不详 / 无 / 已故 / 写农历的不算错）
       Object.keys(C).forEach(function (h) {
@@ -1037,7 +1039,7 @@
         var v = get(h).trim();
         if (isBlank(v) || parseBirthday(v) || /不详|不詳|不清楚|未知|不知道|不记得|不記得|忘记|忘記|已故|过世|過世|去世|农历|農曆|阴历|陰曆|^(无|無|没有|沒有|否|\/|n\/?a|nil)$/i.test(v)) return;
         redCell(h);
-        ask(h + '「' + v + '」日期格式不对', '下单者');
+        addAnyRow({ kind: 'ask', level: 'high', problem: true, who: '下单者', text: h + '「' + v + '」日期格式不对 — 问下单者' });
       });
       // 名字和生日都空，备注写了预产期 → 还没出生的新生儿
       if (!o.newborn && !bd && /预产|預產/.test(remarks) && (nbName || isBlank(get('使用人姓名')))) nb('备注写了预产期');
