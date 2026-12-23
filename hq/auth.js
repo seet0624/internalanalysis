@@ -183,7 +183,7 @@
   // 退出前先跳一个确认窗口；按「退出」才登出回首页（Esc、取消都不会登出）
   function confirmLogout() {
     if (document.querySelector('link[href*="gold.css"]')) {
-      ask('退出后要重新输入账号和密码才能使用。', { title: '确定要退出吗？', ok: '退出' }).then(function (yes) { if (yes) { logout(); location.href = ROOT + '?bye=1'; } });
+      ask('退出后要重新输入账号和密码才能使用。', { title: '确定要退出吗？', ok: '退出' }).then(function (yes) { if (yes) { logout(); turn(ROOT + '?bye=1', { kind: 'bye' }); } });
       return;
     }
     var d = document.createElement('dialog');
@@ -191,7 +191,7 @@
     d.innerHTML = '<form method="dialog"><h2>确定要退出吗？</h2><p>退出后要重新输入账号和密码才能使用。</p>' +
       '<div class="g-confirm-acts"><button type="submit" value="no" class="btn" autofocus>取消</button><button type="submit" value="yes" class="btn primary pri">退出</button></div></form>';
     document.body.appendChild(d);
-    d.addEventListener('close', function () { var yes = d.returnValue === 'yes'; d.remove(); if (yes) { logout(); location.href = ROOT + '?bye=1'; } });   // ?bye：回到登入页时播退出过场
+    d.addEventListener('close', function () { var yes = d.returnValue === 'yes'; d.remove(); if (yes) { logout(); turn(ROOT + '?bye=1', { kind: 'bye' }); } });   // ?bye：回到登入页时播退出过场
     d.showModal();
   }
   // 系统提醒框（取代浏览器的 alert / confirm）：回传 Promise，'ok' 继续、'back' 返回、'close' 关掉。所有文字都会 esc
@@ -410,13 +410,159 @@
     d.addEventListener('close', function () { d.remove(); });
     d.showModal();
   }
-  window.HQAuth = { theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, profile: function () { var s = session(); if (s) mountProfile(s); }, notice: notice, say: say, ask: ask, input: input, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudRead: cloudRead, cloudRest: cloudRest, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
+  // ---------- 换页转场（全站同一套） ----------
+  // 按下去马上动：一张水墨画带着金色 logo 盖过来，下一页在画下面载入，好了就揭开。
+  // 像 PPT 那样有好几种动作（FX）配好几张画（BG，handbook/assets/img/vt-*.webp），洗牌轮流：全部出过一轮才会再出现同一个
+  // 不用浏览器内建的 @view-transition：它会停住旧画面、等新页面载完才动，大的页面会觉得卡。
+  // 登入、退出用金光（跟登入过场接得上）；设了「减少动态」就直接换页。
+  // 页面自己决定什么时候算好：<script data-ready="dom"> 等程序跑完，data-ready="某个class" 等 <html> 有那个 class；没写 = 画面读完就揭开
+  var VT = 'hq-vt', COVER = 380, LIFT = 560, root = document.documentElement, vtKind = 'paper', vtTimer = 0, vtLeaving = false;
+  var FX = ['up', 'side', 'door', 'blind', 'circle', 'slant', 'dots', 'clock'], BG = ['hills', 'bamboo', 'lotus', 'clouds', 'plum', 'night'], vtF = 'up', vtB = 'hills';
+  // 洗好的牌放在这个分页里（跨页记得住），抽完再洗；新一轮的第一张不会跟上一张一样
+  function vtDraw(name, all, peek) {   // peek：只看下一张是什么，不抽走
+    var key = VT + '-' + name, d = {};
+    try { d = JSON.parse(sessionStorage.getItem(key) || '{}') || {}; } catch (e) {}
+    var left = (Array.isArray(d.left) ? d.left : []).filter(function (x) { return all.indexOf(x) >= 0; });
+    if (!left.length) {
+      left = all.slice();
+      for (var i = left.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = left[i]; left[i] = left[j]; left[j] = x; }
+      if (left[0] === d.last) left.push(left.shift());
+    }
+    var got = peek ? left[0] : left.shift();
+    try { sessionStorage.setItem(key, JSON.stringify({ left: left, last: peek ? d.last : got })); } catch (e) {}
+    return got;
+  }
+  function vtImg(b) { return ROOT + 'handbook/assets/img/vt-' + b + (theme() === 'dark' && b !== 'night' ? '-d' : '') + '.webp'; }
+  var vtRM = matchMedia('(prefers-reduced-motion: reduce)').matches;   // 载入时问一次：离开页面的那一刻再问不准
+  function vtStill() { return vtRM; }
+  function vtSet(s, k) {
+    clearTimeout(vtTimer);
+    if (!s) { ['data-vt', 'data-vt-k', 'data-vt-d', 'data-vt-f'].forEach(function (a) { root.removeAttribute(a); }); return; }
+    root.setAttribute('data-vt-f', vtF); root.style.setProperty('--hqvt-img', 'url("' + vtImg(vtB) + '")');
+    if (k) root.setAttribute('data-vt-k', k);
+    if (theme() === 'dark' && k !== 'bye') root.setAttribute('data-vt-d', '');
+    root.setAttribute('data-vt', s);
+  }
+  function vtLift() { vtSet('lift'); vtTimer = setTimeout(vtSet, LIFT + 40); }
+  function vtStyle() {
+    // --hqvt 是 0→100 的进度；cover 用它盖上，lift 用它揭开，方向一致（从哪边盖来，就往另一边走）
+    var P = 'html[data-vt]', st = document.createElement('style'), css = '', t = 'transparent';
+    var V = 'calc(var(--hqvt)*1%)', mask = function (f, cover, lift) {
+      [['cover', cover], ['lift', lift]].forEach(function (x) { css += 'html[data-vt-k=paper][data-vt-f=' + f + '][data-vt=' + x[0] + ']::before{-webkit-mask:' + x[1] + ';mask:' + x[1] + '}'; });
+    };
+    var full = function (g) { return g + ' 0 0/100% 100% no-repeat'; };
+    mask('side', full('linear-gradient(90deg,#000 ' + V + ',' + t + ' 0)'), full('linear-gradient(90deg,' + t + ' ' + V + ',#000 0)'));
+    var h = 'calc(var(--hqvt)*.5%)', h2 = 'calc(100% - var(--hqvt)*.5%)', o1 = 'calc(50% - var(--hqvt)*.5%)', o2 = 'calc(50% + var(--hqvt)*.5%)';
+    mask('door', full('linear-gradient(90deg,#000 ' + h + ',' + t + ' 0 ' + h2 + ',#000 0)'), full('linear-gradient(90deg,#000 ' + o1 + ',' + t + ' 0 ' + o2 + ',#000 0)'));
+    mask('blind', 'linear-gradient(90deg,#000 ' + V + ',' + t + ' 0) 0 0/12.5% 100%', 'linear-gradient(90deg,' + t + ' ' + V + ',#000 0) 0 0/12.5% 100%');
+    mask('circle', full('radial-gradient(circle farthest-corner,#000 ' + V + ',' + t + ' 0)'), full('radial-gradient(circle farthest-corner,' + t + ' ' + V + ',#000 0)'));
+    var e = 'calc(var(--hqvt)*1.2% - 20%)', e2 = 'calc(var(--hqvt)*1.2%)';
+    mask('slant', full('linear-gradient(115deg,#000 ' + e + ',' + t + ' ' + e2 + ')'), full('linear-gradient(115deg,' + t + ' ' + e + ',#000 ' + e2 + ')'));
+    mask('dots', 'radial-gradient(circle farthest-corner,#000 ' + V + ',' + t + ' 0) 0 0/96px 96px', 'radial-gradient(circle farthest-corner,' + t + ' ' + V + ',#000 0) 0 0/96px 96px');
+    mask('clock', full('conic-gradient(#000 ' + V + ',' + t + ' 0)'), full('conic-gradient(' + t + ' ' + V + ',#000 0)'));
+    st.textContent = '@property --hqvt{syntax:"<number>";inherits:false;initial-value:100}' +
+      P + '::before,' + P + '::after{content:"";position:fixed;z-index:2147483646;pointer-events:none}' +
+      P + '::before{inset:-3px 0;pointer-events:auto;border:solid #C9A25A;border-width:3px 0;background:var(--hqvt-img) center/cover no-repeat,radial-gradient(ellipse 60% 55% at 50% 46%,#FFFDF6 0,#F8F0DF 60%,#F1E5CC 100%)}' +
+      P + '[data-vt-d]::before{background:var(--hqvt-img) center/cover no-repeat,radial-gradient(ellipse 60% 55% at 50% 46%,#2A2313 0,#161A21 55%,#0F1217 100%);border-color:#8C6B24}' +
+      'html[data-vt-k=gold]::before,html[data-vt-k=bye]::before{border:0;background:radial-gradient(circle at 50% 50%,#FFF6DD 0,#F7D58C 38%,#E2AE55 75%,#C98E3A 100%)}' +
+      'html[data-vt-k=gold][data-vt-d]::before{background:radial-gradient(circle at 50% 50%,#4A3716 0,#241B10 40%,#0F1217 100%)}' +
+      P + '::after{inset:0;margin:auto;width:110px;height:105px;background:url(' + ROOT + 'hq/brand/shuyi-logo-gold.png) center/contain no-repeat;filter:drop-shadow(0 4px 14px rgba(120,70,10,.3))}' + css +
+      'html[data-vt-k=paper][data-vt=cover]::before{animation:hqVtP ' + COVER + 'ms cubic-bezier(.45,.05,.25,1) both}' +
+      'html[data-vt-k=paper][data-vt=lift]::before{animation:hqVtP ' + LIFT + 'ms cubic-bezier(.5,0,.25,1) both;pointer-events:none}' +
+      'html[data-vt-k=paper][data-vt-f=up][data-vt=cover]::before{animation:hqVtUp ' + COVER + 'ms cubic-bezier(.5,0,.15,1) both}' +
+      'html[data-vt-k=paper][data-vt-f=up][data-vt=lift]::before{animation:hqVtOff ' + LIFT + 'ms cubic-bezier(.7,0,.2,1) both}' +
+      P + '[data-vt=cover]::after{animation:hqVtLogo 200ms ' + (COVER - 200) + 'ms ease-out both}' +
+      P + '[data-vt=hold]::after{animation:hqVtBreath 1.8s .3s ease-in-out infinite}' +
+      P + '[data-vt=lift]::after{animation:hqVtLogoOff 200ms ease-in both}' +
+      'html:not([data-vt-k=paper])[data-vt=cover]::before{animation:hqVtFade ' + COVER + 'ms ease reverse both}' +
+      'html:not([data-vt-k=paper])[data-vt=lift]::before{animation:hqVtFade ' + LIFT + 'ms ease both}' +
+      '@keyframes hqVtP{from{--hqvt:0}to{--hqvt:100}}@keyframes hqVtUp{from{transform:translateY(101%)}}@keyframes hqVtOff{to{transform:translateY(-101%)}}@keyframes hqVtFade{to{opacity:0}}' +
+      '@keyframes hqVtLogo{from{opacity:0;transform:scale(.86)}}@keyframes hqVtLogoOff{to{opacity:0;transform:scale(1.08)}}@keyframes hqVtBreath{50%{opacity:.6}}' +
+      '@media print{' + P + '::before,' + P + '::after{display:none}}';
+    document.head.appendChild(st);
+  }
+  // 换到站内另一页。o = { replace, kind: 'paper'（预设）| 'gold' | 'bye' }
+  function turn(url, o) {
+    o = o || {};
+    if (vtLeaving) return;
+    var go = function () { if (o.replace) location.replace(url); else location.href = url; };
+    vtKind = o.kind || 'paper';
+    // 有没存的资料：页面会先问要不要离开，不能先盖住
+    var ask = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(ask);
+    if (vtStill() || ask.defaultPrevented) { go(); return; }
+    if (root.getAttribute('data-vt') === 'hold') { go(); return; }   // 已经盖着（例如首页马上转走）
+    vtLeaving = true; vtF = vtDraw('fx', FX); vtB = vtDraw('bg', BG);
+    vtSet('cover', vtKind);
+    setTimeout(go, COVER);
+    vtTimer = setTimeout(function () { vtLeaving = false; vtLift(); }, 10000);   // 十秒还没换过去（网络断了）：揭开，让人能再按
+  }
+  function vtArrive() {
+    var m = null, nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+    try { m = JSON.parse(sessionStorage.getItem(VT) || 'null'); sessionStorage.removeItem(VT); } catch (e) {}
+    vtStyle();
+    if (!m || Date.now() - m.t > 15000 || vtStill() || nav.type === 'reload' || /[?&]bye=/.test(location.search)) return false;
+    if (FX.indexOf(m.f) >= 0) vtF = m.f; if (BG.indexOf(m.b) >= 0) vtB = m.b;
+    vtSet('hold', m.k);
+    var ready = me.getAttribute('data-ready'), done = false;
+    var lift = function () { if (done) return; done = true; if (vtLeaving) return; vtLift(); enter(); };
+    var ok = function () { return !ready ? document.readyState !== 'loading' : ready === 'dom' ? vtDom : root.classList.contains(ready); }, vtDom = false;
+    document.addEventListener('DOMContentLoaded', function () { vtDom = true; });
+    var wait = setInterval(function () { if (ok() || done) { clearInterval(wait); setTimeout(lift, 60); } }, 30);
+    setTimeout(lift, 6000);   // 再慢也不能一直盖着
+    return true;
+  }
+  // 放在门户右边那一格里的页面（订购单提醒、通知服务中心）：转场、登入都交给外面那一页
+  var framed = window.top !== window;
+  function vtInit() {
+    if (framed) return false;
+    var on = vtArrive();
+    // 下一张画先载，按下去才不会等图
+    window.addEventListener('load', function () { if (vtStill()) return; setTimeout(function () { new Image().src = vtImg(vtDraw('bg', BG, true)); }, 800); });
+    window.addEventListener('pagehide', function () {
+      try { sessionStorage.setItem(VT, JSON.stringify({ t: Date.now(), k: vtKind, f: vtF, b: vtB })); } catch (e) {}
+      if (!vtStill()) vtSet('hold', vtKind);   // 按「上一页」回来时，画面是盖着的，再揭开
+    });
+    window.addEventListener('pageshow', function (e) {
+      if (!e.persisted) return;
+      vtLeaving = false; vtKind = 'paper'; try { sessionStorage.removeItem(VT); } catch (x) {}
+      if (root.hasAttribute('data-vt')) vtLift();
+    });
+    var inside = function (e) {   // 这一下会不会换到站内另一页
+      var a = e.target.closest && e.target.closest('a[href]');
+      if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return null;
+      var to = new URL(a.href, location.href);
+      return to.href.indexOf(ROOT) === 0 && (to.pathname !== location.pathname || to.search !== location.search) && /(\/|\.html)$/.test(to.pathname) ? to : null;
+    };
+    document.addEventListener('pointerdown', function (e) {   // 按下去就先载，放开时已经在路上
+      var to = e.button === 0 && inside(e); if (!to) return;
+      var l = document.createElement('link'); l.rel = 'prefetch'; l.href = to.href.split('#')[0]; document.head.appendChild(l);
+    });
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var to = inside(e); if (!to) return;
+      e.preventDefault(); turn(to.href);
+    });
+    return on;
+  }
+  // 同一页里换画面（门户的首页 / 知识中心、工单总览 / 设定…）：内容小小动一下，几种轮流
+  var IN = {
+    up: { opacity: 0, transform: 'translateY(18px)' }, left: { opacity: 0, transform: 'translateX(34px)' },
+    right: { opacity: 0, transform: 'translateX(-34px)' }, zoom: { opacity: 0, transform: 'scale(.975)' }
+  };
+  function viewIn(el) {
+    if (!el || !el.animate || vtStill()) return;
+    el.animate([IN[vtDraw('in', Object.keys(IN))], { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+  // 进入动画：刚打开页面时才播（gold.css 的 .g-enter），1.6 秒后拿掉，之后画面重画不会再播
+  function enter() { root.classList.add('g-enter'); setTimeout(function () { root.classList.remove('g-enter'); }, 1600); }
 
-  if (isHQ) return;
+  window.HQAuth = { turn: turn, turnAs: function (k) { vtKind = k; }, viewIn: viewIn, theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, profile: function () { var s = session(); if (s) mountProfile(s); }, notice: notice, say: say, ask: ask, input: input, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudRead: cloudRead, cloudRest: cloudRest, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
+
+  if (isHQ) { vtInit(); return; }
   // 其他页：没登入、或这个身份不能进 → 回首页
   var s = session();
   if (!s || !can(here(), s)) {
-    location.replace(ROOT + (s ? '?denied=' : '?next=') + encodeURIComponent(here()));
+    (framed ? window.top.location : location).replace(ROOT + (s ? '?denied=' : '?next=') + encodeURIComponent(here()));
     return;
   }
   // 只有老板能看办公室（首页）：其他人点「国内客服系统 / 审核总部」直接回自己的首页（国内：国内客服系统首页 cs/；海外：海外门户），不经过首页
@@ -426,13 +572,11 @@
       if (!a) return;
       var to = new URL(a.getAttribute('href'), location.href), home = new URL(ROOT).pathname;
       if (to.origin === location.origin && (to.pathname === home || to.pathname === home + 'index.html')) {
-        e.preventDefault(); location.href = ROOT + (s.role === 'os' ? 'handbook/' : 'cs/');
+        e.preventDefault(); turn(ROOT + (s.role === 'os' ? 'handbook/' : 'cs/'));
       }
     }, true);
   }
-  // 进入动画：刚打开页面时才播（gold.css 的 .g-enter），1.6 秒后拿掉，之后画面重画不会再播
-  document.documentElement.classList.add('g-enter');
-  setTimeout(function () { document.documentElement.classList.remove('g-enter'); }, 1600);
+  if (!vtInit()) enter();   // 有转场的，等幕布揭开才播进入动画
   // 顶栏右上角的个人选单（像手机软件）：头像 + 名字，点开有更换头像、显示名称、深色模式、退出
   // 头像、名字只存在这台电脑（localStorage），同一个账号几个人共用时各自的电脑可以不一样
   document.addEventListener('DOMContentLoaded', function () { mountProfile(s); });

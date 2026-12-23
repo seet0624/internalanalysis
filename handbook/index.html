@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html><head>
-<script src="../hq/auth.js?v=20261224a" data-nobadge></script>
+<script src="../hq/auth.js?v=20261224b" data-nobadge data-ready="os-ready"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
-<style>x-dc{display:none!important}/* 载入中：接着登入过场的金光和金色 logo，logo 呼吸发光；载好就淡出 */body::before,body::after{content:"";position:fixed;z-index:9999;pointer-events:none;transition:opacity .5s ease,visibility 0s .5s}body::before{inset:0;background:radial-gradient(circle at 50% 50%,#FFF6DD 0,#F7D58C 38%,#E2AE55 75%,#C98E3A 100%)}body::after{inset:0;margin:auto;width:110px;height:105px;background:url(../hq/brand/shuyi-logo-gold.png) center/contain no-repeat;filter:drop-shadow(0 4px 14px rgba(120,70,10,.35));animation:osBreath 1.8s ease-in-out infinite}html[data-theme=dark] body::before{background:radial-gradient(circle at 50% 50%,#4A3716 0,#241B10 40%,#0F1217 100%)}html[data-theme=dark] body::after{filter:drop-shadow(0 0 18px rgba(233,194,122,.45))}html.os-ready body::before,html.os-ready body::after{opacity:0;visibility:hidden}@keyframes osBreath{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.07);opacity:1;filter:drop-shadow(0 0 30px rgba(255,236,180,.95))}}@media (prefers-reduced-motion:reduce){body::after{animation:none}}</style>
+<style>x-dc{display:none!important}/* 载入中：接着登入过场的金光和金色 logo，logo 呼吸发光；载好就淡出 */body::before,body::after{content:"";position:fixed;z-index:9999;pointer-events:none;transition:opacity .5s ease,visibility 0s .5s}body::before{inset:0;background:radial-gradient(circle at 50% 50%,#FFF6DD 0,#F7D58C 38%,#E2AE55 75%,#C98E3A 100%)}body::after{inset:0;margin:auto;width:110px;height:105px;background:url(../hq/brand/shuyi-logo-gold.png) center/contain no-repeat;filter:drop-shadow(0 4px 14px rgba(120,70,10,.35));animation:osBreath 1.8s ease-in-out infinite}html[data-theme=dark] body::before{background:radial-gradient(circle at 50% 50%,#4A3716 0,#241B10 40%,#0F1217 100%)}html[data-theme=dark] body::after{filter:drop-shadow(0 0 18px rgba(233,194,122,.45))}html[data-vt=hold] body::before,html[data-vt=hold] body::after{display:none}html.os-ready body::before,html.os-ready body::after{opacity:0;visibility:hidden}@keyframes osBreath{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.07);opacity:1;filter:drop-shadow(0 0 30px rgba(255,236,180,.95))}}@media (prefers-reduced-motion:reduce){body::after{animation:none}}</style>
 
 <meta name="robots" content="noindex, nofollow">
 <title>数易 · 海外客服门户</title>
@@ -204,6 +204,22 @@ header{padding-right:clamp(16px,2.4vw,24px)!important}
 .os-side.mini .os-grp{height:1px;padding:0;margin:12px 14px 8px;background:var(--line);pointer-events:none}
 .os-side.mini .os-badge{position:absolute;top:3px;right:6px;min-width:16px;height:16px;padding:0 4px;font-size:10px;line-height:16px}
 .os-side.mini nav{padding:10px 8px 24px!important}
+#osTools iframe{width:100%;height:calc(100vh - var(--top,81px));height:calc(100dvh - var(--top,81px));border:0}
+/* 左栏收起时的名称牌：一滴墨从左栏流出来。.goo 里的形状先糊再拉硬（#osGoo），靠近就粘成水颈；字在外面一层，不会糊 */
+.os-drip{position:fixed;left:0;top:0;width:340px;height:100vh;z-index:45;pointer-events:none;overflow:hidden;visibility:hidden;transition:visibility 0s .4s}
+.os-drip.on{visibility:visible;transition-delay:0s}
+.os-drip .goo{position:absolute;inset:0;filter:url(#osGoo) drop-shadow(0 10px 16px rgba(10,16,30,.28))}
+.os-drip i{position:absolute;left:0;top:0;background:#0E1626}
+.os-drip .root{width:34px;height:60px;margin:-30px 0 0 -25px;border-radius:50%;transform:translate(-20px,var(--y)) scaleY(.4);transition:transform .42s cubic-bezier(.3,.9,.3,1)}
+.os-drip .drop{width:30px;height:30px;margin:-15px 0 0 -6px;border-radius:50%;transform:translate(-34px,var(--y));transition:transform .62s cubic-bezier(.3,1.3,.45,1)}
+.os-drip .pill{width:var(--w);height:42px;margin-top:-21px;border-radius:21px;transform:translate(calc(-20px - var(--w)),var(--y)) scale(.7,.8);transition:transform .46s cubic-bezier(.3,1.45,.45,1),width .3s cubic-bezier(.3,1.2,.4,1)}
+.os-drip span{position:absolute;left:18px;top:0;height:42px;margin-top:-21px;padding:0 20px;display:flex;align-items:center;white-space:nowrap;font-size:15px;font-weight:600;letter-spacing:.04em;color:#F0D9A6;opacity:0;transform:translate(-26px,var(--y));transition:opacity .14s,transform .46s cubic-bezier(.3,1.3,.45,1)}
+.os-drip.on .root{transform:translate(0,var(--y))}
+.os-drip.on .drop{transform:translate(8px,var(--y))}
+.os-drip.on .pill{transform:translate(18px,var(--y))}
+.os-drip.on span{opacity:1;transform:translate(0,var(--y));transition:opacity .22s .12s,transform .46s cubic-bezier(.3,1.3,.45,1)}
+.os-drip.set *{transition:none!important}
+@media (prefers-reduced-motion:reduce){.os-drip,.os-drip *{transition:none!important}}
 .os-dot{position:absolute;top:9px;right:10px;width:8px;height:8px;border-radius:50%;background:#C0392B;box-shadow:0 0 0 2px var(--card)}
 @media (max-height:900px){.os-fn{min-height:38px;font-size:15px}.os-grp{padding-top:10px}.os-sep{margin:8px 14px 6px}}
 @media (max-height:800px){.os-fn{min-height:35px}.os-side nav{padding-top:4px!important;padding-bottom:10px!important}.os-side>div:first-child{padding-top:16px!important}}
@@ -277,7 +293,7 @@ header{padding-right:clamp(16px,2.4vw,24px)!important}
 #hd-flow{scroll-margin-top:96px}
 #hd-flow:focus{outline:2px solid var(--gold);outline-offset:3px}
 /* 知识中心、公告、设置：独立页面 */
-.hd-page{display:flex;flex-direction:column;gap:18px;animation:fadeIn .3s}
+.hd-page{display:flex;flex-direction:column;gap:18px}
 .hd-ph{margin:0;font-family:var(--serif);font-weight:900;font-size:clamp(26px,3.4vw,36px);color:var(--ink)}
 .hd-psub{margin:6px 0 0;font-size:15px;line-height:1.7;color:var(--ink-soft)}
 .hd-kb-hero{padding:28px clamp(18px,3vw,32px);border:1px solid var(--line);border-radius:18px;background:linear-gradient(120deg,var(--card) 50%,var(--gold-lt))}
@@ -511,7 +527,7 @@ input::placeholder{color:var(--ink-faint);}
       <div style="{{ mainWrapStyle }}">
 
         <sc-if value="{{ isSearch }}" hint-placeholder-val="{{ false }}">
-          <div style="animation:fadeIn .3s;max-width:900px;">
+          <div style="max-width:900px;">
             <div style="font-family:var(--serif);font-size:22px;font-weight:700;color:var(--ink);">搜索结果</div>
             <div style="margin-top:6px;font-size:13.5px;color:var(--ink-soft);">关键词「{{ query }}」 · {{ searchCount }} 条</div>
             <sc-if value="{{ hasFnHits }}" hint-placeholder-val="{{ false }}">
@@ -571,6 +587,8 @@ input::placeholder{color:var(--ink-faint);}
             </div>
           </div>
         </sc-if>
+
+        <div id="osTools"></div>
 
         <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
           <div class="hd-home">
@@ -788,7 +806,7 @@ input::placeholder{color:var(--ink-faint);}
         </sc-if>
 
         <sc-if value="{{ isPrint }}" hint-placeholder-val="{{ false }}">
-          <div id="print-root" style="animation:fadeIn .3s;">
+          <div id="print-root">
             <div class="no-print" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 18px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--gold);margin-bottom:30px;border-radius:var(--r);">
               <span style="font-size:13.5px;line-height:1.7;color:var(--ink-soft);">下面是全手册的纯文字版，适合打印或存成 PDF 发给新人。</span>
               <div style="display:flex;gap:10px;">
@@ -814,7 +832,7 @@ input::placeholder{color:var(--ink-faint);}
         </sc-if>
 
         <sc-if value="{{ isSection }}" hint-placeholder-val="{{ false }}">
-          <article style="animation:rise .45s both;">
+          <article>
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
               <sc-if value="{{ cur.isMust }}" hint-placeholder-val="{{ false }}">
                 <span style="font-size:11.5px;letter-spacing:.12em;color:#f5f5f4;background:#232833;padding:4px 11px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(201,154,59,.5);">必读</span>
@@ -1351,10 +1369,12 @@ input::placeholder{color:var(--ink-faint);}
           </article>
         </sc-if>
 
+        <sc-if value="{{ notTool }}" hint-placeholder-val="{{ true }}">
         <footer style="margin-top:56px;padding-top:20px;border-top:1px solid var(--line-soft);font-size:12.5px;color:var(--ink-faint);display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;">
           <span>数易 SHUYI · 客服内部业务门户</span>
           <span style="font-family:var(--latin);letter-spacing:.14em;">CUSTOMER SERVICE · INTERNAL USE</span>
         </footer>
+        </sc-if>
 
       </div>
     </main>
@@ -1501,6 +1521,8 @@ class Component extends DCLogic {
     try{ if(sessionStorage.getItem('shuyi-chat-hint')==='0') this.setState({ chatHint:false }); }catch(e){}
     try{ const m=localStorage.getItem('shuyi-os-mini'); if(m==='1'||m==='0') this.setState({ mini:m==='1' }); }catch(e){}
     try{ const r=JSON.parse(localStorage.getItem('shuyi-os-recent')||'[]'); if(Array.isArray(r)) this.setState({ seen:r.filter(x=>typeof x==='string').slice(0,6) }); }catch(e){}
+    this._drip=this.drip();
+    this._onHash=()=>this.onHash(); window.addEventListener('hashchange', this._onHash); if(location.hash) this.onHash();
     this.loadTk(); this._tk=setInterval(()=>this.loadTk(), 60000);
     // 分页在背景时不刷新：切回来，数字超过一分钟就马上重读
     this._onVis=()=>{ const tk=this.state.tk; if(!document.hidden && !(tk&&tk.at>Date.now()-60000)) this.loadTk(); };
@@ -1522,7 +1544,33 @@ class Component extends DCLogic {
     try{ window.scrollTo(0,0); }catch(e){}
   }
   doPrint(){ try{ window.print(); }catch(e){} }
-  componentWillUnmount(){ this._dead=true; clearInterval(this._tk); document.removeEventListener('visibilitychange', this._onVis); if(this._mo) this._mo.disconnect(); window.removeEventListener('resize', this._onR); window.removeEventListener('keydown', this._onKey); clearInterval(this._tick); if(this._ct) clearTimeout(this._ct); if(this._cc) clearTimeout(this._cc); const a=this._abort; this._abort=null; if(a) a.abort(); }
+  // 左栏收起时，指到（或键盘选到）图标就从左栏流出名称牌；移到下一个图标时整滴滑过去
+  drip(){
+    const box=document.createElement('div'); box.className='os-drip'; box.setAttribute('aria-hidden','true');
+    box.innerHTML='<svg width="0" height="0" style="position:absolute"><filter id="osGoo" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="6"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -10" result="g"/><feMorphology in="g" operator="dilate" radius="1.2" result="d"/><feFlood flood-color="#D9B66E"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="g"/></feMerge></filter></svg><div class="goo"><i class="root"></i><i class="drop"></i><i class="pill"></i></div><span></span>';
+    document.body.appendChild(box);
+    const txt=box.querySelector('span'); let cur=null;
+    const off=()=>{ if(!cur) return; if(cur.dataset.tip){ cur.title=cur.dataset.tip; delete cur.dataset.tip; } cur.removeAttribute('aria-label'); cur=null; box.classList.remove('on'); };
+    const at=(e)=>{ const t=e.target.closest&&e.target.closest('.os-side.mini .os-fn,.os-side.mini .os-fold'); return t&&(e.type==='focusin'?t.matches(':focus-visible'):e.pointerType!=='touch')?t:null; };
+    const show=(e)=>{
+      const t=at(e); if(t===cur) return; const was=box.classList.contains('on'); off(); if(!t) return;
+      const name=(t.querySelector('.os-t')||t).textContent.trim(), badge=t.querySelector('.os-badge'); if(!name) return; cur=t;
+      if(t.title){ t.dataset.tip=t.title; t.removeAttribute('title'); } t.setAttribute('aria-label', name+(badge?'，'+badge.getAttribute('aria-label'):''));   // 浏览器自己的小方块提示先收起来，不要两个一起出现
+      txt.textContent=name; const r=t.getBoundingClientRect(), side=t.closest('.os-side').getBoundingClientRect();
+      if(!was) box.classList.add('set');   // 第一次出现：先摆到那个高度，再流出来
+      box.style.left=side.right+'px'; box.style.setProperty('--y',(r.top+r.height/2)+'px'); box.style.setProperty('--w',txt.offsetWidth+'px');
+      if(!was){ void box.offsetWidth; box.classList.remove('set'); }
+      box.classList.add('on');
+    };
+    const list=[['pointerover',show],['focusin',show],['focusout',off],['click',off],['scroll',off]];
+    list.forEach(x=>document.addEventListener(x[0],x[1],true)); document.documentElement.addEventListener('pointerleave',off);
+    return ()=>{ list.forEach(x=>document.removeEventListener(x[0],x[1],true)); document.documentElement.removeEventListener('pointerleave',off); box.remove(); };
+  }
+  // 换画面（首页、知识中心、某一节…）用全站同一个淡入
+  componentDidUpdate(){ const r=this.state.route, k=r.type+'|'+(r.id||''); if(this._rk&&this._rk!==k) HQAuth.viewIn(document.querySelector('main')); this._rk=k;
+    this.toolFrames();
+    if(r.type!=='tool' && this.FUNCS.some(f=>f.tool&&'#'+f.tool===location.hash)) history.replaceState(null,'',location.pathname+location.search); }
+  componentWillUnmount(){ this._dead=true; if(this._drip) this._drip(); window.removeEventListener('hashchange', this._onHash); clearInterval(this._tk); document.removeEventListener('visibilitychange', this._onVis); if(this._mo) this._mo.disconnect(); window.removeEventListener('resize', this._onR); window.removeEventListener('keydown', this._onKey); clearInterval(this._tick); if(this._ct) clearTimeout(this._ct); if(this._cc) clearTimeout(this._cc); const a=this._abort; this._abort=null; if(a) a.abort(); }
 
   // ═══ 首页 ═══
   brandIcon(size){
@@ -1887,14 +1935,26 @@ class Component extends DCLogic {
   // 业务功能：只放这个门户真的有的工具（外部页面 + 手册里的判定器），顺序 = 平常最常用在前
   FUNCS = [
     { href:'mail/', title:'邮件工单', icon:'mail', sub:'Gmail 来信变工单，看、指派、回信', badge:'fresh' },
-    { href:'orders/', title:'订购单提醒', icon:'file-plus', sub:'按服务中心分开，打包 zip 下载' },
+    { tool:'orders', title:'订购单提醒', icon:'file-plus', sub:'按服务中心分开，打包 zip 下载' },
     { id:'bd-sc', title:'服务中心判定器', icon:'building-2', sub:'算档位与补 PV' },
     { id:'rl-rule', title:'改线判定器', icon:'user-round-check', sub:'邀约人／安置人能不能改' },
     { id:'bd-logi', title:'物流速查', icon:'truck', sub:'发货 · 集运 · 包裹' },
     { id:'bd-fx', title:'后台汇率转换器', icon:'coins', sub:'各币别换算美金' },
     { id:'bd-team', title:'停运编号对照', icon:'users-round', sub:'旧编号查现服务中心' },
-    { href:'notice/', title:'通知服务中心', icon:'plane', sub:'放文件，勾服务中心，各寄一封' }
+    { tool:'notice', title:'通知服务中心', icon:'plane', sub:'放文件，勾服务中心，各寄一封' }
   ];
+  // 订购单提醒、通知服务中心：各自的网页放在右边这一格（<iframe>），网址是 #orders / #notice；打开过就留着，切走再回来已选的文件、写好的字还在
+  goTool(id){
+    if(!this.FUNCS.some(f=>f.tool===id)) return;
+    this.setState({ route:{type:'tool',id}, query:'', nav:false }); try{ window.scrollTo(0,0); }catch(e){}
+  }
+  toolFrames(){
+    const box=document.getElementById('osTools'), r=this.state.route, on=r.type==='tool'&&!(this.state.query||'').trim()?r.id:''; if(!box) return;
+    if(on && !box.querySelector('[data-t="'+on+'"]')){ const f=document.createElement('iframe'); f.dataset.t=on; f.title=this.FUNCS.find(x=>x.tool===on).title; f.src=on+'/'; box.appendChild(f); }
+    box.style.setProperty('--top', document.querySelector('main').previousElementSibling.offsetHeight+'px');
+    box.querySelectorAll('iframe').forEach(f=>{ f.style.display=f.dataset.t===on?'block':'none'; });
+  }
+  onHash(){ const id=location.hash.slice(1); if(id) this.goTool(id); else if(this.state.route.type==='tool') this.home(); }
   home(){ this.setState({ route:{type:'home'}, query:'', nav:false }); try{ window.scrollTo(0,0); }catch(e){} }
   // 铃铛：工单提醒 + 公告，都在「公告与资讯」页
   goAnn(){ this.page('news'); }
@@ -2135,6 +2195,7 @@ class Component extends DCLogic {
     const isPhrases=!isSearch && route.type==='phrases';
     const isHome=!isSearch && route.type==='home';
     const isSection=!isSearch && route.type==='section';
+    const isTool=!isSearch && route.type==='tool';
     const isKb=route.type==='kb' && !isSearch, isNews=!isSearch && route.type==='news', isSettings=!isSearch && route.type==='settings';
 
     const openSet=new Set(S.open||[]);
@@ -2184,9 +2245,9 @@ class Component extends DCLogic {
       cur={
         num:s.num||'', title:s.title, moduleTitle:isTool?s.title:f.m.title,
         rootLabel:isTool?'业务功能':'客服知识中心', onRoot:(e)=>{ if(e&&e.preventDefault)e.preventDefault(); if(isTool) this.home(); else this.page('kb'); },
-        showJudge:s.id==='rl-rule',
-        showLead:s.id==='os-leadtime',
-        showSC:s.id==='bd-sc',
+        showJudge:idx>=0&&s.id==='rl-rule',
+        showLead:idx>=0&&s.id==='os-leadtime',
+        showSC:idx>=0&&s.id==='bd-sc',
         isMust:this.MUST.indexOf(s.id)>=0,
         hasIntro:!!s.intro, intro:s.intro||'',
         toc:(s.blocks||[]).map((b,bi)=>b.title?{ t:b.title, href:'#blk-'+bi }:null).filter(Boolean).map((x,i)=>Object.assign(x,{ n:String(i+1).padStart(2,'0') })),
@@ -2247,12 +2308,12 @@ class Component extends DCLogic {
     const tc=this.tkCounts(), tkErr=(this.tkToday()||{}).err;
     const pd=(fn)=>(e)=>{ if(e&&e.preventDefault) e.preventDefault(); fn(); };
     const hasSec=(id)=>flat.some(x=>x.s.id===(this.ALIAS[id]||id));
-    const funcs=this.FUNCS.filter(f=>f.href||hasSec(f.id)).map(f=>{
-      const active=isSection && route.id===f.id;
+    const funcs=this.FUNCS.filter(f=>f.href||f.tool||hasSec(f.id)).map(f=>{
+      const active=f.tool?isTool&&route.id===f.tool:isSection && route.id===f.id;
       const n=f.badge&&tc?tc[f.badge]:0;
       return { title:f.title, sub:f.sub, el16:ic(f.icon,18,1.8), el28:ic(f.icon,28,1.6),
-        href:f.href||'#', target:'', tip:f.title+'：'+f.sub,
-        onGo:f.href?(()=>{}):pd(()=>this.go(f.id)),
+        href:f.href||'#'+(f.tool||''), target:'', tip:f.title+'：'+f.sub,
+        onGo:f.href?(()=>{}):f.tool?(e=>{ if(!(e&&(e.ctrlKey||e.metaKey||e.shiftKey))) this.goTool(f.tool); }):pd(()=>this.go(f.id)),
         navCls:'os-fn'+(active?' on':''), cardCls:'hd-fn'+(active?' on':''), cur:active?'page':'false',
         hasBadge:n>0, badge:n>99?'99+':String(n), badgeAria:n+' 张新工单' };
     });
@@ -2343,7 +2404,8 @@ class Component extends DCLogic {
       onSearch:(e)=>this.onSearch(e), clearSearch:()=>this.clearSearch(),
       toggleNav:()=>this.toggleNav(), closeNav:()=>this.closeNav(), home:()=>this.home(),
       isHome, isSection, isSearch, isPhrases,
-      mainWrapStyle:isHome?'max-width:1520px;margin:0 auto;padding:'+(isMobile?'16px 16px 90px;':'28px 24px 90px;'):'max-width:'+(isKb?'1440px':'1180px')+';margin:0 auto;padding:clamp(22px,3.5vw,44px) clamp(18px,4vw,48px) 90px;',
+      notTool:!isTool,
+      mainWrapStyle:isTool?'':isHome?'max-width:1520px;margin:0 auto;padding:'+(isMobile?'16px 16px 90px;':'28px 24px 90px;'):'max-width:'+(isKb?'1440px':'1180px')+';margin:0 auto;padding:clamp(22px,3.5vw,44px) clamp(18px,4vw,48px) 90px;',
       showAnn, showQL, announcements, annHasMore, annMoreLabel, annExpanded:annExpanded?'true':'false', toggleAnn:()=>this.setState({ annAll:!S.annAll }), quicklinks, moduleCards,
       cur, searchResults, searchCount, noResults,
       hasToc: !!(cur && cur.toc && cur.toc.length>1),

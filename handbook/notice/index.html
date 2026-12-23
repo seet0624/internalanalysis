@@ -4,9 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>通知服务中心 · 海外门户</title>
-<script src="../../hq/auth.js?v=20261224a" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261224b" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
-<link rel="stylesheet" href="../../hq/gold.css?v=20261223a">
+<script>
+// 这一页显示在海外门户右边；直接打开旧网址就转回门户的同一个位置
+if (window.top === window) { if (HQAuth.session()) location.replace('../#notice'); }
+else { document.documentElement.setAttribute('data-in', ''); window.addEventListener('storage', function (e) { if (e.key === 'hq-theme') document.documentElement.setAttribute('data-theme', HQAuth.theme()); }); }
+</script>
+<link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
+<link rel="stylesheet" href="../../hq/gold.css?v=20261224b">
+<style>:root{--g-kai:"Noto Serif SC Web","Songti SC","SimSun",serif}</style>
 <style>
 /* 通知服务中心：放文件、勾几个服务中心，由 Gmail（csshuyi5796）每个中心各寄一封提醒。寄出去不开工单；对方回信才会在「邮件工单」变工单 */
 :root{--bg:#F4EFE5;--surface:#FFFDF8;--sunk:#F6F1E8;--hover:#FBF6EC;--ink:#2B2620;--muted:#6F6553;--line:#E8DFCC;--field:#DCCFB4;
@@ -85,7 +92,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 <body>
 <header class="top"><div class="top-in">
   <a class="back" href="../"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>海外门户</a>
-  <div class="brand"><h1>通知服务中心</h1><p class="lead">放文件、勾服务中心，由 Gmail 每个中心各寄一封提醒。寄出去不开工单，对方回信才会进「邮件工单」。</p></div>
+  <div class="brand"><p class="in-crumb"><b>业务功能</b> / 通知服务中心</p><h1>通知服务中心</h1><p class="lead">放文件、勾服务中心，由 Gmail 每个中心各寄一封提醒。寄出去不开工单，对方回信才会进「邮件工单」。</p></div>
   <div class="top-r"><button type="button" class="theme" id="theme" hidden></button><span id="gUser"></span></div>
 </div></header>
 
