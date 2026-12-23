@@ -562,7 +562,10 @@
   // 其他页：没登入、或这个身份不能进 → 回首页
   var s = session();
   if (!s || !can(here(), s)) {
-    (framed ? window.top.location : location).replace(ROOT + (s ? '?denied=' : '?next=') + encodeURIComponent(here()));
+    var to = ROOT + (s ? '?denied=' : '?next=') + encodeURIComponent(here());
+    // 在门户那一格里：整页回登入。上层是别的网站：读它的网址会报错，改成只转这一页，不能让画面留着
+    if (framed) try { window.top.location.href; window.top.location.replace(to); return; } catch (e) {}
+    location.replace(to);
     return;
   }
   // 只有老板能看办公室（首页）：其他人点「国内客服系统 / 审核总部」直接回自己的首页（国内：国内客服系统首页 cs/；海外：海外门户），不经过首页

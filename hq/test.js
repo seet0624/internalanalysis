@@ -1,4 +1,4 @@
-// 换页转场的考题（浏览器里跑）：node hq/test.js。云端全部挡掉，不碰真资料
+// 换页转场的考题（浏览器里跑）：node hq/test.js；ONLY=名称 只跑名字有这几个字的。云端全部挡掉，不碰真资料
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const { chromium } = require('playwright');
@@ -93,6 +93,14 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     if (process.env.SHOT) { await p.waitForTimeout(500); await p.screenshot({ path: process.env.SHOT.replace('.png', '-result.png') }); }
     const [d] = await Promise.all([p.waitForEvent('download'), f.locator('#dl').click()]); ok('下载 zip', /^订购单提醒_.*\.zip$/.test(d.suggestedFilename()), d.suggestedFilename());
   });
+  test('别的网站嵌入：没登入只看到登入页', async () => {
+    const out = base.replace('127.0.0.1', 'localhost') + 'hq/gold.css', c = await browser.newContext(); await c.route(u => !/^(127\.0\.0\.1|localhost)$/.test(u.hostname), r => r.fulfill({ status: 200, json: [] }));   // localhost 当外站
+    for (const box of ['', ' sandbox="allow-scripts allow-same-origin"']) for (const u of ['name/', 'handbook/notice/', 'handbook/orders/', 'handbook/']) {
+      const p = await c.newPage(); await p.goto(out); await p.evaluate(h => { document.body.innerHTML = h; }, '<iframe src="' + base + u + '"' + box + '></iframe>');
+      let at = ''; for (let i = 0; i < 60 && !/next=/.test(at); i++) { await p.waitForTimeout(100); at = p.frames()[1].url(); }
+      ok('外站嵌入 ' + u + (box && '（sandbox）'), at.startsWith(base + '?next=') && p.url() === out, [at, p.url()]); await p.close();
+    }
+  });
   test('左栏收起：名称牌', async () => {
     const p = await open('handbook/'); await p.locator('.os-side .os-fold').click(); await p.waitForTimeout(400); const box = p.locator('.os-drip'), at = t => p.locator('.os-side .os-fn[data-tip*="' + t + '"], .os-side .os-fn[title*="' + t + '"]').first();
     await p.mouse.move(700, 500); await at('邮件工单').hover();
@@ -141,7 +149,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
       await done(p, '/' + to).catch(() => {}); const v = await log(p); ok(from + ' → ' + to, eq(v, full(from, to)), v);
     }
   });
-  await Promise.all(cases.map(([n, f]) => { const t0 = Date.now(); return f().then(() => process.env.T && console.log('  ' + n + ' ' + (Date.now() - t0) + 'ms')).catch(e => ok(n + ' 跑不完', false, String(e.message).slice(0, 200))); }));
+  await Promise.all(cases.filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY)).map(([n, f]) => { const t0 = Date.now(); return f().then(() => process.env.T && console.log('  ' + n + ' ' + (Date.now() - t0) + 'ms')).catch(e => ok(n + ' 跑不完', false, String(e.message).slice(0, 200))); }));
   await browser.close(); srv.close();
   console.log(bad ? '\n' + bad + ' 题不对' : '\n全部通过'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
