@@ -156,6 +156,26 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
   nightOpt.hang = false; nightOpt.fail = () => ({ status: 500 }); await g.clock.fastForward(90000); await g.waitForTimeout(300);
   v = [await nums(g), await todo(g)]; ok('过了一夜又读不到：说明原因，不拿昨天的数字', v[0].every(x => / —$/.test(x)) && /读不到/.test(v[1]) && !/现在显示的是/.test(v[1]), v);
 
+  // 邮件工单：按「立即同步」，好了跳出小卡
+  {
+    const p = await open(1440, 900), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }; let synced = false;
+    const tk = (id, status, at) => ({ id, status, last_at: at, created_at: at, updated_at: at, subject: '假', counterpart: 'a@example.com', priority: 'medium' }), t0 = new Date(Date.now() - 6e5).toISOString(), t1 = new Date().toISOString();
+    await p.context().route(/script\.google\.com/, r => { setTimeout(() => { synced = true; }, 1500); return r.fulfill({ status: 200, body: '' }); });
+    let auto = false, broken = false; const tm = new Date(Date.now() - 6e4).toISOString();
+    await p.context().route(/rpc\/mail_bridge_status/, r => r.fulfill({ status: 200, headers: h, json: { last_seen: synced ? t1 : auto ? tm : t0, web_url: 'https://script.google.com/macros/s/fake/exec' } }));
+    await p.context().route(/mail_tickets/, r => r.fulfill({ status: broken ? 500 : 200, headers: h, json: /status=in\.\(new/.test(decodeURIComponent(r.request().url())) ? (synced ? [tk(1, 'waiting', t1), tk(2, 'new', t1), tk(3, 'new', t1)] : [tk(1, 'doing', t0)]) : [] }));
+    await p.goto(url + 'mail/'); await p.locator('#syncNow').waitFor(); await p.waitForTimeout(500);
+    ok('同步前没有小卡', !(await p.locator('#syncPop').isVisible()));
+    auto = true;   // 按之前，定时同步刚好跑过一次：不能当成这一次的
+    await p.locator('#syncNow').click(); await p.waitForTimeout(1200); ok('还没真的同步完，不会先说好了', !(await p.locator('#syncPop').isVisible()));
+    await p.locator('#syncPop').waitFor({ timeout: 8000 }); ok('按钮恢复可以按', await p.locator('#syncNow').isEnabled()); await p.waitForTimeout(700);
+    const x = await p.locator('#syncPop').innerText(); ok('跳出「同步好了」和真的张数', /同步好了/.test(x) && /新开 2 张工单，1 张有新邮件/.test(x), x);
+    ok('插图载得到', await p.evaluate(() => document.querySelector('#syncPop img').naturalWidth > 0));
+    await p.waitForTimeout(5600); ok('几秒后自己收起', !(await p.locator('#syncPop').isVisible()));
+    synced = false; await p.reload(); await p.locator('#syncNow').waitFor(); await p.waitForTimeout(500); broken = true;
+    await p.locator('#syncNow').click(); await p.locator('dialog[open]', { hasText: '信已经同步好了，但工单还没更新到' }).waitFor({ timeout: 9000 }); ok('工单读不到：不说「同步好了」', !(await p.locator('#syncPop').isVisible()));
+  }
+
   const size = async ([w, h], dark) => {
     const q = await open(w, h, { dark });
     const r = await q.evaluate(() => {
