@@ -258,15 +258,21 @@ const CASES = require('./naming-cases.json');
       return w + '|' + r.problem + '|' + /撞|禁忌|不要的读音/.test(w) + '|' + r2.rows[0].warns.filter(w => w.indexOf('历史重名') >= 0).length + '|' + r2.problem; });
     ok(ru === '⚠ 历史重名：另一张订单（T0000000000092）也配过「陈乙丙」这个名字，系统没看到它跟这单有家人关联，只是同名；同一个名字给了两位客户，客户可能觉得不独特|false|false|0|true', '历史重名要讲清楚只是同名（不能有「撞」字，下载才不会涂红）；关联到的家人订单不算历史重名，实际 ' + ru); }
 
-  { const tw = await p.evaluate(async () => { // 自动认出的双胞胎是家人，不算历史重名
+  { const tw = await p.evaluate(async () => { // 自动认出的双胞胎是家人，不算历史重名；全名一样要标撞名
       const H = ['序号','订单编号','新名字姓氏','使用人姓名','是否双胞胎','公历生日','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
       const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
       ws.addRow(['1', 'T0000000000095', '陈', '陈庚', '是', '2020-01-01', '无', '无', '无', '无', '无', '陈辛壬', 'xīn rén', '']);
       ws.addRow(['2', 'T0000000000096', '陈', '陈癸', '是', '2020-01-01', '无', '无', '无', '无', '无', '陈辛壬', 'xīn rén', '']);
+      ws.addRow(['3', 'T0000000000101', '陈', '陈甲', '否', '2018-03-01', '无', '无', '哥哥陈子丑', '无', '无', '陈子丑', 'zǐ chǒu', '']);
+      ws.addRow(['4', 'T0000000000102', '陈', '陈乙', '否', '2016-05-01', '无', '无', '姐姐陈午申', '无', '无', '陈午未', 'wǔ wèi', '']);
+      ws.addRow(['5', 'T0000000000103', '陈', '陈丙', '否', '2014-07-01', '无', '无', '哥哥陈酉戌', '无', '无', '陈酉亥', 'yǒu hài', '']);
+      ws.addRow(['5', 'T0000000000103', '陈', '陈丙', '否', '2014-07-01', '无', '无', '哥哥陈酉戌', '无', '无', '陈酉戌', 'yǒu xū', '']);
+      ws.addRow(['6', 'T0000000000104', '陈', '陈丁', '否', '2012-09-01', '无', '无', '哥哥卯辰', '无', '无', '陈卯辰', 'mǎo chén', '']);
       const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
       await loadWithBuffers([{ name: '双胞胎同名 2026-12-15.xlsx', arrayBuffer: async () => buf }]);
-      return parsedFiles[0].audit.results.map(r => r.rows[0].warns.filter(w => w.indexOf('历史重名') >= 0).length + ':' + r.problem).join(' '); });
-    ok(tw === '0:false 0:false', '双胞胎是家人，不出历史重名（同辈免查撞字撞音），实际 ' + tw); }
+      return parsedFiles[0].audit.results.map(r => r.rows[0].warns.filter(w => w.indexOf('历史重名') >= 0).length + ':' + r.problem + ':' + r.rows.map(rw => rw.hits.some(h => sameName(h, rw)) ? '撞名' : rw.hits.filter(h => h.kind === '撞字' || h.kind === '撞音').length ? '撞' : '无').join('/')).join(' '); });
+    // 老板规则：同辈只免查「一个字、一个音一样」；全名一模一样还是要标撞名
+    ok(tw === '0:true:撞名 0:true:撞名 0:true:撞名 0:false:无 0:true:无/撞名 0:true:撞名', '双胞胎、兄弟姐妹全名一样要标撞名（不算历史重名）；只有一个字一样还是免查；几个候选名只标一样的那个；兄弟姐妹只写名也要认得，实际 ' + tw); }
 
   // 不能上清单只管普通技术单；单独发、加急、二次命名、新生儿的文件可以上（参考资料写一句）；普通的要写清楚登记的是订单还是名字
   { const bk = await p.evaluate(async () => {

@@ -924,11 +924,16 @@ function auditParsed(pf, orderDB, fname){ var blockOk=(String(fname||'').match(/
 
     // 老板规则：同辈兄弟姐妹（哥姐弟妹、堂表、双胞胎）同字同音不算问题；客户在禁忌栏/备注写了同音、同字的要求才照查
     var custAsk=/同音|同字|相同|一样|一樣|重字|重复|重複|不撞|别撞|別撞|谐音|諧音/.test(cols.taboo>=0?String(r0[cols.taboo]==null?'':r0[cols.taboo]):'')||/同音|同字|谐音|諧音|重字|不重复|不重複|相同的字|一样的字/.test(grp._notesAll||''); // 客户说「不要一样」才照查；「避开火字」「家人健康」不算
+    var sibKeep=[]; function nnm(v){ return Array.from(String(v||'').trim()).map(norm).join(''); }
     if(!custAsk){ var d0={father:cols.father>=0?String(r0[cols.father]||''):'',mother:cols.mother>=0?String(r0[cols.mother]||''):'',sib:cols.sib>=0?String(r0[cols.sib]||''):'',kids:cols.kids>=0?String(r0[cols.kids]||''):'',note1:cols.note1>=0?String(r0[cols.note1]||''):'',note2:cols.note2>=0?String(r0[cols.note2]||''):''};
-      fam=fam.filter(function(p){ return !sibExempt(p,d0); }); }
+      fam=fam.filter(function(p){ if(!sibExempt(p,d0))return true; sibKeep.push(p); return false; }); }
     var grpSur=String(cols.surname>=0&&r0[cols.surname]!=null?r0[cols.surname]:'').trim();
+    // 同辈只免查一个字、一个音一样；哪个候选名跟同辈全名一模一样，那一行还是要比，才会标撞名（只写名的补上姓）
+    var famAll=fam; function famFor(neu){ var k=nnm(neu); if(!k||!sibKeep.length)return famAll; var add=[];
+      sibKeep.forEach(function(p){ var full=p[3]?(p[4]||p[1]):(grpSur&&fg(p)===p[1]?grpSur+p[1]:p[1]); if(nnm(full)===k){ var q=p.slice(); q[4]=full; add.push(q); } });
+      return add.length?famAll.concat(add):famAll; }
     function fg(p){ var n=p[1]; if(p[3])return n; if(grpSur&&n.indexOf(grpSur)===0&&n.length>grpSur.length)return n.slice(grpSur.length); if(n.length>=3&&COMPOUND[n.slice(0,2)])return n.slice(2); if(n.length>=2&&isSurname(n[0]))return n.slice(1); return n; }
-    var rowData=rows.map(function(ri){ var neu=String(data[ri][cols.neu]==null?'':data[ri][cols.neu]).trim(); var aa=String(data[ri][cols.py]==null?'':data[ri][cols.py]);
+    var rowData=rows.map(function(ri){ var neu=String(data[ri][cols.neu]==null?'':data[ri][cols.neu]).trim(); var fam=famFor(neu); var aa=String(data[ri][cols.py]==null?'':data[ri][cols.py]);
       var sk=surLen(neu,grpSur); var surname=Array.from(neu).slice(0,sk).join(''); var given=Array.from(neu).slice(sk);
       var toneTokens=aa.split(/\s+/).filter(String); var syl=toneTokens.map(detone).filter(String);
       var surSyl=[]; if(sk&&syl.length===given.length+sk){ surSyl=syl.slice(0,sk); syl=syl.slice(sk); toneTokens=toneTokens.slice(sk); }
@@ -2100,6 +2105,9 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-23', title:'双胞胎、兄弟姐妹全名一样要标撞名', items:[
+    '同辈（哥姐弟妹、堂表、双胞胎）还是只免查一个字、一个音一样；新名跟他们的名字一模一样，会标红字「撞名：跟家人的名字一模一样」'
+  ]},
   {date:'2026-12-23', title:'新生儿的文件也可以上不能上清单的名字', items:[
     '文件名有「新生儿」的，跟单独发、加急、二次命名一样：不能上清单只写一句参考，不再判有问题'
   ]},
