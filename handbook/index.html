@@ -2,7 +2,7 @@
 <html><head>
 <script src="../hq/auth.js?v=20261225d" data-nobadge data-ready="os-ready"></script>
 <script src="../hq/update.js?v=20261225a"></script>
-<script src="../hq/side.js?v=20261225b"></script>
+<script src="../hq/side.js?v=20261225c"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <style>x-dc{display:none!important}/* 载入中：接着登入过场的金光和金色 logo，logo 呼吸发光；载好就淡出 */body::before,body::after{content:"";position:fixed;z-index:9999;pointer-events:none;transition:opacity .5s ease,visibility 0s .5s}body::before{inset:0;background:radial-gradient(circle at 50% 50%,#FFF6DD 0,#F7D58C 38%,#E2AE55 75%,#C98E3A 100%)}body::after{inset:0;margin:auto;width:110px;height:105px;background:url(../hq/brand/shuyi-logo-gold.png) center/contain no-repeat;filter:drop-shadow(0 4px 14px rgba(120,70,10,.35));animation:osBreath 1.8s ease-in-out infinite}html[data-theme=dark] body::before{background:radial-gradient(circle at 50% 50%,#4A3716 0,#241B10 40%,#0F1217 100%)}html[data-theme=dark] body::after{filter:drop-shadow(0 0 18px rgba(233,194,122,.45))}html[data-vt=hold] body::before,html[data-vt=hold] body::after{display:none}html.os-ready body::before,html.os-ready body::after{opacity:0;visibility:hidden}@keyframes osBreath{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.07);opacity:1;filter:drop-shadow(0 0 30px rgba(255,236,180,.95))}}@media (prefers-reduced-motion:reduce){body::after{animation:none}}</style>
 
@@ -131,7 +131,7 @@ window.CS = {};
 <helmet>
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="../hq/fonts/sc.css?v=20261223b"><!-- 思源黑体、Inter：跟邮件工单同一套 -->
-<link rel="stylesheet" href="../hq/gold.css?v=20261223a"><!-- 跟国内同一套：提醒框、右上角个人选单 -->
+<link rel="stylesheet" href="../hq/gold.css?v=20261225g"><!-- 跟国内同一套：提醒框、右上角个人选单 -->
 <style>
 :root{--surface:var(--card);   /* gold.css 的个人选单用 --surface（头像外圈）；这页叫 --card */
   --gold:#B8873A; --gold-mid:#C99A3B; --gold-lt:#F6ECD9; --gold-deep:#8A5E1A;
@@ -156,7 +156,8 @@ window.CS = {};
 }
 /* 左栏跟其他工具一样：深蓝夜景，深浅色都一样 */
 .os-side{--paper-2:#0E1626;--card:rgba(217,182,110,.16);--card-2:rgba(217,182,110,.16);--ink:#F4EBD8;--ink-soft:#D9D0BD;--ink-faint:#A79E8A;--line:rgba(233,225,207,.12);--gold-deep:#E9C98A;--gold:#D9B66E;
-  background-image:linear-gradient(to top,rgba(14,22,38,.35) 0,rgba(14,22,38,.78) 150px,#0E1626 300px),url(../hq/brand/side-night.webp)!important;background-position:center bottom!important;background-size:100% auto!important;background-repeat:no-repeat!important;border-right:0!important;color:#E9E1CF}
+  background-image:url(../hq/brand/side-night.webp?v=20261225a)!important;background-position:center bottom!important;background-size:100% auto!important;background-repeat:no-repeat!important;border-right:0!important;color:#E9E1CF}
+.os-side{isolation:isolate}.os-side::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(to top,rgba(14,22,38,0) 0,rgba(14,22,38,.2) 180px,#0E1626 330px)}   /* 跟国内左栏（gold.css .g-side::before）一样 */
 .os-brand{display:flex;align-items:center;gap:12px;cursor:pointer;text-decoration:none}
 .os-brand img{height:50px;width:auto;display:block}
 .os-brand b{font-family:var(--serif);font-weight:900;font-size:clamp(20px,1.6vw,25px);letter-spacing:.08em;white-space:nowrap;background:linear-gradient(180deg,#FFF1C9,#E2BE7A);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -1511,7 +1512,7 @@ class Component extends DCLogic {
     try{ if(sessionStorage.getItem('shuyi-chat-hint')==='0') this.setState({ chatHint:false }); }catch(e){}
     try{ const m=localStorage.getItem('shuyi-os-mini'); if(m==='1'||m==='0') this.setState({ mini:m==='1' }); }catch(e){}
     try{ const r=JSON.parse(localStorage.getItem('shuyi-os-recent')||'[]'); if(Array.isArray(r)) this.setState({ seen:r.filter(x=>typeof x==='string').slice(0,6) }); }catch(e){}
-    this._drip=this.drip();
+    this._drip=this.drip(); HQSide.scene('.os-side');
     this._onHash=()=>this.onHash(); window.addEventListener('hashchange', this._onHash); if(location.hash) this.onHash();
     this.loadTk(); this._tk=setInterval(()=>this.loadTk(), 60000);
     // 分页在背景时不刷新：切回来，数字超过一分钟就马上重读

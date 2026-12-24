@@ -29,6 +29,7 @@
     'html[data-side=mini] :is(.g-side .nav,.g-side .g-sys){position:relative}html[data-side=mini] :is(.nav a.it .n,.g-side .badge){position:absolute;top:1px;right:2px;min-width:16px;padding:0 4px;font-size:10px;line-height:16px;min-height:0;height:16px}' +
     'html[data-side=mini] .nav-sys{align-items:center;padding:12px 0 0}html[data-side=mini] .nav-sys .chip{flex:none;width:14px;height:14px;min-height:0;padding:0;line-height:0;border:0;border-radius:50%;font-size:0;background:currentColor;overflow:hidden}html[data-side=mini] .nav-mist{width:76px}' +
     '}@media (prefers-reduced-motion:reduce){.shell,body,.g-side{transition:none!important}}@media print{.side-fold{display:none!important}}';
+  css += '.side-vid{position:absolute!important;left:0;bottom:0;width:100%;aspect-ratio:560/752;object-fit:cover;z-index:-2!important;pointer-events:none;opacity:0;transition:opacity .8s}.side-vid.on{opacity:1}.g-side{isolation:isolate}@media print{.side-vid{display:none}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   // 收起时，指到（或键盘选到）图标就从左栏流出名称牌；移到下一个图标时整滴滑过去。回传「拿掉」
@@ -54,7 +55,26 @@
     list.forEach(function (x) { document.addEventListener(x[0], x[1], true); }); root.addEventListener('pointerleave', off);
     return function () { list.forEach(function (x) { document.removeEventListener(x[0], x[1], true); }); root.removeEventListener('pointerleave', off); box.remove(); };
   }
-  window.HQSide = { drip: drip };
+  // 左栏夜景会动（海面、雾、灯火，8 秒一圈）。静止图一直垫着：手机、设了「减少动态」、省流量、网络慢、影片读不到或不能播，就照旧看静止图
+  var brand = new URL('brand/side-night', document.currentScript.src).href;
+  function scene(sel) {
+    var side = document.querySelector(sel), still = matchMedia('(prefers-reduced-motion:reduce)'), big = matchMedia('(min-width:900px)'), net = navigator.connection || {}, v = null;
+    if (!side) return;
+    function run() {
+      if (still.matches || !big.matches || net.saveData || /(^|-)(2g|3g)$/.test(net.effectiveType || '')) { if (v) { v.pause(); v.classList.remove('on'); } return; }
+      if (!v) {
+        v = document.createElement('video'); v.className = 'side-vid'; v.muted = v.loop = v.playsInline = v.disablePictureInPicture = true; v.tabIndex = -1; v.setAttribute('aria-hidden', 'true');
+        ['webm', 'mp4'].forEach(function (x) { var s = document.createElement('source'); s.src = brand + '.' + x + '?v=20261225a'; s.type = 'video/' + x; v.appendChild(s); });
+        v.addEventListener('playing', function () { v.classList.add('on'); });
+        side.addEventListener('scroll', function () { v.style.transform = 'translateY(' + side.scrollTop + 'px)'; }, { passive: true });   // 选单太长要卷动时，夜景留在原地
+      }
+      if (v.parentNode !== side) side.insertBefore(v, side.firstChild);
+      if (document.hidden) v.pause(); else v.play().catch(function () {});   // 不能播就看静止图
+    }
+    function start() { run(); [still, big].forEach(function (m) { m.addEventListener('change', run); }); document.addEventListener('visibilitychange', run); new MutationObserver(function () { if (v && v.parentNode !== side) run(); }).observe(side, { childList: true }); }
+    if (document.readyState === 'complete') start(); else window.addEventListener('load', start);   // 页面先读好，才读影片
+  }
+  window.HQSide = { drip: drip, scene: scene };
   if (!min) return;
 
   var wide = matchMedia('(min-width:' + min + 'px)'), btn = null;
@@ -76,6 +96,6 @@
     function put() { if (side.lastElementChild !== btn) side.appendChild(btn); }   // 技术单的左栏会整个重画：画完再放回去
     apply(); put(); new MutationObserver(put).observe(side, { childList: true });
     var it = ['.g-side .g-sys', '.g-side .nav', '.nav a.it', '.nav-sys .chip', '.side-fold'].map(function (x) { return 'html[data-side=mini] ' + x; }).join(',');
-    drip(it, SIDE);
+    drip(it, SIDE); scene('.g-side');
   });
 })();

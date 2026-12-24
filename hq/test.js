@@ -3,7 +3,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.webm': 'video/webm', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const sec = (id, title) => ({ id, num: '', title, intro: '假', blocks: [] });
 const gz = zlib.gzipSync(JSON.stringify({ CS: { announcements: [], quicklinks: [], tasks: [], fx: [{ c: 'USD', n: '美金', r: 1 }], leadRegions: [{ id: 'my', n: '马', ship: [1, 2] }], leadTools: [{ id: 'mzys', n: '名', min: 1, max: 2, cfg: 1 }], week: [], modules: [{ id: 'm1', num: '01', title: '假', icon: 'truck', group: '业务', sections: [sec('hq-qam', '会员常问')] }] }, tools: {} })).toString('base64');
 let bad = 0;
@@ -253,6 +253,22 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await f.locator('#send').click(); await f.locator('dialog[open] .gn-ok').click(); await p.waitForTimeout(500);
     ok('寄出去的内容：两封、各自称呼、附件一个', sent && sent.p_title === '提醒 [Student Name]' && sent.p_items.length === 2 && /Dear 假中心甲/.test(sent.p_items[0].body) && /Dear 假中心丙/.test(sent.p_items[1].body) && sent.p_files.length === 1 && sent.p_files[0].name === '假.pdf', sent);
     ok('没有程序错误', !p.errs.length, p.errs);
+  });
+  test('左栏夜景会动', async () => {
+    for (const [url, id, side] of [['handbook/', 'shuyics', '.os-side'], ...['cs', 'name', 'tech', 'pack', 'overdue', 'manual', 'repair', 'wuxing'].map(x => [x + '/', 'dongfangcs', '.g-side'])]) {
+      const p = await open(url, id), v = p.locator(side + ' > .side-vid'); await p.locator(side + ' > .side-vid.on').waitFor({ timeout: 15000 }).catch(() => {});
+      const t = () => v.evaluate(e => e.currentTime), a = await t(); await p.waitForTimeout(400); ok(url + ' 影片在动、没声音、读屏软件略过', await t() !== a && await v.evaluate(e => e.muted && e.loop && e.getAttribute('aria-hidden') === 'true'));
+      ok(url + ' 垫在后面，不挡选单', await v.evaluate((e, s) => { const b = document.querySelector(s).getBoundingClientRect(), r = e.getBoundingClientRect(), h = document.elementsFromPoint(b.x + b.width / 2, b.bottom - 60); return !h.includes(e) && getComputedStyle(e).zIndex === '-2' && Math.abs(r.width - document.querySelector(s).clientWidth) < 2 && Math.abs(r.bottom - b.bottom) < 2; }, side));
+      if (process.env.SHOT && /handbook|cs|tech/.test(url)) { await p.waitForTimeout(900); await p.screenshot({ path: process.env.SHOT.replace('.png', '-' + url.replace('/', '') + '.png') }); }
+      if (url === 'tech/') { await p.evaluate(() => { const s = document.getElementById('side'); s.innerHTML = s.innerHTML.replace(/<video.*?<\/video>/, ''); }); await p.waitForTimeout(500); ok('技术单左栏重画：影片放回去继续动、只有一支', await v.count() === 1 && !(await v.evaluate(e => e.paused))); }
+      if (url === 'name/') { await p.setViewportSize({ width: 1440, height: 420 }); await p.locator(side).evaluate(e => { e.scrollTop = 150; }); await p.waitForTimeout(200); ok('左栏往下卷：夜景留在原地', await v.evaluate((e, s) => { const b = document.querySelector(s); return b.scrollTop > 0 && Math.abs(e.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom) < 2; }, side)); }
+      if (url === 'cs/') { await p.emulateMedia({ reducedMotion: 'reduce' }); await p.waitForTimeout(100); ok('中途改成减少动态：停下来', await v.evaluate(e => e.paused && !e.classList.contains('on'))); }
+      ok(url + ' 没有程序错误', !p.errs.length, p.errs); await p.context().close();
+    }
+    for (const [name, o, f] of [['减少动态', { still: true }], ['影片读不到', {}, p => p.context().route(/side-night\.(webm|mp4)/, r => r.fulfill({ status: 404, body: '' }))], ['手机', {}, p => p.setViewportSize({ width: 390, height: 844 })]]) {
+      const p = await open('cs/', 'dongfangcs', o); if (f) { await f(p); await p.reload(); } await p.waitForTimeout(900);
+      ok(name + '：看静止图、没有错误', !(await p.locator('.side-vid.on').count()) && /side-night\.webp/.test(await p.locator('.g-side').evaluate(e => getComputedStyle(e).backgroundImage)) && !p.errs.length, p.errs); await p.context().close();
+    }
   });
   test('左栏收起：名称牌', async () => {
     const p = await open('handbook/'); await p.locator('.os-side .os-fold').click(); await p.waitForTimeout(400); const box = p.locator('.os-drip'), at = t => p.locator('.os-side .os-fn[data-tip*="' + t + '"], .os-side .os-fn[title*="' + t + '"]').first();

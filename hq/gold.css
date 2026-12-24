@@ -1,6 +1,6 @@
 /* 审核总部 · 金色主题：名字审核、技术单审核共用的水墨左栏、上面两个系统切换、山水横幅。
    颜色写死在这里（不跟页面深浅色走）：左栏永远是墨色，横幅永远是米色山水。 */
-.g-side{background:#0E1626 url(brand/side-night.webp) center bottom/100% auto no-repeat;color:#E9E1CF;border-right:0} /* 不设 position：技术单是 sticky、名字审核是 fixed，各页自己定 */
+.g-side{background:#0E1626 url(brand/side-night.webp?v=20261225a) center bottom/100% auto no-repeat;color:#E9E1CF;border-right:0} /* 不设 position：技术单是 sticky、名字审核是 fixed，各页自己定 */
 .g-side::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top,rgba(14,22,38,0) 0,rgba(14,22,38,.2) 180px,#0E1626 330px)} /* 夜景图上面已经淡入深蓝，不会有硬边 */
 .g-side>*{position:relative}
 .g-brand{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px 22px;margin-bottom:6px;border-bottom:1px solid rgba(233,194,122,.18);text-decoration:none;font-size:17px;font-weight:700;letter-spacing:1px;
@@ -152,10 +152,12 @@ header .g-tile{width:46px;height:46px} header .g-tile svg{width:22px;height:22px
 .g-user,header .g-logout,header .btn.small{min-height:40px}
 .g-topbg::after{opacity:.38}
 
-/* 左栏夜景：亭子的灯慢慢呼吸（光晕叠在图上，位置跟着图：图宽 = 左栏宽，亭子在图的 37.5% / 44%） */
-.g-side::after{content:"";position:absolute;left:0;right:0;bottom:0;aspect-ratio:400/498;pointer-events:none;z-index:0;
-  background:radial-gradient(ellipse 30% 13% at 37.5% 44%,rgba(255,196,110,.55),rgba(255,170,70,.18) 55%,transparent 75%);mix-blend-mode:screen;animation:gLamp 3.2s ease-in-out infinite}
+/* 左栏夜景：亭子的灯慢慢呼吸（光晕叠在图上，位置跟着图：图宽 = 左栏宽，亭子在图的 36% / 42%） */
+.g-side::after{content:"";position:absolute;left:0;right:0;bottom:0;aspect-ratio:560/752;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 30% 13% at 36% 42%,rgba(255,196,110,.55),rgba(255,170,70,.18) 55%,transparent 75%);mix-blend-mode:screen;animation:gLamp 3.2s ease-in-out infinite}
 .g-side>*{z-index:1}
+/* 会动的夜景（side.js 放进来）：垫在选单和渐层后面，第一格就是静止图；影片里的灯自己会亮暗，光晕就不用了 */
+.g-side:has(>.side-vid.on)::after{animation:none;opacity:0}
 @keyframes gLamp{0%,100%{opacity:.55}45%{opacity:1}60%{opacity:.8}}
 @media (prefers-reduced-motion:reduce){.g-side::after{animation:none;opacity:.8}}
 /* 技术单左栏：「今日设置」跟在选单下面、精简一点；退出贴底；中间留给亮灯的亭子 */
