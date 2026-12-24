@@ -508,13 +508,13 @@
     if (vtKind === 'soft') {   // 同一个模版：不盖幕布，内容区淡出就换
       vtLeaving = true; root.setAttribute('data-soft', 'out');
       setTimeout(go, SOFT_OUT);
-      vtTimer = setTimeout(function () { vtLeaving = false; root.removeAttribute('data-soft'); }, 10000);
+      vtTimer = setTimeout(function () { vtLeaving = false; vtTurned = false; root.removeAttribute('data-soft'); }, 10000);
       return;
     }
     vtLeaving = true; vtF = vtDraw('fx', FX); vtB = vtDraw('bg', BG);
     vtSet('cover', vtKind);
     setTimeout(go, COVER);
-    vtTimer = setTimeout(function () { vtLeaving = false; vtLift(); }, 10000);   // 十秒还没换过去（网络断了）：揭开，让人能再按
+    vtTimer = setTimeout(function () { vtLeaving = false; vtTurned = false; vtLift(); }, 10000);   // 十秒还没换过去（网络断了）：揭开，让人能再按
   }
   // 哪些页是同一个模版（有顶栏）：按「上一页」「下一页」时，要知道回去的那一页是不是
   function vtTpl(set) {
