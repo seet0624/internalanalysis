@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>未提交订单提醒 · 提醒服务中心</title>
-<script src="../../hq/auth.js?v=20261225c" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261225d" data-nobadge></script>
 <script src="../../hq/update.js?v=20261225a"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script>
@@ -285,7 +285,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
       return r.status === 204 ? null : r.text().then(function (t) { return t ? JSON.parse(t) : null; });
     });
   }
-  function json(method, path, body) { return api(path, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+  function json(method, path, body, signal) { return api(path, { signal: signal, method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
   function offline(msg) { $('off').textContent = msg; $('off').hidden = false; }
   // 按了按钮以后的错误，一律跳出来讲：只写在页面最上面，人在下面看不到
   function why(e) { return e.message === 'no-cloud' ? '登入过期了，请回首页重新登入。' : e.message; }
@@ -562,10 +562,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
       var skip = gone.length ? '\n\n今天刚寄过，不再寄：' + gone.map(function (c) { return c.code; }).join('、') : '';
       if (!jobs.length) return fail('没有要寄的了。' + skip);
       if (jobs.some(function (x) { return x.files && wrongFile(x.files, [x.center]); })) return;
-      var good = jobs.filter(function (x) { return !x.bad; }), bad = jobs.filter(function (x) { return x.bad; }), more = (jobs[0].files || []).slice(0, -1).map(function (f) { return f.name; }), reason = bad.length ? '\n\n这 ' + bad.length + ' 个寄不了，会跳过：' + bad.map(function (x) { return x.center.code + '（' + x.bad + '）'; }).join('、') : '';
+      var good = jobs.filter(function (x) { return !x.bad; }), bad = jobs.filter(function (x) { return x.bad; }), more = ((good[0] || {}).files || []).slice(0, -1).map(function (f) { return f.name; }), reason = bad.length ? '\n\n这 ' + bad.length + ' 个寄不了，会跳过：' + bad.map(function (x) { return x.center.code + '（' + x.bad + '）'; }).join('、') : '';
       if (!good.length) return fail('都还不能寄。' + reason + skip);
       var n = good.reduce(function (s, x) { return s + x.orders.length; }, 0);
-      HQAuth.ask('会由 Gmail 寄给这 ' + good.length + ' 个服务中心，共 ' + n + ' 单。每封只列他自己的订单，附上他自己的 Excel' + (more.length ? '；另外每个中心都会收到：' + more.join('、') : '') + '：\n' + good.map(function (x) { return x.center.code + '（' + x.orders.length + ' 单）'; }).join('、') + '\n第一封的主旨：' + good[0].items[0].subject + reason + skip + '\n\n寄出后收不回来。', { title: '一次寄给 ' + good.length + ' 个中心？', ok: '全部寄出' }).then(function (yes) { if (yes && !state.busy) sendAll(good); });
+      HQAuth.ask('会由 Gmail 寄给这 ' + good.length + ' 个服务中心，共 ' + n + ' 单。每封只列他自己的订单，附上他自己的 Excel' + (more.length ? '；另外每个中心都会收到：' + more.join('、') : '') + '：\n' + good.map(function (x) { return x.center.code + '（' + x.orders.length + ' 单' + (state.sentOn[x.center.id] === today() ? '，今天寄过' : '') + '）'; }).join('、') + '\n第一封的主旨：' + good[0].items[0].subject + reason + skip + '\n\n寄出后收不回来。', { title: '一次寄给 ' + good.length + ' 个中心？', ok: '全部寄出' }).then(function (yes) { if (yes && !state.busy) sendAll(good); });
     });
   }
   // 一个一个排进去（附件各自不同）。中间有一个失败就停，讲清楚寄了几个；排好的会记住，再按只寄剩下的
@@ -717,8 +717,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   });
   function post(title, items, atts) {
     return Promise.all(atts.map(base64)).then(function (data) {
-      var late, stop = new Promise(function (_, no) { late = setTimeout(function () { var e = new Error('等了 2 分钟没有回应'); e.status = 504; no(e); }, 120000); });   // 网络卡住也要停下来讲
-      return Promise.race([stop, json('POST', 'rpc/mail_notice_queue', { p_title: title, p_items: items, p_files: atts.map(function (f, i) { return { name: f.name, mime: f.type || 'application/octet-stream', data: data[i] }; }) })]).finally(function () { clearTimeout(late); });
+      var late, cut = new AbortController(), stop = new Promise(function (_, no) { late = setTimeout(function () { var e = new Error('等了 2 分钟没有回应'); e.status = 504; no(e); cut.abort(); }, 120000); });   // 网络卡住也要停下来讲；还没传完的取消掉，免得晚点才到、再按又寄一次
+      return Promise.race([stop, json('POST', 'rpc/mail_notice_queue', { p_title: title, p_items: items, p_files: atts.map(function (f, i) { return { name: f.name, mime: f.type || 'application/octet-stream', data: data[i] }; }) }, cut.signal)]).finally(function () { clearTimeout(late); });
     });
   }
   // 记住这个中心哪几单寄了、是哪一封通知
