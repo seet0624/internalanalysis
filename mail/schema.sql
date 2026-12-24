@@ -1026,3 +1026,37 @@ begin
   insert into public.mail_outbox (kind, ticket_id, to_addr, notice_id, subject, body, html, agent) values ('compose', o.ticket_id, o.to_addr, nid, o.subject, o.body, o.html, o.agent);
   return jsonb_build_object('with_files', keep, 'had_files', o.notice_id is not null);
 end $$;
+
+-- 名单上没有邮箱的服务中心，海外客服在「未提交订单提醒」当场填（migration mail_center_email）
+-- 名单还是老板管：只能补没有的，或改客服自己补的（added_by 有名字的）；老板给的邮箱改不了，也不能停用、删除
+alter table public.mail_centers add column added_by text check (length(added_by) <= 60);
+create function public.mail_center_email(p_code text, p_name text, p_email text, p_agent text, p_old text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_code text := upper(trim(coalesce(p_code, ''))); v_email text := lower(trim(coalesce(p_email, ''))); r public.mail_centers;
+  v_by text := coalesce((select a.name from public.mail_agents a where a.name = p_agent and a.active), split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1));
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限改名单' using errcode = '42501'; end if;
+  if v_code !~ '^[A-Z][0-9]{3,12}$' then raise exception '服务中心编号不对' using errcode = '22023'; end if;
+  if v_email !~ '^[^@[:space:]<>,;"]+@[^@[:space:]<>,;"]+\.[^@[:space:]<>,;"]+$' or length(v_email) > 200 then raise exception '邮箱格式不对' using errcode = '22023'; end if;
+  if public.mail_is_blocked(v_email) then raise exception '这个邮箱已经封锁，不能加进名单' using errcode = '22023'; end if;
+  perform pg_advisory_xact_lock(hashtext('mail_center_email:' || v_code));   -- 两位客服同时填同一个中心：一个一个来
+  if exists (select 1 from public.mail_centers c where upper(c.code) = v_code and (c.added_by is null or not c.active)) then
+    raise exception '名单上已经有这个中心（或已停用），不能在这里改。请按「重新整理」，要改请找老板' using errcode = '23505'; end if;
+  -- p_old：画面上看到的旧邮箱（新填的是空的）。跟云端不一样＝同事刚填过，不能悄悄盖掉
+  if exists (select 1 from public.mail_centers c where upper(c.code) = v_code and lower(c.email) <> lower(trim(coalesce(p_old, '')))) then
+    raise exception '同事刚填过这个中心的邮箱，先没有改。请按「重新整理」看过再改' using errcode = '22023'; end if;
+  update public.mail_centers set email = v_email, added_by = v_by where upper(code) = v_code returning * into r;
+  if not found then
+    insert into public.mail_centers (code, name, email, added_by) values (v_code, left(coalesce(nullif(trim(p_name), ''), v_code), 120), v_email, coalesce(nullif(left(v_by, 60), ''), '客服')) returning * into r;
+  end if;
+  return jsonb_build_object('id', r.id, 'code', r.code, 'name', r.name, 'email', r.email, 'added_by', r.added_by);
+end $$;
+revoke execute on function public.mail_center_email(text, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.mail_center_email(text, text, text, text, text) to authenticated;
+-- 老板改过邮箱的那一行，就算老板给的：客服不能再盖掉
+create function public.mail_centers_owner() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.email is distinct from old.email and (select public.hq_role()) is distinct from 'os' then new.added_by := null; end if;
+  return new;
+end $$;
+create trigger mail_centers_owner before update on public.mail_centers for each row execute function public.mail_centers_owner();

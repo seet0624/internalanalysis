@@ -147,7 +147,7 @@
     return accessOrThrow().then(function (tok) {
       if (!tok) return null;
       var h = init.headers || {}; h.apikey = CLOUD_KEY; h.Authorization = 'Bearer ' + tok;
-      return fetch(CLOUD_URL + '/rest/v1/' + path, { method: init.method || 'GET', headers: h, body: init.body });
+      return fetch(CLOUD_URL + '/rest/v1/' + path, { method: init.method || 'GET', headers: h, body: init.body, signal: init.signal });
     });
   }
   function cloudLogin(id, pass, timeoutMs) {

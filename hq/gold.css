@@ -364,3 +364,27 @@ html[data-in] .in-crumb b{font-weight:400}
 .in-tabs [aria-current]{background:linear-gradient(160deg,#8F5C14,#7A4C0D);color:#F6E7C6;box-shadow:0 10px 22px -14px rgba(90,64,20,.9)}
 .in-tabs [aria-current] :is(b,i){color:#FFF6E2}
 @media (max-width:620px){.in-tabs{grid-template-columns:minmax(0,1fr)}.in-tabs a{min-height:60px}}
+/* 放文件的地方（提醒服务中心两页共用）：左边会动的收件匣，右边标题、按钮、说明 */
+.g-up{position:relative;display:grid;grid-template-columns:240px minmax(0,1fr);align-items:center;gap:12px 40px;padding:26px 44px;border-radius:16px;overflow:hidden;background:radial-gradient(90% 130% at 14% 40%,var(--accent-soft),transparent 62%),var(--sunk);border:1.5px dashed color-mix(in srgb,var(--accent) 42%,transparent);transition:border-color .25s,box-shadow .25s}
+.g-up img{display:block;width:100%;height:auto;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+.g-up-t{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}
+.g-up h3,.g-up .t{margin:0;color:var(--ink);font:700 22px/1.4 var(--g-kai);overflow-wrap:anywhere;text-shadow:none}
+.g-up p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+.g-up .btn.primary{min-height:48px;padding:0 26px;font-size:16px}
+.g-up ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0;color:var(--muted);font-size:13px}
+.g-up li{display:inline-flex;align-items:center;gap:7px}.g-up li svg{flex:none;color:var(--accent)}
+.g-up:hover,.g-up:focus-within{border-color:var(--accent)}
+.g-up:is(.on,.over){border-style:solid;border-color:var(--accent);box-shadow:0 0 0 5px var(--accent-soft),0 18px 40px -24px rgba(154,107,34,.7)}.g-up:is(.on,.over) img{transform:scale(1.07)}
+/* 放好文件以后收小，不占位置 */
+.g-up.has{grid-template-columns:104px minmax(0,1fr);gap:8px 22px;padding:14px 24px}.g-up.has .g-up-t{flex-flow:row wrap;align-items:center;justify-content:space-between}.g-up.has ul,.g-up.has p:not(.t){display:none}.g-up.has :is(h3,.t){font-size:18px}.g-up.has .btn.primary{min-height:42px;padding:0 18px;font-size:14px}
+/* 步骤：亮起来的那几步，底下有一条金线走过去 */
+.in-steps li{position:relative;overflow:hidden}
+.in-steps li::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#D9B66E,#9A6B22);transform:scaleX(0);transform-origin:left;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.in-steps .on::after{transform:none}.in-steps li:nth-child(2)::after{transition-delay:.12s}.in-steps li:nth-child(3)::after{transition-delay:.24s}
+/* 设置：齿轮一直慢慢转，指到时再多转半圈 */
+.g-set{gap:10px!important;min-height:48px!important;padding:0 20px 0 8px!important;border-radius:999px!important;font-weight:600;box-shadow:0 8px 20px -14px rgba(90,64,20,.6)}
+.g-set i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:linear-gradient(160deg,#D9B66E,#9A6B22);color:#fff;transition:transform .6s cubic-bezier(.3,1.3,.5,1)}
+.g-set:hover i{transform:rotate(180deg)}
+@media (prefers-reduced-motion:no-preference){.g-set svg{animation:g-gear 9s linear infinite}@keyframes g-gear{to{transform:rotate(1turn)}}}
+@media (prefers-reduced-motion:reduce){.g-up,.g-up img,.g-set i,.in-steps li::after{transition:none}.g-set:hover i,.g-up:is(.on,.over) img{transform:none}}
+@media (max-width:720px){.g-up{grid-template-columns:minmax(0,1fr);justify-items:center;padding:20px 16px}.g-up img{width:170px}.g-up-t{align-items:center;text-align:center}.g-up ul{justify-content:center}.g-up.has{grid-template-columns:64px minmax(0,1fr);padding:12px}.g-up.has img{width:64px}.g-up.has .g-up-t{text-align:left}}
