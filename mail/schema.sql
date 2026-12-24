@@ -788,10 +788,33 @@ begin
     raise exception '这是登记的服务中心邮箱（或网域），不能封锁' using errcode = '22023'; end if;
   insert into public.mail_blocked (pattern, note, agent) values (v, left(trim(coalesce(p_note, '')), 100),
     (select a.name from public.mail_agents a where a.name = p_agent)) on conflict (pattern) do nothing;
-  if p_close then
-    update public.mail_tickets t set status = 'closed' where t.status in ('new', 'waiting', 'doing') and t.source = 'email'
-      and (t.counterpart = v or (left(v, 1) = '@' and right(t.counterpart, length(v)) = v));
-    get diagnostics n = row_count;
-  end if;
+  -- 封锁就一定关闭（p_close 只是留给旧网页，不再看）
+  update public.mail_tickets t set status = 'closed' where t.status <> 'closed' and t.source = 'email'
+    and (t.counterpart = v or (left(v, 1) = '@' and right(t.counterpart, length(v)) = v));
+  get diagnostics n = row_count;
   return n;
 end $$;
+
+-- 封锁中的寄件人：工单一直是「已关闭」，解封以前谁都不能改状态、也不能回信（migration mail_blocked_lock）
+-- 触发器照名字先后跑：mail_tickets_a_… 要在 mail_tickets_touch 前面，解决时间才算得对
+create function public.mail_tickets_blocked() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.source = 'email' and new.status <> 'closed' and public.mail_is_blocked(new.counterpart) then
+    if old.status = 'closed' and coalesce((select public.hq_role()), '') in ('boss', 'os') then
+      raise exception '这个寄件人已封锁，工单只能是已关闭。要改状态请先解封' using errcode = '42501'; end if;
+    new.status := 'closed'; new.unread := old.unread;   -- 旧邮件串又来信：信照收，但不重新打开、不提示有新信
+  end if;
+  return new;
+end $$;
+revoke execute on function public.mail_tickets_blocked() from public, anon, authenticated;
+create trigger mail_tickets_a_blocked before update on public.mail_tickets for each row execute function public.mail_tickets_blocked();
+create function public.mail_outbox_blocked() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.kind = 'reply' and exists (select 1 from public.mail_tickets t where t.id = new.ticket_id and public.mail_is_blocked(t.counterpart)) then
+    raise exception '这个寄件人已封锁，不能回信。要回信请先解封' using errcode = '42501'; end if;
+  return new;
+end $$;
+revoke execute on function public.mail_outbox_blocked() from public, anon, authenticated;
+create trigger mail_outbox_blocked before insert on public.mail_outbox for each row execute function public.mail_outbox_blocked();
+-- 以前封锁时留下没关的，补关
+update public.mail_tickets t set status = 'closed' where t.status <> 'closed' and t.source = 'email' and public.mail_is_blocked(t.counterpart);

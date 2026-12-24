@@ -149,9 +149,10 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await p.goto(base + 'handbook/mail/#t/201'); await p.reload(); await p.locator('#tkBlocked').waitFor();
     ok('已封锁：说已封锁、可以解封，不再叫人封锁', /已封锁这个寄件人/.test(await p.locator('#tkBlocked').innerText()) && !(await see('#tkBlock'))); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
     ok('已封锁不能回信', !(await see('#reply')) && !(await see('#send')) && await see('.lock'));
+    ok('状态固定已关闭、不能换', await p.locator('#tkStatus').isDisabled() && await p.locator('#tkStatus').inputValue() === 'closed');
     ok('有水印、不挡点选', await p.locator('.conv').evaluate(e => { const c = getComputedStyle(e, '::after'); return /已封锁/.test(c.content) && c.pointerEvents === 'none'; })); ok('左边列表标已封锁', await p.locator('#tl .blk').count() === 1);
     await p.locator('#tabNote').click(); ok('内部备注照样可以写', await see('#reply') && await see('#send')); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '2.png') }); await p.locator('#tabReply').click();
-    await p.locator('.lock button').click(); await hit('解除'); await p.locator('#tkBlock').waitFor(); ok('解封后可以回信、水印拿掉', !BL.length && !(await see('#tkBlocked')) && await see('#reply') && await p.locator('.blocked').count() === 0);
+    await p.locator('.lock button').click(); await hit('解除'); await p.locator('#tkBlock').waitFor(); ok('解封后可以换状态', await p.locator('#tkStatus').isEnabled()); ok('解封后可以回信、水印拿掉', !BL.length && !(await see('#tkBlocked')) && await see('#reply') && await p.locator('.blocked').count() === 0);
     await p.locator('#tkBlock').click(); await hit('封锁'); await p.locator('#tkBlocked').waitFor(); ok('封锁后马上变成已封锁', BL.length === 1 && !(await see('#tkBlock')));
     await p.evaluate(() => location.hash = '#t/202'); await p.locator('#tkBlock').waitFor(); ok('别的寄件人照旧可以封锁', !(await see('#tkBlocked')));
     BL = [{ id: 9, pattern: '@good.example', note: '', agent: null, created_at: iso }]; await p.reload(); await p.locator('#tkBlocked').waitFor(); ok('整个网域封锁的讲清楚', /整个网域 @good\.example/.test(await p.locator('#tkBlocked').innerText()));

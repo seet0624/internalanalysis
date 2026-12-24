@@ -719,7 +719,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
               <button type="button" role="tab" id="tabReply" aria-selected="true">回复学员</button>
               <button type="button" role="tab" id="tabNote" aria-selected="false">内部备注</button>
             </div>
-            <div class="lock"><b>已封锁，不能回信</b><span class="meta">要回信请先解封。内部备注照样可以写。</span><button type="button" class="btn sm" data-tkunblock>解封寄件人</button></div>
+            <div class="lock"><b>已封锁，不能回信</b><span class="meta">要回信、改状态，请先解封。内部备注照样可以写。</span><button type="button" class="btn sm" data-tkunblock>解封寄件人</button></div>
             <div class="chead"><p class="hint" id="cHint"></p><label class="tplL" id="tplL" hidden>模版<select id="tpl"></select></label></div>
             <label for="reply" class="vh">内容</label>
             <textarea id="reply" maxlength="20000" required></textarea>
@@ -801,7 +801,6 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
           <form id="blForm" class="cat-add bl-add">
             <label class="f">邮箱或网域<input type="text" id="blPat" maxlength="200" required placeholder="ads@shop.com 或 @shop.com" autocomplete="off"></label>
             <label class="f">备注（为什么封，可不填）<input type="text" id="blNote" maxlength="100"></label>
-            <label class="row ck"><input type="checkbox" id="blClose" checked> 同时关掉他还没结的工单</label>
             <button type="submit" class="btn danger">封锁</button>
           </form>
           <div class="tblwrap"><table class="tbl plain"><thead><tr><th>邮箱／网域</th><th>备注</th><th>谁封的</th><th>时间</th><th></th></tr></thead><tbody id="blList"></tbody></table></div>
@@ -1298,7 +1297,15 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   function bulk(p, what) {
     var ids = Object.keys(state.sel).map(Number);
     if (!ids.length) return;
-    HQAuth.ask('选取的 ' + ids.length + ' 张工单会' + what + '。', { title: '批次修改？', ok: '修改' }).then(function (yes) {
+    if (!p.status || p.status === 'closed') return bulkGo(ids, p, what, 0);
+    loadBlocked().then(function () {   // 封锁中的不能改状态：先挑出来，其他的照改
+      var free = ids.filter(function (id) { var t = findT(id); return !(t && t.source === 'email' && Mail.blockedBy(state.blocked, t.counterpart)); });
+      if (!free.length) { $('bStatus').value = ''; return fail('选的都是已封锁的寄件人，要改状态请先解封。'); }
+      return bulkGo(free, p, what, ids.length - free.length);
+    }).catch(function (e) { $('bStatus').value = ''; quiet(e); });
+  }
+  function bulkGo(ids, p, what, skip) {
+    return HQAuth.ask('选取的 ' + ids.length + ' 张工单会' + what + '。' + (skip ? '另外 ' + skip + ' 张的寄件人已封锁，不会改。' : ''), { title: '批次修改？', ok: '修改' }).then(function (yes) {
       $('bStatus').value = ''; $('bAsg').value = ''; $('bPri').value = '';
       if (!yes) return;
       return patch('mail_tickets?id=in.(' + ids.join(',') + ')', p).then(function (rows) {
@@ -1567,7 +1574,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   $('mine').addEventListener('click', function () {
     if (!me) { toast('先在右上角「我是」选你是哪位客服'); $('meSel').focus(); return; }
     $('tkAsg').focus();   // 接手以后这个按钮会藏起来，焦点先放到负责
-    setTicket(state.open && state.open.status === 'new' ? { assignee: me, status: 'doing' } : { assignee: me }, '这张工单由 ' + me + ' 处理');
+    setTicket(state.open && state.open.status === 'new' && !tkBlockedBy() ? { assignee: me, status: 'doing' } : { assignee: me }, '这张工单由 ' + me + ' 处理');
   });
 
   // 写回信或内部备注。手动建的工单没有邮件串，只能写备注
@@ -1783,9 +1790,10 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var mail = t.source === 'email' && !!t.counterpart, b = tkBlockedBy(), all = b && b.pattern.charAt(0) === '@';
     $('tkBlock').hidden = !mail || !!b || !(state.blockedOk || state.blockedErr);
     document.querySelector('.tk-main').classList.toggle('blocked', !!b);
+    $('tkStatus').disabled = !!b; $('tkStatus').title = b ? '已封锁的工单固定是「已关闭」，解封后才能改' : '';
     $('tkBlocked').hidden = !b; if (!b) return;
     $('tkBlocked').firstChild.textContent = all ? '已封锁整个网域 ' + b.pattern : '已封锁这个寄件人';
-    $('tkBlocked').children[1].textContent = '新来的信不会再变成工单。' + (b.agent ? b.agent + ' ' : '') + when(b.created_at) + ' 封锁' + (all ? '；解封后，这个网域所有人的信都会再进来。' : '。');
+    $('tkBlocked').children[1].textContent = '工单固定是「已关闭」，解封后才能改状态、回信。' + (b.agent ? b.agent + ' ' : '') + when(b.created_at) + ' 封锁' + (all ? '；解封后，这个网域所有人的信都会再进来。' : '。');
   }
   function renderBlocked() {
     renderTkBlock(); if (state.r.view === 'ticket') renderSideList();
@@ -1798,13 +1806,13 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       td.appendChild(x); tr.appendChild(td); tb.appendChild(tr);
     });
   }
-  function openFrom(p) { return state.tickets.filter(function (t) { return OPEN[t.status] && t.source === 'email' && (t.counterpart === p || (p.charAt(0) === '@' && t.counterpart.slice(-p.length) === p)); }); }
-  function block(p, note, close, title) {
-    var n = close ? openFrom(p).length : 0;
-    return HQAuth.ask('封锁 ' + p + ' 之后，' + (p.charAt(0) === '@' ? '这个网域' : '他') + '寄来的新信不会变成工单' + (n ? '，并会关掉还没结的 ' + n + ' 张工单' : '') + '。以后要恢复，可以在工单里或「设定 › 邮件与封锁」解除。', { title: title || '封锁这个寄件人？', ok: n ? '封锁并关闭' : '封锁' })
+  function openFrom(p) { return state.tickets.filter(function (t) { return t.status !== 'closed' && t.source === 'email' && (t.counterpart === p || (p.charAt(0) === '@' && t.counterpart.slice(-p.length) === p)); }); }
+  function block(p, note, title) {
+    var n = openFrom(p).length;
+    return HQAuth.ask('封锁 ' + p + ' 之后，' + (p.charAt(0) === '@' ? '这个网域' : '他') + '寄来的新信不会变成工单' + (n ? '，已有的 ' + n + ' 张工单会变成「已关闭」，解封以前不能改状态、不能回信' : '') + '。以后要恢复，可以在工单里或「设定 › 邮件与封锁」解除。', { title: title || '封锁这个寄件人？', ok: n ? '封锁并关闭' : '封锁' })
       .then(function (yes) {
         if (!yes) return false;
-        return rpc('mail_block_add', { p_pattern: p, p_note: note || '', p_agent: me || null, p_close: !!close }).then(function (closed) {
+        return rpc('mail_block_add', { p_pattern: p, p_note: note || '', p_agent: me || null, p_close: true }).then(function (closed) {
           toast('已封锁 ' + p + (closed ? '，关掉了 ' + closed + ' 张工单' : ''));
           Promise.all([loadBlocked(), loadTickets()]).catch(report);   // 已经封好了；重读失败另外报，不说成「没封锁」
           return true;
@@ -1816,7 +1824,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var p = Mail.blockPattern($('blPat').value), btn = this.querySelector('button[type=submit]');
     if (!p) return fail('请输入完整邮箱（a@b.com）或网域（@b.com）。gmail、outlook、qq 这类大家都用的网域不能整个封。');
     if (btn.disabled) return; btn.disabled = true;
-    block(p, $('blNote').value.trim(), $('blClose').checked).then(function (done) { if (done) { $('blForm').reset(); $('blClose').checked = true; } },
+    block(p, $('blNote').value.trim()).then(function (done) { if (done) $('blForm').reset(); },
       function (e2) { if (e2.message !== 'no-cloud') fail('没封锁：' + e2.message); }).catch(report).then(function () { btn.disabled = false; });
   });
   function unblock(id, p, b) {
@@ -1835,7 +1843,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   $('tkBlock').addEventListener('click', function () {
     var t = state.open; if (!t) return;
     var p = Mail.blockPattern(t.counterpart); if (!p) return fail('这张工单的寄件人邮箱读不出来，请到「设定 › 邮件与封锁」手动输入。');
-    block(p, '从工单 ' + Mail.ticketNo(t), true, '这不是我们的业务？').catch(function (e2) { if (e2.message !== 'no-cloud') fail('没封锁：' + e2.message); });
+    block(p, '从工单 ' + Mail.ticketNo(t), '这不是我们的业务？').catch(function (e2) { if (e2.message !== 'no-cloud') fail('没封锁：' + e2.message); });
   });
 
   // ── 报表 ──
