@@ -29,7 +29,7 @@ t('不是订单列表、少了栏位：讲清楚', function () {
 t('邮件：每个中心只有自己的订单，没有身份证、卡号、电话', function () {
   var g = O.read(O.slim([{ text: ROWS }]), '2026-12-20'), cs = g.centers.map(function (c, i) { return { id: i + 1, code: c.code, name: c.name }; });
   var each = function (c) { return O.values(g.centers.filter(function (x) { return x.code === c.code; })[0]); };
-  var r = M.noticeDrafts(O.SUBJECT, O.BODY, {}, cs, cs, each);
+  var r = M.noticeDrafts(O.TPL.overdue_mail.subject, O.TPL.overdue_mail.body, {}, cs, cs, each);
   assert.deepStrictEqual(r.problems, []); assert.strictEqual(r.items.length, 2);
   var a = r.items[0], b = r.items[1];
   assert.ok(/Dear 假中心A100001/.test(a.body) && /T2/.test(a.body) && !/T1|T3|T4/.test(a.body) && /Overdue: 3 days/.test(a.body) && /\(10 days ago\)/.test(a.body));
@@ -37,10 +37,9 @@ t('邮件：每个中心只有自己的订单，没有身份证、卡号、电�
   assert.ok(!/\[|假身份证|假卡号|假电话/.test(a.body + b.body + a.subject));
   assert.ok(/还没填：Other/.test(M.noticeDrafts('S', '[Order List] [Other]', {}, cs, cs, each).problems.join()));
 });
-t('WhatsApp：一个中心一条，下载的文件照编号排', function () {
-  var g = O.read(O.slim([{ text: ROWS }]), '2026-12-20'), w = O.whatsapp(g.centers[1]), f = O.whatsappFile(g.centers, '2026-12-20');
+t('WhatsApp：一个中心一条', function () {
+  var g = O.read(O.slim([{ text: ROWS }]), '2026-12-20'), w = O.whatsapp(g.centers[1]);
   assert.ok(/\*T3\*/.test(w) && /\*T1\*/.test(w) && /假工具三/.test(w) && /Overdue: \*73 days\*/.test(w) && !/T2/.test(w));
-  assert.strictEqual(f.split('Reminder: Overdue Orders').length - 1, 2); assert.ok(f.indexOf('A100001') < f.indexOf('A100002')); assert.ok(!/假身份证|假卡号|假电话/.test(f));
 });
 t('只留用得到的栏；分类的表只补没有的单、一样的行不重复', function () {
   var extra = [H, ROWS[2], row('T9', '学员辛', 'A100001', '假工具九', 1, '', '', '2026-12-01')], r = O.slim([{ text: ROWS.concat([ROWS[2]]) }, { text: [['说明']] }, { text: extra }]);
@@ -59,7 +58,38 @@ t('名字里的换行、星号不能伪造；长订单号存成数字就停下�
   var one = row('202611010000123456', '学员甲', 'A1', '假工具', 1, '', '', '2026-12-01'), raw = one.slice(); raw[1] = 202611010000123456;
   assert.throws(function () { O.slim([{ text: [H, one], raw: [H, raw] }]); }, /不准/);
 });
+t('中文版：标签、天数都是中文，订单照旧；改过的模版会用上', function () {
+  var g = O.read(O.slim([{ text: ROWS }]), '2026-12-20').centers[1], w = O.whatsapp(g, 'zh'), v = O.values(g, 'zh')['Order List'];
+  assert.ok(/^\*提醒：有订单还没提交\*/.test(w) && /假中心A100002 \(A100002\) 您好/.test(w) && /订单编号：\*T3\*/.test(w) && /超期：\*73 天\*/.test(w) && !/\[|Overdue|days|T2/.test(w), w);
+  assert.ok(/姓名：学员丁/.test(v) && /财务审核：2026-10-01（80 天前）/.test(v) && !/\*/.test(v));
+  assert.strictEqual(O.whatsapp(g, 'en', '[Order Count] 单给 [Service Center Name]，$& $1 [别的]'), '2 单给 假中心A100002 (A100002)，$& $1 [别的]');
+});
+t('设置：原本的四份都合格；空的、漏了订单清单、写错的格子会讲是哪一份', function () {
+  assert.strictEqual(O.check('overdue_mail', O.TPL.overdue_mail), ''); assert.strictEqual(O.check('overdue_wa', O.TPL.overdue_wa), '');
+  var x = Object.assign({}, O.TPL.overdue_mail, { body: '没有清单', body_zh: '[Order List] [服务中心名称]', subject_zh: ' ' }), m = O.check('overdue_mail', x);
+  assert.ok(/英文版少了 \[Order List\]/.test(m) && /中文版的主旨是空的/.test(m) && /中文版的 \[服务中心名称\] 系统不会填/.test(m) && !/中文版少了/.test(m), m);
+  assert.ok(/中文版的内容是空的/.test(O.check('overdue_wa', { subject: '', subject_zh: '', body: '[Order List]', body_zh: ' ' })));
+  assert.strictEqual(O.check('notice', { subject: 'a [Student Name]', body: 'b', subject_zh: '甲', body_zh: '乙' }), '');
+  assert.strictEqual(O.check('notice', { subject: 'a', body: 'b', subject_zh: '', body_zh: '' }), ''); assert.ok(/中文版的内容是空的/.test(O.check('notice', { subject: 'a', body: 'b', subject_zh: '甲', body_zh: '' })));
+});
+t('云端存的那份，跟程序里「原本的内容」一样', function () {
+  var sql = require('fs').readFileSync(require('path').join(__dirname, '../../mail/schema.sql'), 'utf8'), q = function (x) { return "'" + x.replace(/'/g, "''") + "'"; };
+  ['overdue_mail', 'overdue_wa'].forEach(function (k) { var x = O.TPL[k]; assert.ok(sql.indexOf([x.subject, x.body, x.subject_zh, x.body_zh].map(q).join(', ')) > 0, k); });
+});
 t('信太长：说是哪个中心，不让整批卡住', function () {
   var cs = [{ id: 1, code: 'A1', name: '假一' }]; assert.ok(/太长.*A1/.test(M.noticeDrafts('S', '[X]', {}, cs, cs, function () { return { X: new Array(20002).join('x') }; }).problems.join()));
 });
-console.log(n + ' tests passed');
+// Excel：做出来再读回去看
+(async function () {
+  var E = require('../../vendor/exceljs.min.js'), g = O.read(O.slim([{ text: ROWS.concat([row('00202611010000123456', '=1+1', 'A100002', '假工具五', 1, '', '', '2026-12-01')]) }]), '2026-12-20');
+  var back = async function (buf) { var wb = new E.Workbook(); await wb.xlsx.load(buf); return wb.worksheets.map(function (ws) { var r = []; ws.eachRow(function (x) { r.push(x.values.slice(1)); }); return r; }); };
+  var one = await back(await O.centerBook(E, g.centers[1].orders)), all = await back(await O.allBook(E, g.centers));
+  assert.deepStrictEqual(one.map(function (x) { return x.length; }), [4]); assert.deepStrictEqual(one[0][1], ['T3', '学员丁', '假工具三', '2026-10-01', 80, 73]);
+  assert.ok(one[0].some(function (r) { return r[0] === '00202611010000123456' && r[1] === '=1+1'; }), '长编号、等号开头的字要原样');
+  assert.ok(!/T2|假身份证|假卡号|假电话/.test(JSON.stringify(one)));
+  assert.deepStrictEqual(all[0].slice(1).map(function (r) { return [r[0], r[2], r[4] === O.whatsapp(g.centers[r[0] === 'A100001' ? 0 : 1])]; }), [['A100001', 1, true], ['A100002', 3, true]]);
+  assert.strictEqual(all[1].length, 5); assert.ok(!/假身份证|假卡号|假电话/.test(JSON.stringify(all)));
+  var big = g.centers[0].orders[0], many = []; for (var i = 0; i < 400; i++) many.push(big);
+  assert.ok(/太长/.test((await back(await O.allBook(E, [{ code: 'A1', name: '假', orders: many }])))[0][1][4])); n++;
+  console.log('ok Excel：一个中心一份只有自己的单；全部的有 WhatsApp 和订单两张'); console.log(n + ' tests passed');
+})().catch(function (e) { console.error(e); process.exit(1); });

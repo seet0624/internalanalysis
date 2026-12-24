@@ -97,7 +97,7 @@ t('提醒文字有笔数、请尽快新增', function () {
 
 t('海外门户有入口、页面载入要的组件', function () {
   var hb = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.ok(/\{ tool:'orders', title:'订购单提醒'/.test(hb), '海外门户的业务功能要有订购单提醒');
+  assert.ok(/\{ tool:'orders', title:'提醒服务中心'/.test(hb) && /TOOLS = \{ orders:'订购单提醒', notice:'未提交订单提醒' \}/.test(hb), '海外门户的业务功能要有提醒服务中心，里面两个分页');
   var pg = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   ['../../hq/auth.js', '../../vendor/xlsx.full.min.js', '../../vendor/exceljs.min.js', '../../vendor/jszip.min.js', 'orders.js'].forEach(function (src) {
     assert.ok(pg.indexOf(src) >= 0, '缺 ' + src);

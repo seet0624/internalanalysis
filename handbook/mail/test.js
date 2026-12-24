@@ -508,7 +508,6 @@ t('云端：系统信规则（直接拿 schema.sql 的规则测，假地址）',
 t('知行堂首页有「邮件工单」入口，海外客服进得去', function () {
   var hb = read('../index.html');
   assert.ok(/\{ href:'mail\/', title:'邮件工单'/.test(hb), '海外门户的业务功能要有邮件工单');
-  assert.ok(/\{ tool:'notice', title:'通知服务中心'/.test(hb), '海外门户的业务功能要有通知服务中心');
   assert.ok(/os: \[[^\]]*'handbook\/'/.test(read('../../hq/auth.js')));
 });
 

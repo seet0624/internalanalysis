@@ -823,3 +823,137 @@ revoke execute on function public.mail_outbox_blocked() from public, anon, authe
 create trigger mail_outbox_blocked before insert on public.mail_outbox for each row execute function public.mail_outbox_blocked();
 -- 以前封锁时留下没关的，补关
 update public.mail_tickets t set status = 'closed' where t.status <> 'closed' and t.source = 'email' and public.mail_is_blocked(t.counterpart);
+
+-- 提醒服务中心：信息模版中英文各一份，海外客服自己改（migration mail_templates_bilingual）
+-- overdue_mail、overdue_wa：未提交订单提醒的邮件、WhatsApp，各只有一份；notice：平常的格式。中文版可以空着，页面就用英文
+alter table public.mail_templates add column subject_zh text not null default '' check (length(subject_zh) <= 250),
+  add column body_zh text not null default '' check (length(body_zh) <= 20000);
+alter table public.mail_templates drop constraint mail_templates_kind_check;
+alter table public.mail_templates add constraint mail_templates_kind_check check (kind in ('notice', 'reply', 'overdue_mail', 'overdue_wa'));
+create unique index mail_templates_overdue_one on public.mail_templates (kind) where kind in ('overdue_mail', 'overdue_wa');
+-- 只能改内容：种类、名称、停用照旧要老板（policy 管不到栏位，用触发器挡）
+drop policy mail_templates_os_edit on public.mail_templates;
+create policy mail_templates_os_edit on public.mail_templates for update to authenticated using ((select public.hq_role()) = 'os') with check ((select public.hq_role()) = 'os');
+create function public.mail_templates_os_only_text() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if coalesce((select public.hq_role()), '') = 'os' and (new.kind <> old.kind or (old.kind <> 'reply' and row(new.title, new.active, new.sort) is distinct from row(old.title, old.active, old.sort))) then
+    raise exception '这里只能改主旨和内容' using errcode = '42501'; end if;
+  return new;
+end $$;
+revoke execute on function public.mail_templates_os_only_text() from public, anon, authenticated;
+create trigger mail_templates_os_only_text before update on public.mail_templates for each row execute function public.mail_templates_os_only_text();
+insert into public.mail_templates (kind, title, sort, subject, body, subject_zh, body_zh) values
+('overdue_mail', '未提交订单提醒 · 邮件', 1, 'Reminder: [Order Count] Overdue Order(s) Not Yet Submitted', 'Dear [Service Center Name],
+
+This is HQ Customer Service. Our records show that the following [Order Count] order(s) have been approved by Finance but have not yet been submitted in the system:
+
+[Order List]
+
+Please verify the order details with the student, then click "Submit Order" under "Order Records" in the system as soon as possible. Orders that have not been submitted cannot be reviewed.
+
+If you have already submitted these orders, please disregard this email. Should you have any questions, feel free to contact us.
+
+Thank you.
+
+Best regards,
+HQ Customer Service', '提醒：有 [Order Count] 张订单还没提交', '[Service Center Name] 您好：
+
+这里是总部客服部。以下 [Order Count] 张订单财务已经审核通过，但还没有在系统里提交：
+
+[Order List]
+
+请跟学员核对订单内容，确认无误后，尽快到后台「订单记录」点「提交订单」。没有提交的订单，总部没办法审核。
+
+如果您已经提交，请不用理会这封邮件。有任何问题，欢迎跟我们联系。
+
+谢谢！
+
+总部客服部'),
+('overdue_wa', '未提交订单提醒 · WhatsApp', 2, '', '*Reminder: Overdue Orders Not Yet Submitted*
+
+Dear [Service Center Name],
+
+The following [Order Count] order(s) have been approved by Finance but have not yet been submitted in the system:
+
+[Order List]
+
+Please check the details with the student, then click "Submit Order" under "Order Records" as soon as possible.
+
+If you have already submitted, please ignore this message. Thank you!
+
+HQ Customer Service', '', '*提醒：有订单还没提交*
+
+[Service Center Name] 您好：
+
+以下 [Order Count] 张订单财务已经审核通过，但还没有在系统里提交：
+
+[Order List]
+
+请跟学员核对内容，确认无误后，尽快到后台「订单记录」点「提交订单」。
+
+如果已经提交，请不用理会这条信息。谢谢！
+
+总部客服部');
+update public.mail_templates set subject_zh = '请处理：订单被退回，需要更正 – [Student Name]（[Order No.]）', body_zh = '[Service Center Name] 您好：
+
+以下订单被退回，需要更正后重新提交：
+
+- 学员：[Student Name]
+- AD 编号：[AD No.]
+- 订单编号：[Order No.]
+- 退回原因：[Reason]
+
+常见的退回原因：没有附图片；图片上没有圈出工具；一张图片圈了几个工具，但没有写数量。
+工作日 11:30 以前审核通过的订单，当天 12:00 结算。
+
+谢谢！
+
+总部客服部' where kind = 'notice' and title = '订单被退回';
+update public.mail_templates set subject_zh = '关于您的改单申请 – [Order No.]', body_zh = '[Service Center Name] 您好：
+
+我们收到您要更改订单 [Order No.] 的申请。
+
+订单审核后会锁定，所以由总部客服在 12:00 结算以前帮您更改，不收费用。
+
+谢谢！
+
+总部客服部' where kind = 'notice' and title = '改单申请（结算前）';
+update public.mail_templates set subject_zh = '关于您的改单申请 – [Order No.]', body_zh = '[Service Center Name] 您好：
+
+我们收到您要更改订单 [Order No.] 的申请。
+
+这张订单已经在 12:00 结算，所以改单申请要逐级提交、逐级审批，并按规定收取改单费用。
+
+谢谢！
+
+总部客服部' where kind = 'notice' and title = '改单申请（结算后）';
+update public.mail_templates set subject_zh = '寄件提醒 – 寄回马来西亚总部（[Order No.]）', body_zh = '[Service Center Name] 您好：
+
+请把订单 [Order No.] 的物品寄到马来西亚总部。寄件时请注意：
+
+- 包裹请申报低价值，低于 RM200。
+- 牌匾的玻璃和螺丝不用寄回。
+
+谢谢！
+
+总部客服部' where kind = 'notice' and title = '寄件提醒（寄回马来西亚总部）';
+update public.mail_templates set subject_zh = '提醒：请只转账到总部官方账号', body_zh = '[Service Center Name] 您好：
+
+温馨提醒：您和学员付款时，请只转账到总部官方账号：
+
+[Account details]
+
+谢谢！
+
+总部客服部' where kind = 'notice' and title = '只转账到总部官方账号';
+update public.mail_templates set subject_zh = '提醒：请按正常流程发货', body_zh = '[Service Center Name] 您好：
+
+我们发现 [Student Name] 的物品在还没有订单编号时就寄出了。下次请等订单编号出来以后，再按正常流程发货。
+
+谢谢！
+
+总部客服部' where kind = 'notice' and title = '按正常发货流程';
+-- 签名里的邮箱不用写，对方看得到寄件人
+update public.mail_templates set body = regexp_replace(body, '\s*csshuyi5796@gmail\.com\s*$', '') where kind in ('notice', 'reply');
+-- 手动填格子的「提醒提交订单」不用了：放订单列表就会自动写。只停用，不删
+update public.mail_templates set active = false where kind = 'notice' and title = '提醒提交订单';
