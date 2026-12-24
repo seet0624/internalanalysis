@@ -29,7 +29,7 @@ t('不是订单列表、少了栏位：讲清楚', function () {
 t('邮件：每个中心只有自己的订单，没有身份证、卡号、电话', function () {
   var g = O.read(O.slim([{ text: ROWS }]), '2026-12-20'), cs = g.centers.map(function (c, i) { return { id: i + 1, code: c.code, name: c.name }; });
   var each = function (c) { return O.values(g.centers.filter(function (x) { return x.code === c.code; })[0]); };
-  var r = M.noticeDrafts(O.SUBJECT, O.BODY, {}, cs, cs, each);
+  var r = M.noticeDrafts(O.TPL.overdue_mail.subject, O.TPL.overdue_mail.body, {}, cs, cs, each);
   assert.deepStrictEqual(r.problems, []); assert.strictEqual(r.items.length, 2);
   var a = r.items[0], b = r.items[1];
   assert.ok(/Dear 假中心A100001/.test(a.body) && /T2/.test(a.body) && !/T1|T3|T4/.test(a.body) && /Overdue: 3 days/.test(a.body) && /\(10 days ago\)/.test(a.body));
@@ -57,6 +57,23 @@ t('名字里的换行、星号不能伪造；长订单号存成数字就停下�
   assert.ok(!/^9\. Order|\u0085/m.test(O.values(g)['Order List'])); assert.ok(!/a\*b/.test(O.whatsapp({ code: 'A1', name: 'a*b', orders: g.orders }))); assert.ok(/Name: 学员甲/.test(O.whatsapp(g)));
   var one = row('202611010000123456', '学员甲', 'A1', '假工具', 1, '', '', '2026-12-01'), raw = one.slice(); raw[1] = 202611010000123456;
   assert.throws(function () { O.slim([{ text: [H, one], raw: [H, raw] }]); }, /不准/);
+});
+t('中文版：标签、天数都是中文，订单照旧；改过的模版会用上', function () {
+  var g = O.read(O.slim([{ text: ROWS }]), '2026-12-20').centers[1], w = O.whatsapp(g, 'zh'), v = O.values(g, 'zh')['Order List'];
+  assert.ok(/^\*提醒：有订单还没提交\*/.test(w) && /假中心A100002 \(A100002\) 您好/.test(w) && /订单编号：\*T3\*/.test(w) && /超期：\*73 天\*/.test(w) && !/\[|Overdue|days|T2/.test(w), w);
+  assert.ok(/姓名：学员丁/.test(v) && /财务审核：2026-10-01（80 天前）/.test(v) && !/\*/.test(v));
+  assert.strictEqual(O.whatsapp(g, 'en', '[Order Count] 单给 [Service Center Name]，$& $1 [别的]'), '2 单给 假中心A100002 (A100002)，$& $1 [别的]');
+});
+t('设置：原本的四份都合格；空的、漏了订单清单、写错的格子会讲是哪一份', function () {
+  assert.strictEqual(O.check('overdue_mail', O.TPL.overdue_mail), ''); assert.strictEqual(O.check('overdue_wa', O.TPL.overdue_wa), '');
+  var x = Object.assign({}, O.TPL.overdue_mail, { body: '没有清单', body_zh: '[Order List] [服务中心名称]', subject_zh: ' ' }), m = O.check('overdue_mail', x);
+  assert.ok(/英文版少了 \[Order List\]/.test(m) && /中文版的主旨是空的/.test(m) && /中文版的 \[服务中心名称\] 系统不会填/.test(m) && !/中文版少了/.test(m), m);
+  assert.ok(/中文版的内容是空的/.test(O.check('overdue_wa', { subject: '', subject_zh: '', body: '[Order List]', body_zh: ' ' })));
+  assert.strictEqual(O.check('notice', { subject: 'a [Student Name]', body: 'b', subject_zh: '甲', body_zh: '乙' }), '');
+});
+t('云端存的那份，跟程序里「原本的内容」一样', function () {
+  var sql = require('fs').readFileSync(require('path').join(__dirname, '../../mail/schema.sql'), 'utf8'), q = function (x) { return "'" + x.replace(/'/g, "''") + "'"; };
+  ['overdue_mail', 'overdue_wa'].forEach(function (k) { var x = O.TPL[k]; assert.ok(sql.indexOf([x.subject, x.body, x.subject_zh, x.body_zh].map(q).join(', ')) > 0, k); });
 });
 t('信太长：说是哪个中心，不让整批卡住', function () {
   var cs = [{ id: 1, code: 'A1', name: '假一' }]; assert.ok(/太长.*A1/.test(M.noticeDrafts('S', '[X]', {}, cs, cs, function () { return { X: new Array(20002).join('x') }; }).problems.join()));

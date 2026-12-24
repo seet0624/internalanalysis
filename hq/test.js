@@ -351,7 +351,7 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     await $('#odPick').waitFor(); await still(p); await p.waitForTimeout(500);
     await put({ name: '假.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('<table><tr><td>订单编号</td></tr></table>') }); ok('网页改名的假文件：挡下来', /不是真的 Excel/.test(await $('dialog[open]').innerText())); await close();
     const many = []; for (let i = 1; i <= 35; i++) many.push(o('N' + i + '.', code(i), 20 + i)); many.push(o('D1.', 'A200090', 30), o('E1.', code(2), 6));
-    await put(file(many)); ok('名单还没到：讲清楚', /名单还没读到/.test(await $('#odWarn').innerText())); late(); await $('#clist label').first().waitFor(); await p.waitForTimeout(300);
+    await put(file(many)); ok('名单还没到：讲清楚', /名单和改过的模版还没读到/.test(await $('#odWarn').innerText())); late(); await $('#clist label').first().waitFor(); await p.waitForTimeout(300);
     ok('名单后到也会勾，最多 30 个；两个邮箱的不自动勾', await picked() === '已勾 30 个' && !(await row('A200090').first().locator('input').isChecked()) && /几个邮箱.*x@example.com/.test(await $('#odWarn').innerText()), await picked());
     await row(code(1)).locator('label').click(); await $('#grace').fill('8'); ok('取消的中心，改天数不会勾回来', !(await row(code(1)).locator('input').isChecked()) && await picked() === '已勾 30 个'); await $('#grace').fill('7');
     await $('#subj').fill('改过的主旨 [Order Count]'); await $('#send').click(); await yes();
@@ -381,6 +381,33 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     hist = null; await p.reload(); await p.waitForTimeout(500); if (!(await $('#odPick').count())) await toNotice(p); await $('#clist label').first().waitFor(); await still(p); await p.waitForTimeout(500);
     await put(two); ok('纪录读不到：讲出来、不自动勾', /不知道今天寄过/.test(await $('#odWarn').innerText()) && await picked() === '还没勾', await picked());
     ok('没有程序错误', !p.errs.filter(e => !/Failed to load|ERR_FAILED/.test(e)).length, p.errs);
+  });
+  test('未提交订单提醒：换语言、设置信息模版', async () => {
+    const X = require('../vendor/xlsx.full.min.js'), O = require('../handbook/notice/overdue.js').TPL, h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, p = await open('handbook/');
+    const d = new Date(Date.now() - 20 * 864e5), z = v => ('0' + v).slice(-2), wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['订单编号', '会员姓名', '服务中心编号', '服务中心名称', '商品标题', '财务审核时间'], ['T1', '学员甲', 'A100001', '假中心', '假工具', d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate())]]), '订单');
+    let T = [Object.assign({ id: 11, kind: 'overdue_mail', title: '邮件', updated_at: 'v1' }, O.overdue_mail), Object.assign({ id: 12, kind: 'overdue_wa', title: 'WhatsApp', updated_at: 'v1' }, O.overdue_wa), { id: 2, kind: 'notice', title: '只有英文的', subject: 'Hi', body: 'Hello', subject_zh: '', body_zh: '', updated_at: 'v1' }], taken = false, saved = null, sent = null;
+    await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });
+    await p.context().route(/mail_centers\?/, r => r.fulfill({ status: 200, headers: h, json: [{ id: 1, code: 'A100001', name: '假中心', email: 'c@example.com' }] }));
+    await p.context().route(/mail_templates/, r => { const m = r.request().method(), u = decodeURIComponent(r.request().url()); if (m === 'PATCH') { saved = [u, r.request().postDataJSON()]; if (taken) return r.fulfill({ status: 200, headers: h, json: [] }); const x = T.find(y => u.includes('id=eq.' + y.id + '&')); Object.assign(x, saved[1], { updated_at: 'v2' }); return r.fulfill({ status: 200, headers: h, json: [x] }); } return r.fulfill({ status: 200, headers: h, json: T }); });
+    await p.context().route(/rpc\/mail_notice_queue/, r => { if (r.request().method() === 'POST') sent = r.request().postDataJSON(); return r.fulfill({ status: 200, headers: h, json: 1 }); });
+    await toNotice(p); const f = p.frameLocator('iframe[title="未提交订单提醒"]'), $ = (s, o) => f.locator(s, o), esc = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); }, say = () => $('dialog.g-notice[open]').innerText(); await $('#clist label').first().waitFor(); await still(p);
+    await $('#odFile').setInputFiles({ name: '假.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from(X.write(wb, { type: 'buffer', bookType: 'biff8' })) }); await $('#wa pre').first().waitFor({ state: 'attached' });
+    ok('一开始是英文', /^Reminder/.test(await $('#preview b').innerText()) && /Overdue: 13 days/.test(await $('#preview').innerText()));
+    await $('[data-lang=zh]').click(); await p.waitForTimeout(200); const v = await $('#preview').innerText(); ok('换成中文：邮件、WhatsApp 都换', /提醒：有 1 张订单还没提交/.test(v) && /超期：13 天/.test(v) && !/Overdue|\[/.test(v) && /有订单还没提交/.test(await $('#wa pre').first().textContent()), v);
+    ok('没有中文版的格式：写明只有英文', /只有英文的（只有英文）/.test(await $('#tpl').innerText()));
+    const [dl] = await Promise.all([p.waitForEvent('download'), $('#wa button', { hasText: '下载 Excel' }).click()]), x1 = X.read(fs.readFileSync(await dl.path())); ok('Excel 栏名也是中文', x1.SheetNames[0] === '未提交订单' && X.utils.sheet_to_json(x1.Sheets[x1.SheetNames[0]], { header: 1 })[0][0] === '订单编号');
+    await $('#setOpen').click(); await $('#set[open]').waitFor(); ok('设置：中英文并排、有原本的内容', /^Dear/.test(await $('#bEn').inputValue()) && /您好/.test(await $('#bZh').inputValue()) && await $('#setTpl option').count() === 3);
+    if (process.env.SHOT) { await p.waitForTimeout(300); await p.screenshot({ path: process.env.SHOT.replace('.png', '-set.png') }); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400); await p.screenshot({ path: process.env.SHOT.replace('.png', '-set2.png') }); await p.setViewportSize({ width: 1440, height: 900 }); }
+    const zh = await $('#bZh').inputValue(); await $('#bZh').fill('没有清单'); await $('#setSave').click(); ok('漏了订单清单：不给存', /中文版少了 \[Order List\]/.test(await $('#setErr').innerText()) && !saved);
+    await esc(); ok('没存就关：先问', /还没存/.test(await say())); await $('dialog.g-notice[open] button', { hasText: '继续改' }).click(); await p.waitForTimeout(300); ok('继续改：字还在', await $('#bZh').inputValue() === '没有清单');
+    await $('#bZh').fill('新的中文 [Service Center Name]\n'); await $('#setKeys button', { hasText: '订单清单' }).click(); ok('可以按钮插入订单清单', /新的中文[^]*\[Order List\]/.test(await $('#bZh').inputValue()), await $('#bZh').inputValue());
+    taken = true; await $('#setSave').click(); await p.waitForTimeout(300); ok('同事刚改过：不盖掉，写的字还在', /同事刚改过/.test(await $('#setErr').innerText()) && /新的中文/.test(await $('#bZh').inputValue()) && await $('#set').evaluate(e => e.open)); taken = false;
+    await $('#setSave').click(); await p.waitForTimeout(400); ok('存好：带修改时间、信马上换成新的', /id=eq\.11&updated_at=eq\.v1/.test(saved[0]) && /存好了/.test(await say()) && /新的中文 假中心/.test(await $('#preview').innerText()), saved[0]); await esc();
+    await $('#setOpen').click(); await $('#set[open]').waitFor(); await $('#setTpl').selectOption('12'); ok('WhatsApp 没有主旨', !(await $('#sEn').isVisible())); await $('#bZh').fill('微信版 [Order List]'); await $('#setSave').click(); await p.waitForTimeout(400); await esc();
+    await $('#wa button', { hasText: '复制 WhatsApp' }).click(); await p.waitForTimeout(200); ok('复制到的是改过的', /^微信版 1\. 订单编号：\*T1\*/.test(await p.evaluate(() => navigator.clipboard.readText())));
+    await $('#wa button', { hasText: '寄邮件' }).click(); await $('dialog.g-notice[open] .gn-ok').click(); await p.waitForTimeout(500); ok('寄出的是改过的中文版', sent && /^新的中文 假中心[^]*学员甲/.test(sent.p_items[0].body) && /有 1 张订单/.test(sent.p_items[0].subject), sent && sent.p_items); await esc();
+    await $('#body').fill('自己改过 [Order List]'); await $('[data-lang=en]').click(); await p.waitForTimeout(300); ok('信改过再换语言：先问', /改过的字会不见/.test(await say())); await esc(); ok('先不要：都没动', await $('#body').inputValue() === '自己改过 [Order List]' && await $('[data-lang=zh]').getAttribute('aria-pressed') === 'true');
+    ok('没有程序错误', !p.errs.length, p.errs);
   });
   test('未提交订单提醒：云端出错会讲', async () => {
     const p = await open('handbook/'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; let down = true;
