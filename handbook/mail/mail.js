@@ -79,6 +79,14 @@
     return { addr: f.addr || cp, name: name, changed: !!last && !same };
   }
 
+  // 自动称呼：有中文「张三你好」，全英文「Dear Maria,」。没有名字、或第一行已经有称呼（模版、自己写的）就不加
+  function greet(name, text) {
+    name = String(name || '').trim(); text = String(text || '').trim();
+    var first = text.split('\n')[0].trim(), end = '(?=$|[\\s,，、.。!！:：~～])';
+    if (!name || new RegExp('^(dear|hi|hello|hey|greetings|good (morning|afternoon|evening|day))' + end, 'i').test(first) || new RegExp('^.{0,40}?(您好|你好|早安|早上好|午安|下午好|晚上好|大家好)' + end).test(first) || /^(亲爱的|尊敬的|敬爱的)/.test(first) || (first.indexOf(name) === 0 && /^(先生|女士|小姐|老师|同学)?[,，:：!！]?$/.test(first.slice(name.length)))) return '';
+    return /[a-z]/i.test(text) && !/[\u3400-\u9fff]/.test(text) ? 'Dear ' + name + ',' : name + (/[a-z0-9.)]$/i.test(name) ? ' ' : '') + '你好';
+  }
+
   // 套了模版以后，模版里的格子还有哪些没换掉（只看模版自己的格子，客服自己打的 [ ] 不算）
   function tplLeft(text, body) {
     var left = missing(text);
@@ -372,6 +380,6 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { whoSent: whoSent, whoSentAll: whoSentAll, tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
+  return { whoSent: whoSent, whoSentAll: whoSentAll, tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, greet: greet, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
     PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, arrived: arrived, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });
