@@ -106,7 +106,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     const M = [...Array(12)].map((_, i) => ({ id: i + 1, direction: i % 2 ? 'out' : 'in', from_addr: 'fake0@example.com', to_addr: 'x@example.com', body: '假内容第' + i + '封\n\n一\n\n二\n\n三', sent_at: iso(50 - i), files: 0 })), sent = [];
     await p.context().route(u => /\/rest\/v1\//.test(u.pathname), r => {
       const u = decodeURIComponent(r.request().url()), id = +(u.match(/[?&]id=eq\.(\d+)/) || [])[1]; let j = [];
-      if (/mail_reply_queue/.test(u)) { sent.push(r.request().postDataJSON()); j = 1; } else if (/mail_tickets\?/.test(u)) j = id ? T.filter(x => x.id === id) : T; else if (/mail_messages\?/.test(u)) j = M;
+      if (/mail_reply_queue/.test(u)) { sent.push(r.request().postDataJSON()); j = 1; } else if (/mail_tickets\?/.test(u)) j = id ? T.filter(x => x.id === id) : T; else if (/mail_messages\?/.test(u)) j = M; else if (/mail_templates\?/.test(u)) j = [{ id: 1, title: '假模版', kind: 'reply', active: true, body: '请补 [订单编号]' }];
       r.fulfill({ status: 200, headers: J, json: j });
     });
     await p.goto(base + 'handbook/mail/#t/201'); await p.reload(); await p.locator('.msgs .msg, .msgs > *').nth(5).waitFor(); await p.waitForTimeout(500);
@@ -132,6 +132,10 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await p.fill('#reply', '第一封'); await p.locator('#send').click(); while (!go) await p.waitForTimeout(30);
     await p.fill('#reply', '第一封\n第二封'); await p.setInputFiles('#rFile', { name: '后来加的.txt', mimeType: 'text/plain', buffer: Buffer.from('y') }); go(); await p.waitForFunction(() => document.getElementById('reply').value === '第二封', null, { timeout: 5000 }).catch(() => {});
     ok('寄出中接着写的字和附件不会不见', await p.inputValue('#reply') === '第二封' && /后来加的/.test(await p.locator('#rFiles').innerText()) && !/假\.txt/.test(await p.locator('#rFiles').innerText()), [await p.inputValue('#reply'), await p.locator('#rFiles').innerText()]);
+    // 寄出中套了模版：寄好后 [ ] 没换掉还是要挡
+    go = null; await p.fill('#reply', '甲'); await p.locator('#send').click(); while (!go) await p.waitForTimeout(30);
+    await p.selectOption('#tpl', '1'); await p.locator('dialog[open] button', { hasText: '换成模版' }).first().click(); await p.waitForFunction(() => /订单编号/.test(document.getElementById('reply').value)); let again = go; go = null; again(); await p.waitForFunction(() => !document.getElementById('send').disabled);
+    await p.locator('#send').click(); await p.waitForTimeout(400); ok('寄出中套的模版没填好，不会寄出去', go === null && /还没换成真的内容/.test(await p.locator('dialog[open]').innerText())); await p.locator('dialog[open] button').last().click(); await p.locator('dialog[open]').waitFor({ state: 'detached' }).catch(() => {});
     // 往上翻旧信时来了新信：先提示，不直接算已读
     let reads = 0; await p.context().route(u => /mail_tickets/.test(u.pathname), r => { if (r.request().method() === 'PATCH' && /"unread":false/.test(r.request().postData())) reads++; return r.fallback(); });
     await p.locator('#msgs').evaluate(e => { e.scrollTop = 0; }); await p.waitForTimeout(100); M.push({ id: 99, direction: 'in', from_addr: 'fake0@example.com', to_addr: 'x@example.com', body: '最新一封', sent_at: new Date().toISOString(), files: 0 }); T[0].unread = true; T[0].last_at = T[0].updated_at = new Date().toISOString();

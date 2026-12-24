@@ -1698,7 +1698,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       var here = state.composeFor === t.id, d = here ? state : state.drafts[t.id];
       if (d) {
         if (here) $('reply').value = rest($('reply').value); else d.text = rest(d.text);
-        d.files = d.files.filter(keep); if (!note) { d.tplBody = ''; d.tplText = ''; }
+        d.files = d.files.filter(keep); if (!note && !(here ? $('reply').value : d.text).trim()) { d.tplBody = ''; d.tplText = ''; }   // 等的时候又套了模版：留着，[ ] 没换掉才挡得住
         if (here) renderFiles(); else if (!d.text && !d.files.length) delete state.drafts[t.id];
       }
       if (!note) dropFiles(files);
@@ -1823,7 +1823,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   function openFrom(p) { return state.tickets.filter(function (t) { return t.status !== 'closed' && t.source === 'email' && (t.counterpart === p || (p.charAt(0) === '@' && t.counterpart.slice(-p.length) === p)); }); }
   function block(p, note, title) {
     var n = openFrom(p).length;
-    return HQAuth.ask('封锁 ' + p + ' 之后，' + (p.charAt(0) === '@' ? '这个网域' : '他') + '寄来的新信不会变成工单' + (n ? '，已有的 ' + n + ' 张工单会变成「已关闭」，解封以前不能改状态、不能回信' : '') + '。以后要恢复，可以在工单里或「设定 › 邮件与封锁」解除。', { title: title || '封锁这个寄件人？', ok: n ? '封锁并关闭' : '封锁' })
+    return HQAuth.ask('封锁 ' + p + ' 之后，' + (p.charAt(0) === '@' ? '这个网域' : '他') + '寄来的新信不会变成工单' + (n ? '，已有的 ' + n + ' 张工单会变成「已关闭」，解封以前不能改状态、不能回信；还在排队没寄出的信也会取消，解封后要重新寄' : '') + '。以后要恢复，可以在工单里或「设定 › 邮件与封锁」解除。', { title: title || '封锁这个寄件人？', ok: n ? '封锁并关闭' : '封锁' })
       .then(function (yes) {
         if (!yes) return false;
         return rpc('mail_block_add', { p_pattern: p, p_note: note || '', p_agent: me || null, p_close: true }).then(function (closed) {
