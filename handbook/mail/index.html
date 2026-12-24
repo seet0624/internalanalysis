@@ -2124,7 +2124,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (document.hidden || state.busy) return;
     state.busy = true;
     var fails = [], soft = function (p) { return p && p.catch(function (e) { fails.push(e); }); };
-    Promise.all([soft(loadBridge()), soft(loadQueue()), soft(loadTickets()), state.catsOk ? null : soft(loadCats()), soft(loadAgents()), soft(loadTpls())]).then(function () {
+    Promise.all([soft(loadBridge()), soft(loadQueue()), soft(loadTickets()), state.catsOk ? null : soft(loadCats()), soft(loadAgents()), soft(loadTpls()), state.r.view === 'settings' ? null : soft(loadBlocked())]).then(function () {   // 封锁名单也重读：同事封锁、解封后，开着的工单跟着变
       if (fails.length) report(fails[0]); else $('off').hidden = true;
       if (state.r.view === 'ticket') return openTicket(state.r.id, true);
     }).catch(report).then(function () { state.busy = false; });

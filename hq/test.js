@@ -154,6 +154,8 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await p.locator('#tabNote').click(); ok('内部备注照样可以写', await see('#reply') && await see('#send')); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '2.png') }); await p.locator('#tabReply').click();
     await p.locator('.lock button').click(); await hit('解除'); await p.locator('#tkBlock').waitFor(); ok('解封后可以换状态', await p.locator('#tkStatus').isEnabled()); ok('解封后可以回信、水印拿掉', !BL.length && !(await see('#tkBlocked')) && await see('#reply') && await p.locator('.blocked').count() === 0);
     await p.locator('#tkBlock').click(); await hit('封锁'); await p.locator('#tkBlocked').waitFor(); ok('封锁后马上变成已封锁', BL.length === 1 && !(await see('#tkBlock')));
+    const keep = BL; BL = []; await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.locator('#tkBlock').waitFor({ timeout: 5000 }); ok('同事解封后，开着的工单跟着变', await see('#reply') && !(await see('#tkBlocked')));
+    BL = keep; await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.locator('#tkBlocked').waitFor({ timeout: 5000 }); ok('同事封锁后，开着的工单跟着变', !(await see('#reply')));
     await p.evaluate(() => location.hash = '#t/202'); await p.locator('#tkBlock').waitFor(); ok('别的寄件人照旧可以封锁', !(await see('#tkBlocked')));
     BL = [{ id: 9, pattern: '@good.example', note: '', agent: null, created_at: iso }]; await p.reload(); await p.locator('#tkBlocked').waitFor(); ok('整个网域封锁的讲清楚', /整个网域 @good\.example/.test(await p.locator('#tkBlocked').innerText()));
     down = true; await p.reload(); await p.locator('#tkBlock').waitFor(); ok('名单读不到：不会乱说已封锁', !(await see('#tkBlocked'))); ok('没有程序错误', !p.errs.length, p.errs);
