@@ -200,7 +200,7 @@ header{padding-right:clamp(16px,2.4vw,24px)!important}
 .os-side{transition:width .22s ease,flex-basis .22s ease}
 .os-side.mini .os-t,.os-side.mini .os-brand b,.os-side.mini .os-tagline,.os-side.mini .os-sub,.os-side.mini .os-chev,.os-side.mini .os-ext{display:none!important}
 .os-side.mini .os-brand{justify-content:center}
-.os-side.mini>div:first-child{padding:22px 8px 14px!important}
+.os-side.mini>div:first-of-type{padding:22px 8px 14px!important}
 .os-side.mini .os-brand img{height:36px}
 .os-side.mini .os-fn,.os-side.mini .os-fold{justify-content:center;padding:0}
 .os-side.mini .os-fold{margin:0 10px 14px}
@@ -211,7 +211,7 @@ header{padding-right:clamp(16px,2.4vw,24px)!important}
 /* 左栏收起时的名称牌：一滴墨从左栏流出来。.goo 里的形状先糊再拉硬（#osGoo），靠近就粘成水颈；字在外面一层，不会糊 */
 .os-dot{position:absolute;top:9px;right:10px;width:8px;height:8px;border-radius:50%;background:#C0392B;box-shadow:0 0 0 2px var(--card)}
 @media (max-height:900px){.os-fn{min-height:38px;font-size:15px}.os-grp{padding-top:10px}.os-sep{margin:8px 14px 6px}}
-@media (max-height:800px){.os-fn{min-height:35px}.os-side nav{padding-top:4px!important;padding-bottom:10px!important}.os-side>div:first-child{padding-top:16px!important}}
+@media (max-height:800px){.os-fn{min-height:35px}.os-side nav{padding-top:4px!important;padding-bottom:10px!important}.os-side>div:first-of-type{padding-top:16px!important}}
 /* 首页（方案 D）：横幅 → 四个数字 → 业务功能（约 70%）＋快捷入口（约 30%），下面是流程入口和待办。山景（Krea 生成）夹在两排中间，垫在卡片后面 */
 .hd-home{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,7fr) minmax(270px,3fr);gap:20px;align-items:start}
 .hd-wide{grid-column:1/-1}
@@ -1512,7 +1512,7 @@ class Component extends DCLogic {
     try{ if(sessionStorage.getItem('shuyi-chat-hint')==='0') this.setState({ chatHint:false }); }catch(e){}
     try{ const m=localStorage.getItem('shuyi-os-mini'); if(m==='1'||m==='0') this.setState({ mini:m==='1' }); }catch(e){}
     try{ const r=JSON.parse(localStorage.getItem('shuyi-os-recent')||'[]'); if(Array.isArray(r)) this.setState({ seen:r.filter(x=>typeof x==='string').slice(0,6) }); }catch(e){}
-    this._drip=this.drip(); HQSide.scene('.os-side');
+    this._drip=this.drip(); if(HQSide.scene) HQSide.scene('.os-side');
     this._onHash=()=>this.onHash(); window.addEventListener('hashchange', this._onHash); if(location.hash) this.onHash();
     this.loadTk(); this._tk=setInterval(()=>this.loadTk(), 60000);
     // 分页在背景时不刷新：切回来，数字超过一分钟就马上重读

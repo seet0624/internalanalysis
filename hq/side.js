@@ -58,7 +58,7 @@
   // 左栏夜景会动（海面、雾、灯火，8 秒一圈）。静止图一直垫着：手机、设了「减少动态」、省流量、网络慢、影片读不到或不能播，就照旧看静止图
   var brand = new URL('brand/side-night', document.currentScript.src).href;
   function scene(sel) {
-    var side = document.querySelector(sel), still = matchMedia('(prefers-reduced-motion:reduce)'), big = matchMedia('(min-width:900px)'), net = navigator.connection || {}, v = null;
+    var side = document.querySelector(sel), still = matchMedia('(prefers-reduced-motion:reduce)'), big = matchMedia('(min-width:' + (min || 900) + 'px)'), net = navigator.connection || {}, v = null;
     if (!side) return;
     function run() {
       if (still.matches || !big.matches || net.saveData || /(^|-)(2g|3g)$/.test(net.effectiveType || '')) { if (v) { v.pause(); v.classList.remove('on'); } return; }

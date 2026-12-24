@@ -265,7 +265,10 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
       if (url === 'cs/') { await p.emulateMedia({ reducedMotion: 'reduce' }); await p.waitForTimeout(100); ok('中途改成减少动态：停下来', await v.evaluate(e => e.paused && !e.classList.contains('on'))); }
       ok(url + ' 没有程序错误', !p.errs.length, p.errs); await p.context().close();
     }
-    for (const [name, o, f] of [['减少动态', { still: true }], ['影片读不到', {}, p => p.context().route(/side-night\.(webm|mp4)/, r => r.fulfill({ status: 404, body: '' }))], ['手机', {}, p => p.setViewportSize({ width: 390, height: 844 })]]) {
+    { const p = await open('handbook/', 'shuyics', { still: true }), pad = () => p.locator('.os-side').evaluate(e => getComputedStyle([...e.children].find(x => x.tagName === 'DIV')).padding); await p.setViewportSize({ width: 1440, height: 720 });
+      const a = await pad(); await p.locator('.os-side .os-fold').click(); const b = await pad(); await p.emulateMedia({ reducedMotion: 'no-preference' }); await p.locator('.os-side > .side-vid.on').waitFor(); ok('影片出来：收起时标题边距不变', await pad() === b, [b, await pad()]);
+      await p.locator('.os-side .os-fold').click(); ok('影片出来：矮画面标题边距不变，选单不会往下跳', await pad() === a && a.startsWith('16px'), [a, await pad()]); await p.context().close(); }
+    for (const [name, o, f] of [['减少动态', { still: true }], ['影片读不到', {}, p => p.context().route(/side-night\.(webm|mp4)/, r => r.fulfill({ status: 404, body: '' }))], ['手机', {}, p => p.setViewportSize({ width: 390, height: 844 })], ['左栏藏着的宽度', {}, p => p.setViewportSize({ width: 950, height: 800 })]]) {
       const p = await open('cs/', 'dongfangcs', o); if (f) { await f(p); await p.reload(); } await p.waitForTimeout(900);
       ok(name + '：看静止图、没有错误', !(await p.locator('.side-vid.on').count()) && /side-night\.webp/.test(await p.locator('.g-side').evaluate(e => getComputedStyle(e).backgroundImage)) && !p.errs.length, p.errs); await p.context().close();
     }
