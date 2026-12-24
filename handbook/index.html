@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html><head>
-<script src="../hq/auth.js?v=20261224g" data-nobadge data-ready="os-ready"></script>
+<script src="../hq/auth.js?v=20261225c" data-nobadge data-ready="os-ready"></script>
+<script src="../hq/side.js?v=20261225b"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <style>x-dc{display:none!important}/* 载入中：接着登入过场的金光和金色 logo，logo 呼吸发光；载好就淡出 */body::before,body::after{content:"";position:fixed;z-index:9999;pointer-events:none;transition:opacity .5s ease,visibility 0s .5s}body::before{inset:0;background:radial-gradient(circle at 50% 50%,#FFF6DD 0,#F7D58C 38%,#E2AE55 75%,#C98E3A 100%)}body::after{inset:0;margin:auto;width:110px;height:105px;background:url(../hq/brand/shuyi-logo-gold.png) center/contain no-repeat;filter:drop-shadow(0 4px 14px rgba(120,70,10,.35));animation:osBreath 1.8s ease-in-out infinite}html[data-theme=dark] body::before{background:radial-gradient(circle at 50% 50%,#4A3716 0,#241B10 40%,#0F1217 100%)}html[data-theme=dark] body::after{filter:drop-shadow(0 0 18px rgba(233,194,122,.45))}html[data-vt=hold] body::before,html[data-vt=hold] body::after{display:none}html.os-ready body::before,html.os-ready body::after{opacity:0;visibility:hidden}@keyframes osBreath{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.07);opacity:1;filter:drop-shadow(0 0 30px rgba(255,236,180,.95))}}@media (prefers-reduced-motion:reduce){body::after{animation:none}}</style>
 
@@ -206,20 +207,6 @@ header{padding-right:clamp(16px,2.4vw,24px)!important}
 .os-side.mini nav{padding:10px 8px 24px!important}
 #osTools iframe{width:100%;height:calc(100vh - var(--top,81px));height:calc(100dvh - var(--top,81px));border:0}
 /* 左栏收起时的名称牌：一滴墨从左栏流出来。.goo 里的形状先糊再拉硬（#osGoo），靠近就粘成水颈；字在外面一层，不会糊 */
-.os-drip{position:fixed;left:0;top:0;width:340px;height:100vh;z-index:45;pointer-events:none;overflow:hidden;visibility:hidden;transition:visibility 0s .4s}
-.os-drip.on{visibility:visible;transition-delay:0s}
-.os-drip .goo{position:absolute;inset:0;filter:url(#osGoo) drop-shadow(0 10px 16px rgba(10,16,30,.28))}
-.os-drip i{position:absolute;left:0;top:0;background:#0E1626}
-.os-drip .root{width:34px;height:60px;margin:-30px 0 0 -25px;border-radius:50%;transform:translate(-20px,var(--y)) scaleY(.4);transition:transform .42s cubic-bezier(.3,.9,.3,1)}
-.os-drip .drop{width:30px;height:30px;margin:-15px 0 0 -6px;border-radius:50%;transform:translate(-34px,var(--y));transition:transform .62s cubic-bezier(.3,1.3,.45,1)}
-.os-drip .pill{width:var(--w);height:42px;margin-top:-21px;border-radius:21px;transform:translate(calc(-20px - var(--w)),var(--y)) scale(.7,.8);transition:transform .46s cubic-bezier(.3,1.45,.45,1),width .3s cubic-bezier(.3,1.2,.4,1)}
-.os-drip span{position:absolute;left:18px;top:0;height:42px;margin-top:-21px;padding:0 20px;display:flex;align-items:center;white-space:nowrap;font-size:15px;font-weight:600;letter-spacing:.04em;color:#F0D9A6;opacity:0;transform:translate(-26px,var(--y));transition:opacity .14s,transform .46s cubic-bezier(.3,1.3,.45,1)}
-.os-drip.on .root{transform:translate(0,var(--y))}
-.os-drip.on .drop{transform:translate(8px,var(--y))}
-.os-drip.on .pill{transform:translate(18px,var(--y))}
-.os-drip.on span{opacity:1;transform:translate(0,var(--y));transition:opacity .22s .12s,transform .46s cubic-bezier(.3,1.3,.45,1)}
-.os-drip.set *{transition:none!important}
-@media (prefers-reduced-motion:reduce){.os-drip,.os-drip *{transition:none!important}}
 .os-dot{position:absolute;top:9px;right:10px;width:8px;height:8px;border-radius:50%;background:#C0392B;box-shadow:0 0 0 2px var(--card)}
 @media (max-height:900px){.os-fn{min-height:38px;font-size:15px}.os-grp{padding-top:10px}.os-sep{margin:8px 14px 6px}}
 @media (max-height:800px){.os-fn{min-height:35px}.os-side nav{padding-top:4px!important;padding-bottom:10px!important}.os-side>div:first-child{padding-top:16px!important}}
@@ -1545,27 +1532,7 @@ class Component extends DCLogic {
   }
   doPrint(){ try{ window.print(); }catch(e){} }
   // 左栏收起时，指到（或键盘选到）图标就从左栏流出名称牌；移到下一个图标时整滴滑过去
-  drip(){
-    const box=document.createElement('div'); box.className='os-drip'; box.setAttribute('aria-hidden','true');
-    box.innerHTML='<svg width="0" height="0" style="position:absolute"><filter id="osGoo" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="6"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -10" result="g"/><feMorphology in="g" operator="dilate" radius="1.2" result="d"/><feFlood flood-color="#D9B66E"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="g"/></feMerge></filter></svg><div class="goo"><i class="root"></i><i class="drop"></i><i class="pill"></i></div><span></span>';
-    document.body.appendChild(box);
-    const txt=box.querySelector('span'); let cur=null;
-    const off=()=>{ if(!cur) return; if(cur.dataset.tip){ cur.title=cur.dataset.tip; delete cur.dataset.tip; } if(cur._al){ cur.removeAttribute('aria-label'); cur._al=false; } cur=null; box.classList.remove('on'); };
-    const at=(e)=>{ const t=e.target.closest&&e.target.closest('.os-side.mini .os-fn,.os-side.mini .os-fold'); return t&&(e.type==='focusin'?t.matches(':focus-visible'):e.pointerType!=='touch')?t:null; };
-    const show=(e)=>{
-      const t=at(e); if(t===cur) return; const was=box.classList.contains('on'); off(); if(!t) return;
-      const name=(t.querySelector('.os-t')||t).textContent.trim(), badge=t.querySelector('.os-badge'); if(!name) return; cur=t;
-      if(t.title){ t.dataset.tip=t.title; t.removeAttribute('title'); } if(!t.hasAttribute('aria-label')){ t._al=true; t.setAttribute('aria-label', name+(badge?'，'+badge.getAttribute('aria-label'):'')); }   // 浏览器自己的小方块提示先收起来，不要两个一起出现
-      txt.textContent=name; const r=t.getBoundingClientRect(), side=t.closest('.os-side').getBoundingClientRect();
-      if(!was) box.classList.add('set');   // 第一次出现：先摆到那个高度，再流出来
-      box.style.left=side.right+'px'; box.style.setProperty('--y',(r.top+r.height/2)+'px'); box.style.setProperty('--w',txt.offsetWidth+'px');
-      if(!was){ void box.offsetWidth; box.classList.remove('set'); }
-      box.classList.add('on');
-    };
-    const list=[['pointerover',show],['focusin',show],['focusout',off],['click',off],['scroll',off]];
-    list.forEach(x=>document.addEventListener(x[0],x[1],true)); document.documentElement.addEventListener('pointerleave',off);
-    return ()=>{ list.forEach(x=>document.removeEventListener(x[0],x[1],true)); document.documentElement.removeEventListener('pointerleave',off); box.remove(); };
-  }
+  drip(){ return HQSide.drip('.os-side.mini .os-fn,.os-side.mini .os-fold','.os-side'); }
   // 换画面（首页、知识中心、某一节…）用全站同一个淡入
   componentDidUpdate(){ const r=this.state.route, k=r.type+'|'+(r.id||''); if(this._rk&&this._rk!==k) HQAuth.viewIn(document.querySelector('main')); this._rk=k;
     this.toolFrames();

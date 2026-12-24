@@ -212,6 +212,11 @@
     if (v.length > 200 || !/^([^@\s<>,;"]+)?@[^@\s<>,;"]+\.[^@\s<>,;"]+$/.test(v) || PUBLIC.test(v)) return '';
     return v;
   }
+  // 这个寄件人被哪一笔封锁（邮箱或整个网域）；两笔都有时先给网域那笔。跟云端 mail_is_blocked 同一套规则
+  function blockedBy(list, addr) {
+    var a = String(addr || '').toLowerCase(), hit = (list || []).filter(function (b) { return b.pattern === a || (b.pattern.charAt(0) === '@' && a.slice(-b.pattern.length) === b.pattern); });
+    return hit.sort(function (x, y) { return x.pattern.length - y.pattern.length; })[0] || null;
+  }
   // 同步前后比一比：新开了几张、几张旧工单有新邮件。had = { 工单 id: 同步前的 last_at }；手动建的、我们自己寄的（处理中）不算。
   // 画面上原本没有、但很久以前就建的（关了超过 90 天又来信）算新邮件，不算新开
   function arrived(had, list) {
@@ -350,6 +355,6 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
+  return { tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
     PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, arrived: arrived, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });
