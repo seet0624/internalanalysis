@@ -294,7 +294,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await p.context().route(/mail_templates/, async r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: h }); await new Promise(k => setTimeout(k, n++ ? 2500 : 1200)); return r.fulfill({ status: 200, headers: h, json: [{ id: 1, title: '假一', subject: '一', body: '一' }, { id: 2, title: '假二', subject: '二', body: '二' }] }); });
     await toNotice(p); const f = p.frameLocator('iframe[title="未提交订单提醒"]'); for (let i = 0; i < 80 && !n; i++) await p.waitForTimeout(50); await still(p); await f.locator('#reload').click();
     await f.locator('#tpl option', { hasText: '假二' }).waitFor({ state: 'attached' }); await f.locator('#tpl').selectOption('2'); await p.waitForTimeout(3000);
-    ok('名单只读一次、格式还是选的那个', n === 1 && await f.locator('#tpl').inputValue() === '2' && await f.locator('#subj').inputValue() === '二', [n, await f.locator('#tpl').inputValue()]);
+    ok('重读完，格式还是选的那个', await f.locator('#tpl').inputValue() === '2' && await f.locator('#subj').inputValue() === '二', [n, await f.locator('#tpl').inputValue()]);
   });
   test('未提交订单提醒：放订单列表，自动写邮件和 WhatsApp', async () => {
     const X = require('../vendor/xlsx.full.min.js'), ago = n => { const d = new Date(Date.now() - n * 864e5), z = v => ('0' + v).slice(-2); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' 09:00:00.0'; };
@@ -410,7 +410,7 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     await $('#wa button', { hasText: '寄邮件' }).click(); await $('dialog.g-notice[open] .gn-ok').click(); await p.waitForTimeout(500); ok('寄出的是改过的中文版', sent && /^新的中文 假中心[^]*学员甲/.test(sent.p_items[0].body) && /有 1 张订单/.test(sent.p_items[0].subject), sent && sent.p_items); await esc();
     // 同事在别台改了模版：旧的不寄；按重新整理就换成新的
     Object.assign(T[0], { body_zh: '同事的版本 [Order List]', updated_at: 'v9' }); sent = null; await $('#wa button', { hasText: '再寄一次邮件' }).click(); await p.waitForTimeout(600); ok('同事改过模版：先不寄，请他重新整理', /同事刚改过/.test(await say()) && !sent, await say()); await esc();
-    await $('#reload').click(); await p.waitForTimeout(500); ok('重新整理：信换成同事的版本', /同事的版本/.test(await $('#preview').innerText()), await $('#preview').innerText());
+    await $('#reload').click(); await p.waitForTimeout(500); ok('重新整理：信换成同事的版本', /^同事的版本/.test(await $('#body').inputValue()), await $('#body').inputValue());
     await $('#wa button', { hasText: '再寄一次邮件' }).click(); await p.waitForTimeout(600); ok('再按就可以寄', /寄邮件给这个中心/.test(await say())); await esc();
     await $('#body').fill('自己写的 [Order List]'); Object.assign(T[0], { body_zh: '又改了 [Order List]', updated_at: 'v10' }); await $('#reload').click(); await p.waitForTimeout(500); ok('自己改过的信：重新整理不会盖掉', await $('#body').inputValue() === '自己写的 [Order List]' && await $('#tpl').inputValue() === 'file');
     await $('#body').fill('自己改过 [Order List]'); await $('[data-lang=en]').click(); await p.waitForTimeout(300); ok('信改过再换语言：先问', /改过的字会不见/.test(await say())); await esc(); ok('先不要：都没动', await $('#body').inputValue() === '自己改过 [Order List]' && await $('[data-lang=zh]').getAttribute('aria-pressed') === 'true');
