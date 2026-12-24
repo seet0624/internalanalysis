@@ -70,6 +70,7 @@ t('设置：原本的四份都合格；空的、漏了订单清单、写错的�
   assert.ok(/英文版少了 \[Order List\]/.test(m) && /中文版的主旨是空的/.test(m) && /中文版的 \[服务中心名称\] 系统不会填/.test(m) && !/中文版少了/.test(m), m);
   assert.ok(/中文版的内容是空的/.test(O.check('overdue_wa', { subject: '', subject_zh: '', body: '[Order List]', body_zh: ' ' })));
   assert.strictEqual(O.check('notice', { subject: 'a [Student Name]', body: 'b', subject_zh: '甲', body_zh: '乙' }), '');
+  assert.strictEqual(O.check('notice', { subject: 'a', body: 'b', subject_zh: '', body_zh: '' }), ''); assert.ok(/中文版的内容是空的/.test(O.check('notice', { subject: 'a', body: 'b', subject_zh: '甲', body_zh: '' })));
 });
 t('云端存的那份，跟程序里「原本的内容」一样', function () {
   var sql = require('fs').readFileSync(require('path').join(__dirname, '../../mail/schema.sql'), 'utf8'), q = function (x) { return "'" + x.replace(/'/g, "''") + "'"; };

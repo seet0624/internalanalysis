@@ -89,11 +89,11 @@
       subject: 'Reminder: [Order Count] Overdue Order(s) Not Yet Submitted',
       body: 'Dear [Service Center Name],\n\nThis is HQ Customer Service. Our records show that the following [Order Count] order(s) have been approved by Finance but have not yet been submitted in the system:\n\n[Order List]\n\n' +
         'Please verify the order details with the student, then click "Submit Order" under "Order Records" in the system as soon as possible. Orders that have not been submitted cannot be reviewed.\n\n' +
-        'If you have already submitted these orders, please disregard this email. Should you have any questions, feel free to contact us.\n\nThank you.\n\nBest regards,\nHQ Customer Service\ncsshuyi5796@gmail.com',
+        'If you have already submitted these orders, please disregard this email. Should you have any questions, feel free to contact us.\n\nThank you.\n\nBest regards,\nHQ Customer Service',
       subject_zh: '提醒：有 [Order Count] 张订单还没提交',
       body_zh: '[Service Center Name] 您好：\n\n这里是总部客服部。以下 [Order Count] 张订单财务已经审核通过，但还没有在系统里提交：\n\n[Order List]\n\n' +
         '请跟学员核对订单内容，确认无误后，尽快到后台「订单记录」点「提交订单」。没有提交的订单，总部没办法审核。\n\n' +
-        '如果您已经提交，请不用理会这封邮件。有任何问题，欢迎跟我们联系。\n\n谢谢！\n\n总部客服部\ncsshuyi5796@gmail.com'
+        '如果您已经提交，请不用理会这封邮件。有任何问题，欢迎跟我们联系。\n\n谢谢！\n\n总部客服部'
     },
     overdue_wa: {
       subject: '', subject_zh: '',
@@ -108,6 +108,7 @@
   function check(kind, x) {
     var bad = [];
     [['英文版', x.subject, x.body], ['中文版', x.subject_zh, x.body_zh]].forEach(function (v) {
+      if (!TPL[kind] && v[0] === '中文版' && !String((v[1] || '') + (v[2] || '')).trim()) return;   // 平常的格式可以只有英文
       if (!String(v[2] || '').trim()) { bad.push(v[0] + '的内容是空的。'); return; }
       if (kind !== 'overdue_wa' && !String(v[1] || '').trim()) bad.push(v[0] + '的主旨是空的。');
       if (!TPL[kind]) return;   // 平常的格式可以有别的格子，寄的时候自己填

@@ -856,8 +856,7 @@ If you have already submitted these orders, please disregard this email. Should 
 Thank you.
 
 Best regards,
-HQ Customer Service
-csshuyi5796@gmail.com', '提醒：有 [Order Count] 张订单还没提交', '[Service Center Name] 您好：
+HQ Customer Service', '提醒：有 [Order Count] 张订单还没提交', '[Service Center Name] 您好：
 
 这里是总部客服部。以下 [Order Count] 张订单财务已经审核通过，但还没有在系统里提交：
 
@@ -869,8 +868,7 @@ csshuyi5796@gmail.com', '提醒：有 [Order Count] 张订单还没提交', '[Se
 
 谢谢！
 
-总部客服部
-csshuyi5796@gmail.com'),
+总部客服部'),
 ('overdue_wa', '未提交订单提醒 · WhatsApp', 2, '', '*Reminder: Overdue Orders Not Yet Submitted*
 
 Dear [Service Center Name],
@@ -910,8 +908,7 @@ update public.mail_templates set subject_zh = '请处理：订单被退回，需
 
 谢谢！
 
-总部客服部
-csshuyi5796@gmail.com' where kind = 'notice' and title = '订单被退回';
+总部客服部' where kind = 'notice' and title = '订单被退回';
 update public.mail_templates set subject_zh = '关于您的改单申请 – [Order No.]', body_zh = '[Service Center Name] 您好：
 
 我们收到您要更改订单 [Order No.] 的申请。
@@ -920,8 +917,7 @@ update public.mail_templates set subject_zh = '关于您的改单申请 – [Ord
 
 谢谢！
 
-总部客服部
-csshuyi5796@gmail.com' where kind = 'notice' and title = '改单申请（结算前）';
+总部客服部' where kind = 'notice' and title = '改单申请（结算前）';
 update public.mail_templates set subject_zh = '关于您的改单申请 – [Order No.]', body_zh = '[Service Center Name] 您好：
 
 我们收到您要更改订单 [Order No.] 的申请。
@@ -930,8 +926,7 @@ update public.mail_templates set subject_zh = '关于您的改单申请 – [Ord
 
 谢谢！
 
-总部客服部
-csshuyi5796@gmail.com' where kind = 'notice' and title = '改单申请（结算后）';
+总部客服部' where kind = 'notice' and title = '改单申请（结算后）';
 update public.mail_templates set subject_zh = '寄件提醒 – 寄回马来西亚总部（[Order No.]）', body_zh = '[Service Center Name] 您好：
 
 请把订单 [Order No.] 的物品寄到马来西亚总部。寄件时请注意：
@@ -941,8 +936,7 @@ update public.mail_templates set subject_zh = '寄件提醒 – 寄回马来西�
 
 谢谢！
 
-总部客服部
-csshuyi5796@gmail.com' where kind = 'notice' and title = '寄件提醒（寄回马来西亚总部）';
+总部客服部' where kind = 'notice' and title = '寄件提醒（寄回马来西亚总部）';
 update public.mail_templates set subject_zh = '提醒：请只转账到总部官方账号', body_zh = '[Service Center Name] 您好：
 
 温馨提醒：您和学员付款时，请只转账到总部官方账号：
@@ -951,15 +945,15 @@ update public.mail_templates set subject_zh = '提醒：请只转账到总部官
 
 谢谢！
 
-总部客服部
-csshuyi5796@gmail.com' where kind = 'notice' and title = '只转账到总部官方账号';
+总部客服部' where kind = 'notice' and title = '只转账到总部官方账号';
 update public.mail_templates set subject_zh = '提醒：请按正常流程发货', body_zh = '[Service Center Name] 您好：
 
 我们发现 [Student Name] 的物品在还没有订单编号时就寄出了。下次请等订单编号出来以后，再按正常流程发货。
 
 谢谢！
 
-总部客服部
-csshuyi5796@gmail.com' where kind = 'notice' and title = '按正常发货流程';
+总部客服部' where kind = 'notice' and title = '按正常发货流程';
+-- 签名里的邮箱不用写，对方看得到寄件人
+update public.mail_templates set body = regexp_replace(body, '\s*csshuyi5796@gmail\.com\s*$', '') where kind in ('notice', 'reply');
 -- 手动填格子的「提醒提交订单」不用了：放订单列表就会自动写。只停用，不删
 update public.mail_templates set active = false where kind = 'notice' and title = '提醒提交订单';

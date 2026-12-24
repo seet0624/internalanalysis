@@ -59,6 +59,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 .fields:not(:empty){padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}
 .chip{max-width:100%;display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:999px;font-size:13px;background:var(--sunk);color:var(--muted)}
 .in-hero .chip{text-shadow:none;font-weight:600}
+.in-hero .in-foot{max-width:min(100%,620px)}   /* 不压到右边的信封 */
 .chip::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
 .chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.bad{background:var(--bad-bg);color:var(--bad)}.chip.info{background:var(--info-bg);color:var(--info)}
 .msg{margin:0;padding:11px 14px;border-radius:10px;font-size:14px}
@@ -546,7 +547,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   // ---- 附件 ----
   function addFiles(list) {
     // 附件每个中心都会收到：里面有别的中心订单的档案不能放
-    var own = Array.prototype.filter.call(list, function (f) { return /^Overdue_Orders_|超期提醒_|订单列表/.test(f.name) || (state.od && f.name === $('odName').textContent); });
+    var own = Array.prototype.filter.call(list, function (f) { return /^Overdue_Orders_|超期提醒_|订单列表|订购单/.test(f.name) || (state.od && f.name === $('odName').textContent); });
     if (own.length) return fail('这里的附件每个中心都会收到，不能放「' + Mail.safeName(own[0].name) + '」，里面有别的中心的订单。要附 Excel，请用上面每个中心的「寄邮件」，会自动附上他自己的。');
     Array.prototype.forEach.call(list, function (f) { state.files.push({ name: Mail.safeName(f.name), size: f.size, type: f.type, file: f }); });
     renderFiles();
@@ -609,6 +610,9 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   function send(one) {
     var d = one || draft(), list = one ? [one.center] : pickedList(), atts = one ? one.files : state.files.slice(), file = !!one || byFile();
     if (!one && (d.problems.length || !d.items.length)) return;
+    // 「订购单提醒」分好的 Excel 是一个中心自己的，只能寄给那个中心
+    var wrong = atts.filter(function (f) { var m = /^([^_]+)_.*未新增订单_/.exec(f.name); return m && list.some(function (c) { return String(c.code || '').toUpperCase() !== m[1].toUpperCase(); }); })[0];
+    if (wrong) return fail('附件「' + wrong.name + '」是一个中心自己的订单，不能寄给别的中心。请只勾那个中心，或拿掉这个附件。');
     var names = list.map(function (c) { return centerShort(c) + (sameCode(c) || one ? '（' + c.email + '）' : '') + (file && state.sentOn[c.id] === today() ? '（今天寄过）' : ''); });
     var went = {}; if (file) list.forEach(function (c) { went[c.id] = (one ? one.orders : toSend(c)).map(function (o) { return o.no; }); });   // 按下去那一刻的单，寄完照这个记
     HQAuth.ask(one ? '会由 Gmail 寄给 ' + names[0] + '。\n主旨：' + d.items[0].subject + '\n订单：' + went[one.center.id].join('、') + '\n附件：' + atts.map(function (f) { return f.name; }).join('、') + '\n\n寄出后收不回来。'
@@ -725,8 +729,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     return (state.lists = state.lists || loadLists().catch(function (e) { state.lists = null; throw e; })).then(function () { return Promise.all([loadBridge(), loadHistory()]); }).then(function () { $('off').hidden = true; }).catch(report);
   }
   // ---- 语言、设置信息模版 ----
-  var TPL_URL = 'mail_templates?select=id,kind,title,subject,body,subject_zh,body_zh,updated_at&kind=in.(notice,overdue_mail,overdue_wa)&order=sort.asc,id.asc';
+  var TPL_URL = 'mail_templates?select=id,kind,title,subject,body,subject_zh,body_zh,updated_at,updated_by&kind=in.(notice,overdue_mail,overdue_wa)&order=sort.asc,id.asc';
+  var tplSeq = 0;
   function takeTpls(rows) {
+    tplSeq++;
     state.own = {}; rows.forEach(function (x) { if (Overdue.TPL[x.kind]) state.own[x.kind] = x; });
     state.tpls = rows.filter(function (x) { return !Overdue.TPL[x.kind]; });
   }
@@ -735,10 +741,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   function showLang() { Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === state.lang)); }); }
   document.querySelector('.seg').addEventListener('click', function (e) {
     var l = e.target.dataset.lang; if (!l || l === state.lang || state.busy || state.checking) return;
-    (typed() ? HQAuth.ask('下面的信你改过，换语言会换成' + (l === 'zh' ? '中文' : '英文') + '的模版，改过的字会不见。', { title: '要换语言吗？', ok: '换掉', cancel: '先不要' }) : Promise.resolve(true)).then(function (yes) {
+    (typed() && currentTpl() ? HQAuth.ask('下面的信你改过，换语言会换成' + (l === 'zh' ? '中文' : '英文') + '的模版，改过的字会不见。', { title: '要换语言吗？', ok: '换掉', cancel: '先不要' }) : Promise.resolve(true)).then(function (yes) {
       if (!yes || state.busy || state.checking) return;
       state.lang = l; state.copied = {}; try { localStorage.setItem('shuyi-notice-lang', l); } catch (x) {}
-      showLang(); retext(true);
+      showLang(); retext(!!currentTpl());   // 自己写的信没有模版可换，不动
     });
   });
   showLang();
@@ -752,7 +758,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     ed = rows.filter(function (x) { return x.id === id; })[0] || rows[0]; sel.value = ed.id;
     var own = !!Overdue.TPL[ed.kind]; $('setErr').hidden = true;
     Array.prototype.forEach.call(document.querySelectorAll('.setS'), function (l) { l.hidden = ed.kind === 'overdue_wa'; });
-    $('setHint').textContent = own ? '[ ] 里的字系统会照每个中心自己填，请不要翻译或改掉。放「订单列表」文件时用这一份。' : '[ ] 里的字是寄的时候要填的格子，[Service Center Name] 会自动填。两种语言请用同样的格子。';
+    $('setHint').textContent = own ? '[ ] 里的字系统会照每个中心自己填，请不要翻译或改掉。放「订单列表」文件时用这一份。' : '[ ] 里的字是寄的时候要填的格子，[Service Center Name] 会自动填。两种语言请用同样的格子。'; $('setHint').textContent += '模版大家共用，请不要写学员姓名或订单编号。' + (ed.updated_by ? '最后修改：' + ed.updated_by + '。' : '');
     var keys = $('setKeys'); keys.textContent = ''; keys.hidden = !own;
     if (own) [['服务中心名称', 0], ['几张订单', 1], ['订单清单', 2]].forEach(function (k) { var b = el('button', 'btn sm', '插入「' + k[0] + '」'); b.type = 'button'; b.dataset.key = '[' + Overdue.KEYS[k[1]] + ']'; keys.appendChild(b); });
     $('setOrig').hidden = !own;
@@ -779,21 +785,24 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   $('setForm').addEventListener('submit', function (e) {
     e.preventDefault(); if ($('setSave').disabled) return;
     var x = {}; Object.keys(F).forEach(function (k) { x[k] = $(F[k]).value.trim(); });
-    var bad = Overdue.check(ed.kind, x); $('setErr').textContent = bad; $('setErr').hidden = !bad; if (bad) return;
-    $('setSave').disabled = true;
+    var all = Object.keys(x).map(function (k) { return x[k]; }).join('\n');
+    var lit = state.centers.filter(function (c) { return (c.code && all.indexOf(c.code) >= 0) || (String(c.name || '').length > 2 && all.indexOf(c.name) >= 0); })[0];
+    var bad = lit ? '模版是每个中心共用的，不能写某一个中心的编号或名称（' + centerShort(lit) + '）。' : Overdue.check(ed.kind, x); $('setErr').textContent = bad; $('setErr').hidden = !bad; if (bad) return;
+    try { x.updated_by = localStorage.getItem('shuyi-mail-me') || null; } catch (e1) { x.updated_by = null; }   // 邮件工单右上角选的「我是」；账号共用，只能当参考
+    $('setSave').disabled = this.inert = true; var row = ed, me = this;   // 存完前不能改字、换模版
     // 带上读到时的修改时间：同事中途改过就不会盖掉他的
     api('mail_templates?id=eq.' + ed.id + '&updated_at=eq.' + encodeURIComponent(ed.updated_at), { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify(x) }).then(function (r) {
       if (!r || !r.length) throw new Error('同事刚改过这一份，没有盖掉他的。请先把你写的复制起来，关掉设置再打开。');
-      var clean = !typed(); Object.assign(ed, r[0]); edFill(ed); edWas = edText(); state.copied = {}; retext(clean); $('set').close();
+      var clean = !typed(); tplSeq++; Object.assign(row, r[0]); edFill(row); edWas = edText(); state.copied = {}; retext(clean); $('set').close();
       HQAuth.say('存好了，大家都会用新的内容。' + (clean ? '' : '\n\n下面那封你自己改过的信没有动。'), { tone: 'info' });
-    }).catch(function (e2) { $('setErr').textContent = '没存进去：' + e2.message; $('setErr').hidden = false; }).then(function () { $('setSave').disabled = false; });
+    }).catch(function (e2) { $('setErr').textContent = '没存进去：' + e2.message; $('setErr').hidden = false; }).then(function () { $('setSave').disabled = me.inert = false; });
   });
 
-  function loadLists() { return Promise.all([
+  function loadLists() { var seq = tplSeq; return Promise.all([
     api('mail_centers?select=id,code,name,email&active=is.true&order=code.asc.nullslast,name.asc'),
     api(TPL_URL + '&active=is.true')
   ]).then(function (r) {
-    state.centers = r[0] || []; takeTpls(r[1] || []); state.loaded = true;
+    state.centers = r[0] || []; if (seq === tplSeq) takeTpls(r[1] || []);   /* 等的时候在设置里读过、存过：那份比较新 */ state.loaded = true;
     var t = $('tpl'), clean = $('subj').value + '\n' + $('body').value === state.orig; renderTpls(); if (state.od) { pickFile(); renderFile(); }
     if (clean) useTpl(); else if (!byFile()) t.value = '';   // 没读到名单时就先写了的，不盖掉
     renderCenters();
