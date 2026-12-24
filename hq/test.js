@@ -41,6 +41,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const full = (from, to, k = 'paper') => ['/' + from + ' cover:' + k, '/' + from + ' hold:' + k, '/' + to + ' hold:' + k, '/' + to + ' lift:' + k, '/' + to + ' end'];
   // 等到那一格的底刚好贴着画面底（机器忙时动画慢），太久没到就照实回报
+  const toNotice = p => p.evaluate(() => { location.hash = '#notice'; });
   const fit = async (p, y) => { const l = p.locator('iframe[title="订购单提醒"]'); let b; for (let i = 0; i < 50; i++) { b = await l.boundingBox(); if (Math.abs(b.y + b.height - 900) < 2 && b.y > y) break; await p.waitForTimeout(100); } return b; };
   // 等淡入动画播完再按：还在移动时按，按钮会从滑鼠下面滑走
   const still = p => p.waitForFunction(() => { const m = document.querySelector('main'); return m && !m.getAnimations({ subtree: true }).some(a => a.playState === 'running' && a.effect.getTiming().iterations === 1); });
@@ -143,7 +144,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await p.locator('#newMail').click(); await p.locator('#newMail').waitFor({ state: 'hidden' }); await p.waitForTimeout(150); ok('看到了才标已读', reads === 1, reads);
     await p.fill('#tlQ', '假学员7'); await p.waitForTimeout(200); ok('列表里可以找', await p.locator('#tl a').count() === 1); await p.fill('#tlQ', '');
     await p.locator('.side-fold').click(); await p.waitForTimeout(400); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
-    ok('没有通知服务中心的入口', !/通知服务中心/.test(await p.locator('body').innerText()));
+    ok('没有提醒服务中心的入口', !/提醒服务中心/.test(await p.locator('body').innerText()));
     for (const [w, h, list] of [[1280, 720, true], [1101, 700, false], [1000, 700, false], [390, 844, false]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(250); const o = await p.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, getComputedStyle(document.querySelector('.tk-list')).display !== 'none', document.getElementById('msgs').clientHeight, document.getElementById('back2').offsetWidth > 0]); ok('画面 ' + w + '：没有左右卷动、对话看得到' + (list ? '、有列表' : '、没列表时有返回'), o[0] && o[1] === list && o[2] > 150 && (list || o[3]), o); }
     await p.evaluate(() => location.hash = '#all'); await p.waitForTimeout(400); ok('回到列表页照旧', await p.evaluate(() => !document.body.classList.contains('tkv')));
     ok('没有程序错误', !p.errs.length, p.errs);
@@ -177,21 +178,24 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await p.evaluate(() => location.hash = '#t/202'); await p.waitForTimeout(200);
     down = true; await p.reload(); await p.locator('#tkBlock').waitFor(); ok('名单读不到：不会乱说已封锁', !(await see('#tkBlocked'))); ok('没有程序错误', !p.errs.length, p.errs);
   });
-  test('订购单提醒、通知服务中心在门户里面', async () => {
+  test('订购单提醒、未提交订单提醒在门户里面', async () => {
     const p = await open('handbook/'), nav = t => p.locator('.os-side .os-fn', { hasText: t });
-    await nav('订购单提醒').click(); const f = p.frameLocator('iframe[title="订购单提醒"]'); await f.locator('h1').waitFor();
-    ok('左边选单还在、选中的是订购单提醒', await nav('首页').isVisible() && await nav('订购单提醒').getAttribute('aria-current') === 'page' && /handbook\/#orders$/.test(p.url()), p.url());
+    await nav('提醒服务中心').click(); const f = p.frameLocator('iframe[title="订购单提醒"]'); await f.locator('h1').waitFor();
+    ok('左边选单还在、选中的是提醒服务中心', await nav('首页').isVisible() && await nav('提醒服务中心').getAttribute('aria-current') === 'page' && /handbook\/#orders$/.test(p.url()), p.url());
     ok('里面没有第二条顶栏，按钮在', !(await f.locator('.back').isVisible()) && await f.locator('label[for=file]').isVisible());
     const box = await fit(p, 0); ok('那一格刚好填满，外面不用再卷', Math.abs(box.y + box.height - 900) < 2 && await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), [box, await p.evaluate(() => document.documentElement.scrollHeight)]);
     await p.evaluate(() => { document.querySelector('main').previousElementSibling.style.paddingBottom = '40px'; }); const b2 = await fit(p, box.y + 10); ok('顶栏变高，那一格跟着变矮', Math.abs(b2.y + b2.height - 900) < 2 && b2.y > box.y + 10, [box, b2]);
     if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT.replace('.png', '-orders.png') }); }
     await p.frames().find(x => /orders\/$/.test(x.url())).evaluate(() => { window.keep = 1; });
-    await nav('通知服务中心').click(); await p.frameLocator('iframe[title="通知服务中心"]').locator('#subj').waitFor(); if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT.replace('.png', '-notice.png') }); }
+    await toNotice(p); await p.frameLocator('iframe[title="未提交订单提醒"]').locator('#subj').waitFor(); if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT.replace('.png', '-notice.png') }); }
+    const g = p.frameLocator('iframe[title="未提交订单提醒"]'), tab = (x, s) => x.locator('.in-tabs a', { hasText: s }); ok('两页同一个标题、各亮自己那格、左栏还是亮着', await f.locator('h1').textContent() === '提醒服务中心' && await g.locator('h1').innerText() === '提醒服务中心' && await tab(g, '未提交订单提醒').getAttribute('aria-current') === 'page' && !(await tab(g, '订购单提醒').getAttribute('aria-current')) && await nav('提醒服务中心').getAttribute('aria-current') === 'page');
+    await g.locator('#subj').fill('假主旨'); await tab(g, '订购单提醒').click(); await tab(f, '订购单提醒').waitFor(); ok('按分页换过去：同一页、没有重新载入', /#orders$/.test(p.url()) && await p.frames().find(x => /orders\/$/.test(x.url())).evaluate(() => window.keep === 1), p.url());
+    await tab(f, '未提交订单提醒').click(); await g.locator('#subj').waitFor(); ok('换回来：写的字还在', /#notice$/.test(p.url()) && await g.locator('#subj').inputValue() === '假主旨'); await g.locator('#subj').fill('');
     await nav('首页').click(); await p.locator('.hd-hero').waitFor(); ok('回首页：网址的 # 拿掉', !/#/.test(p.url()), p.url());
-    await nav('订购单提醒').click(); await p.waitForTimeout(200); ok('切走再回来，已选的文件还在', await p.frames().find(x => /orders\/$/.test(x.url())).evaluate(() => window.keep === 1));
+    await nav('提醒服务中心').click(); await p.waitForTimeout(200); ok('切走再回来，已选的文件还在', await p.frames().find(x => /orders\/$/.test(x.url())).evaluate(() => window.keep === 1));
     await p.evaluate(() => { localStorage.setItem('hq-theme', 'dark'); }); await p.reload(); await f.locator('h1').waitFor(); ok('重新整理还在同一页，深色也跟着', /#orders$/.test(p.url()) && await p.frames().find(x => /orders\/$/.test(x.url())).evaluate(() => document.documentElement.getAttribute('data-theme') === 'dark'));
     if (process.env.SHOT) { await p.waitForTimeout(600); await p.screenshot({ path: process.env.SHOT.replace('.png', '-orders-dark.png') }); }
-    await p.goto(base + 'handbook/notice/'); await p.waitForURL(/handbook\/#notice$/); await p.frameLocator('iframe[title="通知服务中心"]').locator('#subj').waitFor(); ok('旧网址转回门户的同一个位置', true);
+    await p.goto(base + 'handbook/notice/'); await p.waitForURL(/handbook\/#notice$/); await p.frameLocator('iframe[title="未提交订单提醒"]').locator('#subj').waitFor(); ok('旧网址转回门户的同一个位置', true);
     ok('没有程序错误', !p.errs.length, p.errs);
     const o = await p.context().newPage(); await o.goto(base + 'handbook/'); await o.locator('.hd-hero').waitFor(); await o.evaluate(() => { localStorage.removeItem('hq-session'); location.hash = '#orders'; }); await o.waitForURL(/next=/); ok('登入过期：整页回到登入，不是只有那一格', /next=handbook/.test(o.url()), o.url());
   });
@@ -206,16 +210,16 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
   });
   test('门户那一格：断网后再点会重新载入', async () => {
     const p = await open('handbook/'), nav = t => p.locator('.os-side .os-fn', { hasText: t }), h1 = p.frameLocator('iframe[title="订购单提醒"]').locator('h1');
-    await p.route('**/handbook/orders/', r => r.abort()); await nav('订购单提醒').click(); await p.waitForTimeout(800); await p.unroute('**/handbook/orders/');
-    await nav('首页').click(); await nav('订购单提醒').click(); await h1.waitFor({ timeout: 8000 }).catch(() => {}); ok('网络恢复后，切回来就好了', await h1.isVisible());
+    await p.route('**/handbook/orders/', r => r.abort()); await nav('提醒服务中心').click(); await p.waitForTimeout(800); await p.unroute('**/handbook/orders/');
+    await nav('首页').click(); await nav('提醒服务中心').click(); await h1.waitFor({ timeout: 8000 }).catch(() => {}); ok('网络恢复后，切回来就好了', await h1.isVisible());
     const fold = p.locator('.os-fold'); await fold.click(); await p.mouse.move(700, 400); await fold.hover(); await p.waitForTimeout(100); await p.mouse.move(700, 400); await p.waitForTimeout(100); ok('指过收合键，读屏名称还在', !!(await fold.getAttribute('aria-label')));
   });
   test('通知写到一半：离开门户会先问', async () => {
     const p = await open('handbook/'), nav = t => p.locator('.os-side .os-fn', { hasText: t }), asked = []; p.on('dialog', d => { asked.push(d.type()); d.dismiss(); });
-    await nav('通知服务中心').click(); const f = p.frameLocator('iframe[title="通知服务中心"]'); await f.locator('#subj').click(); await f.locator('#subj').pressSequentially('假主旨');
+    await toNotice(p); const f = p.frameLocator('iframe[title="未提交订单提醒"]'); await f.locator('#subj').click(); await f.locator('#subj').pressSequentially('假主旨');
     await nav('首页').click(); await nav('邮件工单').click(); await p.waitForTimeout(900);
     ok('先问、没盖幕布、按取消就留着', eq(asked, ['beforeunload']) && !(await vt(p)) && /handbook\/$/.test(p.url()), [asked, await vt(p), p.url()]);
-    await nav('通知服务中心').click(); ok('写的东西还在', await f.locator('#subj').inputValue() === '假主旨');
+    await toNotice(p); ok('写的东西还在', await f.locator('#subj').inputValue() === '假主旨');
     await f.locator('#subj').fill(''); await nav('邮件工单').click(); await done(p, '/handbook/mail/'); ok('没写东西就不问，照常转场', asked.length === 1 && (await log(p)).length > 0, asked);
   });
   test('别的网站嵌入：没登入只看到登入页', async () => {
@@ -226,7 +230,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
       ok('外站嵌入 ' + u + (box && '（sandbox）'), at.startsWith(base + '?next=') && p.url() === out, [at, p.url()]); await p.close();
     }
   });
-  test('通知服务中心：选中心、写信、寄出', async () => {
+  test('未提交订单提醒：选中心、写信、寄出', async () => {
     const p = await open('handbook/'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, now = new Date().toISOString(); let sent = null;
     const cs = ['甲', '乙', '丙', '丁', '戊', '己', '庚'].map((n, i) => ({ id: i + 1, code: 'A10000' + (i + 1), name: '假中心' + n, email: 'c' + (i + 1) + '@example.com' }));
     const reply = (re, json) => p.context().route(re, r => r.fulfill({ status: 200, headers: h, json }));
@@ -234,7 +238,8 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await reply(/mail_bridge_status/, { last_seen: now, notice_pull_at: now }); await reply(/mail_notice_files/, [{ notice_id: 9, name: '假附件.pdf', size: 20480 }]);
     await reply(/mail_outbox/, ['sent', 'sent', 'queued', 'failed'].map((status, i) => ({ id: i, notice_id: 9, status, error: status === 'failed' ? '假错误' : null, mail_centers: cs[i], mail_notices: { subject: '假通知', created_by: '假客服', created_at: now } })));
     await p.context().route(/rpc\/mail_notice_queue/, r => { if (r.request().method() === 'POST') sent = r.request().postDataJSON(); return r.fulfill({ status: 200, headers: h, json: 1 }); });
-    await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); const f = p.frameLocator('iframe[title="通知服务中心"]'), on = () => f.locator('#steps .on').count(); await f.locator('#clist label').first().waitFor();
+    await toNotice(p); const f = p.frameLocator('iframe[title="未提交订单提醒"]'), on = () => f.locator('#steps .on').count(); await f.locator('#clist label').first().waitFor();
+    ok('没选格式时是空的', await f.locator('#tpl').inputValue() === '' && await f.locator('#subj').inputValue() === ''); await f.locator('#tpl').selectOption('1');
     ok('一开始只亮第一步、不能寄', await on() === 1 && await f.locator('#send').isDisabled());
     await f.locator('#clist label', { hasText: '假中心甲' }).click(); await f.locator('#clist label', { hasText: '假中心丙' }).click(); ok('勾了中心，亮到第二步', await on() === 2 && await f.locator('#picked').innerText() === '已勾 2 个', await on());
     await f.locator('#fields input').fill('学员假'); await f.locator('#file').setInputFiles({ name: '假.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1') }); ok('写好了，三步都亮、可以寄', await on() === 3 && /寄给 2 个服务中心/.test(await f.locator('#send').innerText()));
@@ -253,8 +258,8 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     if (process.env.SHOT) for (let i = 0; i < 6; i++) await p.screenshot({ path: process.env.SHOT.replace('.png', '-drip' + i + '.png'), clip: { x: 0, y: 90, width: 330, height: 240 } });
     await p.waitForTimeout(500); ok('指到图标：流出名称', await box.evaluate(e => e.classList.contains('on') && e.querySelector('span').textContent) === '邮件工单'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-drip6.png'), clip: { x: 0, y: 90, width: 330, height: 240 } });
     const a = p.locator('.os-side .os-fn[data-tip]'); ok('浏览器自己的提示收起来、读屏软件念得到', !(await a.getAttribute('title')) && /邮件工单/.test(await a.getAttribute('aria-label')));
-    await at('订购单提醒').hover(); if (process.env.SHOT) { await p.waitForTimeout(60); await p.screenshot({ path: process.env.SHOT.replace('.png', '-drip7.png'), clip: { x: 0, y: 90, width: 330, height: 240 } }); }
-    ok('移到下一个：换名称', await box.locator('span').textContent() === '订购单提醒');
+    await at('提醒服务中心').hover(); if (process.env.SHOT) { await p.waitForTimeout(60); await p.screenshot({ path: process.env.SHOT.replace('.png', '-drip7.png'), clip: { x: 0, y: 90, width: 330, height: 240 } }); }
+    ok('移到下一个：换名称', await box.locator('span').textContent() === '提醒服务中心');
     await p.mouse.move(700, 500); await p.waitForTimeout(100); ok('移开就收、提示还原', !(await box.evaluate(e => e.classList.contains('on'))) && !(await p.locator('[data-tip]').count()));
     await p.locator('.os-side .os-fold').click(); await p.waitForTimeout(400); await at('邮件工单').hover(); ok('左栏打开时不出现', !(await box.evaluate(e => e.classList.contains('on'))));
   });
@@ -283,14 +288,14 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await p.locator('a', { hasText: '海外门户' }).first().click({ noWaitAfter: true }); await p.waitForTimeout(2000); const a = await vt(p);
     await p.waitForTimeout(9500); ok('下一页一直不来：十秒后揭开，还能操作', a === 'cover' && !(await vt(p)), [a, await vt(p)]);
   });
-  test('通知服务中心：名单读得慢时按重新整理，选好的格式不会跳掉', async () => {
+  test('未提交订单提醒：名单读得慢时按重新整理，选好的格式不会跳掉', async () => {
     const p = await open('handbook/'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; let n = 0;
     await p.context().route(/mail_templates/, async r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: h }); await new Promise(k => setTimeout(k, n++ ? 2500 : 1200)); return r.fulfill({ status: 200, headers: h, json: [{ id: 1, title: '假一', subject: '一', body: '一' }, { id: 2, title: '假二', subject: '二', body: '二' }] }); });
-    await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); const f = p.frameLocator('iframe[title="通知服务中心"]'); for (let i = 0; i < 80 && !n; i++) await p.waitForTimeout(50); await still(p); await f.locator('#reload').click();
+    await toNotice(p); const f = p.frameLocator('iframe[title="未提交订单提醒"]'); for (let i = 0; i < 80 && !n; i++) await p.waitForTimeout(50); await still(p); await f.locator('#reload').click();
     await f.locator('#tpl option', { hasText: '假二' }).waitFor({ state: 'attached' }); await f.locator('#tpl').selectOption('2'); await p.waitForTimeout(3000);
     ok('名单只读一次、格式还是选的那个', n === 1 && await f.locator('#tpl').inputValue() === '2' && await f.locator('#subj').inputValue() === '二', [n, await f.locator('#tpl').inputValue()]);
   });
-  test('通知服务中心：放订单列表，自动写邮件和 WhatsApp', async () => {
+  test('未提交订单提醒：放订单列表，自动写邮件和 WhatsApp', async () => {
     const X = require('../vendor/xlsx.full.min.js'), ago = n => { const d = new Date(Date.now() - n * 864e5), z = v => ('0' + v).slice(-2); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' 09:00:00.0'; };
     const file = rows => { const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), '订单'); return { name: '订单列表.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from(X.write(wb, { type: 'buffer', bookType: 'biff8' })) }; };
     const o = (no, name, code, tool, wrong, date) => ['2026-01-01', no, name, '假身份证', code, code && '假中心' + code, tool, '1', wrong, name, date], HD = ['订单时间', '订单编号', '会员姓名', '身份证', '服务中心编号', '服务中心名称', '商品标题', '购买数量', '提交订单超期', '客户姓名', '财务审核时间'];
@@ -298,7 +303,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await p.context().route(/mail_centers\?/, r => r.fulfill({ status: 200, headers: h, json: ['A100001', 'A100002', 'A100009'].map((code, i) => ({ id: i + 1, code, name: '云端' + code, email: i === 1 ? mail1 : 'c' + i + '@example.com' })) }));
     await p.context().route(/mail_templates/, r => r.fulfill({ status: 200, headers: h, json: [{ id: 1, title: '假格式', subject: '平常主旨', body: '平常内容' }] }));
     await p.context().route(/rpc\/mail_notice_queue/, r => { if (r.request().method() === 'POST') sent = r.request().postDataJSON(); return r.fulfill({ status: 200, headers: h, json: 1 }); });
-    await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); const f = p.frameLocator('iframe[title="通知服务中心"]'); await f.locator('#clist label').first().waitFor(); await still(p);
+    await toNotice(p); const f = p.frameLocator('iframe[title="未提交订单提醒"]'); await f.locator('#clist label').first().waitFor(); await still(p);
     await f.locator('#odFile').setInputFiles(file([['姓名', '电话']])); await f.locator('dialog[open]', { hasText: '订单列表' }).waitFor({ timeout: 5000 }).catch(() => {}); ok('不对的文件：讲清楚', /订单编号/.test(await f.locator('dialog[open]').innerText())); await p.keyboard.press('Escape');
     await f.locator('#odFile').setInputFiles(file([['全部订单列表'], HD, o('T1', '学员甲', 'A100001', '假工具一', '超1天', ago(20)), o('T2', '学员乙', 'A100001', '假工具二', '超9天', ago(40)), o('T3', '学员丙', 'A100002', '假工具三', '超9天', ago(8)), o('T4', '学员丁', 'A100002', '假工具四', '超246天', ago(5)), o('T5', '学员戊', 'A100003', '假工具五', '超9天', ago(30)), o('T6', '学员己', 'A100002', '假工具六', '超9天', '')]));
     await f.locator('#od').waitFor(); ok('数字：3 个中心、4 单超期、1 单没到、1 单算不出', eq(await f.locator('#odN b').allInnerTexts(), ['3', '4', '1', '1']), await f.locator('#odN b').allInnerTexts());
@@ -329,7 +334,7 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     await p.keyboard.press('Escape'); ok('寄完：标示已寄、没有再勾、内容回到原样', await f.locator('#clist .late.ok').count() === 2 && await f.locator('#picked').innerText() === '还没勾' && await f.locator('#send').isDisabled() && /请勾选/.test(await f.locator('#problems').innerText()));
     ok('没有程序错误', !p.errs.length, p.errs);
   });
-  test('通知服务中心：订单列表，人手勾的不被盖掉、不漏不重寄', async () => {
+  test('未提交订单提醒：订单列表，人手勾的不被盖掉、不漏不重寄', async () => {
     const X = require('../vendor/xlsx.full.min.js'), ago = n => { const d = new Date(Date.now() - n * 864e5), z = v => ('0' + v).slice(-2); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' 09:00:00'; };
     const HD = ['订单编号', '会员姓名', '服务中心编号', '服务中心名称', '商品标题', '财务审核时间'], code = i => 'A2000' + ('0' + i).slice(-2);
     const file = rows => { const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([HD].concat(rows)), '订单'); return { name: '订单列表.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from(X.write(wb, { type: 'buffer', bookType: 'biff8' })) }; };
@@ -341,7 +346,7 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     await p.context().route(/mail_templates/, r => r.fulfill({ status: 200, headers: h, json: [{ id: 1, title: '假格式', subject: '平常主旨', body: '平常内容' }] }));
     await p.context().route(/mail_outbox/, r => r.fulfill(hist ? { status: 200, headers: h, json: hist } : { status: 500, headers: h, body: '' })); await p.context().route(/mail_notice_files/, r => r.fulfill({ status: 200, headers: h, json: [] }));
     await p.context().route(/rpc\/mail_notice_queue/, async r => { if (r.request().method() !== 'POST') return r.fulfill({ status: 200, headers: h }); if (drop) return r.abort(); sent = r.request().postDataJSON(); if (hold) await hold; return r.fulfill({ status: 200, headers: h, json: nid }); });
-    await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); const f = p.frameLocator('iframe[title="通知服务中心"]'), $ = (s, o) => f.locator(s, o), picked = () => $('#picked').innerText(), row = c => $('#clist li', { hasText: c + ' ·' });
+    await toNotice(p); const f = p.frameLocator('iframe[title="未提交订单提醒"]'), $ = (s, o) => f.locator(s, o), picked = () => $('#picked').innerText(), row = c => $('#clist li', { hasText: c + ' ·' });
     const yes = async () => { await $('dialog[open] .gn-ok').click(); await p.waitForTimeout(500); }, close = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(400); }, put = async x => { await $('#odFile').setInputFiles(x); await p.waitForTimeout(500); };
     await $('#odPick').waitFor(); await still(p); await p.waitForTimeout(500);
     await put({ name: '假.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('<table><tr><td>订单编号</td></tr></table>') }); ok('网页改名的假文件：挡下来', /不是真的 Excel/.test(await $('dialog[open]').innerText())); await close();
@@ -363,7 +368,7 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     const at = new Date().toISOString(), H = l => { hist = l.map(([status, i, nid], k) => ({ id: k, notice_id: nid, center_id: i, status, error: null, mail_centers: { code: code(i), name: '假' }, mail_notices: { subject: '超期订单提醒（假）', created_by: '假客服', created_at: at } })); }, re = async () => { await $('#reload').click(); await p.waitForTimeout(700); }, tag = c => row(c).innerText();
     // 同一个中心寄两封：先寄旧单（通知 101），多出来的单再寄（通知 102）
     const two = file([o('P20.', code(6), 20), o('P6.', code(6), 6)]), send = async () => { await $('#send').click(); await yes(); await close(); };
-    const fresh = async () => { hist = []; await p.reload(); await p.waitForTimeout(500); if (!(await $('#odPick').count())) await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); await $('#clist label').first().waitFor(); await still(p); await p.waitForTimeout(500); };
+    const fresh = async () => { hist = []; await p.reload(); await p.waitForTimeout(500); if (!(await $('#odPick').count())) await toNotice(p); await $('#clist label').first().waitFor(); await still(p); await p.waitForTimeout(500); };
     const both = async () => { await fresh(); await put(two); nid = 101; await send(); await $('#grace').fill('5'); nid = 102; await send(); };
     await both(); ok('两封都寄了：已排队', /已排队寄出/.test(await tag(code(6))));
     H([['cancelled', 6, 101], ['sent', 6, 102]]); await re(); ok('第一封取消：只有那一单变回没寄', /另有 1 单没寄 · 最久 15 天/.test(await tag(code(6))), await tag(code(6)));
@@ -373,14 +378,14 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     ok('同事刚寄过：拿掉、叫人再看，没有寄', /刚刚寄过/.test(await $('dialog[open]').innerText()) && await picked() === '已勾 1 个' && !sent); await close();
     await $('#body').fill('Dear [Service Center Name], 没有单'); ok('订单清单被删掉：不能寄', await $('#send').isDisabled() && /Order List/.test(await $('#problems').innerText()));
     await row(code(9)).locator('label').click(); await $('#tpl').selectOption('1'); ok('换成平常格式：自动勾的拿掉，自己勾的留着', await picked() === '已勾 1 个' && await row(code(9)).locator('input').isChecked(), await picked());
-    hist = null; await p.reload(); await p.waitForTimeout(500); if (!(await $('#odPick').count())) await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); await $('#clist label').first().waitFor(); await still(p); await p.waitForTimeout(500);
+    hist = null; await p.reload(); await p.waitForTimeout(500); if (!(await $('#odPick').count())) await toNotice(p); await $('#clist label').first().waitFor(); await still(p); await p.waitForTimeout(500);
     await put(two); ok('纪录读不到：讲出来、不自动勾', /不知道今天寄过/.test(await $('#odWarn').innerText()) && await picked() === '还没勾', await picked());
     ok('没有程序错误', !p.errs.filter(e => !/Failed to load|ERR_FAILED/.test(e)).length, p.errs);
   });
-  test('通知服务中心：云端出错会讲', async () => {
+  test('未提交订单提醒：云端出错会讲', async () => {
     const p = await open('handbook/'), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; let down = true;
     await p.context().route(/mail_centers\?|mail_templates|mail_notice_queue/, r => down && r.request().method() !== 'OPTIONS' ? r.fulfill({ status: 500, headers: h, json: { message: '假故障' } }) : r.fulfill({ status: 200, headers: h, json: /centers/.test(r.request().url()) ? [{ id: 1, code: 'A1', name: '假中心甲', email: 'a@example.com' }] : [] }));
-    await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); const f = p.frameLocator('iframe[title="通知服务中心"]'); await f.locator('#off').waitFor(); await still(p);
+    await toNotice(p); const f = p.frameLocator('iframe[title="未提交订单提醒"]'); await f.locator('#off').waitFor(); await still(p);
     await f.locator('#q').fill('甲'); ok('名单没读到：不会说成没登记', /假故障/.test(await f.locator('#off').innerText()) && /没读到/.test(await f.locator('#clist').innerText()));
     await f.locator('#body').fill('先写的'); down = false; await f.locator('#reload').click(); await f.locator('#clist label').waitFor({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300); ok('按重新整理：名单回来、提示收掉、先写的还在', await f.locator('#body').inputValue() === '先写的' && await f.locator('#clist label').count() === 1 && !(await f.locator('#off').isVisible()));
     await f.locator('#clist label').click(); await f.locator('#subj').fill('假主旨'); await f.locator('#body').fill('假内容'); await f.locator('#reload').click(); await p.waitForTimeout(400); ok('写到一半按重新整理，写的还在', await f.locator('#body').inputValue() === '假内容');
@@ -388,7 +393,7 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
   });
   test('通知写到一半按退出：只问一次', async () => {
     const p = await open('handbook/'), asked = []; p.on('dialog', d => { asked.push(d.type()); d.dismiss(); }); const signed = () => p.evaluate(() => !!localStorage.getItem('hq-session')), out = () => p.evaluate(() => { HQAuth.confirmLogout(); });
-    await p.locator('.os-side .os-fn', { hasText: '通知服务中心' }).click(); const s = p.frameLocator('iframe[title="通知服务中心"]').locator('#subj'); await s.click(); await s.pressSequentially('假主旨');
+    await toNotice(p); const s = p.frameLocator('iframe[title="未提交订单提醒"]').locator('#subj'); await s.click(); await s.pressSequentially('假主旨');
     await out(); const box = p.locator('dialog[open]'); ok('会说没做完的会丢掉', /会丢掉/.test(await box.innerText()), await box.innerText());
     await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok('取消：还登入着、写的还在', await signed() && await s.inputValue() === '假主旨');
     await out(); await box.locator('.gn-ok').click(); await p.waitForFunction(() => document.getElementById('loginForm'), null, { timeout: 15000 }).catch(() => {}); ok('退出：真的回到登入页，浏览器没有再问', !(await signed()) && !asked.length && !/handbook/.test(p.url()), [asked, p.url()]);

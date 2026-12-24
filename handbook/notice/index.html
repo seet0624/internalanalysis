@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>通知服务中心 · 海外门户</title>
+<title>未提交订单提醒 · 提醒服务中心</title>
 <script src="../../hq/auth.js?v=20261225c" data-nobadge></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script>
@@ -12,10 +12,10 @@ if (window.top === window) { if (HQAuth.session()) location.replace('../#notice'
 else { document.documentElement.setAttribute('data-in', ''); window.addEventListener('storage', function (e) { if (e.key === 'hq-theme') document.documentElement.setAttribute('data-theme', HQAuth.theme()); }); }
 </script>
 <link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
-<link rel="stylesheet" href="../../hq/gold.css?v=20261224c">
+<link rel="stylesheet" href="../../hq/gold.css?v=20261225d">
 <style>:root{--g-kai:"Noto Serif SC Web","Songti SC","SimSun",serif}</style>
 <style>
-/* 通知服务中心：放文件、勾几个服务中心，由 Gmail（csshuyi5796）每个中心各寄一封提醒。寄出去不开工单；对方回信才会在「邮件工单」变工单 */
+/* 未提交订单提醒：放文件、勾几个服务中心，由 Gmail（csshuyi5796）每个中心各寄一封提醒。寄出去不开工单；对方回信才会在「邮件工单」变工单 */
 :root{--bg:#F4EFE5;--surface:#FFFDF8;--sunk:#F6F1E8;--hover:#FBF6EC;--ink:#2B2620;--muted:#6F6553;--line:#E8DFCC;--field:#DCCFB4;
   --accent:#9A6B22;--accent-hover:#7E5718;--accent-soft:#F6ECD9;--on-accent:#FFFFFF;--bad:#B3261E;--bad-bg:#FBE9E7;--warn:#7A4300;--warn-bg:#FFF1DC;--ok:#137333;--ok-bg:#E6F4EA;
   --info:#1A5DAB;--info-bg:#E5EEFA;--done:#5F6368;--done-bg:#EEEDEA;
@@ -140,12 +140,18 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 
 <main class="wrap">
   <p class="msg warn" id="off" hidden></p>
-  <section class="in-hero" aria-label="通知服务中心">
-    <p class="in-crumb"><b>业务功能</b> / 通知服务中心</p>
-    <h1>通知服务中心</h1>
-    <p class="lead">放文件、勾服务中心，由 Gmail 每个中心各寄一封。寄出去不开工单，对方回信才会进「邮件工单」。</p>
-    <div class="in-foot"><span class="chip" id="bridge">正在连线…</span><span>一天最多寄 100 个收件人（回信也算），超过的明天自动接着寄</span></div>
+  <section class="in-hero" aria-label="提醒服务中心">
+    <p class="in-crumb"><b>业务功能</b> / 提醒服务中心</p>
+    <h1>提醒服务中心</h1>
+    <p class="lead">照服务中心分好还没处理的订单，提醒他们尽快完成。</p>
+    <div class="in-foot"><span class="chip" id="bridge">正在连线…</span><span>一天最多寄 100 个收件人（回信也算），超过的明天自动接着寄。对方回信会进「邮件工单」</span></div>
   </section>
+
+  <!-- 两个分页各自是一个网页（orders/、notice/），由门户切换；放好的文件、写好的字都会留着 -->
+  <nav class="in-tabs" aria-label="提醒服务中心">
+    <a href="../#orders" target="_top"><i>1</i><span><b>订购单提醒</b>订购单上传了，还没在后台新增订单</span></a>
+    <a href="../#notice" target="_top" aria-current="page"><i>2</i><span><b>未提交订单提醒</b>财务审核过了，还没提交订单</span></a>
+  </nav>
 
   <ol class="in-steps" id="steps" aria-label="三个步骤">
     <li class="on"><i>1</i><div><b>选服务中心</b><span>打编号、名称或邮箱找，可以一次勾多个</span></div></li>
@@ -165,7 +171,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
         <label class="grace">财务审核后超过 <input type="number" id="grace" min="0" max="365" step="1"> 天才算超期</label></div>
       <div class="od-n" id="odN" style="margin-top:12px"></div>
       <p class="msg warn" id="odWarn" style="margin-top:12px;white-space:pre-line" hidden></p>
-      <div class="pickbar" style="margin:18px 0 10px"><h2>每个中心，选一种通知</h2><span class="row"><button type="button" class="btn" id="waSave">全部下载成 Excel</button><button type="submit" form="form" class="btn primary" id="odMail" disabled>寄邮件</button></span></div>
+      <div class="pickbar" style="margin:18px 0 10px"><h2>每个中心，选一种通知</h2><span class="row"><button type="button" class="btn" id="waSave">全部下载成 Excel</button><button type="button" class="btn primary" id="odMail" disabled>寄邮件</button></span></div>
       <p class="meta" style="margin-bottom:10px">点中心的名字可以先看内容。一个一个寄的邮件会附上那个中心自己的 Excel；一次寄全部的只有信，没有附 Excel。</p>
       <ul class="wa" id="wa"></ul>
     </div>
@@ -353,11 +359,11 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   function byFile() { return !!state.od && $('tpl').value === 'file'; }
   function today(at) { var d = at || new Date(), p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
   function renderTpls() {
-    var t = $('tpl'), was = t.options.length ? t.value : null; t.textContent = '';   // 第一次载入：用第一个格式
+    var t = $('tpl'), was = t.value; t.textContent = '';
     var add = function (v, text) { var o = el('option', null, text); o.value = v; t.appendChild(o); };
     if (state.od) add('file', '超期订单提醒（照订单列表文件）');
+    add('', '选一个格式，或自己写');
     state.tpls.forEach(function (x) { add(x.id, x.title); });
-    add('', '空白（自己写）');
     if (Array.prototype.some.call(t.options, function (o) { return o.value === was; })) t.value = was;
   }
   // mailed[中心][订单] = 哪一封通知：多出来的单看得出还没寄；那一封取消了只清那一封的单
@@ -467,18 +473,20 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   function mailOne(c, b) {
     if (newDay()) return fail('过了一天，超期天数重新算过了。请再看一次，再按寄邮件。');
     if (state.busy || state.checking) return;
-    b.textContent = '正在核对寄出纪录…';
+    var od = state.od; b.textContent = '正在准备…';
     checkSent([c]).then(function () {
-      if (!odOf(c)) return;
+      state.checking = true;   // 到确认窗出来前都不能再按：Excel 组件第一次要载
+      if (state.od !== od) throw new Error('文件或天数刚换过，请再看一次，再按寄邮件。');
       var orders = toSend(c), f = byFile(), d = Mail.noticeDrafts(f ? $('subj').value : Overdue.SUBJECT, f ? $('body').value : Overdue.BODY, f ? state.values : {}, [c], state.centers, function () { return Overdue.values({ orders: orders }); });
       if (f && Mail.fields({ subject: '', body: $('body').value }).indexOf('Order List') < 0) d.problems.push('内容里没有 [Order List]，信里会看不到订单。');
       if (d.problems.length || !d.items[0].subject) return fail('这封还不能寄：' + (d.problems.join(' ') || '请写主旨。'));
       return excel().then(function () { return Overdue.centerBook(ExcelJS, orders); }).then(function (buf) {
         var file = new File([buf], bookName(c.code), { type: XLSX_MIME }), files = (f ? state.files : []).concat({ name: file.name, size: file.size, type: XLSX_MIME, file: file }), bad = Mail.checkFiles(files);
         if (bad) return fail('这封还不能寄：' + bad);
+        if (state.od !== od) throw new Error('文件或天数刚换过，请再看一次，再按寄邮件。');
         send({ center: c, orders: orders, items: d.items, files: files });
       });
-    }).catch(function (e) { if (e.message !== 'no-cloud') fail('还没有寄：' + e.message); }).then(function () { if (state.od) renderFile(); });
+    }).catch(function (e) { if (e.message !== 'no-cloud') fail('还没有寄：' + e.message); }).then(function () { state.checking = false; if (state.od) renderFile(); });
   }
   $('odPick').addEventListener('click', function () { $('odFile').click(); });
   $('odFile').addEventListener('change', function () { readFile(this.files[0]); this.value = ''; });
@@ -489,6 +497,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   });
   var pickBtn = $('odPick');
   dropZone($('odDrop'), function (fs) { readFile(fs[0]); });
+  $('odMail').addEventListener('click', function () { $('form').requestSubmit(); });
   $('waSave').addEventListener('click', function () {
     newDay();
     save(this, function () { return Overdue.allBook(ExcelJS, state.od.centers); }, '服务中心超期提醒_' + today() + '.xlsx');

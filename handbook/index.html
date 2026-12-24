@@ -440,7 +440,7 @@ input::placeholder{color:var(--ink-faint);}
       <a class="{{ navHome.cls }}" href="#" sc-camel-on-click="{{ navHome.onGo }}" title="首页" aria-current="{{ navHome.cur }}"><span class="os-gi">{{ homeIcon }}</span><span class="os-t">首页</span></a>
       <button class="os-grp" sc-camel-on-click="{{ toggleBiz }}" aria-expanded="{{ bizOpenAttr }}" tabindex="{{ grpTab }}" aria-label="业务功能"><span class="os-t">业务功能</span><span class="os-chev">{{ chevDown }}</span></button>
       <sc-if value="{{ bizOpen }}" hint-placeholder-val="{{ true }}">
-        <sc-for list="{{ funcs }}" as="f" hint-placeholder-count="8">
+        <sc-for list="{{ funcs }}" as="f" hint-placeholder-count="7">
         <a class="{{ f.navCls }}" href="{{ f.href }}" target="{{ f.target }}" rel="noopener" sc-camel-on-click="{{ f.onGo }}" title="{{ f.tip }}" aria-current="{{ f.cur }}">
           <span class="os-gi">{{ f.el16 }}</span><span class="os-t">{{ f.title }}</span>
           <sc-if value="{{ f.hasBadge }}" hint-placeholder-val="{{ false }}"><span class="os-badge" aria-label="{{ f.badgeAria }}">{{ f.badge }}</span></sc-if>
@@ -595,7 +595,7 @@ input::placeholder{color:var(--ink-faint);}
             <section class="hd-sec rise" style="animation-delay:.1s;" aria-labelledby="hd-fn-h">
               <div class="hd-sec-h"><span class="hd-sec-i">{{ layersBig }}</span><h2 id="hd-fn-h">业务功能</h2></div>
               <div class="hd-grid">
-                <sc-for list="{{ funcs }}" as="f" hint-placeholder-count="8">
+                <sc-for list="{{ funcs }}" as="f" hint-placeholder-count="7">
                   <a class="{{ f.cardCls }}" href="{{ f.href }}" target="{{ f.target }}" rel="noopener" sc-camel-on-click="{{ f.onGo }}" title="{{ f.tip }}">
                     <sc-if value="{{ f.hasBadge }}" hint-placeholder-val="{{ false }}"><span class="hd-badge" aria-label="{{ f.badgeAria }}">{{ f.badge }}</span></sc-if>
                     <span class="hd-fn-i">{{ f.el28 }}</span>
@@ -1536,7 +1536,7 @@ class Component extends DCLogic {
   // 换画面（首页、知识中心、某一节…）用全站同一个淡入
   componentDidUpdate(){ const r=this.state.route, k=r.type+'|'+(r.id||''); if(this._rk&&this._rk!==k) HQAuth.viewIn(document.querySelector('main')); this._rk=k;
     this.toolFrames();
-    if(r.type!=='tool' && this.FUNCS.some(f=>f.tool&&'#'+f.tool===location.hash)) history.replaceState(null,'',location.pathname+location.search); }
+    if(r.type!=='tool' && Object.hasOwn(this.TOOLS,location.hash.slice(1))) history.replaceState(null,'',location.pathname+location.search); }
   componentWillUnmount(){ this._dead=true; if(this._ro) this._ro.disconnect(); if(this._drip) this._drip(); window.removeEventListener('hashchange', this._onHash); clearInterval(this._tk); document.removeEventListener('visibilitychange', this._onVis); if(this._mo) this._mo.disconnect(); window.removeEventListener('resize', this._onR); window.removeEventListener('keydown', this._onKey); clearInterval(this._tick); if(this._ct) clearTimeout(this._ct); if(this._cc) clearTimeout(this._cc); const a=this._abort; this._abort=null; if(a) a.abort(); }
 
   // ═══ 首页 ═══
@@ -1902,23 +1902,23 @@ class Component extends DCLogic {
   // 业务功能：只放这个门户真的有的工具（外部页面 + 手册里的判定器），顺序 = 平常最常用在前
   FUNCS = [
     { href:'mail/', title:'邮件工单', icon:'mail', sub:'Gmail 来信变工单，看、指派、回信', badge:'fresh' },
-    { tool:'orders', title:'订购单提醒', icon:'file-plus', sub:'按服务中心分开，打包 zip 下载' },
+    { tool:'orders', title:'提醒服务中心', icon:'plane', sub:'订购单提醒 · 未提交订单提醒' },
     { id:'bd-sc', title:'服务中心判定器', icon:'building-2', sub:'算档位与补 PV' },
     { id:'rl-rule', title:'改线判定器', icon:'user-round-check', sub:'邀约人／安置人能不能改' },
     { id:'bd-logi', title:'物流速查', icon:'truck', sub:'发货 · 集运 · 包裹' },
     { id:'bd-fx', title:'后台汇率转换器', icon:'coins', sub:'各币别换算美金' },
-    { id:'bd-team', title:'停运编号对照', icon:'users-round', sub:'旧编号查现服务中心' },
-    { tool:'notice', title:'通知服务中心', icon:'plane', sub:'放文件，勾服务中心，各寄一封' }
+    { id:'bd-team', title:'停运编号对照', icon:'users-round', sub:'旧编号查现服务中心' }
   ];
-  // 订购单提醒、通知服务中心：各自的网页放在右边这一格（<iframe>），网址是 #orders / #notice；打开过就留着，切走再回来已选的文件、写好的字还在
+  // 「提醒服务中心」里的两个分页：各自的网页放在右边这一格（<iframe>），网址是 #orders / #notice；打开过就留着，切走再回来已选的文件、写好的字还在
+  TOOLS = { orders:'订购单提醒', notice:'未提交订单提醒' };
   goTool(id){
-    if(!this.FUNCS.some(f=>f.tool===id)) return;
+    if(!Object.hasOwn(this.TOOLS,id)) return;
     this.setState({ route:{type:'tool',id}, query:'', nav:false }); try{ window.scrollTo(0,0); }catch(e){}
   }
   toolTop(){ const b=document.getElementById('osTools'), m=document.querySelector('main'); if(b&&m) b.style.setProperty('--top', m.previousElementSibling.offsetHeight+'px'); }
   toolFrames(){
     const box=document.getElementById('osTools'), r=this.state.route, on=r.type==='tool'&&!(this.state.query||'').trim()?r.id:''; if(!box) return;
-    if(on && !box.querySelector('[data-t="'+on+'"]')){ const f=document.createElement('iframe'); f.dataset.t=on; f.title=this.FUNCS.find(x=>x.tool===on).title; f.src=on+'/'; box.appendChild(f);
+    if(on && !box.querySelector('[data-t="'+on+'"]')){ const f=document.createElement('iframe'); f.dataset.t=on; f.title=this.TOOLS[on]; f.src=on+'/'; box.appendChild(f);
       f.onload=()=>{ let ok=false; try{ ok=!!f.contentWindow.HQAuth; }catch(e){} f._bad=!ok; }; }   // 断网时载入的是浏览器的错误页
     if(!this._ro && window.ResizeObserver){ this._ro=new ResizeObserver(()=>this.toolTop()); this._ro.observe(document.querySelector('main').previousElementSibling, { box:'border-box' }); }   // 字体晚载入、换行，顶栏会变高
     this.toolTop();
@@ -2279,7 +2279,7 @@ class Component extends DCLogic {
     const pd=(fn)=>(e)=>{ if(e&&e.preventDefault) e.preventDefault(); fn(); };
     const hasSec=(id)=>flat.some(x=>x.s.id===(this.ALIAS[id]||id));
     const funcs=this.FUNCS.filter(f=>f.href||f.tool||hasSec(f.id)).map(f=>{
-      const active=f.tool?isTool&&route.id===f.tool:isSection && route.id===f.id;
+      const active=f.tool?isTool:isSection && route.id===f.id;
       const n=f.badge&&tc?tc[f.badge]:0;
       return { title:f.title, sub:f.sub, el16:ic(f.icon,18,1.8), el28:ic(f.icon,28,1.6),
         href:f.href||'#'+(f.tool||''), target:'', tip:f.title+'：'+f.sub,
