@@ -86,12 +86,31 @@
     return '*Reminder: Overdue Orders Not Yet Submitted*\n\nDear ' + (c.name && c.name !== c.code ? c.name + ' (' + c.code + ')' : c.code).replace(/\*/g, '') + ',\n\nThe following ' + c.orders.length + ' order(s) have been approved by Finance but have not yet been submitted in the system:\n\n' + list(c, true) +
       '\n\nPlease check the details with the student, then click "Submit Order" under "Order Records" as soon as possible.\n\nIf you have already submitted, please ignore this message. Thank you!\n\nHQ Customer Service';
   }
-  // 下载的文件：照中心编号排，每个中心一段，中间有分隔线
-  function whatsappFile(centers, today) {
-    return '\ufeff' + ('WhatsApp 超期提醒 ' + today + '，共 ' + centers.length + ' 个服务中心。每段分隔线下面就是一条信息，整段复制发出去。\n\n' + centers.map(function (c, i) {
-      return '==================== ' + (i + 1) + '/' + centers.length + '  ' + c.code + '  ' + c.name + '（' + c.orders.length + ' 单）====================\n\n' + whatsapp(c);
-    }).join('\n\n\n') + '\n').replace(/\n/g, '\r\n');
+  // ---- Excel ----
+  // sheets：[{ name, cols: [[栏名, 宽度]], rows }]。订单编号一律存成文字，长编号才不会变样；字就是字，不会被当成公式
+  function xlsx(ExcelJS, sheets) {
+    var wb = new ExcelJS.Workbook();
+    sheets.forEach(function (sh) {
+      var ws = wb.addWorksheet(sh.name, { views: [{ state: 'frozen', ySplit: 1 }] });
+      ws.columns = sh.cols.map(function (c) { return { width: c[1] }; });
+      var h = ws.addRow(sh.cols.map(function (c) { return c[0]; }));
+      h.font = { bold: true, color: { argb: 'FFFFFFFF' } }; h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF8F5C14' } }; h.alignment = { vertical: 'middle' };
+      sh.rows.forEach(function (r) { ws.addRow(r).alignment = { vertical: 'top', wrapText: true }; });
+    });
+    return wb.xlsx.writeBuffer();
+  }
+  // 单独给一个中心的：英文，只有他自己的单
+  function centerBook(ExcelJS, orders) {
+    return xlsx(ExcelJS, [{ name: 'Overdue Orders', cols: [['Order No.', 24], ['Name', 24], ['Tool', 44], ['Finance Approved', 18], ['Days Since Approval', 20], ['Overdue Days', 14]],
+      rows: orders.map(function (o) { return [o.no, o.name, o.tool, o.date, o.days, o.over]; }) }]);
+  }
+  // 全部中心的：第一张一个中心一条 WhatsApp，第二张一单一行
+  function allBook(ExcelJS, centers) {
+    return xlsx(ExcelJS, [{ name: 'WhatsApp 信息', cols: [['服务中心编号', 15], ['服务中心名称', 26], ['超期单数', 10], ['最久超期（天）', 15], ['WhatsApp 信息', 80]],
+      rows: centers.map(function (c) { var w = whatsapp(c); return [c.code, c.name, c.orders.length, c.orders[0].over, w.length > 32767 ? '太长，Excel 一格放不下，请在页面上按「复制 WhatsApp」。' : w]; }) },
+    { name: '超期订单', cols: [['服务中心编号', 15], ['服务中心名称', 26], ['订单编号', 24], ['姓名', 24], ['工具', 44], ['财务审核日', 14], ['审核后天数', 12], ['超期天数', 11]],
+      rows: [].concat.apply([], centers.map(function (c) { return c.orders.map(function (o) { return [c.code, c.name, o.no, o.name, o.tool, o.date, o.days, o.over]; }); })) }]);
   }
 
-  return { GRACE: GRACE, slim: slim, read: read, values: values, whatsapp: whatsapp, whatsappFile: whatsappFile, SUBJECT: SUBJECT, BODY: BODY };
+  return { GRACE: GRACE, slim: slim, read: read, values: values, whatsapp: whatsapp, centerBook: centerBook, allBook: allBook, SUBJECT: SUBJECT, BODY: BODY };
 });
