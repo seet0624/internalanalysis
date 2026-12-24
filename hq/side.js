@@ -58,7 +58,8 @@
   if (!min) return;
 
   var wide = matchMedia('(min-width:' + min + 'px)'), btn = null;
-  function saved() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  var pick = null;   // 浏览器不让存时，至少这一页记得住
+  function saved() { try { return localStorage.getItem(KEY) || pick; } catch (e) { return pick; } }
   function mini() { var v = saved(); return wide.matches && (v === '1' || (v !== '0' && window.innerWidth < 1200)); }
   function apply() {
     var on = mini(); if (on) root.setAttribute('data-side', 'mini'); else root.removeAttribute('data-side');
@@ -71,7 +72,7 @@
     var side = document.querySelector(SIDE); if (!side) return;
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'side-fold';
     btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg><span></span>';
-    btn.addEventListener('click', function () { try { localStorage.setItem(KEY, mini() ? '0' : '1'); } catch (e) {} apply(); });
+    btn.addEventListener('click', function () { var v = pick = mini() ? '0' : '1'; try { localStorage.setItem(KEY, v); } catch (e) {} apply(); });
     function put() { if (side.lastElementChild !== btn) side.appendChild(btn); }   // 技术单的左栏会整个重画：画完再放回去
     apply(); put(); new MutationObserver(put).observe(side, { childList: true });
     var it = ['.g-side .g-sys', '.g-side .nav', '.nav a.it', '.nav-sys .chip', '.side-fold'].map(function (x) { return 'html[data-side=mini] ' + x; }).join(',');

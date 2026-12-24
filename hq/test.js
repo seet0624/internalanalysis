@@ -127,6 +127,16 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await p.locator('dialog[open] button').first().click({ timeout: 1000 }).catch(() => {});
     await p.fill('#reply', '给 203 的'); await p.locator('#send').click(); await p.waitForFunction(() => document.getElementById('reply').value === ''); ok('寄到对的工单', sent.length === 1 && sent[0].p_ticket === 203 && sent[0].p_body === '给 203 的' && !sent[0].p_files.length, sent);
     await p.locator('#tl a[href="#t/201"]').click(); await p.waitForFunction(() => document.getElementById('reply').value === '写到一半'); ok('A 的草稿和附件还在', await p.locator('#rFiles button').count() === 1);
+    // 寄出中接着写：寄好后只清掉寄出的那段
+    let go = null; await p.context().route(u => /mail_reply_queue/.test(u.pathname), async r => { if (r.request().method() !== 'POST') return r.fallback(); await new Promise(k => go = k); r.fulfill({ status: 200, headers: J, json: 2 }); });
+    await p.fill('#reply', '第一封'); await p.locator('#send').click(); while (!go) await p.waitForTimeout(30);
+    await p.fill('#reply', '第一封\n第二封'); await p.setInputFiles('#rFile', { name: '后来加的.txt', mimeType: 'text/plain', buffer: Buffer.from('y') }); go(); await p.waitForFunction(() => document.getElementById('reply').value === '第二封', null, { timeout: 5000 }).catch(() => {});
+    ok('寄出中接着写的字和附件不会不见', await p.inputValue('#reply') === '第二封' && /后来加的/.test(await p.locator('#rFiles').innerText()) && !/假\.txt/.test(await p.locator('#rFiles').innerText()), [await p.inputValue('#reply'), await p.locator('#rFiles').innerText()]);
+    // 往上翻旧信时来了新信：先提示，不直接算已读
+    let reads = 0; await p.context().route(u => /mail_tickets/.test(u.pathname), r => { if (r.request().method() === 'PATCH' && /"unread":false/.test(r.request().postData())) reads++; return r.fallback(); });
+    await p.locator('#msgs').evaluate(e => { e.scrollTop = 0; }); await p.waitForTimeout(100); M.push({ id: 99, direction: 'in', from_addr: 'fake0@example.com', to_addr: 'x@example.com', body: '最新一封', sent_at: new Date().toISOString(), files: 0 }); T[0].unread = true; T[0].last_at = T[0].updated_at = new Date().toISOString();
+    await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.locator('#newMail').waitFor({ timeout: 5000 }); ok('有新信先提示、没拉走、没标已读', reads === 0 && await p.locator('#msgs').evaluate(e => e.scrollTop) < 5);
+    await p.locator('#newMail').click(); await p.locator('#newMail').waitFor({ state: 'hidden' }); await p.waitForTimeout(150); ok('看到了才标已读', reads === 1, reads);
     await p.fill('#tlQ', '假学员7'); await p.waitForTimeout(200); ok('列表里可以找', await p.locator('#tl a').count() === 1); await p.fill('#tlQ', '');
     await p.locator('.side-fold').click(); await p.waitForTimeout(400); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
     ok('没有通知服务中心的入口', !/通知服务中心/.test(await p.locator('body').innerText()));
@@ -152,12 +162,15 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     ok('状态固定已关闭、不能换', await p.locator('#tkStatus').isDisabled() && await p.locator('#tkStatus').inputValue() === 'closed');
     ok('有水印、不挡点选', await p.locator('.conv').evaluate(e => { const c = getComputedStyle(e, '::after'); return /已封锁/.test(c.content) && c.pointerEvents === 'none'; })); ok('左边列表标已封锁', await p.locator('#tl .blk').count() === 1);
     await p.locator('#tabNote').click(); ok('内部备注照样可以写', await see('#reply') && await see('#send')); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '2.png') }); await p.locator('#tabReply').click();
-    await p.locator('.lock button').click(); await hit('解除'); await p.locator('#tkBlock').waitFor(); ok('解封后可以换状态', await p.locator('#tkStatus').isEnabled()); ok('解封后可以回信、水印拿掉', !BL.length && !(await see('#tkBlocked')) && await see('#reply') && await p.locator('.blocked').count() === 0);
+    await p.locator('.lock [data-tkunblock]').click(); await hit('解除'); await p.locator('#tkBlock').waitFor(); ok('解封后可以换状态', await p.locator('#tkStatus').isEnabled()); ok('解封后可以回信、水印拿掉', !BL.length && !(await see('#tkBlocked')) && await see('#reply') && await p.locator('.blocked').count() === 0);
     await p.locator('#tkBlock').click(); await hit('封锁'); await p.locator('#tkBlocked').waitFor(); ok('封锁后马上变成已封锁', BL.length === 1 && !(await see('#tkBlock')));
     const keep = BL; BL = []; await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.locator('#tkBlock').waitFor({ timeout: 5000 }); ok('同事解封后，开着的工单跟着变', await see('#reply') && !(await see('#tkBlocked')));
     BL = keep; await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.locator('#tkBlocked').waitFor({ timeout: 5000 }); ok('同事封锁后，开着的工单跟着变', !(await see('#reply')));
     await p.evaluate(() => location.hash = '#t/202'); await p.locator('#tkBlock').waitFor(); ok('别的寄件人照旧可以封锁', !(await see('#tkBlocked')));
     BL = [{ id: 9, pattern: '@good.example', note: '', agent: null, created_at: iso }]; await p.reload(); await p.locator('#tkBlocked').waitFor(); ok('整个网域封锁的讲清楚', /整个网域 @good\.example/.test(await p.locator('#tkBlocked').innerText()));
+    BL = keep; await p.evaluate(() => location.hash = '#all'); await p.locator('#list input[type=checkbox], tbody input[type=checkbox]').first().waitFor(); for (const c of await p.locator('tbody input[type=checkbox]:visible').all()) await c.check(); let ids = ''; p.on('request', r => { if (r.method() === 'PATCH') ids = decodeURIComponent(r.url()); });
+    await p.selectOption('#bStatus', 'doing'); ok('批量改状态：说有一张已封锁不会改', /1 张的寄件人已封锁/.test(await p.locator('dialog[open]').innerText())); await hit('修改'); await p.waitForTimeout(300); ok('只改没封锁的那张', /in\.\(202\)/.test(ids), ids);
+    await p.evaluate(() => location.hash = '#t/202'); await p.waitForTimeout(200);
     down = true; await p.reload(); await p.locator('#tkBlock').waitFor(); ok('名单读不到：不会乱说已封锁', !(await see('#tkBlocked'))); ok('没有程序错误', !p.errs.length, p.errs);
   });
   test('订购单提醒、通知服务中心在门户里面', async () => {

@@ -241,7 +241,7 @@ function attachments(m) {
   regular.forEach(function (a) { seen[a.getName() + '|' + a.getSize() + '|' + a.getContentType()] = 1; });
   var inline = m.getAttachments({ includeInlineImages: true }).filter(function (a) {
     return !seen[a.getName() + '|' + a.getSize() + '|' + a.getContentType()] && a.getSize() >= MIN_INLINE;
-  });
+  }).sort(function (a, b) { return b.getSize() - a.getSize(); });   // 大的在前：一封最多收 20 个，不要让签名档小图把照片挤掉
   return regular.concat(inline);
 }
 
