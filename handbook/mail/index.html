@@ -922,7 +922,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 <div class="toast" id="toast" role="status" hidden></div>
 <div role="status"><div class="sync-pop" id="syncPop" hidden><img src="sync-done.webp" width="720" height="372" alt=""><button type="button" id="syncPopX" aria-label="关掉">×</button><b>同步好了</b><p id="syncPopT"></p><small id="syncPopS"></small><i></i></div></div>
 
-<script src="mail.js?v=20261225g"></script>
+<script src="mail.js?v=20261225h"></script>
 <script src="rich.js?v=20261225b"></script>
 <script>
 (function () {
@@ -1780,7 +1780,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var note = state.mode === 'note';
     if (!me && !boss && $('meSel').options.length < 2) return fail('客服名单是空的，还不能回信。请先到「设定 → 用户与权限」新增客服，再在右上角「我是」选自己。');
     if (!me && !boss) { fail('先在右上角「我是」选你是哪位客服，同事才知道是谁' + (note ? '写' : '回') + '的（学员看不到）。'); $('meSel').focus(); return; }
-    if (!note && !convRead(t) && !Mail.greeted('', text)) return fail('学员的信还没读完，还不知道名字，先没有寄。请等一下再按；如果一直读不到，请自己写好称呼（例如「您好，」）再寄。');
+    if (!note && $('rHi').checked && !convRead(t) && !Mail.greeted('', text)) return fail('学员的信还没读完，还不知道名字，先没有寄。请等一下再按；如果一直读不到，请自己写好称呼（例如「您好，」）再寄。');
     var hi = rHello(), full1 = withHi(hi, text);
     if (full1.length > 20000) return fail('太长了（' + full1.length + ' 字），最多 20000 字。');
     var fmt = note ? '' : richOf($('reply')); if (fmt === null) return badFmt();

@@ -86,16 +86,18 @@
   // 第一行已经有称呼了吗（模版的、客服自己写的）。宁可少加，不要加两次；画面会写「不会再加」
   function greeted(name, text) {
     var ls = String(text || '').trim().split('\n'), f = ls[0].trim(), low = f.toLowerCase(), t = '(?=$|[\\s,，、.。!！:：~～])';
-    if (/^(dear|hi|hello|hey|hai|greetings|salam|assalamualaikum|selamat|good (morning|afternoon|evening|day))(?![\w-])/i.test(f) || /^(morning|afternoon|evening)(\s+\S+)?\s*([,!.]|$)/i.test(f) || /^(mr|ms|mrs|miss|mdm|madam|dr|cik|encik|puan|tuan)\b[^,:]{0,40}[,:]/i.test(f)) return true;
-    if (/^[^，,。.！!？?、；;]{0,40}?(您好|你好)(?!像|多|久|几|不|了|难)/.test(f) || /^(亲爱的|親愛的|尊敬的|敬爱的|敬愛的|嗨|哈喽|哈囉|各位)/.test(f) || new RegExp('^[^，,。！!？?]{0,40}?(早安|早上好|午安|下午好|晚上好|晚安|大家好|老师好|老師好|同学好)' + t).test(f)) return true;
-    if (ls.length > 1 && f.length <= 20 && /[,，]$/.test(f)) return true;   // 「Maria,」换行再写
+    if (/^to [^,:]{1,40}[,:]$/i.test(f) || /^(dear|dearest|hi|hello|hallo|hey|hai|greetings|salam|assalamualaikum|selamat|good (morning|afternoon|evening|day))(?![\w-])/i.test(f) || /^(morning|afternoon|evening)(\s+\S+)?\s*([,!.]|$)/i.test(f) || /^(mr|ms|mrs|miss|mdm|madam|dr|cik|encik|puan|tuan)\b[^,:]{0,40}[,:]/i.test(f)) return true;
+    if (/^[^，,。.！!？?、；;]{0,40}?(您好|你好|妳好)(?!像|多|久|几|不|了|难)/.test(f) || /^(亲爱的|親愛的|尊敬的|敬爱的|敬愛的|嗨|嘿|哈喽|哈囉|哈啰|各位)/.test(f) || new RegExp('^[^，,。！!？?]{0,40}?(早安|午安|晚安|大家好|老师好|老師好|同学好)' + t).test(f) || /^[^，,。！!？?]{0,40}?(早上|上午|中午|下午|晚上)好(?![的了像多久几])/.test(f)) return true;
+    if (/^[\u3400-\u9fff]{1,4}(先生|女士|小姐|老师|老師|同学|同學)\s*([,，:：!！]|$)/.test(f)) return true;   // 「陈先生，」
+    if (ls.length > 1 && f.length <= 20 && /[,，]$/.test(f) && !/^(好的?|谢谢|感谢|多谢|收到|已收到|明白|了解|没问题|请问|请|不好意思|抱歉|是的?|可以|嗯|(thanks|thank you|noted|yes|no|ok|okay|sure|sorry|please)\b)/i.test(f)) return true;   // 「Maria,」换行再写
     name = hiName(name).toLowerCase(); if (!name) return false;
-    return [name].concat(name.split(' ')).concat(/^[\u3400-\u9fff]{3,4}$/.test(name) ? [name.slice(1), name.slice(-2)] : []).some(function (n) { return n.length > 1 && low.indexOf(n) === 0 && /^\s*(先生|女士|小姐|老师|老師|同学|同學)?\s*([,，:：!！]|$)/.test(f.slice(n.length)); });
+    return [name].concat(name.split(' ')).concat(/^[\u3400-\u9fff]{3,4}$/.test(name) ? [name.slice(1), name.slice(-2)] : []).some(function (n) { return n.length > 1 && low.indexOf(n) === 0 && /^\s*(?:(先生|女士|小姐|老师|老師|同学|同學)\s*)?([,，:：!！]|$)/.test(f.slice(n.length)); });
   }
   // 自动称呼：中文信「张三你好」，英文信「Dear Maria,」（看哪种字多）。没有名字、已经有称呼就不加
   function greet(name, text) {
     name = hiName(name); text = String(text || ''); if (!name || greeted(name, text)) return '';
-    var zh = (text.match(/[\u3400-\u9fff]/g) || []).length, en = (text.match(/[a-z]+/gi) || []).length;
+    var words = text.replace(/https?:\/\/\S+|www\.\S+|[^\s@]{1,64}@[^\s@]+/gi, ' ');   // 网址、邮箱不算英文字
+    var zh = (words.match(/[\u3400-\u9fff]/g) || []).length, en = (words.match(/[a-z]+/gi) || []).length;
     return en > zh ? 'Dear ' + name + ',' : name + (/[a-z0-9.)]$/i.test(name) ? ' ' : '') + '你好';
   }
 
