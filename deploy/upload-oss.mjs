@@ -110,7 +110,7 @@ const client = new OSS({
 let failed = 0;
 for (const f of plan) {
   if (failed && isPage(f.key)) {
-    console.error('前面有文件没传上去，网页先不传，网站照旧用旧版。请重跑一次');
+    console.error('前面有文件没传上去，剩下的网页先不传。有些文件已经是新的，网站可能怪怪的，请马上重跑一次');
     break;
   }
   try {

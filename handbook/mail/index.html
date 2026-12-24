@@ -1668,7 +1668,8 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     $('cBar').textContent = state.mode === 'reply' && state.files.length ? '附件 ' + state.files.length + ' 个' : '';
   }
   // ── 回信框的工具：格式、链接、表情、录音。回信和写新邮件共用 ──
-  function richOf(ed) { var h = ed.html; return Rich.rich(h) && Rich.safe(h) ? h : ''; }
+  function richOf(ed) { var h = ed.html; return !Rich.rich(h) ? '' : Rich.safe(h) ? h : null; }
+  function badFmt() { fail('这封信有系统不收的格式，还没有寄。请全选文字，按「清掉格式」再寄。'); }   // 不能悄悄改成没有格式寄出去
   var recording = null;
   function tools(k, ed, add) {
     var fmt = $(k + 'Fmt'), emo = $(k + 'Emo'), box = $(k + 'Tools'), E = Rich.editor(ed, fmt), sws = fmt.querySelector('.sws'), fs = fmt.querySelector('[data-font]'), zs = fmt.querySelector('[data-size]');
@@ -1756,7 +1757,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var note = state.mode === 'note';
     if (!me && !boss) { fail('先在右上角「我是」选你是哪位客服，同事才知道是谁' + (note ? '写' : '回') + '的（学员看不到）。'); $('meSel').focus(); return; }
     if (text.length > 20000) return fail('太长了（' + text.length + ' 字），最多 20000 字。');
-    var fmt = note ? '' : richOf($('reply'));
+    var fmt = note ? '' : richOf($('reply')); if (fmt === null) return badFmt();
     if (!note) {
       if (recording) return fail('还在录音，请先按一下停止。');
       if (tkBlockedBy()) return fail('这个寄件人已封锁，不能回信。要回信请先解封。');
@@ -1868,7 +1869,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       var err = Mail.checkFiles(state.nFiles); if (err) return fail(err);
     }
     if ($('nNote').value.length > 20000) return fail('太长了，最多 20000 字。');
-    var fmt = mail ? richOf($('nNote')) : '';
+    var fmt = mail ? richOf($('nNote')) : ''; if (fmt === null) return badFmt();
     var ask = mail ? HQAuth.ask('寄给 ' + to + '\n主旨：' + subj + (state.nFiles.length ? '\n附件 ' + state.nFiles.length + ' 个' : '') + '\n\n由公司 Gmail 寄出，寄出后不能收回。', { title: '确定寄出吗？', ok: '寄出' }) : Promise.resolve(true);
     ask.then(function (yes) {
       if (!yes) return;

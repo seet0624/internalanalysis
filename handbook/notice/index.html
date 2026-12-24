@@ -406,7 +406,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     if (state.od) add('file', '超期订单提醒（照订单列表文件）');
     add('', '选一个格式，或自己写');
     state.tpls.forEach(function (x) { add(x.id, x.title + (state.lang === 'zh' && !x.body_zh ? '（只有英文）' : '')); });
-    if (Array.prototype.some.call(t.options, function (o) { return o.value === was; })) t.value = was;
+    if (Array.prototype.some.call(t.options, function (o) { return o.value === was; })) t.value = was; else t.value = '';   // 原来的格式停用了：不要自己跳成「超期订单提醒」
   }
   // mailed[中心][订单] = 哪一封通知：多出来的单看得出还没寄；那一封取消了只清那一封的单
   function unsent(c) { var o = odOf(c), m = state.mailed[c.id] || {}; return o ? o.orders.filter(function (x) { return !m[x.no]; }) : []; }
@@ -783,7 +783,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   });
   function edClose() { edLeave().then(function (yes) { if (yes) { edWas = edText(); $('set').close(); } }); }
   $('setClose').addEventListener('click', edClose);
-  $('set').addEventListener('cancel', function (e) { if (e.target !== this) return; e.preventDefault(); edClose(); });
+  $('set').addEventListener('cancel', function (e) { if (e.target !== this) return; e.preventDefault(); if (!$('setSave').disabled) edClose(); });   // 正在存：等存完
   $('setTpl').addEventListener('change', function () { var id = Number(this.value), sel = this; edLeave().then(function (yes) { if (yes) edOpen(id); else sel.value = ed.id; }); });
   $('setForm').addEventListener('focusin', function (e) { if (/^[sb](En|Zh)$/.test(e.target.id)) last = e.target.id; });
   $('setKeys').addEventListener('click', function (e) {

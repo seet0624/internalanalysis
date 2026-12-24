@@ -8,12 +8,14 @@
   var KEY = 'hq-updated', QUIET = 60000, found = '', busy = false, asked = 0, bar = null, wait = 0;
   function wins() { return [window].concat(Array.prototype.filter.call(window.frames, function (w) { try { return w.location.origin === location.origin; } catch (e) { return false; } })); }
   function path(w) { return w.location.pathname + w.location.search; }
+  // 放好的文件、写到一半的设定：浏览器不会问的，由那几页自己说
+  function held() { return wins().some(function (w) { var e = new w.Event('hq-update', { cancelable: true }); w.dispatchEvent(e); return e.defaultPrevented; }); }
   // 还不能换：没存的字、附件，开着的视窗，正在打字，或一分钟内还在用（切到别的分页就不算）
   function working() {
-    return wins().some(function (w) {
-      var un = new w.Event('beforeunload', { cancelable: true }), keep = new w.Event('hq-update', { cancelable: true }), a = w.document.activeElement;
-      w.dispatchEvent(un); w.dispatchEvent(keep);
-      return un.defaultPrevented || keep.defaultPrevented || w.document.querySelector('dialog[open]') || (a && a.matches('textarea,input:not([type=checkbox],[type=radio],[type=file],[type=button],[type=submit])') && a.value);
+    return held() || wins().some(function (w) {
+      var un = new w.Event('beforeunload', { cancelable: true }), a = w.document.activeElement;
+      w.dispatchEvent(un);
+      return un.defaultPrevented || w.document.querySelector('dialog[open]') || (a && a.matches('textarea,input:not([type=checkbox],[type=radio],[type=file],[type=button],[type=submit])') && a.value);
     }) || (!document.hidden && Date.now() - (window.hqActive || 0) < QUIET);
   }
   function show(text, btn) {
@@ -23,13 +25,17 @@
       document.body.appendChild(bar);
     }
     bar.textContent = ''; bar.appendChild(document.createTextNode(text));
-    if (btn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = '现在更新'; b.style.cssText = 'flex:none;min-height:38px;padding:0 16px;border:0;border-radius:10px;background:#C9923A;color:#14110F;font:inherit;font-weight:700;cursor:pointer'; b.addEventListener('click', go); bar.appendChild(b); }
+    if (btn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = '现在更新'; b.style.cssText = 'flex:none;min-height:38px;padding:0 16px;border:0;border-radius:10px;background:#C9923A;color:#14110F;font:inherit;font-weight:700;cursor:pointer'; b.addEventListener('click', function () {
+      if (!held()) return go(true);
+      window.HQAuth.ask('更新会重新整理这一页，还没存的内容、放好的文件会不见。', { title: '现在就更新？', ok: '更新', cancel: '先不要' }).then(function (yes) { if (yes) go(true); });
+    }); bar.appendChild(b); }
   }
   // 浏览器会把网页存 10 分钟：先把这几页强制重抓，再重新整理，才不会又拿到旧的
-  function go() {
+  function go(asked) {
     if (busy) return; busy = true;
     Promise.all(wins().map(function (w) { return fetch(path(w), { cache: 'reload' }); })).then(function (r) {
       if (r.some(function (x) { return !x.ok; })) throw new Error('HTTP');
+      if (asked !== true && working()) { busy = false; return step(); }   // 抓的那几秒里开始写了东西
       try { sessionStorage.setItem(KEY, found); } catch (e) {}
       location.reload();
       setTimeout(function () { busy = false; try { sessionStorage.removeItem(KEY); } catch (e) {} }, 5000);   // 还在这一页：浏览器问「要离开吗」时按了取消，不算换过

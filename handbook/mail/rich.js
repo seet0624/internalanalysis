@@ -65,7 +65,7 @@
   }
   function rich(html) { return /<(b|i|u|s|ul|ol|a|span)[ >]/.test(html); }
   // 跟云端 mail_html_ok 同一条规则：名单里的标签拿掉以后，不能再有 < 或 >
-  var OK = /<\/?(b|i|u|s|ul|ol|li|div|span|a)>|<br>|<span style="((font-family:[a-zA-Z ,]+|font-size:(12|14|18|24)px|color:#[0-9a-f]{6});?)+">|<a href="(https?:\/\/|mailto:)[^"<>\s]*">/g;
+  var OK = /<\/?(b|i|u|s|ul|ol|li|div|span|a)>|<br>|<span style="((font-family:[-a-zA-Z ,]+|font-size:(12|14|18|24)px|color:#[0-9a-f]{6});?)+">|<a href="(https?:\/\/|mailto:)[^"<>\s]*">/g;
   function safe(html) { return !/[<>]/.test(String(html).replace(OK, '')); }
 
   // 把一个 <div contenteditable> 变成回信框：el.value 照旧拿、放纯文字，el.html 拿、放有格式的
