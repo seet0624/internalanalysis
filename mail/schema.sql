@@ -962,7 +962,7 @@ update public.mail_templates set active = false where kind = 'notice' and title 
 -- body 照旧存纯文字；html 只能有名单里的标签（跟 handbook/mail/rich.js 的 OK 同一条），旧版 bridge.gs 不认得 html，会寄纯文字
 create function public.mail_html_ok(p text) returns boolean language sql immutable set search_path = '' as $$
   select length(p) between 1 and 100000 and regexp_replace(p,
-    '</?(b|i|u|s|ul|ol|li|div|span|a)>|<br>|<span style="[-#a-zA-Z0-9:;, ]*">|<a href="(https?://|mailto:)[^"<>[:space:]]*">', '', 'g') !~ '[<>]'
+    '</?(b|i|u|s|ul|ol|li|div|span|a)>|<br>|<span style="((font-family:[a-zA-Z ,]+|font-size:(12|14|18|24)px|color:#[0-9a-f]{6});?)+">|<a href="(https?://|mailto:)[^"<>[:space:]]*">', '', 'g') !~ '[<>]'
 $$;
 alter table public.mail_outbox add column html text check (html is null or (kind in ('reply', 'compose') and public.mail_html_ok(html))),
   add column agent text check (length(agent) <= 60);   -- 网页右上角选的；账号共用，只能当参考

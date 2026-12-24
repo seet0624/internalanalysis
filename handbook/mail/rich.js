@@ -13,7 +13,8 @@
     u = String(u || '').trim(); if (!u) return '';
     if (/^[^\s@\/:]+@[^\s@\/:]+\.[a-z]{2,}$/i.test(u)) u = 'mailto:' + u; else if (!/^[a-z][a-z0-9+.-]*:/i.test(u) || /^[\w.-]+\.[a-z]{2,}:\d/i.test(u)) u = 'https://' + u;
     u = u.replace(/^[a-z]+:/i, function (x) { return x.toLowerCase(); });   // 云端的名单只认小写的 https:
-    return /^(https?:\/\/[^\s"<>\/]+\.[^\s"<>]+|mailto:[^\s"<>]+)$/i.test(u) ? u : '';
+    // 主机前面有 @ 的是假网址（https://好网站@坏网站/）；mailto 只收单纯的邮箱，不收 ?bcc=
+    return /^(https?:\/\/[^\s"<>\/?#@]+\.[^\s"<>\/?#@]+([\/?#][^\s"<>]*)?|mailto:[^\s"<>@?&]+@[^\s"<>@?&]+)$/.test(u) ? u : '';
   }
   function hex(c) {
     c = String(c || '').trim().toLowerCase(); if (/^#[0-9a-f]{6}$/.test(c)) return c;
@@ -64,7 +65,7 @@
   }
   function rich(html) { return /<(b|i|u|s|ul|ol|a|span)[ >]/.test(html); }
   // 跟云端 mail_html_ok 同一条规则：名单里的标签拿掉以后，不能再有 < 或 >
-  var OK = /<\/?(b|i|u|s|ul|ol|li|div|span|a)>|<br>|<span style="[-#a-zA-Z0-9:;, ]*">|<a href="(https?:\/\/|mailto:)[^"<>\s]*">/g;
+  var OK = /<\/?(b|i|u|s|ul|ol|li|div|span|a)>|<br>|<span style="((font-family:[a-zA-Z ,]+|font-size:(12|14|18|24)px|color:#[0-9a-f]{6});?)+">|<a href="(https?:\/\/|mailto:)[^"<>\s]*">/g;
   function safe(html) { return !/[<>]/.test(String(html).replace(OK, '')); }
 
   // 把一个 <div contenteditable> 变成回信框：el.value 照旧拿、放纯文字，el.html 拿、放有格式的
@@ -95,7 +96,7 @@
     function state() { Array.prototype.forEach.call(bar.querySelectorAll('[data-c]'), function (b) { if (/^(bold|italic|underline|insert)/.test(b.dataset.c)) { var on = false; try { on = doc.queryCommandState(b.dataset.c); } catch (e) {} b.setAttribute('aria-pressed', String(on)); } }); }
     el.addEventListener('input', mark);
     // 从别处复制来的只收文字，不带别人的字体、颜色和隐藏内容
-    el.addEventListener('paste', function (e) { var t = e.clipboardData && e.clipboardData.getData('text/plain'); if (!t) return; e.preventDefault(); doc.execCommand('insertText', false, t); mark(); });
+    el.addEventListener('paste', function (e) { var t = e.clipboardData && e.clipboardData.getData('text/plain'); e.preventDefault(); if (t) doc.execCommand('insertText', false, t); mark(); });   // 只有图片、没有文字的也不收：外站的图会连出去，寄的时候又不见；截图由外面那层放进附件
     el.addEventListener('drop', function (e) { var d = e.dataTransfer; if (d && !d.files.length) { e.preventDefault(); back(); doc.execCommand('insertText', false, d.getData('text/plain')); mark(); } });
     mark();
     return { run: run, size: size, insert: function (t) { run('insertText', t); }, end: function () { if (doc.activeElement === el) caret(0); }, spot: function () { return last && last.cloneRange(); }, link: function (u, r0) {

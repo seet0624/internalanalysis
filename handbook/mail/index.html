@@ -1159,6 +1159,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (r.view === 'ticket' && !document.body.classList.contains('tkv')) { state.tlQ = state.q; $('tlQ').value = state.q; }   // 从列表进来：搜寻字带过去，看得到为什么只剩几张
     document.body.classList.toggle('tkv', r.view === 'ticket');
     if (r.view === 'list') state.lastList = '#' + (r.who ? 'p/' + encodeURIComponent(r.who) : r.scope);
+    if (r.view !== 'ticket' && rTool) rTool.close(true);   // 离开工单页：录音停下来，留在那张的附件，麦克风不会一直开着
     if (r.view !== 'ticket') { state.open = null; state.sig = ''; state.convAnim = null; $('msgs').classList.remove('fresh'); }
     state.r = r;
     Object.keys(VIEWS).forEach(function (v) { $(VIEWS[v]).hidden = v !== r.view; });
@@ -1522,7 +1523,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var id = state.composeFor; if (!id) return;
     if ($('reply').value.trim() || state.files.length) state.drafts[id] = { text: $('reply').value, html: $('reply').html, tplBody: state.tplBody, tplText: state.tplText, files: state.files, mode: state.mode };
   }
-  window.addEventListener('beforeunload', function (e) { if ($('reply').value.trim() || state.files.length || Object.keys(state.drafts).length) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (recording || $('reply').value.trim() || state.files.length || Object.keys(state.drafts).length) { e.preventDefault(); e.returnValue = ''; } });
   function loadConv(t) {
     var id = t.id;
     return Promise.all([
@@ -1697,8 +1698,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (recording) { if (recording.b === b) recording.stop(); else fail('另一边还在录音，请先停止。'); return; }
     if (!navigator.mediaDevices || !window.MediaRecorder) return fail('这个浏览器不能录音，请换 Chrome 或 Edge。');
     var me2 = recording = { b: b, put: add(), stop: function () { me2.gone = true; recording = null; }, drop: function () { me2.dropped = true; me2.stop(); } };
+    var off = function () {};
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
-      var off = function () { st.getTracks().forEach(function (t) { t.stop(); }); };
+      off = function () { st.getTracks().forEach(function (t) { t.stop(); }); };
       if (me2.gone) return off();   // 还没允许就先按了停止
       var type = ['audio/mp4', 'audio/webm'].filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0], r = new MediaRecorder(st, type ? { mimeType: type } : {}), parts = [], put = me2.put, t0 = Date.now(), lab = b.querySelector('.rec');
       var tick = setInterval(function () { var s = Math.floor((Date.now() - t0) / 1000); lab.textContent = Math.floor(s / 60) + ':' + p2(s % 60); if (s >= 180) me2.stop(); }, 250);
@@ -1711,7 +1713,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       };
       me2.stop = function () { if (r.state !== 'inactive') r.stop(); };
       r.start(); b.classList.add('on'); b.setAttribute('aria-label', '停止录音'); lab.textContent = '0:00';
-    }).catch(function (e) { recording = null; fail(e && e.name === 'NotAllowedError' ? '没有麦克风权限。请按网址列左边的图示，允许使用麦克风再试。' : e && e.name === 'NotFoundError' ? '找不到麦克风。' : '不能录音：' + ((e && e.message) || e)); });
+    }).catch(function (e) { off(); if (me2.gone && recording !== me2) return; if (recording === me2) recording = null; fail(e && e.name === 'NotAllowedError' ? '没有麦克风权限。请按网址列左边的图示，允许使用麦克风再试。' : e && e.name === 'NotFoundError' ? '找不到麦克风。' : '不能录音：' + ((e && e.message) || e)); });
   }
   function p2t(d) { return p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()); }
   // 加档案：贴上的截图浏览器都叫 image.png，改成「截图-时分秒.png」免得同名
