@@ -147,6 +147,7 @@ button.kpi[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .drop{outline:2px dashed var(--gold);outline-offset:2px}
 .ck{gap:6px;font-size:13px;align-self:end;padding-bottom:8px}
 #tkBlock{margin-top:12px;width:100%}
+#tkBlocked{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk);font-size:13px}#tkBlocked p{margin:4px 0 10px;overflow-wrap:anywhere}#tkBlocked .btn{width:100%}
 .dlg .seg{align-self:flex-start}
 .ico{flex:none;vertical-align:-2px}
 .kpi b{font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
@@ -735,6 +736,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
             <dt>第一次回信</dt><dd id="pFirst"></dd>
           </dl>
           <button type="button" class="btn sm danger" id="tkBlock" hidden title="广告、跟我们业务无关的信：之后这个寄件人的新信不会变成工单">不是我们的业务？封锁寄件人</button>
+          <div id="tkBlocked" role="status" hidden><b></b><p class="meta"></p><button type="button" class="btn sm" id="tkUnblock">要解封吗？解封寄件人</button></div>
         </aside>
       </div>
       </div>
@@ -882,7 +884,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 <div class="toast" id="toast" role="status" hidden></div>
 <div role="status"><div class="sync-pop" id="syncPop" hidden><img src="sync-done.webp" width="720" height="372" alt=""><button type="button" id="syncPopX" aria-label="关掉">×</button><b>同步好了</b><p id="syncPopT"></p><small id="syncPopS"></small><i></i></div></div>
 
-<script src="mail.js?v=20261224b"></script>
+<script src="mail.js?v=20261225a"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -1436,7 +1438,8 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   }
   function fillTicket(t) {
     if (!state.convMsgs || state.convMsgs.id !== t.id) state.pendingCompose = false;
-    $('tkBlock').hidden = t.source !== 'email' || !t.counterpart;
+    if (state.blFor !== t.id) { state.blFor = t.id; loadBlocked().catch(function (e) { state.blockedErr = true; renderTkBlock(); report(e); }); }   // 每打开一张就重读：同事可能刚封锁或解封
+    renderTkBlock();
     $('tkNo').textContent = Mail.ticketNo(t) + (t.source === 'manual' ? ' · 手动建立' : '');
     $('tkSubj').textContent = t.subject || '（没有主旨）';
     var pills = clear($('tkPills'));
@@ -1751,9 +1754,19 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 
   // ── 封锁寄件人（广告、不关我们的业务） ──
   function loadBlocked() {
-    return api('mail_blocked?select=id,pattern,note,agent,created_at&order=created_at.desc').then(function (r) { state.blocked = r || []; state.blockedOk = true; state.blockedTry = false; renderBlocked(); });
+    return api('mail_blocked?select=id,pattern,note,agent,created_at&order=created_at.desc').then(function (r) { state.blocked = r || []; state.blockedOk = true; state.blockedErr = false; state.blockedTry = false; renderBlocked(); });
+  }
+  // 工单资料最下面：没封锁 → 可以封锁；已封锁 → 说清楚，可以解封；名单还没读到先不显示，免得说错
+  function renderTkBlock() {
+    var t = state.open; if (!t) return;
+    var mail = t.source === 'email' && !!t.counterpart, b = mail ? Mail.blockedBy(state.blocked, t.counterpart) : null, all = b && b.pattern.charAt(0) === '@';
+    $('tkBlock').hidden = !mail || !!b || !(state.blockedOk || state.blockedErr);
+    $('tkBlocked').hidden = !b; if (!b) return;
+    $('tkBlocked').firstChild.textContent = all ? '已封锁整个网域 ' + b.pattern : '已封锁这个寄件人';
+    $('tkBlocked').children[1].textContent = '新来的信不会再变成工单。' + (b.agent ? b.agent + ' ' : '') + when(b.created_at) + ' 封锁' + (all ? '；解封后，这个网域所有人的信都会再进来。' : '。');
   }
   function renderBlocked() {
+    renderTkBlock();
     var tb = clear($('blList'));
     if (!state.blocked.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.blockedOk ? '还没有封锁任何寄件人。' : state.blockedErr ? '封锁名单读不到，请重新整理。' : '读取中…'); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0); }
     state.blocked.forEach(function (b) {
@@ -1766,7 +1779,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   function openFrom(p) { return state.tickets.filter(function (t) { return OPEN[t.status] && t.source === 'email' && (t.counterpart === p || (p.charAt(0) === '@' && t.counterpart.slice(-p.length) === p)); }); }
   function block(p, note, close, title) {
     var n = close ? openFrom(p).length : 0;
-    return HQAuth.ask('封锁 ' + p + ' 之后，' + (p.charAt(0) === '@' ? '这个网域' : '他') + '寄来的新信不会变成工单' + (n ? '，并会关掉还没结的 ' + n + ' 张工单' : '') + '。以后要恢复可以在「设定 › 邮件与封锁」解除。', { title: title || '封锁这个寄件人？', ok: n ? '封锁并关闭' : '封锁' })
+    return HQAuth.ask('封锁 ' + p + ' 之后，' + (p.charAt(0) === '@' ? '这个网域' : '他') + '寄来的新信不会变成工单' + (n ? '，并会关掉还没结的 ' + n + ' 张工单' : '') + '。以后要恢复，可以在工单里或「设定 › 邮件与封锁」解除。', { title: title || '封锁这个寄件人？', ok: n ? '封锁并关闭' : '封锁' })
       .then(function (yes) {
         if (!yes) return false;
         return rpc('mail_block_add', { p_pattern: p, p_note: note || '', p_agent: me || null, p_close: !!close }).then(function (closed) {
@@ -1784,17 +1797,19 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     block(p, $('blNote').value.trim(), $('blClose').checked).then(function (done) { if (done) { $('blForm').reset(); $('blClose').checked = true; } },
       function (e2) { if (e2.message !== 'no-cloud') fail('没封锁：' + e2.message); }).catch(report).then(function () { btn.disabled = false; });
   });
-  $('blList').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-unblock]'); if (!b) return;
-    HQAuth.ask('解除之后，' + b.dataset.p + ' 寄来的新信会再变成工单。', { title: '解除封锁？', ok: '解除' }).then(function (yes) {
+  function unblock(id, p, b) {
+    HQAuth.ask('解除之后，' + p + ' 寄来的新信会再变成工单。已经关闭的工单不会自动打开。', { title: '解除封锁？', ok: '解除' }).then(function (yes) {
       if (!yes) return;
       b.disabled = true;
-      return api('mail_blocked?id=eq.' + b.dataset.unblock, { method: 'DELETE', headers: { Prefer: 'return=representation' } }).then(function (rows) {
+      return api('mail_blocked?id=eq.' + id, { method: 'DELETE', headers: { Prefer: 'return=representation' } }).then(function (rows) {
+        b.disabled = false;
         if (!rows || !rows.length) { fail('没解除：这一笔已经不在了（可能同事刚解除过）'); return loadBlocked(); }
-        toast('已解除封锁 ' + b.dataset.p); return loadBlocked();
+        toast('已解除封锁 ' + p); return loadBlocked();
       }, function (e2) { b.disabled = false; quiet(e2); });
     }).catch(report);
-  });
+  }
+  $('blList').addEventListener('click', function (e) { var b = e.target.closest('button[data-unblock]'); if (b) unblock(b.dataset.unblock, b.dataset.p, b); });
+  $('tkUnblock').addEventListener('click', function () { var b = state.open && Mail.blockedBy(state.blocked, state.open.counterpart); if (b) unblock(b.id, b.pattern, this); });
   $('tkBlock').addEventListener('click', function () {
     var t = state.open; if (!t) return;
     var p = Mail.blockPattern(t.counterpart); if (!p) return fail('这张工单的寄件人邮箱读不出来，请到「设定 › 邮件与封锁」手动输入。');

@@ -683,6 +683,8 @@ t('总览数字卡可以按：未结、逾期筛选', function () {
 });
 
 t('封锁寄件人：邮箱或网域，自动转小写；不能封整个公共邮箱网域', function () {
+  var BL = [{ id: 1, pattern: 'ads@spam.example' }, { id: 2, pattern: '@bad.example' }, { id: 3, pattern: 'x@bad.example' }], by = function (a) { return (M.blockedBy(BL, a) || {}).id; };
+  assert.deepStrictEqual(['Ads@spam.example', 'x@bad.example', 'y@bad.example', 'y@notbad.example', 'bads@spam.example', '', null].map(by), [1, 2, 2, undefined, undefined, undefined, undefined]);
   assert.strictEqual(M.blockPattern(' Ads@Spam.Example '), 'ads@spam.example');
   assert.strictEqual(M.blockPattern('@spam.example'), '@spam.example');
   assert.strictEqual(M.blockPattern('"Promo" <promo@shop.example>'), 'promo@shop.example');   // 从寄件人整段贴过来也行

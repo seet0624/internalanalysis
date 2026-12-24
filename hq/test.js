@@ -127,6 +127,26 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await p.evaluate(() => location.hash = '#all'); await p.waitForTimeout(400); ok('回到列表页照旧', await p.evaluate(() => !document.body.classList.contains('tkv')));
     ok('没有程序错误', !p.errs.length, p.errs);
   });
+  test('工单里封锁、解封寄件人', async () => {
+    const p = await open('handbook/mail/'), J = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'Content-Range', 'content-range': '0-1/2' }, iso = new Date().toISOString();
+    const T = ['ads@spam.example', 'ok@good.example'].map((c, i) => ({ id: 201 + i, thread_id: 't' + i, subject: '假' + i, counterpart: c, counterpart_name: '假' + i, status: 'closed', priority: 'medium', source: 'email', created_at: iso, updated_at: iso, last_at: iso }));
+    let BL = [{ id: 7, pattern: 'ads@spam.example', note: '', agent: '假客服', created_at: iso }], down = false;
+    await p.context().route(u => /\/rest\/v1\//.test(u.pathname), r => {
+      const u = decodeURIComponent(r.request().url()), m = r.request().method(), id = +(u.match(/[?&]id=eq\.(\d+)/) || [])[1]; let j = [];
+      if (/mail_block_add/.test(u)) { BL.push({ id: 8, pattern: r.request().postDataJSON().p_pattern, note: '', agent: null, created_at: iso }); j = 0; }
+      else if (/mail_blocked/.test(u)) { if (down && m === 'GET') return r.fulfill({ status: 500, headers: J, json: { message: '坏了' } }); if (m === 'DELETE') { j = BL.filter(b => b.id === id); BL = BL.filter(b => b.id !== id); } else j = BL; }
+      else if (/mail_tickets\?/.test(u)) j = id ? T.filter(x => x.id === id) : T;
+      r.fulfill({ status: 200, headers: J, json: j });
+    });
+    const see = s => p.locator(s).isVisible(), hit = t => p.locator('dialog[open] button', { hasText: t }).first().click();
+    await p.goto(base + 'handbook/mail/#t/201'); await p.reload(); await p.locator('#tkBlocked').waitFor();
+    ok('已封锁：说已封锁、可以解封，不再叫人封锁', /已封锁这个寄件人/.test(await p.locator('#tkBlocked').innerText()) && !(await see('#tkBlock'))); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+    await p.locator('#tkUnblock').click(); await hit('解除'); await p.locator('#tkBlock').waitFor(); ok('解封后变回可以封锁', !BL.length && !(await see('#tkBlocked')));
+    await p.locator('#tkBlock').click(); await hit('封锁'); await p.locator('#tkBlocked').waitFor(); ok('封锁后马上变成已封锁', BL.length === 1 && !(await see('#tkBlock')));
+    await p.evaluate(() => location.hash = '#t/202'); await p.locator('#tkBlock').waitFor(); ok('别的寄件人照旧可以封锁', !(await see('#tkBlocked')));
+    BL = [{ id: 9, pattern: '@good.example', note: '', agent: null, created_at: iso }]; await p.reload(); await p.locator('#tkBlocked').waitFor(); ok('整个网域封锁的讲清楚', /整个网域 @good\.example/.test(await p.locator('#tkBlocked').innerText()));
+    down = true; await p.reload(); await p.locator('#tkBlock').waitFor(); ok('名单读不到：不会乱说已封锁', !(await see('#tkBlocked'))); ok('没有程序错误', !p.errs.length, p.errs);
+  });
   test('订购单提醒、通知服务中心在门户里面', async () => {
     const p = await open('handbook/'), nav = t => p.locator('.os-side .os-fn', { hasText: t });
     await nav('订购单提醒').click(); const f = p.frameLocator('iframe[title="订购单提醒"]'); await f.locator('h1').waitFor();
