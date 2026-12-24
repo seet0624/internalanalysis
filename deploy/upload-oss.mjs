@@ -70,7 +70,9 @@ async function listSite(dir) {
   return out;
 }
 
-const files = (await listSite(ROOT)).sort();
+// 网页最后才传：开着的页面看到网页变新就会自己换（hq/update.js），那时程序、样式要已经是新的
+const isPage = (p) => extname(p).toLowerCase() === '.html';
+const files = (await listSite(ROOT)).sort((a, b) => isPage(a) - isPage(b) || (a < b ? -1 : 1));
 const plan = files.map((full) => {
   const key = relative(ROOT, full).split(sep).join('/');
   return { full, key, type: TYPES[extname(full).toLowerCase()], cache: cacheFor(key) };
@@ -107,6 +109,10 @@ const client = new OSS({
 
 let failed = 0;
 for (const f of plan) {
+  if (failed && isPage(f.key)) {
+    console.error('前面有文件没传上去，剩下的网页先不传。有些文件已经是新的，网站可能怪怪的，请马上重跑一次');
+    break;
+  }
   try {
     await client.put(f.key, await readFile(f.full), {
       mime: f.type,

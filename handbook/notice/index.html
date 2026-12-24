@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>未提交订单提醒 · 提醒服务中心</title>
 <script src="../../hq/auth.js?v=20261225c" data-nobadge></script>
+<script src="../../hq/update.js?v=20261225a"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script>
 // 这一页显示在海外门户右边；直接打开旧网址就转回门户的同一个位置
@@ -255,7 +256,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   </form>
 </dialog>
 
-<script src="../mail/mail.js?v=20261225a"></script>
+<script src="../mail/mail.js?v=20261225e"></script>
 <script src="../orders/orders.js"></script>
 <script src="overdue.js?v=20261225d"></script>
 <script src="../../vendor/xlsx.full.min.js" defer></script>
@@ -405,7 +406,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     if (state.od) add('file', '超期订单提醒（照订单列表文件）');
     add('', '选一个格式，或自己写');
     state.tpls.forEach(function (x) { add(x.id, x.title + (state.lang === 'zh' && !x.body_zh ? '（只有英文）' : '')); });
-    if (Array.prototype.some.call(t.options, function (o) { return o.value === was; })) t.value = was;
+    if (Array.prototype.some.call(t.options, function (o) { return o.value === was; })) t.value = was; else t.value = '';   // 原来的格式停用了：不要自己跳成「超期订单提醒」
   }
   // mailed[中心][订单] = 哪一封通知：多出来的单看得出还没寄；那一封取消了只清那一封的单
   function unsent(c) { var o = odOf(c), m = state.mailed[c.id] || {}; return o ? o.orders.filter(function (x) { return !m[x.no]; }) : []; }
@@ -643,6 +644,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
       }, function (e2) { done(); renderDraft(); if (e2 instanceof TypeError || e2.status > 501) { fail('没收到云端的回应，通知可能已经排进去了。请先看下面的「最近 7 天寄出的通知」，没有这一封再寄。'); loadHistory().catch(report); } else if (e2.message !== 'no-cloud') fail('通知没排进去：' + e2.message); });
     });
   }
+  window.addEventListener('hq-update', function (e) { if (state.od || state.checking) e.preventDefault(); });   // 放了订单列表：先别换新版
   // 写到一半、或正在上传：离开前先问。只看自己动过的，刚打开或只换格式不问
   window.addEventListener('beforeunload', function (e) {
     if (state.busy || dirty() || ($('set').open && edText() !== edWas)) { e.preventDefault(); e.returnValue = ''; }
@@ -781,7 +783,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   });
   function edClose() { edLeave().then(function (yes) { if (yes) { edWas = edText(); $('set').close(); } }); }
   $('setClose').addEventListener('click', edClose);
-  $('set').addEventListener('cancel', function (e) { if (e.target !== this) return; e.preventDefault(); edClose(); });
+  $('set').addEventListener('cancel', function (e) { if (e.target !== this) return; e.preventDefault(); if (!$('setSave').disabled) edClose(); });   // 正在存：等存完
   $('setTpl').addEventListener('change', function () { var id = Number(this.value), sel = this; edLeave().then(function (yes) { if (yes) edOpen(id); else sel.value = ed.id; }); });
   $('setForm').addEventListener('focusin', function (e) { if (/^[sb](En|Zh)$/.test(e.target.id)) last = e.target.id; });
   $('setKeys').addEventListener('click', function (e) {

@@ -333,6 +333,23 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
 
+  // 我们寄的每一封是哪位同事回的：寄信程序拿走到回报寄好之间（没有才前后放宽一分钟）。一次寄出只配一封；对不上（直接在 Gmail 回的、以前没记的）回空字串
+  function whoSentAll(sentAts, outs) {
+    var by = sentAts.map(function () { return ''; }), pairs = [], usedM = {}, usedO = {};
+    sentAts.forEach(function (at, m) {
+      var t = Date.parse(at);
+      (outs || []).forEach(function (o, k) {
+        var a = Date.parse(o.picked_at), b = Date.parse(o.sent_at), inside = t >= a && t <= b;
+        if (inside || (t >= a - 60000 && t <= b + 60000)) pairs.push({ m: m, k: k, far: inside ? 0 : 1, gap: Math.abs(t - b) });
+      });
+    });
+    pairs.sort(function (x, y) { return x.far - y.far || x.gap - y.gap; }).forEach(function (p) {
+      if (usedM[p.m] || usedO[p.k]) return;
+      usedM[p.m] = usedO[p.k] = 1; by[p.m] = outs[p.k].agent || '';
+    });
+    return by;
+  }
+  function whoSent(sentAt, outs) { return whoSentAll([sentAt], outs)[0]; }
   // 附件档名：去掉控制字元和会把档名倒过来显示的方向字元（例：「invoice[RLO]fdp.exe」看起来像 .pdf），Windows 不能用的字元换成 _
   function safeName(name) {
     return String(name || '').replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').trim() || 'file';
@@ -355,6 +372,6 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
+  return { whoSent: whoSent, whoSentAll: whoSentAll, tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
     PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, arrived: arrived, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });
