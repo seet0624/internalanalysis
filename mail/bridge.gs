@@ -135,13 +135,12 @@ function sendOutbox(key, me) {
         var rt = addr(them.getReplyTo());
         if (rt && rt !== addr(them.getFrom())) throw new Error('对方要求回信寄到另一个地址（' + rt + '），请到 Gmail 手动回');
         if (att instanceof Error) throw att;
-        if (att) them.reply(job.body, { attachments: att }); else them.reply(job.body);   // 回给来信的人，留在同一个邮件串
+        them.reply(job.body, mailOpts(job, att));   // 回给来信的人，留在同一个邮件串
         sent = true;
       } else {
         if (!job.to) throw new Error('服务中心邮箱已停用或找不到');
         if (att instanceof Error) throw att;
-        var msg = att ? GmailApp.createDraft(job.to, job.subject, job.body, { attachments: att }).send()
-          : GmailApp.createDraft(job.to, job.subject, job.body).send();
+        var msg = GmailApp.createDraft(job.to, job.subject, job.body, mailOpts(job, att)).send();
         sent = true;
         thread = msg.getThread();
       }
@@ -151,6 +150,14 @@ function sendOutbox(key, me) {
     if (sent && thread) { try { thread.addLabel(label); } catch (e) { Logger.log('加标签失败（信已寄出）：' + e); } }
     rpc('mail_bridge_done', { p_key: key, p_id: job.id, p_ok: sent, p_error: err, p_thread: sent && thread ? thread.getId() : null });
   }
+}
+
+// 附件，和有粗体、颜色、链接的内容（html 是云端查过标签的；纯文字那份照样一起寄）
+function mailOpts(job, att) {
+  var o = {};
+  if (att) o.attachments = att;
+  if (job.html) o.htmlBody = job.html;
+  return o;
 }
 
 // 「通知服务中心」的附件：从云端拿下来变成档案，同一份通知这次只拿一次。内容已经清掉就不寄，免得寄出没附件的通知
@@ -367,4 +374,4 @@ function hex(bytes) {
   return bytes.map(function (b) { return ((b < 0 ? b + 256 : b) + 256).toString(16).slice(1); }).join('');
 }
 
-if (typeof module !== 'undefined') module.exports = { addr: addr, clip: clip, clean: clean, hex: hex, lastFromOthers: lastFromOthers, mb: mb };
+if (typeof module !== 'undefined') module.exports = { addr: addr, clip: clip, clean: clean, hex: hex, lastFromOthers: lastFromOthers, mb: mb, opts: mailOpts };

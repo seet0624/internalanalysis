@@ -957,3 +957,70 @@ update public.mail_templates set subject_zh = '提醒：请按正常流程发货
 update public.mail_templates set body = regexp_replace(body, '\s*csshuyi5796@gmail\.com\s*$', '') where kind in ('notice', 'reply');
 -- 手动填格子的「提醒提交订单」不用了：放订单列表就会自动写。只停用，不删
 update public.mail_templates set active = false where kind = 'notice' and title = '提醒提交订单';
+
+-- 回信、新邮件可以有格式：粗体、字体、大小、颜色、列表、链接（migration mail_rich_body），也记是哪位客服写的（agent，只有内部看得到）
+-- body 照旧存纯文字；html 只能有名单里的标签（跟 handbook/mail/rich.js 的 OK 同一条），旧版 bridge.gs 不认得 html，会寄纯文字
+create function public.mail_html_ok(p text) returns boolean language sql immutable set search_path = '' as $$
+  select length(p) between 1 and 100000 and regexp_replace(p,
+    '</?(b|i|u|s|ul|ol|li|div|span|a)>|<br>|<span style="[-#a-zA-Z0-9:;, ]*">|<a href="(https?://|mailto:)[^"<>[:space:]]*">', '', 'g') !~ '[<>]'
+$$;
+alter table public.mail_outbox add column html text check (html is null or (kind in ('reply', 'compose') and public.mail_html_ok(html))),
+  add column agent text check (length(agent) <= 60);   -- 网页右上角选的；账号共用，只能当参考
+create function public.mail_reply_send(p_ticket bigint, p_body text, p_files jsonb, p_html text, p_agent text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare v bigint := public.mail_reply_queue(p_ticket, p_body, p_files);   -- 权限、封锁、附件都由原本的函数查
+begin
+  update public.mail_outbox set html = p_html, agent = (select a.name from public.mail_agents a where a.name = p_agent and a.active) where id = v;
+  return v;
+end $$;
+create function public.mail_compose_send(p_to text, p_name text, p_subject text, p_body text, p_category text, p_priority text, p_agent text, p_files jsonb, p_html text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare v bigint := public.mail_compose_queue(p_to, p_name, p_subject, p_body, p_category, p_priority, p_agent, p_files);
+begin
+  update public.mail_outbox set html = p_html, agent = (select a.name from public.mail_agents a where a.name = p_agent and a.active) where ticket_id = v and kind = 'compose';
+  return v;
+end $$;
+revoke execute on function public.mail_html_ok(text), public.mail_reply_send(bigint, text, jsonb, text, text), public.mail_compose_send(text, text, text, text, text, text, text, jsonb, text) from public, anon, authenticated;
+grant execute on function public.mail_reply_send(bigint, text, jsonb, text, text), public.mail_compose_send(text, text, text, text, text, text, text, jsonb, text) to authenticated;
+-- 桥拿信：多给 html；重寄：格式一起带过去（其他照旧，完整定义取代上面同名的）
+create or replace function public.mail_bridge_pull(p_key text, p_limit integer, p_notices boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_out jsonb;
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  update public.mail_outbox set status = 'failed', error = '寄出时中断：请到 Gmail「已寄出」确认有没有寄到，没有再重新寄'
+    where status = 'sending' and picked_at < now() - interval '30 minutes';
+  if p_notices then update public.mail_bridge set notice_pull_at = now() where id = 1; end if;
+  update public.mail_notice_files f set data = null
+    where f.data is not null and not exists (select 1 from public.mail_outbox o where o.notice_id = f.notice_id and o.status in ('queued', 'sending'));
+  with pick as (
+    select o.id from public.mail_outbox o where o.status = 'queued' and (p_notices or (o.kind <> 'notice' and o.notice_id is null)) order by (o.kind = 'notice'), o.id
+    limit least(greatest(coalesce(p_limit, 0), 0), 20) for update skip locked
+  ), upd as (
+    update public.mail_outbox o set status = 'sending', picked_at = now() from pick where o.id = pick.id
+    returning o.id, o.kind, o.ticket_id, o.center_id, o.notice_id, o.subject, o.body, o.to_addr, o.html
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'kind', u.kind, 'subject', u.subject, 'body', u.body, 'html', u.html,
+           'thread_id', t.thread_id, 'to', coalesce(c.email, u.to_addr), 'notice_id', u.notice_id) order by u.id), '[]'::jsonb)
+    into v_out
+    from upd u left join public.mail_tickets t on u.kind = 'reply' and t.id = u.ticket_id
+              left join public.mail_centers c on u.kind in ('new', 'notice') and c.id = u.center_id and c.active;
+  return v_out;
+end $$;
+create or replace function public.mail_compose_retry(p_outbox bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare o public.mail_outbox; keep boolean; nid bigint;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限寄信' using errcode = '42501'; end if;
+  select * into o from public.mail_outbox where id = p_outbox and kind = 'compose' and status in ('failed', 'cancelled') for update;
+  if not found then raise exception '找不到这封没寄出的新邮件' using errcode = '22023'; end if;
+  if not exists (select 1 from public.mail_tickets t where t.id = o.ticket_id and t.thread_id like 'pending-%') then
+    raise exception '这封新邮件已经寄出过了，请直接在工单回信' using errcode = '22023'; end if;
+  if exists (select 1 from public.mail_outbox x where x.ticket_id = o.ticket_id and x.kind = 'compose' and x.status in ('queued', 'sending')) then
+    raise exception '这张工单已经有一封在排队了' using errcode = '23505'; end if;
+  keep := o.notice_id is not null and not exists (select 1 from public.mail_notice_files f where f.notice_id = o.notice_id and f.data is null);
+  nid := case when keep then o.notice_id end;
+  update public.mail_outbox set status = 'cancelled' where id = o.id and status = 'failed';
+  insert into public.mail_outbox (kind, ticket_id, to_addr, notice_id, subject, body, html, agent) values ('compose', o.ticket_id, o.to_addr, nid, o.subject, o.body, o.html, o.agent);
+  return jsonb_build_object('with_files', keep, 'had_files', o.notice_id is not null);
+end $$;
