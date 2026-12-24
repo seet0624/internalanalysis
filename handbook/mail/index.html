@@ -239,7 +239,7 @@ button.kpi[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .ctabs button[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
 .composer .hint{margin:0;padding:8px 14px 0;font-size:12px;color:var(--muted)}
 .ed{min-height:120px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;font-size:14px;line-height:1.65;color:var(--ink);cursor:text}
-.ed:focus-visible{outline:none}.ed.empty::before{content:attr(data-ph);float:left;height:0;color:var(--muted);pointer-events:none}
+.ed:focus-visible{outline:none}.ed.blank::before{content:attr(data-ph);float:left;height:0;color:var(--muted);pointer-events:none}
 .ed ul,.ed ol{margin:4px 0;padding-left:26px}.ed a{color:var(--accent);text-decoration:underline}
 .composer .ed{padding:8px 14px}
 #nNote{max-height:34vh;padding:8px 10px;border:1px solid var(--field);border-radius:8px;background:var(--surface)}#nNote:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
@@ -252,6 +252,11 @@ button.kpi[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .fmt,.emo{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 10px 0;padding:5px 6px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}.fmt[hidden],.emo[hidden]{display:none}
 .fmt select{width:auto;min-height:34px;padding:4px 8px;font-size:13px}
 .fmt .sws{display:inline-flex}.fmt .sws button{min-width:28px;padding:0 6px}.fmt .sws i{width:16px;height:16px;border-radius:50%;border:1px solid var(--line)}
+.fmt .more{gap:6px;padding:0 10px;font-size:13px}.fmt .more i{width:16px;height:16px;border-radius:50%;background:conic-gradient(#d9453b,#e67e22,#d9b44a,#3a9a68,#3584e4,#8e5bd0,#d9453b)}
+.pal{flex:1 0 100%;display:grid;grid-template-columns:repeat(10,24px);gap:6px;justify-content:start;align-items:center;padding:8px 4px 4px;border-top:1px solid var(--line)}.pal[hidden]{display:none}
+.fmt .pal button{min-width:0;min-height:0;width:24px;height:24px;padding:0;border-radius:6px;border:1px solid rgba(0,0,0,.14)}.fmt .pal button:hover{transform:scale(1.15)}
+.pal label{grid-column:1/-1;display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}.pal input{width:36px;height:28px;padding:2px;border:1px solid var(--field);border-radius:8px;background:var(--surface);cursor:pointer}
+.hi{display:flex;align-items:center;gap:8px;padding:8px 14px 0;font-size:13px;color:var(--muted);cursor:pointer}.hi[hidden]{display:none}.hi b{color:var(--ink);font-weight:600}.hi input{width:16px;height:16px;margin:0;accent-color:var(--accent)}.hi:has(input:not(:checked)) b{text-decoration:line-through;font-weight:400;color:var(--muted)}.dlg .hi{padding:0}
 .emo{max-height:132px;overflow:auto}.emo button{width:36px;height:36px;border:0;border-radius:8px;background:none;font-size:20px;line-height:1;cursor:pointer}.emo button:hover{background:var(--hover)}
 .rfiles audio{height:32px;max-width:230px}
 .dlg .fmt,.dlg .emo{margin:4px 0 0}
@@ -743,8 +748,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
             <div class="lock"><b>已封锁，不能回信</b><span class="meta">要回信、改状态，请先解封。内部备注照样可以写。<span id="lockDraft" hidden>有一份没寄出的草稿，解封后还在。<button type="button" class="btn sm" id="lockClear">清掉草稿</button></span></span><button type="button" class="btn sm" data-tkunblock>解封寄件人</button></div>
             <div class="chead"><p class="hint" id="cHint"></p><label class="tplL" id="tplL" hidden>模版<select id="tpl"></select></label></div>
             <span id="replyL" class="vh">内容</span>
+            <label class="hi" id="rHiL" hidden><input type="checkbox" id="rHi" checked><span id="rHiT"></span></label>
             <div id="reply" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="replyL"></div>
-            <div class="fmt" id="rFmt" role="toolbar" aria-label="文字格式" hidden><select data-font aria-label="字体"></select><select data-size aria-label="文字大小"></select><button type="button" data-c="bold" title="粗体" aria-label="粗体"><b>B</b></button><button type="button" data-c="italic" title="斜体" aria-label="斜体"><i>I</i></button><button type="button" data-c="underline" title="底线" aria-label="底线"><u>U</u></button><button type="button" data-c="strikeThrough" title="删除线" aria-label="删除线"><s>S</s></button><span class="sws" role="group" aria-label="文字颜色"></span><button type="button" data-c="insertUnorderedList" title="项目列表" aria-label="项目列表"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button><button type="button" data-c="insertOrderedList" title="编号列表" aria-label="编号列表"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 4v4M3.5 11h2l-2 3h2M3.5 17h2v3h-2"/></svg></button><button type="button" data-c="removeFormat" title="清掉格式" aria-label="清掉格式"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h13M11 5l-3 13M4 20h8M15 14l5 5M20 14l-5 5"/></svg></button></div><div class="emo" id="rEmo" role="group" aria-label="表情" hidden></div>
+            <div class="fmt" id="rFmt" role="toolbar" aria-label="文字格式" hidden><select data-font aria-label="字体"></select><select data-size aria-label="文字大小"></select><button type="button" data-c="bold" title="粗体" aria-label="粗体"><b>B</b></button><button type="button" data-c="italic" title="斜体" aria-label="斜体"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 5h8M6 19h8M14.500 5l-5 14"/></svg></button><button type="button" data-c="underline" title="底线" aria-label="底线"><u>U</u></button><button type="button" data-c="strikeThrough" title="删除线" aria-label="删除线"><s>S</s></button><span class="sws" role="group" aria-label="常用颜色"></span><button type="button" class="more" data-more aria-expanded="false" title="更多颜色" aria-label="更多颜色"><i></i>更多颜色</button><button type="button" data-c="insertUnorderedList" title="项目列表" aria-label="项目列表"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button><button type="button" data-c="insertOrderedList" title="编号列表" aria-label="编号列表"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 4v4M3.5 11h2l-2 3h2M3.5 17h2v3h-2"/></svg></button><button type="button" data-c="removeFormat" title="清掉格式" aria-label="清掉格式"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h13M11 5l-3 13M4 20h8M15 14l5 5M20 14l-5 5"/></svg></button><div class="pal" role="group" aria-label="所有颜色" hidden></div></div><div class="emo" id="rEmo" role="group" aria-label="表情" hidden></div>
             <div class="rfiles" id="rFiles"></div>
             <div class="bar">
               <span class="tools" id="rTools"><button type="button" data-t="fmt" aria-expanded="false" title="文字格式：字体、大小、颜色" aria-label="文字格式"><b>A</b></button><label id="attachL" title="附件／图片：最多 5 个、合计 10 MB。截图可以直接贴上（Ctrl+V），图片也可以拖进来"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6-8.4 8.6a2 2 0 0 0 2.8 2.8l8.4-8.6a4 4 0 1 0-5.6-5.6l-8.4 8.5a6 6 0 1 0 8.5 8.5l8.4-8.5"/></svg><span class="vh">附件／图片</span><input type="file" id="rFile" multiple class="vh"></label><button type="button" data-t="link" title="放链接" aria-label="放链接"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/></svg></button><button type="button" data-t="emo" aria-expanded="false" title="表情" aria-label="表情"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.500 14.500a4.500 4.500 0 0 0 7 0M9 9.500h.01M15 9.500h.01"/></svg></button><button type="button" data-t="mic" title="录音，当附件寄出" aria-label="录音"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg><span class="rec"></span></button></span>
@@ -890,7 +896,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     <label class="f"><span id="nToL">收件人邮箱</span><input type="email" id="nEmail" maxlength="200" required placeholder="student@example.com" autocomplete="off"></label>
     <label class="f">学员姓名（可不填）<input type="text" id="nName" maxlength="120"></label>
     <label class="f">主旨<input type="text" id="nSubj" maxlength="250" required></label>
-    <div class="f"><span id="nNoteL">内容</span><div id="nNote" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="nNoteL"></div><div class="fmt" id="nFmt" role="toolbar" aria-label="文字格式" hidden><select data-font aria-label="字体"></select><select data-size aria-label="文字大小"></select><button type="button" data-c="bold" title="粗体" aria-label="粗体"><b>B</b></button><button type="button" data-c="italic" title="斜体" aria-label="斜体"><i>I</i></button><button type="button" data-c="underline" title="底线" aria-label="底线"><u>U</u></button><button type="button" data-c="strikeThrough" title="删除线" aria-label="删除线"><s>S</s></button><span class="sws" role="group" aria-label="文字颜色"></span><button type="button" data-c="insertUnorderedList" title="项目列表" aria-label="项目列表"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button><button type="button" data-c="insertOrderedList" title="编号列表" aria-label="编号列表"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 4v4M3.5 11h2l-2 3h2M3.5 17h2v3h-2"/></svg></button><button type="button" data-c="removeFormat" title="清掉格式" aria-label="清掉格式"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h13M11 5l-3 13M4 20h8M15 14l5 5M20 14l-5 5"/></svg></button></div><div class="emo" id="nEmo" role="group" aria-label="表情" hidden></div></div>
+    <div class="f"><span id="nNoteL">内容</span><label class="hi" id="nHiL" hidden><input type="checkbox" id="nHi" checked><span id="nHiT"></span></label><div id="nNote" class="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="nNoteL"></div><div class="fmt" id="nFmt" role="toolbar" aria-label="文字格式" hidden><select data-font aria-label="字体"></select><select data-size aria-label="文字大小"></select><button type="button" data-c="bold" title="粗体" aria-label="粗体"><b>B</b></button><button type="button" data-c="italic" title="斜体" aria-label="斜体"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 5h8M6 19h8M14.500 5l-5 14"/></svg></button><button type="button" data-c="underline" title="底线" aria-label="底线"><u>U</u></button><button type="button" data-c="strikeThrough" title="删除线" aria-label="删除线"><s>S</s></button><span class="sws" role="group" aria-label="常用颜色"></span><button type="button" class="more" data-more aria-expanded="false" title="更多颜色" aria-label="更多颜色"><i></i>更多颜色</button><button type="button" data-c="insertUnorderedList" title="项目列表" aria-label="项目列表"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></button><button type="button" data-c="insertOrderedList" title="编号列表" aria-label="编号列表"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 4v4M3.5 11h2l-2 3h2M3.5 17h2v3h-2"/></svg></button><button type="button" data-c="removeFormat" title="清掉格式" aria-label="清掉格式"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h13M11 5l-3 13M4 20h8M15 14l5 5M20 14l-5 5"/></svg></button><div class="pal" role="group" aria-label="所有颜色" hidden></div></div><div class="emo" id="nEmo" role="group" aria-label="表情" hidden></div></div>
     <div class="rfiles" id="nFiles"></div>
     <div class="two"><label class="f">服务类型<select id="nCat"></select></label><label class="f">优先级<select id="nPri"><option value="medium">中</option><option value="high">高</option><option value="low">低</option></select></label></div>
     <div class="acts"><span class="tools" id="nTools"><button type="button" data-t="fmt" aria-expanded="false" title="文字格式：字体、大小、颜色" aria-label="文字格式"><b>A</b></button><label id="nAttachL" title="附件／图片：最多 5 个、合计 10 MB。截图可以直接贴上（Ctrl+V），图片也可以拖进来"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6-8.4 8.6a2 2 0 0 0 2.8 2.8l8.4-8.6a4 4 0 1 0-5.6-5.6l-8.4 8.5a6 6 0 1 0 8.5 8.5l8.4-8.5"/></svg><span class="vh">附件／图片</span><input type="file" id="nFile" multiple class="vh"></label><button type="button" data-t="link" title="放链接" aria-label="放链接"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/></svg></button><button type="button" data-t="emo" aria-expanded="false" title="表情" aria-label="表情"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.500 14.500a4.500 4.500 0 0 0 7 0M9 9.500h.01M15 9.500h.01"/></svg></button><button type="button" data-t="mic" title="录音，当附件寄出" aria-label="录音"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg><span class="rec"></span></button></span><span class="gap"></span><button type="button" class="btn" id="newCancel">取消</button><button type="submit" class="btn primary" id="newOk">寄出</button></div>
@@ -916,8 +922,8 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 <div class="toast" id="toast" role="status" hidden></div>
 <div role="status"><div class="sync-pop" id="syncPop" hidden><img src="sync-done.webp" width="720" height="372" alt=""><button type="button" id="syncPopX" aria-label="关掉">×</button><b>同步好了</b><p id="syncPopT"></p><small id="syncPopS"></small><i></i></div></div>
 
-<script src="mail.js?v=20261225e"></script>
-<script src="rich.js?v=20261225a"></script>
+<script src="mail.js?v=20261225h"></script>
+<script src="rich.js?v=20261225b"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -1515,14 +1521,14 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       state.unseen = null; $('newMail').hidden = true;
       keepDraft();   // 写到一半换工单：字和附件都留着，切回来还在
       var dr = state.drafts[t.id] || {}; delete state.drafts[t.id];
-      state.composeFor = t.id; if (dr.html && Rich.safe(dr.html)) $('reply').html = dr.html; else $('reply').value = dr.text || ''; state.tplBody = dr.tplBody || ''; state.tplText = dr.tplText || ''; state.files = dr.files || []; renderFiles();
+      state.composeFor = t.id; $('rHi').checked = !dr.noHi; if (dr.html && Rich.safe(dr.html)) $('reply').html = dr.html; else $('reply').value = dr.text || ''; state.tplBody = dr.tplBody || ''; state.tplText = dr.tplText || ''; state.files = dr.files || []; renderFiles();
       setMode(dr.mode || (t.source === 'email' ? 'reply' : 'note')); renderSideList();
     }
     else setMode(state.mode);
   }
   function keepDraft() {
     var id = state.composeFor; if (!id) return;
-    if ($('reply').value.trim() || state.files.length) state.drafts[id] = { text: $('reply').value, html: $('reply').html, tplBody: state.tplBody, tplText: state.tplText, files: state.files, mode: state.mode };
+    if ($('reply').value.trim() || state.files.length) state.drafts[id] = { text: $('reply').value, html: $('reply').html, tplBody: state.tplBody, tplText: state.tplText, files: state.files, mode: state.mode, noHi: !$('rHi').checked };
   }
   window.addEventListener('beforeunload', function (e) { if (recording || $('reply').value.trim() || state.files.length || Object.keys(state.drafts).length) { e.preventDefault(); e.returnValue = ''; } });
   function loadConv(t) {
@@ -1613,6 +1619,18 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     setTicket(state.open && state.open.status === 'new' && !tkBlockedBy() ? { assignee: me, status: 'doing' } : { assignee: me }, '这张工单由 ' + me + ' 处理');
   });
 
+  // 自动称呼：寄出前看得到会加什么，不要就拿掉勾。回信和写新邮件共用
+  function hello(k, name, text, on, wait) {
+    var g = on ? Mail.greet(name, text) : '', t = $(k + 'HiT'); $(k + 'HiL').hidden = !on; $(k + 'Hi').disabled = !g; clear(t);
+    if (!g) t.textContent = Mail.greeted(name, text) ? '已经写了称呼，不会再加。' : wait ? '正在读学员的信，还不知道名字…' : '没有学员名字，称呼要自己写。'; else { t.appendChild(document.createTextNode('寄出时开头自动加：')); t.appendChild(el('b', null, g)); }
+    return g && $(k + 'Hi').checked ? g : '';
+  }
+  function convRead(t) { return !!(t && state.convMsgs && state.convMsgs.id === t.id); }
+  function rHello() { var t = state.open; return hello('r', t ? replyTo(t).name : '', $('reply').value, !!t && state.mode === 'reply', !convRead(t)); }
+  function nHello() { return hello('n', $('nName').value, $('nNote').value, state.nMode === 'mail'); }
+  function withHi(g, text) { return g ? g + '\n\n' + text : text; }
+  function withHiHtml(g, h) { return g && h ? '<div>' + Rich.esc(g) + '</div><div><br></div>' + h : h; }
+  ['input', 'change'].forEach(function (v) { $('replyForm').addEventListener(v, rHello); $('newForm').addEventListener(v, nHello); });
   // 写回信或内部备注。手动建的工单没有邮件串，只能写备注
   // 回信的真正对象（跟 bridge 一样：邮件串里最后一封对方来信的人）；信还没读到就不猜名字
   function replyTo(t) { return Mail.replyTo(t, state.convMsgs && state.convMsgs.id === t.id ? state.convMsgs.list : null); }
@@ -1632,7 +1650,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       : '内部备注只有同事看得到，不会寄给学员。' + (me ? '' : '先在右上角「我是」选你是哪位客服。');
     $('reply').placeholder = m === 'reply' ? '写回信…' : '写给同事的备注（处理进度、电话内容、注意事项）…';
     $('send').textContent = m === 'reply' ? '寄出回信' : '存备注';
-    $('cBar').textContent = m === 'reply' && state.files.length ? '附件 ' + state.files.length + ' 个' : '';
+    $('cBar').textContent = m === 'reply' && state.files.length ? '附件 ' + state.files.length + ' 个' : ''; rHello();
   }
   // 套模版：名字自动填好，客服看过就能直接寄；回信框已经有别的内容会先问
   $('tpl').addEventListener('change', function () {
@@ -1643,7 +1661,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     (cur && cur !== state.tplText ? HQAuth.ask('回信框里已经写了内容，换成模版「' + tp.title + '」会盖掉。', { title: '要换成模版吗？', ok: '换成模版' }) : Promise.resolve(true))
       .then(function (yes) {
         if (!yes || !state.open || state.open.id !== t.id) return;
-        $('reply').value = text; state.tplBody = tp.body; state.tplText = text.trim();
+        $('reply').value = text; state.tplBody = tp.body; state.tplText = text.trim(); rHello();
         var left = Mail.tplLeft(text, tp.body);
         toast(left.length ? '套用了「' + tp.title + '」，请把 [' + left.join('] [') + '] 换成真的内容' : '套用了「' + tp.title + '」，看过没问题就按「寄出回信」');
         $('reply').focus();
@@ -1674,11 +1692,15 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   var recording = null;
   function tools(k, ed, add) {
     var fmt = $(k + 'Fmt'), emo = $(k + 'Emo'), box = $(k + 'Tools'), E = Rich.editor(ed, fmt), sws = fmt.querySelector('.sws'), fs = fmt.querySelector('[data-font]'), zs = fmt.querySelector('[data-size]');
-    fillSel(fs, [['', '字体']].concat(Rich.FONTS.map(function (x) { return [x[1], x[0]]; })), ''); fillSel(zs, [['-', '大小']].concat(Rich.SIZES.map(function (x) { return [x[1], x[0]]; })), '-');
-    Rich.COLORS.forEach(function (c) { var b = el('button'), i = el('i'); b.type = 'button'; b.dataset.color = c[1]; b.title = c[0] + '色'; b.setAttribute('aria-label', c[0] + '色文字'); i.style.background = c[1]; b.appendChild(i); sws.appendChild(b); });
+    fillSel(fs, [['', '字体']], ''); Rich.FONTS.forEach(function (x) { var g = fs.lastChild; if (g.label !== x[2]) { g = el('optgroup'); g.label = x[2]; fs.appendChild(g); } var o = el('option', null, x[0]); o.value = x[1]; o.style.fontFamily = x[1]; g.appendChild(o); }); fillSel(zs, [['-', '大小']].concat(Rich.SIZES.map(function (x) { return [x[1], x[0]]; })), '-');
+    var pal = fmt.querySelector('.pal'), more = fmt.querySelector('[data-more]'), pick = el('input'), pl = el('label', null, '自己选颜色 '), spot0 = null;
+    function dot(c, box) { var b = el('button'); b.type = 'button'; b.dataset.color = c[1]; b.title = c[0]; b.setAttribute('aria-label', c[0] + '色文字'); if (box === pal) b.style.background = c[1]; else { var i = el('i'); i.style.background = c[1]; b.appendChild(i); } box.appendChild(b); }
+    Rich.COLORS.forEach(function (c) { dot(c, pal); }); Rich.COLORS.slice(10, 20).forEach(function (c) { dot(c[0] === '灰黑' ? Rich.COLORS[0] : c, sws); });   // 常用的那排放外面
+    pick.type = 'color'; pick.value = '#b3261e'; pl.appendChild(pick); pal.appendChild(pl);
+    pick.addEventListener('pointerdown', function () { spot0 = E.spot(); }); pick.addEventListener('change', function () { if (spot0) E.to(spot0); E.run('foreColor', Rich.allow(this.value)); spot0 = null; if (!pal.querySelector('[data-color="' + this.value + '"]')) dot(['刚选的颜色 ' + this.value, this.value], pal); });   // 留一颗按钮：再选同一个颜色，浏览器不会通知
     Rich.EMOJI.forEach(function (x) { var b = el('button', null, x); b.type = 'button'; emo.appendChild(b); });
     [fmt, emo, box].forEach(function (x) { x.addEventListener('mousedown', function (e) { if (e.target.closest('button')) e.preventDefault(); }); });   // 按工具时选起来的字不会跳掉
-    fmt.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.dataset.color) E.run('foreColor', b.dataset.color); else E.run(b.dataset.c); });
+    fmt.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-more')) show(pal, b, pal.hidden); else if (b.dataset.color) E.run('foreColor', b.dataset.color); else if (b.dataset.c) E.run(b.dataset.c); });
     fs.addEventListener('change', function () { if (this.value) E.run('fontName', this.value); this.value = ''; });
     zs.addEventListener('change', function () { if (this.value !== '-') E.size(this.value); this.value = '-'; });
     emo.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) E.insert(b.textContent); });
@@ -1758,7 +1780,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var note = state.mode === 'note';
     if (!me && !boss && $('meSel').options.length < 2) return fail('客服名单是空的，还不能回信。请先到「设定 → 用户与权限」新增客服，再在右上角「我是」选自己。');
     if (!me && !boss) { fail('先在右上角「我是」选你是哪位客服，同事才知道是谁' + (note ? '写' : '回') + '的（学员看不到）。'); $('meSel').focus(); return; }
-    if (text.length > 20000) return fail('太长了（' + text.length + ' 字），最多 20000 字。');
+    if (!note && $('rHi').checked && !convRead(t) && !Mail.greeted('', text)) return fail('学员的信还没读完，还不知道名字，先没有寄。请等一下再按；如果一直读不到，请自己写好称呼（例如「您好，」）再寄。');
+    var hi = rHello(), full1 = withHi(hi, text);
+    if (full1.length > 20000) return fail('太长了（' + full1.length + ' 字），最多 20000 字。');
     var fmt = note ? '' : richOf($('reply')); if (fmt === null) return badFmt();
     if (!note) {
       if (recording) return fail('还在录音，请先按一下停止。');
@@ -1773,8 +1797,8 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var rest = function (x) { return x.indexOf(raw) === 0 ? x.slice(raw.length).replace(/^\s+/, '') : x; }, keep = function (f) { return note || files.indexOf(f) < 0; };
     var go = note ? send('POST', 'mail_notes', { ticket_id: t.id, body: text, agent: me || null })
       : Promise.all(files.map(base64)).then(function (data) {
-        var x = { p_ticket: t.id, p_body: text, p_files: files.map(function (f, i) { return { name: f.name, mime: f.type || 'application/octet-stream', data: data[i] }; }) };
-        x.p_html = fmt || null; x.p_agent = me || null;
+        var x = { p_ticket: t.id, p_body: full1, p_files: files.map(function (f, i) { return { name: f.name, mime: f.type || 'application/octet-stream', data: data[i] }; }) };
+        x.p_html = withHiHtml(hi, fmt) || null; x.p_agent = me || null;
         return rpc('mail_reply_send', x);
       });
     go.then(function () {
@@ -1785,7 +1809,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
         d.files = d.files.filter(keep); if (!note && !(here ? $('reply').value : d.text).trim()) { d.tplBody = ''; d.tplText = ''; }   // 等的时候又套了模版：留着，[ ] 没换掉才挡得住
         if (here) renderFiles(); else if (!d.text && !d.files.length) delete state.drafts[t.id];
       }
-      if (!note) dropFiles(files);
+      if (!note) dropFiles(files); if (here) { if (!$('reply').value) $('rHi').checked = true; rHello(); }
       if (!here) renderSideList();
       toast(note ? '内部备注存好了（学员看不到）' : '回信排队了，几分钟内由 Gmail 寄出' + (more ? '。你接着写的字还在，粗体、颜色这些要再选一次' : ''));
       state.sig = '';
@@ -1838,7 +1862,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     $('nToL').textContent = mail ? '收件人邮箱' : '学员邮箱（可不填）'; $('nEmail').required = mail;
     $('nNoteL').textContent = mail ? '内容' : '说明（会存成内部备注）';
     $('nTools').hidden = !mail; $('nFiles').hidden = !mail; if (!mail) nTool.close();
-    $('newOk').textContent = mail ? '寄出' : '建立工单';
+    $('newOk').textContent = mail ? '寄出' : '建立工单'; nHello();
   }
   function renderNFiles() { fileChips($('nFiles'), state.nFiles); }
   fileZone($('newForm'), $('nFile'), function () { if (state.nMode !== 'mail') { fail('手动工单不寄信，不能放附件。'); return false; } return true; }, function () { return state.nFiles; }, renderNFiles);
@@ -1871,14 +1895,15 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (recording) return fail('还在录音，请先按一下停止。');
       var err = Mail.checkFiles(state.nFiles); if (err) return fail(err);
     }
-    if ($('nNote').value.length > 20000) return fail('太长了，最多 20000 字。');
+    var hi = mail ? nHello() : '', body = withHi(hi, $('nNote').value);
+    if (body.length > 20000) return fail('太长了，最多 20000 字。');
     var fmt = mail ? richOf($('nNote')) : ''; if (fmt === null) return badFmt();
-    var ask = mail ? HQAuth.ask('寄给 ' + to + '\n主旨：' + subj + (state.nFiles.length ? '\n附件 ' + state.nFiles.length + ' 个' : '') + '\n\n由公司 Gmail 寄出，寄出后不能收回。', { title: '确定寄出吗？', ok: '寄出' }) : Promise.resolve(true);
+    var ask = mail ? HQAuth.ask('寄给 ' + to + '\n主旨：' + subj + (hi ? '\n开头：' + hi : '') + (state.nFiles.length ? '\n附件 ' + state.nFiles.length + ' 个' : '') + '\n\n由公司 Gmail 寄出，寄出后不能收回。', { title: '确定寄出吗？', ok: '寄出' }) : Promise.resolve(true);
     ask.then(function (yes) {
       if (!yes) return;
       ok.disabled = true;
       var go = mail ? Promise.all(state.nFiles.map(base64)).then(function (data) {
-        return rpc('mail_compose_send', { p_html: fmt || null, p_to: to, p_name: $('nName').value, p_subject: subj, p_body: $('nNote').value, p_category: $('nCat').value, p_priority: $('nPri').value, p_agent: me || null,
+        return rpc('mail_compose_send', { p_html: withHiHtml(hi, fmt) || null, p_to: to, p_name: $('nName').value, p_subject: subj, p_body: body, p_category: $('nCat').value, p_priority: $('nPri').value, p_agent: me || null,
           p_files: state.nFiles.map(function (f, i) { return { name: f.name, mime: f.type || 'application/octet-stream', data: data[i] }; }) });
       }) : rpc('mail_ticket_create', { p_subject: subj, p_name: $('nName').value, p_email: $('nEmail').value, p_category: $('nCat').value, p_priority: $('nPri').value, p_note: $('nNote').value, p_agent: me || null });
       return go.then(function (id) {

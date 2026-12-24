@@ -849,6 +849,8 @@ t('dayLabel: 对话里的日期分隔线', function () {
 t('回信格式：只有名单里的标签能寄；网址只收 http、https、邮箱', function () {
   var R = require('./rich.js');
   assert.strictEqual(R.link('example.com/a'), 'https://example.com/a'); assert.strictEqual(R.link('a@b.com'), 'mailto:a@b.com'); assert.strictEqual(R.link('http://x.com'), 'http://x.com'); assert.strictEqual(R.link('HTTPS://X.com/A'), 'https://X.com/A'); assert.strictEqual(R.link('MailTo:a@b.com'), 'mailto:a@b.com');
+  assert.ok(new Set(R.COLORS.map(function (x) { return x[1]; })).size === 50 && new Set(R.FONTS.map(function (x) { return x[1]; })).size === R.FONTS.length, '颜色、字体不重复');
+  assert.ok(R.COLORS.every(function (x) { return !/#(2b2620|e8eaed)/.test(x[1]); }), '调色盘没有画面的字色：删换行时会混进去');
   R.FONTS.map(function (x) { return 'font-family:' + x[1]; }).concat(R.SIZES.filter(function (x) { return x[1]; }).map(function (x) { return 'font-size:' + x[1]; }), R.COLORS.map(function (x) { return 'color:' + x[1]; })).forEach(function (s) { assert.ok(R.safe('<span style="' + s + '">字</span>'), '选单上有的都要收：' + s); });
   ['javascript:alert(1)', 'data:text/html,x', ' JAVASCRIPT:x', 'https://a.com/"onclick=', 'https://good.example@evil.example/', 'mailto:a@b.com?bcc=c@d.com', '随便写', 'https://a b.com', ''].forEach(function (u) { assert.strictEqual(R.link(u), '', u); });
   ['<div><b>a</b><br></div>', '<span style="font-family:KaiTi, Kaiti SC, serif;color:#b3261e">x</span>', '<a href="https://x.com/?a=1&amp;b=2">x</a>', '1 &lt; 2'].forEach(function (h) { assert.ok(R.safe(h), h); });
@@ -875,4 +877,17 @@ t('tplParts: 模版预览把格子标出来（自动填的、要自己换的）'
   assert.deepStrictEqual(M.tplParts('没有格子'), [['没有格子', '']]);
   assert.strictEqual(M.tplParts('a [b] c').map(function (x) { return x[0]; }).join(''), 'a [b] c');   // 拼回去跟原文一样
 });
+(function () {   // 自动称呼
+  var g = M.greet;
+  [['假学员', '已收到您的资料', '假学员你好'], ['Maria Tan', '已收到您的资料', 'Maria Tan 你好'], ['Maria', 'We received it.', 'Dear Maria,'], ['假学员', '', '假学员你好'], ['', '内容', ''],
+    ['假学员', '您好，\n内容', ''], ['假学员', '亲爱的假学员：\n内容', ''], ['Maria', 'Dear Maria,\n\nText', ''], ['Maria', 'hi Maria\nText', ''], ['Maria', 'Good morning, all', ''], ['假学员', '假学员：\n内容', ''], ['假学员', '假学员女士，\n内容', ''],
+    ['假学员', '你好像还没付款', '假学员你好'], ['Maria', 'History of your order', 'Dear Maria,'], ['假学员', '第一行\n您好', '假学员你好'], ['假学员', '假学员的申请收到了', '假学员你好'], ['假学员', '您好像还没付款', '假学员你好'], ['假学员', '你好久没回信了', '假学员你好'], ['假学员', '收到，祝您好。', '假学员你好'], ['假学员', '陈小姐的课程已开通', '假学员你好'], ['假学员', '好的，\n我们会处理', '假学员你好'], ['假学员', '谢谢，\n内容', '假学员你好'], ['Maria', 'Thank you,\nwe got it', 'Dear Maria,'], ['Maria', 'To reset your password, click here', 'Dear Maria,'], ['Noel', 'Noel,\ntext', ''], ['假学员', '请看 https://classroom.example.com/c/abc/def/ghi/jkl/mno', '假学员你好'], ['假学员', '请寄到 my.long.name@example.com', '假学员你好'], ['假学员', '请提供以下资料：\n订单号', '假学员你好'],
+    ['Maria', 'Your course 古筝 is open now.', 'Dear Maria,'], ['Maria', '您的 order 已经收到了', 'Maria 你好'], ['Maria', 'Hi-tech course is open', 'Dear Maria,'],
+    // 来信的人自己写的名字：网址、太长、编号不用；看不见的字拿掉
+    ['账号异常请到 https://evil.example/login 验证', '内容', ''], ['evil.com 客服', '内容', ''], ['字'.repeat(61), '内容', ''], ['A300001', '内容', ''], ['a@example.com', '内容', ''], ['\u202e\u200b', '内容', ''], ['假学\n\n员', '内容', '假学 员你好'], ['Dr.Lim Ah Kow', '内容', 'Dr.Lim Ah Kow 你好'], ['Mohd.Ali', '内容', 'Mohd.Ali 你好'], ["Siti Nur'ain binti Abdul", '内容', "Siti Nur'ain binti Abdul 你好"]
+  ].forEach(function (c) { assert.strictEqual(g(c[0], c[1]), c[2], c.join('｜')); });
+  '您好我们已收到|您好请问您的订单号是多少？|您好😊|您好呀，已收到|假学员您好我们已收到|假学员，已收到您的资料|假学员女士，已收到|学员，已收到|您好假学员，已收到|你好啊|嗨，已收到|晚安，已收到|親愛的假学员|各位好，|老师好，|早安，已收到|陈先生，您好|陈小姐，已收到|陈先生：|陈老师，已收到|早上好小明|晚上好呀|中午好，|妳好，|嘿，小明|哈啰，'.split('|').forEach(function (x) { assert.strictEqual(g('假学员', x), '', '会有两个称呼：' + x); });
+  'Maria, we received it|Maria,\nText|Ms Tan,\nText|Hai Maria,|Morning Maria,|Selamat pagi Maria,|Salam Maria,|Hello😊 we got it|Tan, thanks|To Maria,|Dearest Maria,|Hallo Maria,'.split('|').forEach(function (x) { assert.strictEqual(g('Maria Tan', x), '', '会有两个称呼：' + x); });
+  const t0 = Date.now(); g('假学员', '假学员' + ' '.repeat(20000) + '字'); assert.ok(Date.now() - t0 < 500, '很多空格会卡住');
+})();
 console.log(n + ' passed');
