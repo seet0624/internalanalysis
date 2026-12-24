@@ -1913,6 +1913,7 @@ class Component extends DCLogic {
   TOOLS = { orders:'订购单提醒', notice:'未提交订单提醒' };
   goTool(id){
     if(!Object.hasOwn(this.TOOLS,id)) return;
+    const f=document.querySelector('#osTools iframe[data-t="'+id+'"]'); if(f&&f._bad&&f.style.display!=='none'){ f._bad=false; f.src=id+'/'; }   // 已经在这一格、上次是错误页：再按一次就重新载
     this.setState({ route:{type:'tool',id}, query:'', nav:false }); try{ window.scrollTo(0,0); }catch(e){}
   }
   toolTop(){ const b=document.getElementById('osTools'), m=document.querySelector('main'); if(b&&m) b.style.setProperty('--top', m.previousElementSibling.offsetHeight+'px'); }
