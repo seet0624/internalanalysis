@@ -916,7 +916,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 <div class="toast" id="toast" role="status" hidden></div>
 <div role="status"><div class="sync-pop" id="syncPop" hidden><img src="sync-done.webp" width="720" height="372" alt=""><button type="button" id="syncPopX" aria-label="关掉">×</button><b>同步好了</b><p id="syncPopT"></p><small id="syncPopS"></small><i></i></div></div>
 
-<script src="mail.js?v=20261225a"></script>
+<script src="mail.js?v=20261225e"></script>
 <script src="rich.js?v=20261225a"></script>
 <script>
 (function () {
@@ -2095,6 +2095,10 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       return rpc('mail_agent_add', { p_name: name }).then(function () { $('agForm').reset(); toast('新增了客服「' + name + '」'); return loadAgents(); },
         function (e2) { if (e2.message !== 'no-cloud') fail('没新增：' + e2.message); });
     }).catch(report).then(function () { btn.disabled = false; });
+  });
+  // 设定页的表单有没存的字：先别换新版
+  window.addEventListener('hq-update', function (e) {
+    if (tplDirty() || Array.prototype.some.call(document.querySelectorAll('#agForm input,#blForm input,#blForm textarea,#catForm input,#catForm textarea'), function (i) { return !/checkbox|radio|submit|button/.test(i.type) && i.value.trim(); })) e.preventDefault();
   });
   function leaveSettings() { state.blockedTry = false; }
   // ── 回信模版：大家都能新增、修改、停用（云端只让改 kind=reply 的，通知服务中心的格式碰不到） ──

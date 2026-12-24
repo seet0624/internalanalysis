@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   function act() { try { window.top.hqActive = Date.now(); } catch (e) {} }
-  ['keydown', 'pointerdown', 'input'].forEach(function (n) { window.addEventListener(n, act, true); });
+  ['keydown', 'pointerdown', 'input', 'pointermove', 'wheel', 'touchmove'].forEach(function (n) { window.addEventListener(n, act, true); });
   if (window.top !== window || !/^https?:$/.test(location.protocol)) return;   // 门户里那几格只回报「有人在用」，由外面那页一起换
   var KEY = 'hq-updated', QUIET = 60000, found = '', busy = false, asked = 0, bar = null, wait = 0;
   function wins() { return [window].concat(Array.prototype.filter.call(window.frames, function (w) { try { return w.location.origin === location.origin; } catch (e) { return false; } })); }
@@ -13,13 +13,13 @@
     return wins().some(function (w) {
       var un = new w.Event('beforeunload', { cancelable: true }), keep = new w.Event('hq-update', { cancelable: true }), a = w.document.activeElement;
       w.dispatchEvent(un); w.dispatchEvent(keep);
-      return un.defaultPrevented || keep.defaultPrevented || w.document.querySelector('dialog[open]') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value && !document.hidden);
+      return un.defaultPrevented || keep.defaultPrevented || w.document.querySelector('dialog[open]') || (a && a.matches('textarea,input:not([type=checkbox],[type=radio],[type=file],[type=button],[type=submit])') && a.value);
     }) || (!document.hidden && Date.now() - (window.hqActive || 0) < QUIET);
   }
   function show(text, btn) {
     if (!bar) {
       bar = document.createElement('div'); bar.id = 'hqUpdate'; bar.setAttribute('role', 'status');
-      bar.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);padding:12px 14px 12px 20px;border:1px solid #C9923A;border-radius:14px;background:#14110F;color:#FBF1DC;font:500 15px/1.5 "Noto Sans SC","Microsoft YaHei",sans-serif;box-shadow:0 14px 34px -12px rgba(0,0,0,.6)';
+      bar.style.cssText = 'position:fixed;left:50%;top:74px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);padding:12px 14px 12px 20px;border:1px solid #C9923A;border-radius:14px;background:#14110F;color:#FBF1DC;font:500 15px/1.5 "Noto Sans SC","Microsoft YaHei",sans-serif;box-shadow:0 14px 34px -12px rgba(0,0,0,.6)';
       document.body.appendChild(bar);
     }
     bar.textContent = ''; bar.appendChild(document.createTextNode(text));
@@ -31,12 +31,14 @@
     Promise.all(wins().map(function (w) { return fetch(path(w), { cache: 'reload' }); })).then(function (r) {
       if (r.some(function (x) { return !x.ok; })) throw new Error('HTTP');
       try { sessionStorage.setItem(KEY, found); } catch (e) {}
-      location.reload(); setTimeout(function () { busy = false; }, 5000);   // 有没存的字时浏览器会再问一次，按了取消就留着
-    }).catch(function () { busy = false; });   // 网络断了：下一轮再试
+      location.reload();
+      setTimeout(function () { busy = false; try { sessionStorage.removeItem(KEY); } catch (e) {} }, 5000);   // 还在这一页：浏览器问「要离开吗」时按了取消，不算换过
+    }).catch(function () { busy = false; clearTimeout(wait); wait = setTimeout(step, 30000); });   // 网络断了：等一下再试
   }
   function step() {
     clearTimeout(wait); if (!found) return;
     var again = ''; try { again = sessionStorage.getItem(KEY) || ''; } catch (e) {}
+    if (busy) return;
     if (again === found) return show('有新版本，但自动更新没成功。请按 Ctrl + F5（Mac 是 Command + Shift + R）。');   // 换过一次还是旧的：不要一直重新整理
     if (!working()) return go();
     show('有新版本了。写完、停下来就会自动更新。', true); wait = setTimeout(step, 10000);

@@ -1506,6 +1506,8 @@ class Component extends DCLogic {
     this._tick=setInterval(()=>this.setState({ now:Date.now() }),30000);
     this._onKey=(e)=>{ if(e.key==='Escape' && this.state.chatOpen) this.setState({ chatOpen:false }); };
     window.addEventListener('keydown', this._onKey);
+    // 换新版会回到首页、助手的对话会不见：正在看手册或聊过天，半小时没动才自己换（要早一点，按「现在更新」）
+    window.addEventListener('hq-update', (e)=>{ const S=this.state, r=S.route.type; if((S.chatInput||'').trim() || (((S.chatMsgs||[]).length || (r!=='home'&&r!=='tool')) && Date.now()-(window.hqActive||window._hqAt||(window._hqAt=Date.now()))<18e5)) e.preventDefault(); });
     try{ if(sessionStorage.getItem('shuyi-chat-hint')==='0') this.setState({ chatHint:false }); }catch(e){}
     try{ const m=localStorage.getItem('shuyi-os-mini'); if(m==='1'||m==='0') this.setState({ mini:m==='1' }); }catch(e){}
     try{ const r=JSON.parse(localStorage.getItem('shuyi-os-recent')||'[]'); if(Array.isArray(r)) this.setState({ seen:r.filter(x=>typeof x==='string').slice(0,6) }); }catch(e){}
