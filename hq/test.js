@@ -296,6 +296,38 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     ok('左边导航到别的模版（商城教程）：照样有幕布', (await vt(p)) === 'cover', await vt(p));
     ok('没有错误', !p.errs.length, p.errs);
   });
+  test('浏览器的上一页、下一页：同一个模版也只动内容区', async () => {
+    const p = await open('cs/', 'dongfangcs');
+    await p.click('.g-side a[href="../pack/"]'); await done(p, '/pack/').catch(() => {});
+    const settle = (to) => p.waitForFunction((to) => location.pathname.endsWith(to) && !document.documentElement.hasAttribute('data-soft') && !document.documentElement.hasAttribute('data-vt') && getComputedStyle(document.querySelector('.g-topbg~*')).opacity === '1', to, { timeout: 8000 }).then(() => true, () => false);
+    await p.evaluate(() => sessionStorage.removeItem('t-log'));
+    const b0 = await p.locator('.g-side').boundingBox();
+    await p.goBack(); const back = await settle('/cs/');
+    ok('上一页：回到首页，内容区看得到', back, p.url());
+    ok('上一页：没有幕布', !(await log(p)).length, await log(p));
+    ok('上一页：边栏位置不变', JSON.stringify(b0) === JSON.stringify(await p.locator('.g-side').boundingBox()));
+    await p.evaluate(() => sessionStorage.removeItem('t-log'));
+    await p.goForward(); const fwd = await settle('/pack/');
+    ok('下一页：回到文件整理，内容区看得到', fwd, p.url());
+    ok('下一页：没有幕布', !(await log(p)).length, await log(p));
+    await p.click('.g-side a[href="../docs/dongfang/"]'); await p.waitForURL(/docs\/dongfang\/$/);
+    await p.waitForFunction(() => !document.documentElement.hasAttribute('data-vt'), null, { timeout: 8000 }).catch(() => {});
+    await p.evaluate(() => sessionStorage.removeItem('t-log'));
+    await p.goBack(); await settle('/pack/');
+    ok('从商城教程（别的模版）按上一页：照样有幕布', (await log(p)).some((x) => /lift|hold/.test(x)), await log(p));
+    // 真的浏览器多半从暂存直接拿回那一页（这里的测试浏览器不会），用同样的事件模拟
+    const restore = (g) => p.evaluate((g) => {
+      sessionStorage.removeItem('t-log');
+      sessionStorage.setItem('hq-vt', JSON.stringify({ t: Date.now(), k: 'paper', f: 'side', b: 'a', g }));
+      dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      const r = document.documentElement; return [r.getAttribute('data-soft'), r.getAttribute('data-vt')];
+    }, g);
+    ok('暂存拿回、从同一个模版回来：只动内容区', JSON.stringify(await restore(true)) === '["in",null]', await restore(true));
+    ok('暂存拿回：内容区淡入完成', await settle('/pack/'), null);
+    const far = await restore(false);
+    ok('暂存拿回、从别的模版回来：照样有幕布', far[0] === null && far[1] === 'lift', far);
+    ok('没有错误', !p.errs.length, p.errs);
+  });
   test('国内客服点左上角 logo（改去 cs/）：也是同一个模版，不盖幕布', async () => {
     const p = await open('pack/', 'dongfangcs');
     await p.click('.g-side a.g-brand');

@@ -422,7 +422,7 @@
   // 不用浏览器内建的 @view-transition：它会停住旧画面、等新页面载完才动，大的页面会觉得卡。
   // 登入、退出用金光（跟登入过场接得上）；设了「减少动态」就直接换页。
   // 页面自己决定什么时候算好：<script data-ready="dom"> 等程序跑完，data-ready="某个class" 等 <html> 有那个 class；没写 = 画面读完就揭开
-  var VT = 'hq-vt', COVER = 380, LIFT = 560, SOFT_OUT = 140, SOFT_IN = 280, SOFT_NAV = '.g-side,.g-sysnav,.tabbar', root = document.documentElement, vtKind = 'paper', vtTimer = 0, vtLeaving = false;
+  var VT = 'hq-vt', COVER = 380, LIFT = 560, SOFT_OUT = 140, SOFT_IN = 280, SOFT_NAV = '.g-side,.g-sysnav,.tabbar', root = document.documentElement, vtKind = 'paper', vtTurned = false, vtTimer = 0, vtLeaving = false;
   var FX = ['up', 'side', 'door', 'blind', 'circle', 'slant', 'dots', 'clock'], BG = ['hills', 'bamboo', 'lotus', 'clouds', 'plum', 'night'], vtF = 'up', vtB = 'hills';
   // 洗好的牌放在这个分页里（跨页记得住），抽完再洗；新一轮的第一张不会跟上一张一样
   function vtDraw(name, all, peek) {   // peek：只看下一张是什么，不抽走
@@ -501,20 +501,35 @@
     o = o || {};
     if (vtLeaving) return;
     var go = function () { if (o.replace) location.replace(url); else location.href = url; };
-    vtKind = o.kind || 'paper';
+    vtKind = o.kind || 'paper'; vtTurned = true;
     // 有没存的资料：页面会先问要不要离开，不能先盖住
     if (unsaved() || vtStill()) { go(); return; }
     if (root.getAttribute('data-vt') === 'hold') { go(); return; }   // 已经盖着（例如首页马上转走）
     if (vtKind === 'soft') {   // 同一个模版：不盖幕布，内容区淡出就换
       vtLeaving = true; root.setAttribute('data-soft', 'out');
       setTimeout(go, SOFT_OUT);
-      vtTimer = setTimeout(function () { vtLeaving = false; root.removeAttribute('data-soft'); }, 10000);
+      vtTimer = setTimeout(function () { vtLeaving = false; vtTurned = false; root.removeAttribute('data-soft'); }, 10000);
       return;
     }
     vtLeaving = true; vtF = vtDraw('fx', FX); vtB = vtDraw('bg', BG);
     vtSet('cover', vtKind);
     setTimeout(go, COVER);
-    vtTimer = setTimeout(function () { vtLeaving = false; vtLift(); }, 10000);   // 十秒还没换过去（网络断了）：揭开，让人能再按
+    vtTimer = setTimeout(function () { vtLeaving = false; vtTurned = false; vtLift(); }, 10000);   // 十秒还没换过去（网络断了）：揭开，让人能再按
+  }
+  // 哪些页是同一个模版（有顶栏）：按「上一页」「下一页」时，要知道回去的那一页是不是
+  function vtTpl(set) {
+    var key = VT + '-tpl', p = location.pathname, d = {};
+    try { d = JSON.parse(sessionStorage.getItem(key) || '{}') || {}; if (set) { d[p] = set > 0; sessionStorage.setItem(key, JSON.stringify(d)); } } catch (e) {}
+    return d[p] === true;
+  }
+  var topbar = function () { return !!document.querySelector('.g-topbg'); };
+  var backSoft = function (m) { return !!(m && m.g) && vtTpl(); };   // 离开的那页和这一页都是同一个模版
+  function softShow() {   // 内容区淡入；边栏、顶栏一直在
+    root.setAttribute('data-soft', 'in');
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      root.setAttribute('data-soft', 'show');
+      setTimeout(function () { if (root.getAttribute('data-soft') === 'show') root.removeAttribute('data-soft'); }, SOFT_IN + 60);
+    }); });
   }
   function vtArrive() {
     var m = null, nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
@@ -522,14 +537,10 @@
     vtStyle();
     if (!m || Date.now() - m.t > 15000 || vtStill() || nav.type === 'reload' || /[?&]bye=/.test(location.search)) return false;
     if (FX.indexOf(m.f) >= 0) vtF = m.f; if (BG.indexOf(m.b) >= 0) vtB = m.b;
-    var soft = m.k === 'soft';
+    var soft = m.k === 'soft' || (nav.type === 'back_forward' && backSoft(m));
     if (soft) root.setAttribute('data-soft', 'in'); else vtSet('hold', m.k);
     var ready = me.getAttribute('data-ready'), done = false;
-    var show = function () {   // 内容区淡入；边栏、顶栏一直在
-      root.setAttribute('data-soft', 'show');
-      setTimeout(function () { if (root.getAttribute('data-soft') === 'show') root.removeAttribute('data-soft'); }, SOFT_IN + 60);
-    };
-    var lift = function () { if (done) return; done = true; if (vtLeaving) return; if (soft) { requestAnimationFrame(function () { requestAnimationFrame(show); }); return; } vtLift(); enter(); };
+    var lift = function () { if (done) return; done = true; if (vtLeaving) return; if (soft) { softShow(); return; } vtLift(); enter(); };
     var ok = function () { return !ready ? document.readyState !== 'loading' : ready === 'dom' ? vtDom : root.classList.contains(ready); }, vtDom = false;
     document.addEventListener('DOMContentLoaded', function () { vtDom = true; });
     var wait = setInterval(function () { if (ok() || done) { clearInterval(wait); setTimeout(lift, 60); } }, 30);
@@ -551,15 +562,22 @@
     var on = vtArrive();
     // 下一张画先载，按下去才不会等图
     window.addEventListener('load', function () { if (vtStill()) return; setTimeout(function () { new Image().src = vtImg(vtDraw('bg', BG, true)); }, 800); });
+    document.addEventListener('DOMContentLoaded', function () { vtTpl(topbar() ? 1 : -1); });
     window.addEventListener('pagehide', function () {
-      try { sessionStorage.setItem(VT, JSON.stringify({ t: Date.now(), k: vtKind, f: vtF, b: vtB })); } catch (e) {}
-      if (!vtStill() && vtKind !== 'soft') vtSet('hold', vtKind);   // 按「上一页」回来时，画面是盖着的，再揭开
+      var g = topbar();   // g：这页有顶栏。按「上一页」到同一个模版的页，那边只动内容区
+      try { sessionStorage.setItem(VT, JSON.stringify({ t: Date.now(), k: vtKind, f: vtF, b: vtB, g: g })); } catch (e) {}
+      // 按「上一页」回来时，画面是盖着的，再揭开。同一个模版、没按站内连结（浏览器的上一页）就不盖，免得闪一下幕布
+      if (!vtStill() && vtKind !== 'soft' && (vtTurned || !g)) vtSet('hold', vtKind);
     });
-    window.addEventListener('pageshow', function (e) {
+    window.addEventListener('pageshow', function (e) {   // 从浏览器的暂存直接拿回来（上一页 / 下一页）
       if (!e.persisted) return;
-      vtLeaving = false; vtKind = 'paper'; try { sessionStorage.removeItem(VT); } catch (x) {}
-      if (root.hasAttribute('data-vt')) vtLift();
+      var m = null; try { m = JSON.parse(sessionStorage.getItem(VT) || 'null'); sessionStorage.removeItem(VT); } catch (x) {}
+      clearTimeout(vtTimer); vtLeaving = false; vtKind = 'paper'; vtTurned = false;
+      var fresh = m && Date.now() - m.t < 15000 && !vtStill();
+      if (fresh && backSoft(m)) { vtSet(); softShow(); return; }
       root.removeAttribute('data-soft');
+      if (fresh && !root.hasAttribute('data-vt')) vtSet('hold', 'paper');   // 从别的模版回来：照样幕布
+      if (root.hasAttribute('data-vt')) vtLift();
     });
     var inside = function (e) {   // 这一下会不会换到站内另一页
       var a = e.target.closest && e.target.closest('a[href]');
@@ -590,7 +608,7 @@
   // 进入动画：刚打开页面时才播（gold.css 的 .g-enter），1.6 秒后拿掉，之后画面重画不会再播
   function enter() { root.classList.add('g-enter'); setTimeout(function () { root.classList.remove('g-enter'); }, 1600); }
 
-  window.HQAuth = { turn: turn, turnAs: function (k) { vtKind = k; }, viewIn: viewIn, theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, profile: function () { var s = session(); if (s) mountProfile(s); }, notice: notice, say: say, ask: ask, input: input, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudRead: cloudRead, cloudRest: cloudRest, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
+  window.HQAuth = { turn: turn, turnAs: function (k) { vtKind = k; vtTurned = true; }, viewIn: viewIn, theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, profile: function () { var s = session(); if (s) mountProfile(s); }, notice: notice, say: say, ask: ask, input: input, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudRead: cloudRead, cloudRest: cloudRest, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
 
   if (isHQ) { vtInit(); return; }
   // 其他页：没登入、或这个身份不能进 → 回首页
