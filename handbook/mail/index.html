@@ -1566,7 +1566,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   $('tkCat').addEventListener('change', function () { setTicket({ category: this.value }); });
   window.addEventListener('storage', function (e) { if (e.key === 'shuyi-mail-me') { me = e.newValue || ''; render(); } });   // 别的分页改了「我是」
   $('meSel').addEventListener('change', function () {
-    if (me && this.value !== me && ($('reply').value.trim() || Object.keys(state.drafts).length)) HQAuth.say('回信框里还有 ' + me + ' 没寄出的内容，寄之前请先看过。', { tone: 'warn' });
+    if (me && this.value !== me && ($('reply').value.trim() || state.files.length || Object.keys(state.drafts).length)) HQAuth.say('回信框里还有 ' + me + ' 没寄出的内容，寄之前请先看过。', { tone: 'warn' });
     setMe(this.value); render();
     toast(me ? '这台电脑现在是 ' + me + '（会记住）' : '已清掉「我是」');
   });

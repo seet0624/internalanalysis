@@ -792,6 +792,9 @@ begin
   update public.mail_tickets t set status = 'closed' where t.status <> 'closed' and t.source = 'email'
     and (t.counterpart = v or (left(v, 1) = '@' and right(t.counterpart, length(v)) = v));
   get diagnostics n = row_count;
+  -- 封锁前排好、还没交给 Gmail 的信也不寄了
+  update public.mail_outbox o set status = 'cancelled' from public.mail_tickets t where o.ticket_id = t.id and o.kind in ('reply', 'compose') and o.status = 'queued'
+    and (t.counterpart = v or (left(v, 1) = '@' and right(t.counterpart, length(v)) = v));
   return n;
 end $$;
 
@@ -810,8 +813,10 @@ revoke execute on function public.mail_tickets_blocked() from public, anon, auth
 create trigger mail_tickets_a_blocked before update on public.mail_tickets for each row execute function public.mail_tickets_blocked();
 create function public.mail_outbox_blocked() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  if new.kind = 'reply' and exists (select 1 from public.mail_tickets t where t.id = new.ticket_id and public.mail_is_blocked(t.counterpart)) then
-    raise exception '这个寄件人已封锁，不能回信。要回信请先解封' using errcode = '42501'; end if;
+  -- 先看身份：别的账号本来就不能写，不要让他从不同的错误讯息试出哪张工单被封锁
+  if new.kind in ('reply', 'compose') and coalesce((select public.hq_role()), '') in ('boss', 'os')
+     and exists (select 1 from public.mail_tickets t where t.id = new.ticket_id and public.mail_is_blocked(t.counterpart)) then
+    raise exception '这个邮箱已封锁，不能寄信给他。要寄请先解封' using errcode = '42501'; end if;
   return new;
 end $$;
 revoke execute on function public.mail_outbox_blocked() from public, anon, authenticated;
