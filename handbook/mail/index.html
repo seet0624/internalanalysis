@@ -584,6 +584,15 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 #tl .st{justify-self:end}
 #tl .dot{margin-right:6px}
 #tl .draft{color:var(--bad)}
+/* 寄件人已封锁：对话上盖斜斜的水印（像文件的 CONFIDENTIAL），不挡点选；回信框换成说明，内部备注照旧 */
+.lock{display:none;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:16px}.lock b{color:var(--bad)}.lock .btn{margin-left:auto}
+.blocked .composer:not(.note) .lock{display:flex}
+.blocked .composer:not(.note)>:not(.ctabs):not(.lock){display:none}
+.blocked .conv{position:relative}.blocked .composer{position:relative;z-index:2}
+.blocked .conv::after{content:"已封锁";position:absolute;z-index:1;left:50%;top:min(38%,300px);transform:translate(-50%,-50%) rotate(-18deg);padding:.06em .3em .1em;border:5px double var(--bad);border-radius:14px;color:var(--bad);opacity:.2;font:700 clamp(56px,11vw,124px)/1.2 'Noto Serif SC','Songti SC',serif;letter-spacing:.14em;text-indent:.14em;white-space:nowrap;pointer-events:none}
+.blocked #tkPills::after{content:"已封锁";padding:2px 10px;border-radius:6px;background:var(--bad);color:#fff;font-size:12px;font-weight:600}
+:root[data-theme="dark"] .blocked #tkPills::after{color:#1A0E0C}
+#tl .blk{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -710,6 +719,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
               <button type="button" role="tab" id="tabReply" aria-selected="true">回复学员</button>
               <button type="button" role="tab" id="tabNote" aria-selected="false">内部备注</button>
             </div>
+            <div class="lock"><b>已封锁，不能回信</b><span class="meta">要回信请先解封。内部备注照样可以写。</span><button type="button" class="btn sm" data-tkunblock>解封寄件人</button></div>
             <div class="chead"><p class="hint" id="cHint"></p><label class="tplL" id="tplL" hidden>模版<select id="tpl"></select></label></div>
             <label for="reply" class="vh">内容</label>
             <textarea id="reply" maxlength="20000" required></textarea>
@@ -736,7 +746,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
             <dt>第一次回信</dt><dd id="pFirst"></dd>
           </dl>
           <button type="button" class="btn sm danger" id="tkBlock" hidden title="广告、跟我们业务无关的信：之后这个寄件人的新信不会变成工单">不是我们的业务？封锁寄件人</button>
-          <div id="tkBlocked" role="status" hidden><b></b><p class="meta"></p><button type="button" class="btn sm" id="tkUnblock">要解封吗？解封寄件人</button></div>
+          <div id="tkBlocked" role="status" hidden><b></b><p class="meta"></p><button type="button" class="btn sm" data-tkunblock>要解封吗？解封寄件人</button></div>
         </aside>
       </div>
       </div>
@@ -1394,7 +1404,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   // ── 工单页左边的列表：跟刚才看的列表同一批（范围、筛选、排序都一样），点了就换工单 ──
   function renderSideList() {
     var sc = state.last.scope, who = state.last.who, ul = $('tl'), top = ul.scrollTop, foc = document.activeElement && ul.contains(document.activeElement) ? document.activeElement.getAttribute('href') : '';
-    var rows = Mail.query(state.tickets.filter(function (t) { return Mail.inScope(t, sc, sc === 'mine' ? who : me); }), Object.assign({}, state.f, { q: state.tlQ || state.q, asc: false }));
+    var rows = Mail.query(state.tickets.filter(function (t) { return Mail.inScope(t, sc, sc === 'mine' ? who : me); }), Object.assign({}, state.f, { q: state.tlQ || state.q }));
     $('tlH').textContent = (sc === 'mine' ? who + ' 的工单' : SCOPES[sc][0]) + ' ' + (state.loaded ? rows.length : '');
     $('tlSort').value = state.f.sort || 'updated';
     clear(ul);
@@ -1406,7 +1416,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       h.appendChild(document.createTextNode(t.counterpart_name || t.counterpart || '（不知道是谁）'));
       a.appendChild(h); a.appendChild(el('time', null, Mail.ago(t.updated_at)));
       a.appendChild(el('span', 'm', t.subject || '（没有主旨）'));
-      a.appendChild(el('span', dr ? 'no draft' : 'no', Mail.ticketNo(t) + (dr ? ' · 有草稿' : ''))); a.appendChild(el('span', 'st ' + t.status, Mail.STATUS[t.status] || t.status));
+      var no = el('span', dr ? 'no draft' : 'no', Mail.ticketNo(t) + (dr ? ' · 有草稿' : '')); a.appendChild(no);
+      if (t.source === 'email' && Mail.blockedBy(state.blocked, t.counterpart)) no.appendChild(el('span', 'blk', ' · 已封锁'));
+      a.appendChild(el('span', 'st ' + t.status, Mail.STATUS[t.status] || t.status));
       li.appendChild(a); ul.appendChild(li);
     });
     if (rows.length > 200) ul.appendChild(el('li', 'empty', '还有 ' + (rows.length - 200) + ' 张，请用上面的搜寻找'));
@@ -1437,6 +1449,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     });
   }
   function fillTicket(t) {
+    if (!state.open || state.open.id !== t.id) return;   // 等云端时已经切到别张：不能把旧工单（和它的草稿）填回来，会寄错人
     if (!state.convMsgs || state.convMsgs.id !== t.id) state.pendingCompose = false;
     if (state.blFor !== t.id) { state.blFor = t.id; loadBlocked().catch(function (e) { state.blockedErr = true; renderTkBlock(); report(e); }); }   // 每打开一张就重读：同事可能刚封锁或解封
     renderTkBlock();
@@ -1539,13 +1552,14 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var t = state.open; if (!t) return;
     patch('mail_tickets?id=eq.' + t.id, p).then(function () {
       Object.assign(t, p); toast(msg || '已更新'); loadTickets().catch(report);   // 重新整理失败不算没改到
-    }, function (e) { fillTicket(t); quiet(e); });
+    }, function (e) { fillTicket(t); if (e && e.message !== 'no-cloud') fail(Mail.ticketNo(t) + ' 改不了：' + e.message); });
   }
   $('tkStatus').addEventListener('change', function () { setTicket({ status: this.value }, '状态改成「' + Mail.STATUS[this.value] + '」'); });
   $('tkPri').addEventListener('change', function () { setTicket({ priority: this.value }); });
   $('tkCat').addEventListener('change', function () { setTicket({ category: this.value }); });
   window.addEventListener('storage', function (e) { if (e.key === 'shuyi-mail-me') { me = e.newValue || ''; render(); } });   // 别的分页改了「我是」
   $('meSel').addEventListener('change', function () {
+    if (me && this.value !== me && ($('reply').value.trim() || Object.keys(state.drafts).length)) HQAuth.say('回信框里还有 ' + me + ' 没寄出的内容，寄之前请先看过。', { tone: 'warn' });
     setMe(this.value); render();
     toast(me ? '这台电脑现在是 ' + me + '（会记住）' : '已清掉「我是」');
   });
@@ -1634,7 +1648,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     area.addEventListener('dragleave', function () { area.classList.remove('drop'); });
     area.addEventListener('drop', function (e) { area.classList.remove('drop'); if (!e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); if (ok()) { addFiles(list(), e.dataTransfer.files); after(); } });
   }
-  fileZone($('replyForm'), $('rFile'), function () { if (state.mode === 'note') { fail('内部备注不能放附件，切到「回信」再放。'); return false; } return true; }, function () { return state.files; }, renderFiles);
+  fileZone($('replyForm'), $('rFile'), function () { if (state.mode === 'note') { fail('内部备注不能放附件，切到「回信」再放。'); return false; } if (tkBlockedBy()) { fail('这个寄件人已封锁，不能回信。'); return false; } return true; }, function () { return state.files; }, renderFiles);
   $('rFiles').addEventListener('click', function (e) { var b = e.target.closest('button[data-rm]'); if (b) { var f = state.files.splice(Number(b.dataset.rm), 1)[0]; if (f && f.url) URL.revokeObjectURL(f.url); renderFiles(); } });
   function base64(f) {
     return new Promise(function (ok, no) {
@@ -1648,9 +1662,11 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     e.preventDefault();
     var t = state.open, text = $('reply').value.trim(), btn = $('send');
     if (!t || !text || btn.disabled) return;
+    if (state.composeFor !== t.id) return fail('画面还没换好，请再按一次。');   // 回信框里的字不是这张工单的：不寄
     var note = state.mode === 'note';
     if (note && !me && !boss) { fail('先在右上角「我是」选你是哪位客服，备注才知道是谁写的。'); $('meSel').focus(); return; }
     if (!note) {
+      if (tkBlockedBy()) return fail('这个寄件人已封锁，不能回信。要回信请先解封。');
       var err = Mail.checkFiles(state.files); if (err) return fail(err);
       var left = state.tplBody ? Mail.tplLeft(text, state.tplBody) : [];
       if (left.length) return fail('模版里的 [' + left.join('] [') + '] 还没换成真的内容，请改好再寄。');
@@ -1663,11 +1679,15 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       });
     go.then(function () {
       if (state.composeFor === t.id) { $('reply').value = ''; if (!note) { dropFiles(state.files); renderFiles(); state.tplBody = ''; state.tplText = ''; } }
-      else { if (!note) dropFiles(files); delete state.drafts[t.id]; }
+      else {   // 寄好时已经切到别张：清掉那张的草稿；存备注只清字，回信用的附件留着
+        var d = state.drafts[t.id];
+        if (!note) { dropFiles(files); delete state.drafts[t.id]; } else if (d && d.files.length) d.text = ''; else delete state.drafts[t.id];
+        renderSideList();
+      }
       toast(note ? '内部备注存好了（学员看不到）' : '回信排队了，几分钟内由 Gmail 寄出');
       state.sig = '';
       Promise.all([loadQueue(), loadTickets()]).then(function () { return openTicket(t.id, true); }).catch(report);   // 重新整理失败不算没存进去
-    }, function (e2) { if (e2.message !== 'no-cloud') fail((note ? '备注没存进去：' : '回信没排进去：') + e2.message); })
+    }, function (e2) { if (e2.message !== 'no-cloud') fail(Mail.ticketNo(t) + (note ? ' 备注没存进去：' : ' 回信没排进去：') + e2.message); })
       .then(function () { btn.disabled = false; });
   });
 
@@ -1757,16 +1777,18 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     return api('mail_blocked?select=id,pattern,note,agent,created_at&order=created_at.desc').then(function (r) { state.blocked = r || []; state.blockedOk = true; state.blockedErr = false; state.blockedTry = false; renderBlocked(); });
   }
   // 工单资料最下面：没封锁 → 可以封锁；已封锁 → 说清楚，可以解封；名单还没读到先不显示，免得说错
+  function tkBlockedBy() { var t = state.open; return t && t.source === 'email' ? Mail.blockedBy(state.blocked, t.counterpart) : null; }
   function renderTkBlock() {
     var t = state.open; if (!t) return;
-    var mail = t.source === 'email' && !!t.counterpart, b = mail ? Mail.blockedBy(state.blocked, t.counterpart) : null, all = b && b.pattern.charAt(0) === '@';
+    var mail = t.source === 'email' && !!t.counterpart, b = tkBlockedBy(), all = b && b.pattern.charAt(0) === '@';
     $('tkBlock').hidden = !mail || !!b || !(state.blockedOk || state.blockedErr);
+    document.querySelector('.tk-main').classList.toggle('blocked', !!b);
     $('tkBlocked').hidden = !b; if (!b) return;
     $('tkBlocked').firstChild.textContent = all ? '已封锁整个网域 ' + b.pattern : '已封锁这个寄件人';
     $('tkBlocked').children[1].textContent = '新来的信不会再变成工单。' + (b.agent ? b.agent + ' ' : '') + when(b.created_at) + ' 封锁' + (all ? '；解封后，这个网域所有人的信都会再进来。' : '。');
   }
   function renderBlocked() {
-    renderTkBlock();
+    renderTkBlock(); if (state.r.view === 'ticket') renderSideList();
     var tb = clear($('blList'));
     if (!state.blocked.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.blockedOk ? '还没有封锁任何寄件人。' : state.blockedErr ? '封锁名单读不到，请重新整理。' : '读取中…'); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0); }
     state.blocked.forEach(function (b) {
@@ -1809,7 +1831,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     }).catch(report);
   }
   $('blList').addEventListener('click', function (e) { var b = e.target.closest('button[data-unblock]'); if (b) unblock(b.dataset.unblock, b.dataset.p, b); });
-  $('tkUnblock').addEventListener('click', function () { var b = state.open && Mail.blockedBy(state.blocked, state.open.counterpart); if (b) unblock(b.id, b.pattern, this); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-tkunblock]'), function (x) { x.addEventListener('click', function () { var b = tkBlockedBy(); if (b) unblock(b.id, b.pattern, x); }); });
   $('tkBlock').addEventListener('click', function () {
     var t = state.open; if (!t) return;
     var p = Mail.blockPattern(t.counterpart); if (!p) return fail('这张工单的寄件人邮箱读不出来，请到「设定 › 邮件与封锁」手动输入。');

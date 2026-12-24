@@ -120,6 +120,13 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     await p.locator('#tl a[href="#t/203"]').click(); await p.waitForFunction(() => document.querySelector('#tl a[aria-current]').getAttribute('href') === '#t/203'); await p.waitForTimeout(400);
     ok('换工单：回信框是空的，不会把 A 的字寄给 B', await p.inputValue('#reply') === ''); ok('列表标出有草稿', /有草稿/.test(await p.locator('#tl a[href="#t/201"]').innerText()));
     await p.locator('#tl a[href="#t/201"]').click(); await p.waitForFunction(() => document.getElementById('reply').value === '写到一半', null, { timeout: 5000 }).catch(() => {}); ok('切回来字还在', await p.inputValue('#reply') === '写到一半');
+    // 改 A 没成功、但已经切到 B：A 的草稿不能跑进 B
+    let slow = null; await p.context().route(u => /mail_tickets/.test(u.pathname), async r => { if (r.request().method() !== 'PATCH') return r.fallback(); await new Promise(k => slow = k); r.fulfill({ status: 500, headers: J, json: { message: '假故障' } }); });
+    await p.selectOption('#tkPri', 'high'); await p.locator('#tl a[href="#t/203"]').click(); await p.waitForFunction(() => document.getElementById('reply').value === ''); slow(); await p.locator('dialog[open], .toast, [role=alert]').first().waitFor({ timeout: 4000 }).catch(() => {}); await p.waitForTimeout(500);
+    ok('A 改不成时已经切到 B：回信框还是 B 的', await p.inputValue('#reply') === '' && /0203$/.test((await p.locator('#tkNo').innerText()).trim()), await p.locator('#tkNo').innerText());
+    await p.locator('dialog[open] button').first().click({ timeout: 1000 }).catch(() => {});
+    await p.fill('#reply', '给 203 的'); await p.locator('#send').click(); await p.waitForFunction(() => document.getElementById('reply').value === ''); ok('寄到对的工单', sent.length === 1 && sent[0].p_ticket === 203 && sent[0].p_body === '给 203 的' && !sent[0].p_files.length, sent);
+    await p.locator('#tl a[href="#t/201"]').click(); await p.waitForFunction(() => document.getElementById('reply').value === '写到一半'); ok('A 的草稿和附件还在', await p.locator('#rFiles button').count() === 1);
     await p.fill('#tlQ', '假学员7'); await p.waitForTimeout(200); ok('列表里可以找', await p.locator('#tl a').count() === 1); await p.fill('#tlQ', '');
     await p.locator('.side-fold').click(); await p.waitForTimeout(400); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
     ok('没有通知服务中心的入口', !/通知服务中心/.test(await p.locator('body').innerText()));
@@ -141,7 +148,10 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     const see = s => p.locator(s).isVisible(), hit = t => p.locator('dialog[open] button', { hasText: t }).first().click();
     await p.goto(base + 'handbook/mail/#t/201'); await p.reload(); await p.locator('#tkBlocked').waitFor();
     ok('已封锁：说已封锁、可以解封，不再叫人封锁', /已封锁这个寄件人/.test(await p.locator('#tkBlocked').innerText()) && !(await see('#tkBlock'))); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
-    await p.locator('#tkUnblock').click(); await hit('解除'); await p.locator('#tkBlock').waitFor(); ok('解封后变回可以封锁', !BL.length && !(await see('#tkBlocked')));
+    ok('已封锁不能回信', !(await see('#reply')) && !(await see('#send')) && await see('.lock'));
+    ok('有水印、不挡点选', await p.locator('.conv').evaluate(e => { const c = getComputedStyle(e, '::after'); return /已封锁/.test(c.content) && c.pointerEvents === 'none'; })); ok('左边列表标已封锁', await p.locator('#tl .blk').count() === 1);
+    await p.locator('#tabNote').click(); ok('内部备注照样可以写', await see('#reply') && await see('#send')); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '2.png') }); await p.locator('#tabReply').click();
+    await p.locator('.lock button').click(); await hit('解除'); await p.locator('#tkBlock').waitFor(); ok('解封后可以回信、水印拿掉', !BL.length && !(await see('#tkBlocked')) && await see('#reply') && await p.locator('.blocked').count() === 0);
     await p.locator('#tkBlock').click(); await hit('封锁'); await p.locator('#tkBlocked').waitFor(); ok('封锁后马上变成已封锁', BL.length === 1 && !(await see('#tkBlock')));
     await p.evaluate(() => location.hash = '#t/202'); await p.locator('#tkBlock').waitFor(); ok('别的寄件人照旧可以封锁', !(await see('#tkBlocked')));
     BL = [{ id: 9, pattern: '@good.example', note: '', agent: null, created_at: iso }]; await p.reload(); await p.locator('#tkBlocked').waitFor(); ok('整个网域封锁的讲清楚', /整个网域 @good\.example/.test(await p.locator('#tkBlocked').innerText()));
