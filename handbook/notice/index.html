@@ -468,7 +468,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     if (newDay()) return fail('过了一天，超期天数重新算过了。请再看一次，再按寄邮件。');
     if (state.busy || state.checking) return;
     b.textContent = '正在核对寄出纪录…';
-    checkSent().then(function () {
+    checkSent([c]).then(function () {
       if (!odOf(c)) return;
       var orders = toSend(c), f = byFile(), d = Mail.noticeDrafts(f ? $('subj').value : Overdue.SUBJECT, f ? $('body').value : Overdue.BODY, f ? state.values : {}, [c], state.centers, function () { return Overdue.values({ orders: orders }); });
       if (f && Mail.fields({ subject: '', body: $('body').value }).indexOf('Order List') < 0) d.problems.push('内容里没有 [Order List]，信里会看不到订单。');
@@ -496,6 +496,9 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
 
   // ---- 附件 ----
   function addFiles(list) {
+    // 附件每个中心都会收到：里面有别的中心订单的档案不能放
+    var own = Array.prototype.filter.call(list, function (f) { return /^Overdue_Orders_|超期提醒_|订单列表/.test(f.name) || (state.od && f.name === $('odName').textContent); });
+    if (own.length) return fail('这里的附件每个中心都会收到，不能放「' + Mail.safeName(own[0].name) + '」，里面有别的中心的订单。要附 Excel，请用上面每个中心的「寄邮件」，会自动附上他自己的。');
     Array.prototype.forEach.call(list, function (f) { state.files.push({ name: Mail.safeName(f.name), size: f.size, type: f.type, file: f }); });
     renderFiles();
   }
@@ -537,17 +540,21 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     // 照文件寄：先重读寄出纪录，同事刚寄过的不要再寄一次
     var before = Object.keys(state.picked).join();
     $('send').textContent = '正在核对寄出纪录…';
-    checkSent().then(function () {
+    checkSent(pickedList()).then(function () {
       renderDraft();
       if (Object.keys(state.picked).join() !== before) return fail('勾选变了（有中心刚刚寄过，或你自己改了）。请再看一次，再按寄出。');
       send();
     }, function (e2) { renderDraft(); if (e2.message !== 'no-cloud') fail(e2.message); });
   });
-  // 寄之前重读寄出纪录，最多等 15 秒
-  function checkSent() {
+  // 寄之前重读寄出纪录，也看名单上的邮箱有没有换过（云端照当下的寄，确认框不能写旧的）。最多等 15 秒
+  function checkSent(list) {
     state.checking = true;
-    return Promise.race([loadHistory(), new Promise(function (_, no) { setTimeout(function () { no(new Error('等了 15 秒没有回应')); }, 15000); })])
-      .then(function () { state.checking = false; }, function (e) { state.checking = false; throw e.message === 'no-cloud' ? e : new Error('读不到寄出纪录（' + e.message + '），不知道有没有寄过，先没有寄。请稍后再试。'); });
+    return Promise.race([Promise.all([loadHistory(), api('mail_centers?select=id,code,name,email&active=is.true&id=in.(' + list.map(function (c) { return c.id; }).join(',') + ')')]), new Promise(function (_, no) { setTimeout(function () { no(new Error('等了 15 秒没有回应')); }, 15000); })])
+      .then(function (r) {
+        state.checking = false;
+        var moved = list.filter(function (c) { return !(r[1] || []).some(function (x) { return x.id === c.id && x.code === c.code && x.email === c.email; }); });
+        if (moved.length) throw new Error('名单上这些中心的编号或邮箱刚改过：' + moved.map(centerShort).join('、') + '。先没有寄，请重新整理页面再寄。');
+      }, function (e) { state.checking = false; throw e.message === 'no-cloud' ? e : new Error('读不到寄出纪录（' + e.message + '），不知道有没有寄过，先没有寄。请稍后再试。'); });
   }
   // one：只寄一个中心（mailOne 准备好的）；没有就是寄下面勾好的全部
   function send(one) {
@@ -556,7 +563,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     var names = list.map(function (c) { return centerShort(c) + (sameCode(c) || one ? '（' + c.email + '）' : '') + (file && state.sentOn[c.id] === today() ? '（今天寄过）' : ''); });
     var went = {}; if (file) list.forEach(function (c) { went[c.id] = (one ? one.orders : toSend(c)).map(function (o) { return o.no; }); });   // 按下去那一刻的单，寄完照这个记
     HQAuth.ask(one ? '会由 Gmail 寄给 ' + names[0] + '。\n主旨：' + d.items[0].subject + '\n订单：' + went[one.center.id].join('、') + '\n附件：' + atts.map(function (f) { return f.name; }).join('、') + '\n\n寄出后收不回来。'
-      : '会由 Gmail 寄给这 ' + names.length + ' 个服务中心，每个中心一封' + (atts.length ? '，都附上 ' + atts.length + ' 个文件' : '') + '：\n' + names.join('、') + '\n\n寄出后收不回来。', { title: one ? '寄邮件给这个中心？' : '确定寄出通知？', ok: '寄出' }).then(function (yes) {
+      : '会由 Gmail 寄给这 ' + names.length + ' 个服务中心，每个中心一封' + (atts.length ? '，每个中心都会收到这些文件：' + atts.map(function (f) { return f.name; }).join('、') : '') + '：\n' + names.join('、') + '\n\n寄出后收不回来。', { title: one ? '寄邮件给这个中心？' : '确定寄出通知？', ok: '寄出' }).then(function (yes) {
       if (!yes || state.busy) return;
       state.busy = true; $('form').inert = $('clist').inert = $('odCard').inert = true;
       $('send').disabled = $('odMail').disabled = true; $('send').textContent = '正在上传…';

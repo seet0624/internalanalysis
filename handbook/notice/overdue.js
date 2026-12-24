@@ -4,7 +4,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory(require('../orders/orders.js'));
   else root.Overdue = factory(root.Orders);
 })(this, function (Orders) {
-  var s = function (v) { return v == null ? '' : String(v).replace(/[\s\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069]+/g, ' ').trim(); };   // 换行、看不见的字符也变空格：名字里带换行不能多写出一单
+  var s = function (v) { return v == null ? '' : String(v).replace(/[\s\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufffe\uffff]+/g, ' ').trim(); };   // 换行、看不见的字符也变空格：名字里带换行不能多写出一单
   var GRACE = 7;   // 后台自己的「提交订单超期」就是 7 天后才开始算（但它从下单日算，不准）
   var NEED = ['订单编号', '会员姓名', '服务中心编号', '商品标题', '财务审核时间'], KEEP = NEED.concat('客户姓名', '服务中心名称', '购买数量', '订单状态');
   var CLOSED = /^(已提交|已完成|已?取消|已?作废|已?退款)$/;   // 整个字样一样才算：「未提交」「取消驳回」照常提醒
