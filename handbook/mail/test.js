@@ -848,17 +848,20 @@ t('dayLabel: 对话里的日期分隔线', function () {
 });
 t('回信格式：只有名单里的标签能寄；网址只收 http、https、邮箱', function () {
   var R = require('./rich.js');
-  assert.strictEqual(R.link('example.com/a'), 'https://example.com/a'); assert.strictEqual(R.link('a@b.com'), 'mailto:a@b.com'); assert.strictEqual(R.link('http://x.com'), 'http://x.com');
+  assert.strictEqual(R.link('example.com/a'), 'https://example.com/a'); assert.strictEqual(R.link('a@b.com'), 'mailto:a@b.com'); assert.strictEqual(R.link('http://x.com'), 'http://x.com'); assert.strictEqual(R.link('HTTPS://X.com/A'), 'https://X.com/A'); assert.strictEqual(R.link('MailTo:a@b.com'), 'mailto:a@b.com');
   ['javascript:alert(1)', 'data:text/html,x', ' JAVASCRIPT:x', 'https://a.com/"onclick=', '随便写', 'https://a b.com', ''].forEach(function (u) { assert.strictEqual(R.link(u), '', u); });
   ['<div><b>a</b><br></div>', '<span style="font-family:KaiTi, Kaiti SC, serif;color:#b3261e">x</span>', '<a href="https://x.com/?a=1&amp;b=2">x</a>', '1 &lt; 2'].forEach(function (h) { assert.ok(R.safe(h), h); });
   ['<script>x</script>', '<img src=x>', '<b onclick="x">a</b>', '<a href="javascript:x">a</a>', '<a href="https://x.com" onclick="y">a</a>', '<span style="background:url(https://x)">a</span>', '1 < 2'].forEach(function (h) { assert.ok(!R.safe(h), h); });
   var sql = read('../../mail/schema.sql'), src = read('rich.js'), web = /var OK = \/(.*)\/g;/.exec(src)[1].replace(/\\\//g, '/').replace(/\\s/g, '[:space:]'), db = /regexp_replace\(p,\s*'(.*)', '', 'g'\)/.exec(sql)[1];
   assert.strictEqual(db, web, '网页和云端的名单一样');
+  assert.ok(/grant execute on function public\.mail_html_ok\(text\) to authenticated/.test(sql), '客服直接改 mail_outbox（取消、知道了）会用到这条检查');
 });
 t('谁回的：照寄出那段时间对，直接在 Gmail 回的不乱猜', function () {
   var o = [{ agent: '假甲', picked_at: '2026-12-01T01:00:00Z', sent_at: '2026-12-01T01:00:05Z' }, { agent: '假乙', picked_at: '2026-12-01T01:01:10Z', sent_at: '2026-12-01T01:01:14Z' }, { agent: null, picked_at: '2026-12-01T05:00:00Z', sent_at: '2026-12-01T05:00:04Z' }];
   assert.strictEqual(M.whoSent('2026-12-01T01:00:03Z', o), '假甲'); assert.strictEqual(M.whoSent('2026-12-01T01:01:12Z', o), '假乙');
   assert.strictEqual(M.whoSent('2026-12-01T03:00:00Z', o), ''); assert.strictEqual(M.whoSent('2026-12-01T05:00:02Z', o), ''); assert.strictEqual(M.whoSent('2026-12-01T01:00:03Z', null), '');
+  var near = [{ agent: 'Winnie', picked_at: '2026-12-01T02:00:00Z', sent_at: '2026-12-01T02:00:40Z' }, { agent: 'Amy', picked_at: '2026-12-01T02:00:41Z', sent_at: '2026-12-01T02:00:43Z' }];
+  assert.strictEqual(M.whoSent('2026-12-01T02:00:38Z', near), 'Winnie'); assert.strictEqual(M.whoSent('2026-12-01T02:00:40Z', near), 'Winnie'); assert.strictEqual(M.whoSent('2026-12-01T02:00:42Z', near), 'Amy'); assert.strictEqual(M.whoSent('2026-12-01T02:00:45Z', near), 'Amy');
 });
 t('寄信程序：有格式就带 html，附件照旧；没有就只寄文字', function () {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(B.opts({ body: 'x', html: '<b>x</b>' }, ['f']))), { attachments: ['f'], htmlBody: '<b>x</b>' }); assert.deepStrictEqual(JSON.parse(JSON.stringify(B.opts({ body: 'x', html: null }, null))), {});

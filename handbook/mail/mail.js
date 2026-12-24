@@ -336,9 +336,12 @@
   // 我们寄的这封是哪位同事回的：寄信程序拿走到回报寄好之间（前后放宽一分钟）的那一次。对不上（直接在 Gmail 回的、以前没记的）回空字串
   function whoSent(sentAt, outs) {
     var t = Date.parse(sentAt), best = null, gap = 0;
-    (outs || []).forEach(function (o) {
-      var a = Date.parse(o.picked_at) - 60000, b = Date.parse(o.sent_at) + 60000, d = Math.abs(t - (a + b) / 2);
-      if (t >= a && t <= b && (!best || d < gap)) { best = o; gap = d; }
+    [0, 60000].some(function (slack) {   // 先找时间真的落在里面的；没有才放宽（两边的钟差一点）
+      (outs || []).forEach(function (o) {
+        var b = Date.parse(o.sent_at), d = Math.abs(t - b);
+        if (t >= Date.parse(o.picked_at) - slack && t <= b + slack && (!best || d < gap)) { best = o; gap = d; }
+      });
+      return best;
     });
     return (best && best.agent) || '';
   }

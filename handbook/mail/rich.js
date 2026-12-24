@@ -12,6 +12,7 @@
   function link(u) {
     u = String(u || '').trim(); if (!u) return '';
     if (/^[^\s@\/:]+@[^\s@\/:]+\.[a-z]{2,}$/i.test(u)) u = 'mailto:' + u; else if (!/^[a-z][a-z0-9+.-]*:/i.test(u) || /^[\w.-]+\.[a-z]{2,}:\d/i.test(u)) u = 'https://' + u;
+    u = u.replace(/^[a-z]+:/i, function (x) { return x.toLowerCase(); });   // 云端的名单只认小写的 https:
     return /^(https?:\/\/[^\s"<>\/]+\.[^\s"<>]+|mailto:[^\s"<>]+)$/i.test(u) ? u : '';
   }
   function hex(c) {
@@ -31,7 +32,7 @@
   // 寄出去的 HTML
   function toHtml(root) {
     return Array.prototype.map.call(root.childNodes, function (n) {
-      if (n.nodeType === 3) return esc(n.data.replace(/\u200b/g, '')).replace(/\r?\n/g, '<br>').replace(/\u00a0/g, '&nbsp;');
+      if (n.nodeType === 3) return esc(n.data.replace(/\u200b/g, '')).replace(/(^|\n) /g, '$1&nbsp;').replace(/  /g, ' &nbsp;').replace(/\r?\n/g, '<br>').replace(/\u00a0/g, '&nbsp;');
       if (skip(n)) return '';
       var t = n.tagName, x = toHtml(n), st = style(n);
       if (t === 'BR') return '<br>';
@@ -97,9 +98,9 @@
     el.addEventListener('paste', function (e) { var t = e.clipboardData && e.clipboardData.getData('text/plain'); if (!t) return; e.preventDefault(); doc.execCommand('insertText', false, t); mark(); });
     el.addEventListener('drop', function (e) { var d = e.dataTransfer; if (d && !d.files.length) { e.preventDefault(); back(); doc.execCommand('insertText', false, d.getData('text/plain')); mark(); } });
     mark();
-    return { run: run, size: size, insert: function (t) { run('insertText', t); }, link: function (u, t) {
-      back(); var s = body();
-      if (s.isCollapsed) { var a = doc.createElement('a'); a.href = u; a.textContent = t || u.replace(/^(https?:\/\/|mailto:)/, ''); var r = s.getRangeAt(0); r.insertNode(a); var sp = doc.createTextNode('\u00a0'); a.after(sp); r.setStartAfter(sp); r.collapse(true); s.removeAllRanges(); s.addRange(r); last = r.cloneRange(); mark(); }
+    return { run: run, size: size, insert: function (t) { run('insertText', t); }, end: function () { if (doc.activeElement === el) caret(0); }, spot: function () { return last && last.cloneRange(); }, link: function (u, r0) {
+      el.focus(); last = r0 || null; var s = body(); if (r0 && el.contains(r0.commonAncestorContainer)) { s.removeAllRanges(); s.addRange(r0); } else { s.selectAllChildren(el); s.collapseToEnd(); }   // 照打开视窗前选的地方放：视窗关掉后光标会跑掉
+      if (s.isCollapsed) { var a = doc.createElement('a'); a.href = u; a.textContent = u.replace(/^(https?:\/\/|mailto:)/, ''); var r = s.getRangeAt(0); r.insertNode(a); var sp = doc.createTextNode('\u00a0'); a.after(sp); r.setStartAfter(sp); r.collapse(true); s.removeAllRanges(); s.addRange(r); last = r.cloneRange(); mark(); }
       else run('createLink', u);
     } };
   }

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>未提交订单提醒 · 提醒服务中心</title>
 <script src="../../hq/auth.js?v=20261225c" data-nobadge></script>
+<script src="../../hq/update.js?v=20261225a"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script>
 // 这一页显示在海外门户右边；直接打开旧网址就转回门户的同一个位置
@@ -643,6 +644,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
       }, function (e2) { done(); renderDraft(); if (e2 instanceof TypeError || e2.status > 501) { fail('没收到云端的回应，通知可能已经排进去了。请先看下面的「最近 7 天寄出的通知」，没有这一封再寄。'); loadHistory().catch(report); } else if (e2.message !== 'no-cloud') fail('通知没排进去：' + e2.message); });
     });
   }
+  window.addEventListener('hq-update', function (e) { if (state.od || state.checking) e.preventDefault(); });   // 放了订单列表：先别换新版
   // 写到一半、或正在上传：离开前先问。只看自己动过的，刚打开或只换格式不问
   window.addEventListener('beforeunload', function (e) {
     if (state.busy || dirty() || ($('set').open && edText() !== edWas)) { e.preventDefault(); e.returnValue = ''; }

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>邮件工单 · 海外门户</title>
 <script src="../../hq/auth.js?v=20261225c" data-nobadge></script>
+<script src="../../hq/update.js?v=20261225a"></script>
 <script src="../../hq/side.js?v=20261225b" data-min="901"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <link rel="stylesheet" href="../../hq/gold.css?v=20261223a">
@@ -1436,7 +1437,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   // ── 工单页左边的列表：跟刚才看的列表同一批（范围、筛选、排序都一样），点了就换工单 ──
   function renderSideList() {
     var sc = state.last.scope, who = state.last.who, ul = $('tl'), top = ul.scrollTop, foc = document.activeElement && ul.contains(document.activeElement) ? document.activeElement.getAttribute('href') : '';
-    var rows = Mail.query(state.tickets.filter(function (t) { return Mail.inScope(t, sc, sc === 'mine' ? who : me); }), Object.assign({}, state.f, { q: state.tlQ }));
+    var rows = Mail.query(state.tickets.filter(function (t) { return Mail.inScope(t, sc, sc === 'mine' ? who : me); }), Object.assign({}, state.f, { q: state.tlQ }, sc === 'mine' ? { assignee: '' } : {}));
     $('tlH').textContent = (sc === 'mine' ? who + ' 的工单' : SCOPES[sc][0]) + ' ' + (state.loaded ? rows.length : '');
     $('tlSort').value = state.f.sort || 'updated'; fillAsg($('tlAsg')); $('tlAsgL').hidden = sc === 'mine';   // 某个人的工单：不用再选负责人
     clear(ul);
@@ -1512,7 +1513,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       state.unseen = null; $('newMail').hidden = true;
       keepDraft();   // 写到一半换工单：字和附件都留着，切回来还在
       var dr = state.drafts[t.id] || {}; delete state.drafts[t.id];
-      state.composeFor = t.id; $('reply').html = dr.html || ''; state.tplBody = dr.tplBody || ''; state.tplText = dr.tplText || ''; state.files = dr.files || []; renderFiles();
+      state.composeFor = t.id; if (dr.html && Rich.safe(dr.html)) $('reply').html = dr.html; else $('reply').value = dr.text || ''; state.tplBody = dr.tplBody || ''; state.tplText = dr.tplText || ''; state.files = dr.files || []; renderFiles();
       setMode(dr.mode || (t.source === 'email' ? 'reply' : 'note')); renderSideList();
     }
     else setMode(state.mode);
@@ -1621,7 +1622,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     $('tabReply').setAttribute('aria-disabled', String(!!manual));
     $('tabReply').title = pend ? '新邮件还没寄出，寄出后才能接着回' : manual ? '手动建立的工单没有邮件串，不能回信' : '';
     $('replyForm').classList.toggle('note', m === 'note');
-    $('rTools').hidden = m === 'note'; if (m === 'note') rTool.close();
+    $('rTools').hidden = m === 'note'; if (m === 'note') rTool.close(true);   // 录到一半切过去：停下来，录音留在原来那张的附件
     fillSel($('tpl'), [['', '选模版…']].concat(activeTpls().map(function (x) { return [String(x.id), x.title]; })), '');
     $('tplL').hidden = m === 'note' || !activeTpls().length;
     $('rFiles').hidden = m === 'note';
@@ -1666,7 +1667,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     $('cBar').textContent = state.mode === 'reply' && state.files.length ? '附件 ' + state.files.length + ' 个' : '';
   }
   // ── 回信框的工具：格式、链接、表情、录音。回信和写新邮件共用 ──
-  function richOf(ed) { var h = ed.html; return Rich.rich(h) ? h : ''; }
+  function richOf(ed) { var h = ed.html; return Rich.rich(h) && Rich.safe(h) ? h : ''; }
   var recording = null;
   function tools(k, ed, add) {
     var fmt = $(k + 'Fmt'), emo = $(k + 'Emo'), box = $(k + 'Tools'), E = Rich.editor(ed, fmt), sws = fmt.querySelector('.sws'), fs = fmt.querySelector('[data-font]'), zs = fmt.querySelector('[data-size]');
@@ -1684,22 +1685,22 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (b.dataset.t === 'fmt') show(fmt, b, fmt.hidden);
       if (b.dataset.t === 'emo') show(emo, b, emo.hidden);
       if (b.dataset.t === 'mic') record(b, add);
-      if (b.dataset.t === 'link') HQAuth.input('放链接', '', { desc: '贴上网址或邮箱。先选起几个字再按，那几个字就会变成链接。', ok: '放进去' }).then(function (v) {
+      if (b.dataset.t === 'link') { var spot = E.spot(); HQAuth.input('放链接', '', { desc: '贴上网址或邮箱。先选起几个字再按，那几个字就会变成链接。', ok: '放进去' }).then(function (v) {
         if (v == null) return; var u = Rich.link(v); if (!u) return fail('这个网址不对：「' + String(v).slice(0, 80) + '」。例如 https://example.com');
-        E.link(u);
-      }).catch(report);
+        E.link(u, spot);
+      }).catch(report); }
     });
-    return { close: function () { show(fmt, box.querySelector('[data-t=fmt]'), false); show(emo, box.querySelector('[data-t=emo]'), false); if (recording && recording.b.closest('#' + box.id)) recording.drop(); } };
+    return { end: E.end, close: function (keep) { show(fmt, box.querySelector('[data-t=fmt]'), false); show(emo, box.querySelector('[data-t=emo]'), false); if (recording && recording.b.closest('#' + box.id)) keep ? recording.stop() : recording.drop(); } };
   }
   // 录音：最多 3 分钟，停了就放进附件，寄出前可以先听。能录 m4a 就录 m4a（iPhone 听得到），不行才用 webm
   function record(b, add) {
     if (recording) { if (recording.b === b) recording.stop(); else fail('另一边还在录音，请先停止。'); return; }
     if (!navigator.mediaDevices || !window.MediaRecorder) return fail('这个浏览器不能录音，请换 Chrome 或 Edge。');
-    var me2 = recording = { b: b, stop: function () { me2.gone = true; recording = null; }, drop: function () { me2.dropped = true; me2.stop(); } };
+    var me2 = recording = { b: b, put: add(), stop: function () { me2.gone = true; recording = null; }, drop: function () { me2.dropped = true; me2.stop(); } };
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
       var off = function () { st.getTracks().forEach(function (t) { t.stop(); }); };
       if (me2.gone) return off();   // 还没允许就先按了停止
-      var type = ['audio/mp4', 'audio/webm'].filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0], r = new MediaRecorder(st, type ? { mimeType: type } : {}), parts = [], put = add(), t0 = Date.now(), lab = b.querySelector('.rec');
+      var type = ['audio/mp4', 'audio/webm'].filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0], r = new MediaRecorder(st, type ? { mimeType: type } : {}), parts = [], put = me2.put, t0 = Date.now(), lab = b.querySelector('.rec');
       var tick = setInterval(function () { var s = Math.floor((Date.now() - t0) / 1000); lab.textContent = Math.floor(s / 60) + ':' + p2(s % 60); if (s >= 180) me2.stop(); }, 250);
       var clean = function () { clearInterval(tick); off(); b.classList.remove('on'); b.setAttribute('aria-label', '录音'); lab.textContent = ''; if (recording === me2) recording = null; };
       r.ondataavailable = function (e) { if (e.data.size) parts.push(e.data); };
@@ -1774,7 +1775,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     go.then(function () {
       var here = state.composeFor === t.id, d = here ? state : state.drafts[t.id];
       if (d) {
-        if (here) $('reply').value = rest($('reply').value); else { d.text = rest(d.text); $('scratch').value = d.text; d.html = $('scratch').html; }
+        if (here) { $('reply').value = rest($('reply').value); rTool.end(); } else { d.text = rest(d.text); $('scratch').value = d.text; d.html = $('scratch').html; }
         d.files = d.files.filter(keep); if (!note && !(here ? $('reply').value : d.text).trim()) { d.tplBody = ''; d.tplText = ''; }   // 等的时候又套了模版：留着，[ ] 没换掉才挡得住
         if (here) renderFiles(); else if (!d.text && !d.files.length) delete state.drafts[t.id];
       }

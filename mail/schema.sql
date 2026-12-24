@@ -981,6 +981,8 @@ begin
   return v;
 end $$;
 revoke execute on function public.mail_html_ok(text), public.mail_reply_send(bigint, text, jsonb, text, text), public.mail_compose_send(text, text, text, text, text, text, text, jsonb, text) from public, anon, authenticated;
+-- 客服取消、「知道了」是直接改 mail_outbox，会跑到上面那条检查，所以要给执行权（只是比对文字，不读资料）
+grant execute on function public.mail_html_ok(text) to authenticated;
 grant execute on function public.mail_reply_send(bigint, text, jsonb, text, text), public.mail_compose_send(text, text, text, text, text, text, text, jsonb, text) to authenticated;
 -- 桥拿信：多给 html；重寄：格式一起带过去（其他照旧，完整定义取代上面同名的）
 create or replace function public.mail_bridge_pull(p_key text, p_limit integer, p_notices boolean) returns jsonb

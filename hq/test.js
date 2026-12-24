@@ -10,11 +10,11 @@ let bad = 0;
 const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' : '✗ ') + name + (pass ? '' : '  → ' + JSON.stringify(got))); };
 
 (async () => {
-  let slow = 0;
+  let slow = 0, made = new Date(Date.now() - 864e5).toUTCString();
   const srv = http.createServer((q, r) => {
     let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith(path.sep)) p += 'index.html';
     if (!p.startsWith(ROOT + path.sep)) { r.writeHead(403); return r.end(); }
-    fs.readFile(p, (e, b) => { if (e) { r.writeHead(404); return r.end(); } setTimeout(() => { r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(b); }, p.endsWith('.html') ? slow : 0); });
+    fs.readFile(p, (e, b) => { if (e) { r.writeHead(404); return r.end(); } setTimeout(() => { r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream', 'Last-Modified': made, 'Cache-Control': 'max-age=600' }); r.end(b); }, p.endsWith('.html') ? slow : 0); });
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + srv.address().port + '/';
@@ -429,6 +429,22 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     how = 'page'; await mail.click(); await say().waitFor(); ok('载到的是别的东西：也讲没载到', /没载到/.test(await say().innerText())); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
     how = 'ok'; await mail.click(); await f.locator('dialog[open]', { hasText: 'c@example.com' }).waitFor({ timeout: 15000 }); ok('网络好了，再按就行', true); ok('没有程序错误', !p.errs.length, p.errs);
   });
+  test('有新版自己换', async () => {
+    const old = made, later = () => { made = new Date(Date.parse(made) + 6e4).toUTCString(); }, p = await open('handbook/mail/'), bar = () => p.locator('#hqUpdate'), mark = () => p.evaluate(() => { window.tOld = 1; }), still = () => p.evaluate(() => window.tOld === 1), idle = () => p.evaluate(() => { window.hqActive = 0; });
+    const poke = () => p.evaluate(() => { const n = Date.now; Date.now = () => n() + 4e4; document.dispatchEvent(new Event('visibilitychange')); });   // 当作过了一阵子才切回来
+    const gone = () => p.waitForFunction(() => window.tOld !== 1, null, { timeout: 8000 }).then(() => true, () => false);
+    await p.waitForTimeout(3500); await mark(); await poke(); await p.waitForTimeout(800); ok('没有新版：不动', await still() && !(await bar().count()));
+    later(); await idle(); await poke(); ok('有新版、没在写：自己换', await gone()); await p.waitForTimeout(4500); ok('换好就不再跳', !(await bar().count()) && await p.evaluate(() => Date.parse(document.lastModified)) === Date.parse(made), [made, await p.evaluate(() => document.lastModified)]);
+    await mark(); await p.evaluate(() => { document.getElementById('reply').value = '写到一半'; }); later(); await idle(); await poke(); await bar().waitFor(); await p.waitForTimeout(500); ok('写到一半：只提醒，不换', await still() && /写完/.test(await bar().innerText())); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-u.png') });
+    await p.evaluate(() => { document.getElementById('reply').value = ''; window.hqActive = 0; document.dispatchEvent(new Event('visibilitychange')); }); ok('写完停下来：自己换', await gone());
+    const X = require('../vendor/xlsx.full.min.js'), q = await open('handbook/#notice'); await q.frameLocator('iframe[title="未提交订单提醒"]').locator('#odFile').waitFor({ state: 'attached' }); await q.waitForTimeout(3500); await q.evaluate(() => { window.tOld = 1; });
+    const fr = q.frames().find(x => /handbook\/notice\//.test(x.url())), wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['订单编号', '会员姓名', '服务中心编号', '服务中心名称', '商品标题', '财务审核时间'], ['T1', '学员甲', 'A100001', '假中心', '假工具', '2026-01-01']]), '订单');
+    await fr.locator('#odFile').setInputFiles({ name: '假.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from(X.write(wb, { type: 'buffer', bookType: 'biff8' })) }); await fr.locator('#wa pre').first().waitFor({ state: 'attached' }); later();
+    await q.evaluate(() => { window.hqActive = 0; const n = Date.now; Date.now = () => n() + 4e4; document.dispatchEvent(new Event('visibilitychange')); }); await q.locator('#hqUpdate').waitFor(); ok('门户里放了订单列表：只提醒，不换', await q.evaluate(() => window.tOld === 1));
+    // 换过一次还是旧的（中间有人存着旧档）：说怎么办，不会一直重新整理
+    const r = await open('handbook/mail/'); await r.waitForTimeout(3500); const was = made; later(); const fresh = made; await r.evaluate(t => { sessionStorage.setItem('hq-updated', t); window.tOld = 1; window.hqActive = 0; const n = Date.now; Date.now = () => n() + 4e4; document.dispatchEvent(new Event('visibilitychange')); }, fresh); await r.locator('#hqUpdate').waitFor(); ok('换不过去：不会一直跳，教他按 Ctrl+F5', /Ctrl/.test(await r.locator('#hqUpdate').innerText()) && await r.evaluate(() => window.tOld === 1));
+    made = old; ok('没有程序错误', !p.errs.length && !q.errs.length, [p.errs, q.errs]);
+  });
   test('邮件工单：文字格式、负责人', async () => {
     const p = await open('handbook/mail/'), iso = h => new Date(Date.now() - h * 36e5).toISOString(), J = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'Content-Range', 'content-range': '0-3/4' }, sent = [];
     const T = ['假甲', '假乙', null, '假甲'].map((as, i) => ({ id: 201 + i, thread_id: 't' + i, subject: '假主旨' + i, counterpart: 'fake' + i + '@example.com', counterpart_name: '假学员' + i, status: 'doing', priority: 'medium', source: 'email', assignee: as, created_at: iso(i + 1), updated_at: iso(i), last_msg_at: iso(i), unread: false }));
@@ -438,6 +454,7 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     await p.goto(base + 'handbook/mail/#t/201'); await p.reload(); await p.locator('#tl a').nth(3).waitFor(); await p.locator('button', { hasText: '知道了' }).click({ timeout: 2000 }).catch(() => {});
     ok('写出是哪位同事回的，对不上就写我们', (await p.locator('.chat.out .h b').allInnerTexts()).join() === '假甲 回复 → 假学员0,我们 → fake0@example.com', await p.locator('.chat.out .h').allInnerTexts());
     ok('每张工单标出负责人', (await p.locator('#tl .who').allInnerTexts()).join() === '假甲,假乙,未指派,假甲', await p.locator('#tl .who').allInnerTexts());
+    await p.selectOption('#tlAsg', '假乙'); await p.evaluate(() => { location.hash = '#p/' + encodeURIComponent('假甲'); }); await p.waitForTimeout(400); const mineH = await p.evaluate(() => location.hash); await p.evaluate(() => { location.hash = '#t/201'; }); await p.waitForTimeout(500); ok('看某个人的工单：筛选不会偷偷留着', await p.locator('#tl a').count() === 2 && !(await p.locator('#tlAsgL').isVisible()), [mineH, await p.locator('#tl a').count()]); await p.evaluate(() => { location.hash = '#overview'; }); await p.waitForTimeout(300); await p.evaluate(() => { location.hash = '#t/201'; }); await p.waitForTimeout(500);
     await p.selectOption('#tlAsg', '假甲'); ok('选负责人：只剩他的', await p.locator('#tl a').count() === 2 && /2$/.test(await p.locator('#tlH').innerText())); await p.selectOption('#tlAsg', '-'); ok('可以只看未指派', (await p.locator('#tl .who').allInnerTexts()).join() === '未指派'); await p.selectOption('#tlAsg', '');
     const html = () => p.$eval('#reply', e => e.html), val = () => p.$eval('#reply', e => e.value), all = () => p.locator('#reply').press('ControlOrMeta+a'), done = async () => { await p.waitForFunction(() => !document.getElementById('reply').value && !document.getElementById('send').disabled); };
     await p.locator('#reply').click(); await p.keyboard.type('你好'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.keyboard.type('第二段'); ok('换行照样算', await val() === '你好\n\n第二段', await val());
@@ -448,6 +465,11 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT.replace('.png', '-r1.png') });
     await p.locator('#tl a[href="#t/202"]').click(); await p.waitForFunction(() => document.getElementById('reply').value === ''); await p.locator('#tl a[href="#t/201"]').click(); await p.waitForFunction(() => document.getElementById('reply').value === '重点'); ok('换工单再回来，格式还在', await html() === h, [h, await html()]);
     await p.locator('#rTools [data-t=emo]').click(); await p.locator('#reply').press('End'); await p.locator('#rEmo button').first().click(); await p.locator('#rTools [data-t=link]').click(); await p.locator('dialog[open] .gn-input').fill('javascript:alert(1)'); await p.locator('dialog[open] .gn-ok').click(); await p.waitForTimeout(500); ok('不正常的网址挡下来', /网址不对/.test(await p.locator('dialog[open]').innerText()) && !/<a/.test(await html())); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    const keepH = await html(), link = async v => { await p.locator('#rTools [data-t=link]').click(); await p.locator('dialog[open] .gn-input').fill(v); await p.keyboard.press('Enter'); await p.waitForTimeout(500); };
+    await p.fill('#reply', ''); await p.locator('#reply').click(); await p.keyboard.type('Please see '); await link('Https://example.com/a'); ok('放链接按 Enter：放在光标那里', /^<?.*Please see(&nbsp;| )<a href="https:\/\/example\.com\/a">/.test(await html()), await html());
+    await p.locator('#tl a[href="#t/202"]').click(); await p.waitForFunction(() => document.getElementById('reply').value === ''); await p.locator('#tl a[href="#t/201"]').click(); await p.waitForFunction(() => /Please/.test(document.getElementById('reply').value)); ok('大写开头的网址：换工单草稿还在', /<a href="https:/.test(await html()));
+    await p.fill('#reply', ''); await p.locator('#reply').click(); await p.keyboard.type('go here'); for (let i = 0; i < 4; i++) await p.keyboard.press('Shift+ArrowLeft'); await link('example.com/b'); ok('选起来的字变成链接', /go (<a[^>]*>here|here)/.test(await html()) && /<a href="https:\/\/example\.com\/b">here<\/a>/.test(await html()), await html());
+    await p.fill('#reply', ''); await p.evaluate(x => { document.getElementById('reply').html = x; }, keepH); await p.locator('#reply').click(); await p.keyboard.press('End');
     await p.locator('#rTools [data-t=link]').click(); await p.locator('dialog[open] .gn-input').fill('example.com/a?b=1&c=2'); await p.locator('dialog[open] .gn-ok').click(); await p.waitForTimeout(500); h = await html(); ok('放进链接和表情', /<a href="https:\/\/example\.com\/a\?b=1&amp;c=2">/.test(h) && /😊/.test(h), h);
     await p.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', '贴上的'); d.setData('text/html', '<img src=x onerror=alert(1)><h1 style="color:pink">贴上的</h1>'); document.getElementById('reply').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }); h = await html(); ok('贴上来的只收文字', /贴上的/.test(h) && !/img|h1|pink/.test(h), h);
     await p.locator('#send').click(); await done(); ok('有格式：两份一起寄', sent.length === 2 && sent[1][0] === 'mail_reply_send' && sent[1][1].p_html === h && sent[1][1].p_agent === '假乙' && /^重点/.test(sent[1][1].p_body), sent[1]);
