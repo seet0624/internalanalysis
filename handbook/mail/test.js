@@ -862,6 +862,7 @@ t('谁回的：照寄出那段时间对，直接在 Gmail 回的不乱猜', func
   assert.strictEqual(M.whoSent('2026-12-01T01:00:03Z', o), '假甲'); assert.strictEqual(M.whoSent('2026-12-01T01:01:12Z', o), '假乙');
   assert.strictEqual(M.whoSent('2026-12-01T03:00:00Z', o), ''); assert.strictEqual(M.whoSent('2026-12-01T05:00:02Z', o), ''); assert.strictEqual(M.whoSent('2026-12-01T01:00:03Z', null), '');
   var near = [{ agent: 'Winnie', picked_at: '2026-12-01T02:00:00Z', sent_at: '2026-12-01T02:00:40Z' }, { agent: 'Amy', picked_at: '2026-12-01T02:00:41Z', sent_at: '2026-12-01T02:00:43Z' }];
+  assert.deepStrictEqual(M.whoSentAll(['2026-12-01T00:59:20Z', '2026-12-01T01:00:03Z', '2026-12-01T01:00:56Z'], [{ agent: '假甲', picked_at: '2026-12-01T01:00:00Z', sent_at: '2026-12-01T01:00:06Z' }]), ['', '假甲', ''], '一次寄出只配一封，直接在 Gmail 回的不算他的');
   assert.strictEqual(M.whoSent('2026-12-01T02:00:38Z', near), 'Winnie'); assert.strictEqual(M.whoSent('2026-12-01T02:00:40Z', near), 'Winnie'); assert.strictEqual(M.whoSent('2026-12-01T02:00:42Z', near), 'Amy'); assert.strictEqual(M.whoSent('2026-12-01T02:00:45Z', near), 'Amy');
 });
 t('寄信程序：有格式就带 html，附件照旧；没有就只寄文字', function () {

@@ -5,7 +5,7 @@
   function act() { try { window.top.hqActive = Date.now(); } catch (e) {} }
   ['keydown', 'pointerdown', 'input', 'pointermove', 'wheel', 'touchmove'].forEach(function (n) { window.addEventListener(n, act, true); });
   if (window.top !== window || !/^https?:$/.test(location.protocol)) return;   // 门户里那几格只回报「有人在用」，由外面那页一起换
-  var KEY = 'hq-updated', QUIET = 60000, found = '', busy = false, asked = 0, bar = null, wait = 0;
+  var KEY = 'hq-updated', QUIET = 60000, found = '', busy = false, asked = 0, bar = null, wait = 0, gone = '', tries = 0;
   function wins() { return [window].concat(Array.prototype.filter.call(window.frames, function (w) { try { return w.location.origin === location.origin; } catch (e) { return false; } })); }
   function path(w) { return w.location.pathname + w.location.search; }
   // 放好的文件、写到一半的设定：浏览器不会问的，由那几页自己说
@@ -37,14 +37,17 @@
       if (r.some(function (x) { return !x.ok; })) throw new Error('HTTP');
       if (asked !== true && working()) { busy = false; return step(); }   // 抓的那几秒里开始写了东西
       try { sessionStorage.setItem(KEY, found); } catch (e) {}
-      location.reload();
+      gone = found; location.reload();
       setTimeout(function () { busy = false; try { sessionStorage.removeItem(KEY); } catch (e) {} }, 5000);   // 还在这一页：浏览器问「要离开吗」时按了取消，不算换过
-    }).catch(function () { busy = false; clearTimeout(wait); wait = setTimeout(step, 30000); });   // 网络断了：等一下再试
+    }).catch(function (e) {
+      busy = false; clearTimeout(wait); wait = setTimeout(step, 30000); console.warn('新版抓不到，30 秒后再试', e);
+      if (++tries >= 4) show('有新版本，但一直抓不到，请检查网络。会继续自动再试。', true);
+    });   // 网络断了：等一下再试
   }
   function step() {
     clearTimeout(wait); if (!found) return;
     var again = ''; try { again = sessionStorage.getItem(KEY) || ''; } catch (e) {}
-    if (busy) return;
+    if (busy) { wait = setTimeout(step, 10000); return; }
     if (again === found) return show('有新版本，但自动更新没成功。请按 Ctrl + F5（Mac 是 Command + Shift + R）。');   // 换过一次还是旧的：不要一直重新整理
     if (!working()) return go();
     show('有新版本了。写完、停下来就会自动更新。', true); wait = setTimeout(step, 10000);
@@ -57,6 +60,8 @@
       return fetch(path(w), { method: 'HEAD', cache: 'no-store' }).then(function (r) { var t = r.ok ? r.headers.get('last-modified') : ''; return t && Date.parse(t) - mine > 1500 ? t : ''; });
     })).then(function (r) { found = r.filter(Boolean)[0] || ''; step(); }).catch(function (e) { console.warn('有没有新版问不到，等一下再问', e); });
   }
+  // 网络慢，过了 5 秒才真的换页：把「换过了」记回去，不然拿到旧的会一直重新整理
+  window.addEventListener('pagehide', function () { if (gone) try { sessionStorage.setItem(KEY, gone); } catch (e) {} });
   window.addEventListener('load', function () { setTimeout(check, 3000); });
   setInterval(check, 180000);
   document.addEventListener('visibilitychange', function () { if (found) step(); else if (!document.hidden) check(); });

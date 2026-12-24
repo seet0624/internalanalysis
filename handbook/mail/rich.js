@@ -88,13 +88,14 @@
       var w = doc.createTreeWalker(el, 4), a = [], x; while ((x = w.nextNode())) a.push(x);
       for (var i = a.length - 1; i >= 0; i--) { if (n <= a[i].length) { body().collapse(a[i], a[i].length - n); return; } n -= a[i].length; }
     }
-    function size(px) {   // 浏览器只认 1–7 号：先标成 7 号，再换成真的大小
-      run('fontSize', 7);
-      Array.prototype.forEach.call(el.querySelectorAll('font[size="7"]'), function (f) { f.removeAttribute('size'); Array.prototype.forEach.call(f.querySelectorAll('[style]'), function (x) { x.style.fontSize = ''; }); f.style.fontSize = px || '14px'; });
-      el.dispatchEvent(new Event('input', { bubbles: true }));
+    var want = '';
+    // 浏览器只认 1–7 号：先标成 7 号，再换成真的大小。没选字就先选大小的，要等打了字才有标签，所以每次输入都看一次
+    function size(px) { want = px || '14px'; run('fontSize', 7); el.dispatchEvent(new Event('input', { bubbles: true })); }
+    function sized() {
+      Array.prototype.forEach.call(el.querySelectorAll('font[size="7"]'), function (f) { f.removeAttribute('size'); Array.prototype.forEach.call(f.querySelectorAll('[style]'), function (x) { x.style.fontSize = ''; }); f.style.fontSize = want || '14px'; });
     }
     function state() { Array.prototype.forEach.call(bar.querySelectorAll('[data-c]'), function (b) { if (/^(bold|italic|underline|insert)/.test(b.dataset.c)) { var on = false; try { on = doc.queryCommandState(b.dataset.c); } catch (e) {} b.setAttribute('aria-pressed', String(on)); } }); }
-    el.addEventListener('input', mark);
+    el.addEventListener('input', sized); el.addEventListener('input', mark);
     // 从别处复制来的只收文字，不带别人的字体、颜色和隐藏内容
     el.addEventListener('paste', function (e) { var t = e.clipboardData && e.clipboardData.getData('text/plain'); e.preventDefault(); if (t) doc.execCommand('insertText', false, t); mark(); });   // 只有图片、没有文字的也不收：外站的图会连出去，寄的时候又不见；截图由外面那层放进附件
     el.addEventListener('drop', function (e) { var d = e.dataTransfer; if (d && !d.files.length) { e.preventDefault(); back(); doc.execCommand('insertText', false, d.getData('text/plain')); mark(); } });
