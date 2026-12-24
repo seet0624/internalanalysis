@@ -139,7 +139,7 @@
     mark();
     return { run: run, size: size, insert: function (t) { run('insertText', t); }, to: function (r) { el.focus(); var s = body(); s.removeAllRanges(); s.addRange(r); }, end: function () { if (doc.activeElement === el) caret(0); }, spot: function () { return last && last.cloneRange(); }, link: function (u, r0) {
       el.focus(); last = r0 || null; var s = body(); if (r0 && el.contains(r0.commonAncestorContainer)) { s.removeAllRanges(); s.addRange(r0); } else { s.selectAllChildren(el); s.collapseToEnd(); }   // 照打开视窗前选的地方放：视窗关掉后光标会跑掉
-      if (s.isCollapsed) { var a = doc.createElement('a'); a.href = u; a.textContent = u.replace(/^(https?:\/\/|mailto:)/, ''); var r = s.getRangeAt(0); r.insertNode(a); var sp = doc.createTextNode('\u00a0'); a.after(sp); r.setStartAfter(sp); r.collapse(true); s.removeAllRanges(); s.addRange(r); last = r.cloneRange(); mark(); }
+      if (s.isCollapsed) { var a = doc.createElement('a'); a.href = u; a.textContent = u.replace(/^(https?:\/\/|mailto:)/, ''); var r = s.getRangeAt(0); r.insertNode(a); var sp = doc.createTextNode('\u00a0'); a.after(sp); r.setStartAfter(sp); r.collapse(true); s.removeAllRanges(); s.addRange(r); last = r.cloneRange(); mark(); el.dispatchEvent(new Event('input', { bubbles: true })); }
       else run('createLink', u);
     } };
   }

@@ -922,7 +922,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 <div class="toast" id="toast" role="status" hidden></div>
 <div role="status"><div class="sync-pop" id="syncPop" hidden><img src="sync-done.webp" width="720" height="372" alt=""><button type="button" id="syncPopX" aria-label="关掉">×</button><b>同步好了</b><p id="syncPopT"></p><small id="syncPopS"></small><i></i></div></div>
 
-<script src="mail.js?v=20261225f"></script>
+<script src="mail.js?v=20261225g"></script>
 <script src="rich.js?v=20261225b"></script>
 <script>
 (function () {
@@ -1620,12 +1620,13 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   });
 
   // 自动称呼：寄出前看得到会加什么，不要就拿掉勾。回信和写新邮件共用
-  function hello(k, name, text, on) {
-    var g = on ? Mail.greet(name, text) : '', t = $(k + 'HiT'); $(k + 'HiL').hidden = !on || (!g && !!name); $(k + 'Hi').disabled = !g; clear(t);
-    if (!g) t.textContent = '没有学员名字，称呼要自己写。'; else { t.appendChild(document.createTextNode('寄出时开头自动加：')); t.appendChild(el('b', null, g)); }
+  function hello(k, name, text, on, wait) {
+    var g = on ? Mail.greet(name, text) : '', t = $(k + 'HiT'); $(k + 'HiL').hidden = !on; $(k + 'Hi').disabled = !g; clear(t);
+    if (!g) t.textContent = Mail.greeted(name, text) ? '已经写了称呼，不会再加。' : wait ? '正在读学员的信，还不知道名字…' : '没有学员名字，称呼要自己写。'; else { t.appendChild(document.createTextNode('寄出时开头自动加：')); t.appendChild(el('b', null, g)); }
     return g && $(k + 'Hi').checked ? g : '';
   }
-  function rHello() { var t = state.open; return hello('r', t ? replyTo(t).name : '', $('reply').value, !!t && state.mode === 'reply'); }
+  function convRead(t) { return !!(t && state.convMsgs && state.convMsgs.id === t.id); }
+  function rHello() { var t = state.open; return hello('r', t ? replyTo(t).name : '', $('reply').value, !!t && state.mode === 'reply', !convRead(t)); }
   function nHello() { return hello('n', $('nName').value, $('nNote').value, state.nMode === 'mail'); }
   function withHi(g, text) { return g ? g + '\n\n' + text : text; }
   function withHiHtml(g, h) { return g && h ? '<div>' + Rich.esc(g) + '</div><div><br></div>' + h : h; }
@@ -1696,7 +1697,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     function dot(c, box) { var b = el('button'); b.type = 'button'; b.dataset.color = c[1]; b.title = c[0]; b.setAttribute('aria-label', c[0] + '色文字'); if (box === pal) b.style.background = c[1]; else { var i = el('i'); i.style.background = c[1]; b.appendChild(i); } box.appendChild(b); }
     Rich.COLORS.forEach(function (c) { dot(c, pal); }); Rich.COLORS.slice(10, 20).forEach(function (c) { dot(c[0] === '灰黑' ? Rich.COLORS[0] : c, sws); });   // 常用的那排放外面
     pick.type = 'color'; pick.value = '#b3261e'; pl.appendChild(pick); pal.appendChild(pl);
-    pick.addEventListener('pointerdown', function () { spot0 = E.spot(); }); pick.addEventListener('change', function () { if (spot0) E.to(spot0); E.run('foreColor', Rich.allow(this.value)); spot0 = null; });
+    pick.addEventListener('pointerdown', function () { spot0 = E.spot(); }); pick.addEventListener('change', function () { if (spot0) E.to(spot0); E.run('foreColor', Rich.allow(this.value)); spot0 = null; if (!pal.querySelector('[data-color="' + this.value + '"]')) dot(['刚选的颜色 ' + this.value, this.value], pal); });   // 留一颗按钮：再选同一个颜色，浏览器不会通知
     Rich.EMOJI.forEach(function (x) { var b = el('button', null, x); b.type = 'button'; emo.appendChild(b); });
     [fmt, emo, box].forEach(function (x) { x.addEventListener('mousedown', function (e) { if (e.target.closest('button')) e.preventDefault(); }); });   // 按工具时选起来的字不会跳掉
     fmt.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-more')) show(pal, b, pal.hidden); else if (b.dataset.color) E.run('foreColor', b.dataset.color); else if (b.dataset.c) E.run(b.dataset.c); });
@@ -1779,6 +1780,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var note = state.mode === 'note';
     if (!me && !boss && $('meSel').options.length < 2) return fail('客服名单是空的，还不能回信。请先到「设定 → 用户与权限」新增客服，再在右上角「我是」选自己。');
     if (!me && !boss) { fail('先在右上角「我是」选你是哪位客服，同事才知道是谁' + (note ? '写' : '回') + '的（学员看不到）。'); $('meSel').focus(); return; }
+    if (!note && !convRead(t) && !Mail.greeted('', text)) return fail('学员的信还没读完，还不知道名字，先没有寄。请等一下再按；如果一直读不到，请自己写好称呼（例如「您好，」）再寄。');
     var hi = rHello(), full1 = withHi(hi, text);
     if (full1.length > 20000) return fail('太长了（' + full1.length + ' 字），最多 20000 字。');
     var fmt = note ? '' : richOf($('reply')); if (fmt === null) return badFmt();
@@ -1807,7 +1809,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
         d.files = d.files.filter(keep); if (!note && !(here ? $('reply').value : d.text).trim()) { d.tplBody = ''; d.tplText = ''; }   // 等的时候又套了模版：留着，[ ] 没换掉才挡得住
         if (here) renderFiles(); else if (!d.text && !d.files.length) delete state.drafts[t.id];
       }
-      if (!note) dropFiles(files); if (here) rHello();
+      if (!note) dropFiles(files); if (here) { if (!$('reply').value) $('rHi').checked = true; rHello(); }
       if (!here) renderSideList();
       toast(note ? '内部备注存好了（学员看不到）' : '回信排队了，几分钟内由 Gmail 寄出' + (more ? '。你接着写的字还在，粗体、颜色这些要再选一次' : ''));
       state.sig = '';
