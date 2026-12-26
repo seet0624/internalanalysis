@@ -87,7 +87,7 @@
     function step(now) {
       if (box.gone) return; requestAnimationFrame(step); if (now - last < 30) return; var dt = Math.min(.05, (now - last) / 1000); last = now;
       if (still.matches || !c.clientWidth) return;
-      if (c.clientWidth !== W || c.clientHeight !== H) { var r = Math.min(2, window.devicePixelRatio || 1), old = W; W = c.clientWidth; H = c.clientHeight; c.width = W * r; c.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); air.forEach(function (a) { a.x *= W / old; }); if (K.air && !air.length) for (var i = 0; i < K.air[1] * (chat ? 2 : 1); i++) air.push(fresh({})); }
+      if (c.clientWidth !== W || c.clientHeight !== H) { var r = Math.min(2, window.devicePixelRatio || 1), old = W, oh = H; W = c.clientWidth; H = c.clientHeight; c.width = W * r; c.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); if (!oh) air = []; air.forEach(function (a) { a.x *= W / old; a.y *= H / oh; }); if (K.air && !air.length) for (var i = 0; i < K.air[1] * (chat ? 2 : 1); i++) air.push(fresh({})); }
       T += dt; draw(dt);
     }
     requestAnimationFrame(step);
