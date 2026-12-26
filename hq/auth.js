@@ -281,11 +281,13 @@
     solved: '<svg viewBox="0 0 120 120"><circle class="h" cx="60" cy="62" r="50"/><path class="b" d="M26 50h68v42a5 5 0 0 1-5 5H31a5 5 0 0 1-5-5z"/><path class="u" d="M26 50 60 24l34 26z"/><g class="l"><rect x="34" y="30" width="52" height="44" rx="3"/><path d="M42 40h36M42 48h36M42 56h22"/></g><path class="p" d="M26 50l34 26 34-26v42a5 5 0 0 1-5 5H31a5 5 0 0 1-5-5z"/><path class="d" d="M26 50h68L60 77z"/><g class="k"><circle cx="93" cy="93" r="15"/><path pathLength="1" d="M86 93.5l5 5 9-10"/></g></svg>',
     load: '<svg viewBox="0 0 24 24"><circle class="o" cx="12" cy="12" r="9"/><circle class="a" cx="12" cy="12" r="9" pathLength="1"/><path pathLength="1" d="M7.5 12.4l3 3 6-6.4"/></svg>'
   };
-  window.gFx = function (kind, at) {
+  // 动画出错只记下来，不能连累寄信、下载、改状态
+  window.gFx = function (kind, at) { try { return btnFx(kind, at); } catch (e) { console.warn('小动画没播', e); return function () {}; } };
+  function btnFx(kind, at) {
     var none = function () {}, r = at && at.getBoundingClientRect();
     if (!r || !r.width || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return none;
     if (!document.getElementById('gFxCss')) { var st = document.createElement('style'); st.id = 'gFxCss'; st.textContent = fxCss(); document.head.appendChild(st); }
-    var e = document.createElement('div'), load = kind === 'load'; e.className = 'g-fx ' + kind; e.setAttribute('aria-hidden', 'true'); e.innerHTML = BTN[kind];
+    var e = document.createElement('div'), load = kind === 'load'; e.className = 'g-fx ' + kind + (at.closest('dialog') ? ' in' : ''); e.setAttribute('aria-hidden', 'true'); e.innerHTML = BTN[kind];
     (load && at.closest('dialog[open]') || document.body).appendChild(e);   // 开着的弹窗在最上层，要放进去才看得到
     if (!load) {
       if (kind === 'sent') { e.style.width = r.width + 'px'; e.style.height = r.height + 'px'; e.style.left = r.left + 'px'; e.style.top = r.top + 'px'; e.style.setProperty('--r', getComputedStyle(at).borderRadius); }
@@ -295,15 +297,15 @@
     (function follow() {   // 等的时候可能会卷动、按钮可能被重画
       if (!e.isConnected) return;
       if (!at.isConnected) return e.remove();
-      var q = at.getBoundingClientRect(); e.style.left = q.right + 'px'; e.style.top = q.top + 'px'; requestAnimationFrame(follow);
+      var q = at.getBoundingClientRect(); e.style.visibility = q.width ? '' : 'hidden'; e.style.left = q.right + 'px'; e.style.top = q.top + 'px'; requestAnimationFrame(follow);
     })();
     return function (ok) { if (!ok) return e.remove(); e.classList.add('ok'); setTimeout(function () { e.remove(); }, 1400); };
-  };
+  }
   function fxCss() {
     return '.g-fx{position:fixed;z-index:2147483000;pointer-events:none}.g-fx svg{display:block;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}' +
       '.g-fx.sent .c{position:absolute;inset:0;display:grid;place-items:center;border-radius:var(--r);background:linear-gradient(180deg,#2A211A,#120E0B);box-shadow:inset 0 0 0 1px #C9A668,0 8px 22px -10px rgba(201,166,104,.9);animation:gfxHold 1.7s both}' +
       '.g-fx.sent .c svg{width:22px;height:22px;stroke:#F3D9A4;stroke-width:2.6}.g-fx.sent .c path{stroke-dasharray:1;animation:gfxDraw .35s .55s both ease-out}' +
-      '.g-fx.sent .t{position:absolute;left:50%;bottom:50%;width:200px;height:130px;stroke:#D9B36C;stroke-width:2;filter:drop-shadow(0 0 5px rgba(240,200,120,.8))}.g-fx.sent .t path{stroke-dasharray:.4 1.6;animation:gfxTrail .95s .08s both cubic-bezier(.45,0,.7,.6)}' +
+      '.g-fx.sent.in .c{display:none}.g-fx.sent .t{position:absolute;left:50%;bottom:50%;width:200px;height:130px;stroke:#D9B36C;stroke-width:2;filter:drop-shadow(0 0 5px rgba(240,200,120,.8))}.g-fx.sent .t path{stroke-dasharray:.4 1.6;animation:gfxTrail .95s .08s both cubic-bezier(.45,0,.7,.6)}' +
       '.g-fx.sent .f{position:absolute;left:calc(50% - 13px);top:calc(50% - 13px);width:26px;height:26px;fill:#E9CB90;stroke:#5A431C;stroke-width:1.2;filter:drop-shadow(0 4px 8px rgba(60,40,10,.45));animation:gfxFly .95s both cubic-bezier(.45,0,.7,.6)}' +
       '.g-fx.solved{width:190px;height:190px;margin:-95px 0 0 -95px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#2B2119,#0E0B09 72%);box-shadow:inset 0 0 0 1px rgba(217,179,108,.75),0 30px 70px -24px rgba(0,0,0,.7);animation:gfxPop 1.75s both}' +
       '.g-fx.solved svg{width:142px;height:142px}.g-fx.solved .h{stroke:#D9B36C;stroke-width:1.2;transform-origin:60px 62px;animation:gfxHalo .7s .95s both ease-out}' +
