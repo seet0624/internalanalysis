@@ -622,7 +622,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 .tk-top{align-items:flex-start}.solve{flex:none;gap:7px;min-height:40px;padding:0 18px;color:#fff;background:linear-gradient(180deg,#1E8A90,#136469);border-color:#0F5358;font-weight:600}.solve:hover:not([disabled]){background:linear-gradient(180deg,#229aa1,#16757b);color:#fff;border-color:#0F5358}
 #tkLinks:empty{display:none}#tkLinks{margin-top:8px}.lnk{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--accent);font-size:13px;text-decoration:none}.lnk:hover{background:var(--accent-soft)}
 .solvedbox{display:none;padding:18px 16px;border-top:2px solid var(--ok);background:var(--ok-bg)}.solvedbox b{color:var(--ok);font-size:15px}.solvedbox p{margin:4px 0 12px}
-.solved:not(.blocked) .composer:not(.note) .solvedbox{display:block}.solved .composer:not(.note)>:not(.ctabs):not(.solvedbox):not(.lock){display:none}
+.solved:not(.blocked) .composer:not(.note) .solvedbox{display:block}.solved.noreply:not(.blocked) .solvedbox{display:block}.solved .composer:not(.note)>:not(.ctabs):not(.solvedbox):not(.lock){display:none}
 .needbox{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 16px 0;padding:10px 12px;border:1px solid var(--warn);border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:13.5px}.needbox[hidden],.composer.note .needbox{display:none}
 .prop.miss select{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}
 .prev{margin:0 0 14px;border:1px dashed var(--line);border-radius:12px;background:var(--sunk)}.prev>summary{padding:10px 14px;cursor:pointer;font-size:13px;color:var(--muted)}.prev>summary b{color:var(--ink)}.prev[open]>summary{border-bottom:1px dashed var(--line)}.prev>div{padding:14px}.prev .lnk{margin-left:8px}
@@ -1361,7 +1361,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (!ids.length) return;
     if (!p.status) return bulkGo(ids, p, what, 0);
     if (p.status) { var lk = ids.filter(function (id) { return isLocked(findT(id)); }); ids = ids.filter(function (id) { return lk.indexOf(id) < 0; }); p.locked = lk.length; }
-    if (!ids.length) { $('bStatus').value = ''; return fail('选的工单都已经解决超过 3 天，不能再改状态。要继续处理请打开工单，按「重新开单」。'); }
+    if (!ids.length) { $('bStatus').value = ''; return fail('选的工单都已经锁住（解决超过 3 天，或已经有新工单接着），不能再改状态。要继续处理请打开工单看。'); }
     if (p.status === 'closed') return bulkGo(ids, p, what, 0);
     loadBlocked().then(function () {   // 封锁中的不能改状态：先挑出来，其他的照改
       var free = ids.filter(function (id) { var t = findT(id); return !(t && t.source === 'email' && Mail.blockedBy(state.blocked, t.counterpart)); });
@@ -1371,12 +1371,12 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   }
   function bulkGo(ids, p, what, skip) {
     var lk = p.locked || 0; p = Object.assign({}, p); delete p.locked;
-    return HQAuth.ask('选取的 ' + ids.length + ' 张工单会' + what + '。' + (skip ? '另外 ' + skip + ' 张的寄件人已封锁，不会改。' : '') + (lk ? '另外 ' + lk + ' 张解决超过 3 天，已经锁住，不会改。' : ''), { title: '批次修改？', ok: '修改' }).then(function (yes) {
+    return HQAuth.ask('选取的 ' + ids.length + ' 张工单会' + what + '。' + (skip ? '另外 ' + skip + ' 张的寄件人已封锁，不会改。' : '') + (lk ? '另外 ' + lk + ' 张已经锁住（解决超过 3 天，或已经有新工单接着），不会改。' : ''), { title: '批次修改？', ok: '修改' }).then(function (yes) {
       $('bStatus').value = ''; $('bAsg').value = ''; $('bPri').value = '';
       if (!yes) return;
       return patch('mail_tickets?id=in.(' + ids.join(',') + ')', p).then(function (rows) {
         state.sel = {}; toast(rows.length === ids.length ? '已修改 ' + ids.length + ' 张工单' : '只改到 ' + rows.length + ' 张（共选 ' + ids.length + ' 张，其他的可能已经不在）'); loadTickets().catch(report);
-      }, quiet);
+      }, function (e) { if (e && e.message !== 'no-cloud') fail('这次一张都没有改：' + e.message + '。请重新整理再选。'); });
     });
   }
   $('bStatus').addEventListener('change', function () { if (this.value) bulk({ status: this.value }, '改成「' + Mail.STATUS[this.value] + '」'); });
@@ -1568,12 +1568,13 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var t = state.open; if (!t) return;
     var done = isDone(t), lock = isLocked(t), nx = nextOf(t), b = !!tkBlockedBy(), left = Mail.lockLeft(t);
     document.querySelector('.tk-main').classList.toggle('solved', done);
+    if (done && recording) rTool.close(true);   // 同事标了已解决：麦克风会藏起来，先停下，录音留在附件
     $('solve').hidden = done || b;
     $('tkStatus').disabled = b || lock; $('tkStatus').title = b ? '已封锁的工单固定是「已关闭」，解封后才能改' : lock ? '已经解决，不能再改状态；要继续处理请按「重新开单」' : '';
     $('svT').textContent = '这张工单' + Mail.STATUS[t.status];
-    $('svP').textContent = nx ? '之后的对话在新工单 ' + Mail.ticketNo(nx) + '，这一张只留作记录，不能再改状态。'
+    $('svP').textContent = nx ? '之后的对话在新工单 ' + Mail.ticketNo(nx) + '，这一张只留作记录，不能再改状态。' + (state.composeFor === t.id && ($('reply').value.trim() || state.files.length) ? '没寄出的草稿会跟着过去。' : '')
       : lock ? '解决超过 3 天，不能再改状态。要继续处理请重新开单，新工单会接着这里的记录。'
-      : (left === Infinity ? '' : '还能改回来：剩 ' + Mail.dur(left) + '。之后就会锁住。') + '学员再来信，系统会自动开一张接着的新工单。';
+      : (left === Infinity ? '' : '还能改回来：剩 ' + Mail.dur(left) + '。之后就会锁住。') + (t.source === 'email' ? '学员再来信，系统会自动开一张接着的新工单。' : '');
     $('reopen').hidden = !!nx; $('undo').hidden = lock; $('svNext').hidden = !nx;
     if (nx) { $('svNext').href = '#t/' + nx.id; $('svNext').textContent = '去新工单 ' + Mail.ticketNo(nx); }
     var box = clear($('tkLinks')), pv = t.prev_id && (findT(t.prev_id) || (state.prev.length && state.prevFor === t.id ? state.prev[state.prev.length - 1].t : null));
@@ -1594,6 +1595,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   $('needCat').addEventListener('click', function () { $('tkCat').focus(); $('tkCat').scrollIntoView({ block: 'center' }); });
   function solve(st) {
     var t = state.open; if (!t) return;
+    if (recording) return fail('还在录音，请先按一下停止。');
     var draft = $('reply').value.trim() || state.files.length;
     HQAuth.ask(Mail.ticketNo(t) + ' · ' + (t.counterpart_name || t.counterpart || '') + '\n' + (t.subject || '（没有主旨）') + (draft ? '\n\n回信框里还有没寄出的内容，标了以后就不能寄。' : '') +
       '\n\n3 天内还能改回来，之后会锁住。学员再来信会自动开新工单，接着这张的记录。', { title: '标成「' + Mail.STATUS[st] + '」？', ok: '确定，' + Mail.STATUS[st], cancel: '还没' }).then(function (yes) {
@@ -1601,6 +1603,13 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (yes) setTicket({ status: st }, Mail.ticketNo(t) + ' ' + Mail.STATUS[st]); else fillTicket(state.open);
     }).catch(report);
   }
+  // 没寄出的草稿跟着去新工单；新工单已经有草稿就不盖
+  function carryDraft(from, to) {
+    if (state.drafts[to]) return;
+    if (state.composeFor === from) { keepDraft(); $('reply').value = ''; state.files = []; renderFiles(); }
+    if (state.drafts[from]) { state.drafts[to] = state.drafts[from]; delete state.drafts[from]; }
+  }
+  $('svNext').addEventListener('click', function (e) { var t = state.open, nx = nextOf(t); if (nx && !e.ctrlKey && !e.metaKey && !e.shiftKey) carryDraft(t.id, nx.id); });
   $('solve').addEventListener('click', function () { solve('done'); });
   $('undo').addEventListener('click', function () { setTicket({ status: 'doing' }, '改回「处理中」'); });
   $('reopen').addEventListener('click', function () {
@@ -1609,8 +1618,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (!yes) return;
       btn.disabled = true;
       return rpc('mail_ticket_reopen', { p_ticket: t.id, p_agent: me || null }).then(function (id) {
-        if (state.composeFor === t.id) { keepDraft(); $('reply').value = ''; state.files = []; renderFiles(); }   // 没寄出的草稿跟着去新工单
-        if (state.drafts[t.id]) { state.drafts[id] = state.drafts[t.id]; delete state.drafts[t.id]; }
+        carryDraft(t.id, id);
         toast('新工单开好了，接着 ' + Mail.ticketNo(t));
         return loadTickets().catch(report).then(function () { if (state.open && state.open.id === t.id) location.hash = '#t/' + id; });
       }, function (e) { if (e.message !== 'no-cloud') fail('没开成：' + e.message); });
@@ -1627,12 +1635,12 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   function loadPrev(t, got) {
     got = got || [];
     if (!t.prev_id || got.length >= 10) return Promise.resolve(got);
-    return Promise.all([api('mail_tickets?select=' + COLS + '&id=eq.' + t.prev_id), api('mail_messages?select=' + MCOLS + '&ticket_id=eq.' + t.prev_id + '&order=sent_at.asc')]).then(function (r) {
+    return Promise.all([api('mail_tickets?select=' + COLS + '&id=eq.' + t.prev_id), api('mail_messages?select=' + MCOLS + '&ticket_id=eq.' + t.prev_id + '&order=sent_at.asc'), api('mail_notes?select=' + NCOLS + '&ticket_id=eq.' + t.prev_id + '&order=id.asc')]).then(function (r) {
       var p = (r[0] || [])[0]; if (!p) return got;
-      got.unshift({ t: p, ms: r[1] || [] }); return loadPrev(p, got);
-    });
+      got.unshift({ t: p, ms: r[1] || [], notes: r[2] || [] }); return loadPrev(p, got);
+    }).catch(function (e) { if (e.message === 'no-cloud') throw e; console.warn('之前的工单读不到', e); got.bad = true; return got; });   // 这一张的信照样看得到
   }
-  var MCOLS = 'id,direction,from_addr,to_addr,body,sent_at,files,files_closed,agent';
+  var MCOLS = 'id,direction,from_addr,to_addr,body,sent_at,files,files_closed,agent', NCOLS = 'id,body,agent,created_by,created_at';
   // 一封信。寄出去的一定写是谁回的；对不上（直接在 Gmail 寄的、以前没记的）就让同事补上，不写「我们」
   function msgRow(m, by, files) {
     var out = m.direction === 'out', f = Mail.parseFrom(out ? m.to_addr : m.from_addr), to = f.name || f.addr || m.to_addr;
@@ -1650,6 +1658,11 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (m.files) c[1].appendChild(files === undefined ? el('p', 'meta', '有 ' + m.files + ' 个附件，请打开那张工单看') : fileList(m, files && files.filter(function (f) { return f.message_id === m.id; })));
     return c[0];
   }
+  function noteRow(n) {
+    var c = chat('note', '', '内部备注', (n.agent || n.created_by) + ' · ' + full(n.created_at) + ' · 只有同事看得到');
+    c[0].querySelector('.h').insertBefore(icon('lock', 12), c[0].querySelector('.h').firstChild);
+    c[1].appendChild(el('div', 'b', n.body)); return c[0];
+  }
   function loadConv(t) { return loadPrev(t).then(function (prev) { return loadConv2(t, prev); }); }
   function loadConv2(t, prev) {
     var id = t.id;
@@ -1661,13 +1674,14 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
           function (e) { if (e.message === 'no-cloud') throw e; return [ms, null]; });   // 附件清单读不到，工单照样打开
       }),
       api('mail_outbox?select=id,kind,body,status,error,agent,created_by,created_at,notice_id&ticket_id=eq.' + id + '&or=(status.in.(queued,sending,failed),and(kind.eq.compose,status.in.(sent,cancelled)))&order=id.asc'),
-      api('mail_notes?select=id,body,agent,created_by,created_at&ticket_id=eq.' + id + '&order=id.asc'),
+      api('mail_notes?select=' + NCOLS + '&ticket_id=eq.' + id + '&order=id.asc'),
       api('mail_outbox?select=agent,picked_at,sent_at&ticket_id=in.(' + prev.map(function (p) { return p.t.id; }).concat(id).join(',') + ')&kind=in.(reply,compose)&status=eq.sent').catch(function (e) { if (e.message === 'no-cloud') throw e; console.warn('是谁回的读不到', e); return null; }),
-      isDone(t) ? api('mail_tickets?select=' + COLS + '&prev_id=eq.' + id) : []
+      isDone(t) ? api('mail_tickets?select=' + COLS + '&prev_id=eq.' + id).catch(function (e) { if (e.message === 'no-cloud') throw e; console.warn('接着的新工单读不到', e); return []; }) : []
     ]).then(function (r) {
       if (!state.open || state.open.id !== id) return;
       var before = [].concat.apply([], prev.map(function (p) { return p.ms; }));
       state.convMsgs = { id: id, list: before.concat(r[0][0] || []) };   // 新工单可能还没有信：回给谁要看前面那张
+      if (!r[3] || prev.bad) state.sig = 'retry';   // 有一部分读不到：下一分钟再抓
       state.prev = prev; state.prevFor = id; if ((r[4] || [])[0]) state.next[id] = r[4][0]; renderDone();
       setMode(state.mode);   // 「回信给…」换成真正的收件人
       var items = [], files = r[0][1], ours = state.convMsgs.list.filter(function (m) { return m.direction === 'out'; }), whose = r[3] ? Mail.whoSentAll(ours.map(function (m) { return m.sent_at; }), r[3]) : null;
@@ -1686,10 +1700,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
         items.push([o.created_at, c[0]]);
       });
       (r[2] || []).forEach(function (n) {
-        var c = chat('note', '', '内部备注', (n.agent || n.created_by) + ' · ' + full(n.created_at) + ' · 只有同事看得到');
-      c[0].querySelector('.h').insertBefore(icon('lock', 12), c[0].querySelector('.h').firstChild);
-        c[1].appendChild(el('div', 'b', n.body));
-        items.push([n.created_at, c[0]]);
+        items.push([n.created_at, noteRow(n)]);
       });
       items.sort(function (a, b) { return Date.parse(a[0]) - Date.parse(b[0]); });
       var box = $('msgs'), low = box.scrollHeight - box.scrollTop - box.clientHeight < 60, lastDay = '', anim = state.convAnim !== id;
@@ -1697,10 +1708,13 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       clear(box);
       prev.forEach(function (p, i) {
         var d = el('details', 'prev'), sm = el('summary'), inn = el('div'); d.open = i === prev.length - 1 && (!items.length || !!opened);
-        sm.appendChild(document.createTextNode('之前的工单 ')); sm.appendChild(el('b', null, Mail.ticketNo(p.t))); sm.appendChild(document.createTextNode(' · ' + Mail.STATUS[p.t.status] + ' · ' + p.ms.length + ' 封信')); sm.appendChild(tkLink(p.t, '打开'));
-        p.ms.forEach(function (m) { inn.appendChild(msgRow(m, by(m))); }); if (!p.ms.length) inn.appendChild(el('p', 'meta', '没有信件。'));
+        sm.appendChild(document.createTextNode('之前的工单 ')); sm.appendChild(el('b', null, Mail.ticketNo(p.t))); sm.appendChild(document.createTextNode(' · ' + Mail.STATUS[p.t.status] + (p.ms.length ? ' · ' + p.ms.length + ' 封信' : '') + (p.notes.length ? ' · ' + p.notes.length + ' 条备注' : ''))); sm.appendChild(tkLink(p.t, '打开'));
+        p.ms.map(function (m) { return [m.sent_at, msgRow(m, by(m))]; }).concat(p.notes.map(function (n) { return [n.created_at, noteRow(n)]; }))
+          .sort(function (a, b) { return Date.parse(a[0]) - Date.parse(b[0]); }).forEach(function (x) { inn.appendChild(x[1]); });
+        if (!p.ms.length && !p.notes.length) inn.appendChild(el('p', 'meta', '没有信件和备注。'));
         d.appendChild(sm); d.appendChild(inn); box.appendChild(d);
       });
+      if (prev.bad) box.appendChild(el('p', 'msg warn', '之前的工单读不到，一分钟后会自动再试。'));
       state.convAnim = id;   // 每分钟重新整理不再动一次
       items.forEach(function (x, i) {
         var k = Mail.dayKey(x[0]);
@@ -1709,7 +1723,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
         box.appendChild(x[1]);
       });
       box.classList.toggle('fresh', anim);
-      if (!items.length) box.appendChild(el('p', 'empty', t.source === 'manual' ? '这是手动建立的工单，没有邮件往来；进度写在下面的内部备注。' : prev.length ? '这是接着上一张开的新工单，还没有新的信。' : '信还没同步进来。'));
+      if (!items.length) box.appendChild(el('p', 'empty', prev.length ? '这是接着上一张开的新工单，还没有新的' + (t.source === 'manual' ? '进度。' : '信。') : t.source === 'manual' ? '这是手动建立的工单，没有邮件往来；进度写在下面的内部备注。' : '信还没同步进来。'));
       if (anim || low) box.scrollTop = box.scrollHeight;   // 刚打开看最新的一封；在往上翻旧信时不拉走
       var read = function () {   // 只在没有更新的信进来时标成已读
         state.unseen = null; $('newMail').hidden = true;
@@ -1763,6 +1777,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   function setMode(m) {
     var t = state.open, pend = !!(t && state.pendingCompose && state.convMsgs && state.convMsgs.id === t.id), manual = t && (t.source !== 'email' || pend), rt = t && !manual ? replyTo(t) : null;
     if (manual) m = 'note';
+    document.querySelector('.tk-main').classList.toggle('noreply', !!manual);   // 不能回信的工单只有备注分页：已解决的说明、重新开单也要看得到
     state.mode = m;
     $('tabReply').setAttribute('aria-selected', String(m === 'reply')); $('tabNote').setAttribute('aria-selected', String(m === 'note'));
     $('tabReply').setAttribute('aria-disabled', String(!!manual));
@@ -1998,8 +2013,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   var rTool = tools('r', $('reply'), function () {
     var id = state.composeFor;   // 录音时切到别张工单：录音还是放回原来那一张
     return function (f) {
-      if (state.composeFor === id) { addFiles(state.files, f); renderFiles(); return; }
-      var d = state.drafts[id] = state.drafts[id] || { text: '', html: '', tplBody: '', tplText: '', files: [], mode: 'reply' }; addFiles(d.files, f); renderSideList();
+      var nx = state.composeFor !== id && nextOf(findT(id)), to = nx ? nx.id : id;   // 那张已经有新工单接着：放进新的
+      if (state.composeFor === to) { addFiles(state.files, f); renderFiles(); return; }
+      var d = state.drafts[to] = state.drafts[to] || { text: '', html: '', tplBody: '', tplText: '', files: [], mode: 'reply' }; addFiles(d.files, f); renderSideList();
     };
   }), nTool = tools('n', $('nNote'), function () { return function (f) { addFiles(state.nFiles, f); renderNFiles(); }; });
   $('newDlg').addEventListener('close', function () { nTool.close(); });

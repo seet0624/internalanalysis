@@ -1073,16 +1073,19 @@ create function public.mail_ticket_follow(p_old bigint, p_agent text, p_status t
 language plpgsql security definer set search_path = '' as $$
 declare o public.mail_tickets; v bigint;
 begin
+  -- 先锁信、再锁工单：跟 mail_bridge_done 同一个顺序，两边撞在一起才不会互相卡住
+  perform 1 from public.mail_outbox x where x.ticket_id = p_old and x.status in ('queued', 'sending', 'failed') for update;
   select * into o from public.mail_tickets where id = p_old for update;
   select id into v from public.mail_tickets where prev_id = p_old;
   if v is not null then return v; end if;
+  if o.status not in ('done', 'closed') then raise exception '这张工单刚被改回处理中，不用重新开单' using errcode = '22023'; end if;   -- 等锁的时候同事改了
   insert into public.mail_tickets (thread_id, subject, counterpart, counterpart_name, source, status, unread, priority, category, snippet, assignee, prev_id, last_at)
     values (case when o.source = 'manual' then 'manual-' else 'tmp-' end || gen_random_uuid(), o.subject, o.counterpart, o.counterpart_name, o.source, p_status, false, o.priority, o.category, o.snippet,
       (select a.name from public.mail_agents a where a.active and a.name in (p_agent, o.assignee) order by (a.name = p_agent) desc nulls last limit 1), o.id,
       case when p_status = 'new' then '-infinity'::timestamptz else now() end)
     returning id into v;
   update public.mail_tickets set unread = false where id = o.id;
-  update public.mail_outbox set ticket_id = v where ticket_id = o.id and kind = 'reply' and status in ('queued', 'sending');   -- 还没寄出去的回信跟着邮件串走
+  update public.mail_outbox set ticket_id = v where ticket_id = o.id and kind = 'reply' and status in ('queued', 'sending', 'failed');   -- 还没寄出去的、寄失败的回信跟着邮件串走
   if o.source = 'email' then
     update public.mail_tickets set thread_id = 'old-' || o.id || '-' || o.thread_id where id = o.id;
     update public.mail_tickets set thread_id = o.thread_id where id = v;
@@ -1112,8 +1115,9 @@ language plpgsql security definer set search_path = '' as $$
 begin
   if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限' using errcode = '42501'; end if;
   if not exists (select 1 from public.mail_agents a where a.name = p_agent) then raise exception '客服名单上没有这个人' using errcode = '22023'; end if;
-  update public.mail_messages set agent = p_agent where id = p_id and direction = 'out';
-  if not found then raise exception '找不到这封寄出的信' using errcode = '22023'; end if;
+  if not exists (select 1 from public.mail_messages where id = p_id and direction = 'out') then raise exception '找不到这封寄出的信' using errcode = '22023'; end if;
+  update public.mail_messages set agent = p_agent where id = p_id and (agent is null or (select public.hq_role()) = 'boss');   -- 登记过的只有老板能更正
+  if not found then raise exception '这封已经登记过是谁回的，要更正请找老板' using errcode = '42501'; end if;
 end $$;
 revoke execute on function public.mail_message_by(bigint, text) from public, anon;
 grant execute on function public.mail_message_by(bigint, text) to authenticated;
@@ -1260,3 +1264,6 @@ end $function$;
 -- 旧网页用的入口没有记是谁寄的：网页都改用 mail_reply_send、mail_compose_send 了，不再开放
 revoke execute on function public.mail_reply_queue(bigint, text, jsonb) from authenticated;
 revoke execute on function public.mail_compose_queue(text, text, text, text, text, text, text, jsonb) from authenticated;
+-- 直接新增 mail_outbox 的旧路也收掉（不会记是谁寄的）
+revoke insert on public.mail_outbox from authenticated;
+revoke insert (kind, ticket_id, center_id, subject, body) on public.mail_outbox from authenticated;
