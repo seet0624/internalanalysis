@@ -12,12 +12,12 @@
   // count：倒数到元旦；p：一件一件的东西 [图, 离左边, 离上面, 宽, 高, 怎么动, 几秒一圈]；lit：灯火 [左, 上, 大小]；air：飘的东西和数量；fire：几秒放一次烟花；fly：飞过去的图
   var KIND = {
     xmas: { p: [['xmas', 24, 22, 106, 160, 'lean', 6]], lit: [[77, 30, 46], [62, 62, 14], [90, 74, 14], [70, 98, 16], [98, 114, 15], [52, 120, 14], [79, 140, 16], [111, 148, 14], [40, 148, 14], [66, 78, 12], [84, 122, 12]], air: ['snow', 34], fly: 'sleigh' },
-    newyear: { p: [], count: 1, fire: .9, air: ['star', 14] },
+    newyear: { p: [], count: 1, fire: 3.6, air: ['star', 14] },
     cny: { hang: 1, p: [['branch', 14, 0, 124, 58, 'lean', 7], ['lantern', 72, 26, 50, 149, 'swing', 3.4], ['lantern', 30, 38, 34, 101, 'swing', 2.7]], air: ['petal', 16], fire: 2.4 },
     raya: { hang: 1, p: [['raya1', 6, 0, 42, 154, 'swing', 3.4], ['raya2', 48, 0, 27, 140, 'swing', 2.8], ['raya-moon', 72, 0, 24, 85, 'swing', 2.3], ['raya-lamp', 94, 0, 34, 133, 'swing', 3.9]], air: ['star', 18], fire: 3 },
     deepavali: { p: [['deepavali', 34, 34, 90, 148, 'still', 0]], flame: [[35.5, 85, 7], [48, 84, 10], [111, 84, 10], [123, 85, 7], [78, 98, 7], [44, 172, 7], [78, 169, 10], [106, 172, 7]], air: ['ember', 16], fire: 2.6 },
     wesak: { p: [['wesak', 40, 26, 54, 39, 'drift', 9], ['wesak', 10, 88, 118, 86, 'bob', 5]], air: ['ember', 16] },
-    merdeka: { p: [], flag: 1, fire: 1.7 }
+    merdeka: { p: [], flag: 1, fire: 3.6 }
   };
   function kindOn(day) {
     var hit = MOVE.filter(function (x) { return day >= x[0] && day <= x[1]; })[0] || FIX.filter(function (x) { return day.slice(5) >= x[0] && day.slice(5) <= x[1]; })[0];
@@ -66,17 +66,17 @@
         g.globalAlpha = k === 'star' ? .15 + .75 * Math.pow(Math.sin(a.p), 2) : k === 'ember' ? .85 * Math.min(1, (a.y - H * .45) / 120) : .85; g.fillStyle = k === 'snow' ? (day ? '#8FB0CF' : '#fff') : k === 'petal' ? '#F2657A' : day ? '#D59A2B' : '#FFD27A';
         g.beginPath(); if (k === 'petal') g.ellipse(x, a.y, a.s, a.s * Math.abs(Math.cos(a.p * 1.3)) * .7 + .6, a.p, 0, 7); else g.arc(k === 'star' ? a.x : x, a.y, a.s * (k === 'star' ? .7 : .8), 0, 7); g.fill();
       });
-      if (K.fire && (next -= dt) < 0) { next = K.fire * rnd(.6, 1.4) * (full ? .6 : 1); ups.push({ x: rnd(.15, .85) * W, y: chat || full ? H : H * .8, top: H * (full ? rnd(.1, .45) : chat ? rnd(.2, .55) : rnd(.5, .66)), c: (day ? DAY : COL)[Math.random() * COL.length | 0] }); }
+      if (K.fire && (next -= dt) < 0) { next = K.fire * rnd(.6, 1.4) * (full ? .7 : 1); ups.push({ x: (full && W > 900 ? rnd(.06, .5) : rnd(.15, .85)) * W, y: chat || full ? H : H * .8, top: H * (full ? rnd(.1, .45) : chat ? rnd(.2, .55) : rnd(.5, .66)), c: (day ? DAY : COL)[Math.random() * COL.length | 0] }); }
       g.globalCompositeOperation = day ? 'source-over' : 'lighter'; g.lineCap = 'round';
       ups = ups.filter(function (u) {
-        var v = Math.max(90, (u.y - u.top) * 3.2); u.y -= v * dt; g.globalAlpha = .9; g.strokeStyle = day ? '#C98A12' : '#FFE9B0'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(u.x, u.y); g.lineTo(u.x, u.y + 14); g.stroke();
+        var v = Math.max(60, (u.y - u.top) * 1.7); u.y -= v * dt; g.globalAlpha = .9; g.strokeStyle = day ? '#C98A12' : '#FFE9B0'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(u.x, u.y); g.lineTo(u.x, u.y + 14); g.stroke();
         if (u.y > u.top + 2) return true;
-        bits.push({ x: u.x, y: u.y, vx: 0, vy: 0, t: 0, n: .22, c: '#FFF3CF', f: 1 });
-        for (var i = 0, n = 70, R = Math.min(1, W / 230) * rnd(95, 150) * (full ? 1.5 : 1); i < n; i++) { var r = R * Math.sqrt(rnd(.12, 1)), a = rnd(0, 6.283); bits.push({ x: u.x, y: u.y, vx: Math.cos(a) * r, vy: Math.sin(a) * r, t: 0, n: rnd(1, 2), c: i % 4 ? u.c : day ? '#E0A93A' : '#FFF3CF' }); }
+        bits.push({ x: u.x, y: u.y, vx: 0, vy: 0, t: 0, n: .4, c: '#FFF3CF', f: 1 });
+        for (var i = 0, n = 70, R = Math.min(1, W / 230) * rnd(62, 98) * (full ? 2.3 : 1); i < n; i++) { var r = R * Math.sqrt(rnd(.12, 1)), a = rnd(0, 6.283); bits.push({ x: u.x, y: u.y, vx: Math.cos(a) * r, vy: Math.sin(a) * r, t: 0, n: rnd(2, 3.6), c: i % 4 ? u.c : day ? '#E0A93A' : '#FFF3CF' }); }
         return false;
       });
       bits = bits.filter(function (b) {
-        var d = Math.pow(.18, dt), x = b.x, y = b.y; b.t += dt; b.vx *= d; b.vy = b.vy * d + 34 * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.t > b.n) return false;
+        var d = Math.pow(.32, dt), x = b.x, y = b.y; b.t += dt; b.vx *= d; b.vy = b.vy * d + 20 * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.t > b.n) return false;
         if (b.f) { var z = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, 46); z.addColorStop(0, 'rgba(255,240,200,.75)'); z.addColorStop(1, 'rgba(255,200,120,0)'); g.globalAlpha = 1 - b.t / b.n; g.fillStyle = z; g.fillRect(b.x - 46, b.y - 46, 92, 92); return true; }
         g.globalAlpha = Math.pow(1 - b.t / b.n, .7) * (b.t / b.n > .6 && Math.random() < .35 ? .25 : 1); g.strokeStyle = b.c; g.lineWidth = 1.7; g.beginPath(); g.moveTo(x - b.vx * .13, y - b.vy * .13 - 2); g.lineTo(b.x, b.y); g.stroke(); return true;
       });
