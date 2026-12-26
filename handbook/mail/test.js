@@ -878,6 +878,15 @@ t('谁回的：照寄出那段时间对，直接在 Gmail 回的不乱猜', func
 t('寄信程序：有格式就带 html，附件照旧；没有就只寄文字', function () {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(B.opts({ body: 'x', html: '<b>x</b>' }, ['f']))), { attachments: ['f'], htmlBody: '<b>x</b>' }); assert.deepStrictEqual(JSON.parse(JSON.stringify(B.opts({ body: 'x', html: null }, null))), {});
 });
+t('可能是同一件事：同邮箱同主旨，或同一个长号码', () => {
+  const D = h => new Date(Date.UTC(2026, 11, 26) - h * 36e5).toISOString(), k = (id, o) => ({ id, subject: '订单问题', counterpart: 'a@x.com', created_at: D(0), snippet: '', prev_id: null, ...o }), me = k(1), go = (l, b) => { const g = M.sameThing(me, b || '', l); return g && [g.t.id, g.dup]; };
+  assert.deepStrictEqual(go([k(2, { subject: 'Re: 回复： 订单问题', counterpart: 'A@x.com' })]), [2, true]);
+  assert.strictEqual(go([k(2, { created_at: D(15 * 24) }), k(3, { subject: '别的' }), k(4, { counterpart: 'b@x.com' }), k(5, { prev_id: 1 }), me]), null);
+  assert.strictEqual(M.sameThing(k(1, { subject: '' }), '', [k(2, { subject: 'Re:' })]), null);   // 没有主旨的不算一样
+  assert.deepStrictEqual(go([k(2, { counterpart: 'b@x.com', subject: '问 2026122600001 的事' })], '单号2026122600001，谢谢'), [2, false]);
+  assert.strictEqual(go([k(2, { counterpart: 'b@x.com', subject: '电话 +60123456789' })], '电话 +60123456789 短号 123456789'), null);   // 电话、短的号码不算
+});
+
 t('tplParts: 模版预览把格子标出来（自动填的、要自己换的）', function () {
   assert.deepStrictEqual(M.tplParts('Dear [Student Name],\nReason: [ Reason ].'),
     [['Dear ', ''], ['[Student Name]', 'auto'], [',\nReason: ', ''], ['[ Reason ]', 'fill'], ['.', '']]);

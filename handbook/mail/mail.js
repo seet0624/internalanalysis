@@ -213,6 +213,19 @@
 
   // 已解决（已关闭）3 天内还能改状态：还剩多少毫秒；没有解决时间的（通知服务中心）不锁
   function lockLeft(t, now) { return t.solved_at ? ms(t.solved_at) + 3 * DAY - (now || Date.now()) : Infinity; }
+  // 可能是同一件事：同一个邮箱、相差两星期内、主旨一样（可以标成重复）；或两边有同一个 10 位以上的号码，多半是订单号
+  function plainSubject(s) { return String(s || '').toLowerCase().replace(/^(\s*(re|fw|fwd|回复|答复|转发)\s*[:：])+/, '').replace(/\s+/g, ' ').trim(); }
+  function longNumbers(s) { return String(s || '').match(/(^|[^\d+])\d{10,24}(?!\d)/g) || []; }
+  function sameThing(t, body, list) {
+    var mine = longNumbers([t.subject, t.snippet, body].join(' ')).map(function (x) { return x.replace(/\D/g, ''); }), sj = plainSubject(t.subject), best = null;
+    list.forEach(function (x) {
+      if (x.id === t.id || x.prev_id === t.id || t.prev_id === x.id) return;
+      var same = !!t.counterpart && t.counterpart.toLowerCase() === String(x.counterpart || '').toLowerCase(), near = same && sj && plainSubject(x.subject) === sj && Math.abs(ms(t.created_at) - ms(x.created_at)) <= 14 * DAY;
+      var no = longNumbers([x.subject, x.snippet].join(' ')).map(function (y) { return y.replace(/\D/g, ''); }).filter(function (y) { return mine.indexOf(y) >= 0; })[0];
+      if ((near || no) && (!best || (same && !best.dup))) best = { t: x, dup: same, why: near ? '同一个邮箱，主旨一样' : (same ? '同一个邮箱，' : '不同的人，') + '信里有同一个号码 ' + no };
+    });
+    return best;
+  }
   // 寄信前一定要有的，缺哪些
   function needs(t) { return [t.assignee ? '' : '负责人', t.category ? '' : '服务类型'].filter(Boolean); }
 
@@ -403,6 +416,6 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { lockLeft: lockLeft, needs: needs, whoSent: whoSent, whoSentAll: whoSentAll, tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, greet: greet, greeted: greeted, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
+  return { sameThing: sameThing, lockLeft: lockLeft, needs: needs, whoSent: whoSent, whoSentAll: whoSentAll, tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, greet: greet, greeted: greeted, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
     PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, arrived: arrived, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });
