@@ -1463,6 +1463,7 @@ begin
       returning id, (xmax = 0) into tid, fresh;
     for m in select value from jsonb_array_elements(t -> 'messages') limit 50 loop
       continue when coalesce(m ->> 'id', '') = '';
+      select x.id into tid from public.mail_tickets x where x.thread_id = left(t ->> 'id', 100);   -- 每封都从这个邮件串的工单算起：上一封可能搬去主工单了，这一封不一定是同一个人
       f := public.mail_addr(m ->> 'from');
       continue when f <> v_me and public.mail_is_system(f);
       d := case when f = v_me then 'out' else 'in' end;
