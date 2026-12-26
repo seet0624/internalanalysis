@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>未提交订单提醒 · 提醒服务中心</title>
-<script src="../../hq/auth.js?v=20261226d" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261226k" data-nobadge></script>
 <script src="../../hq/update.js?v=20261225a"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script>
@@ -13,7 +13,7 @@ if (window.top === window) { if (HQAuth.session()) location.replace('../#notice'
 else { document.documentElement.setAttribute('data-in', ''); window.addEventListener('storage', function (e) { if (e.key === 'hq-theme') document.documentElement.setAttribute('data-theme', HQAuth.theme()); }); }
 </script>
 <link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
-<link rel="stylesheet" href="../../hq/gold.css?v=20261226d">
+<link rel="stylesheet" href="../../hq/gold.css?v=20261226k">
 <style>:root{--g-kai:"Noto Serif SC Web","Songti SC","SimSun",serif;--g-brush:var(--g-kai)}
 /* 两页同一套：标题宋体，内文和按钮黑体（跟门户、邮件工单一样） */
 :is(.in-hero h1,.set h2){font-family:var(--g-kai)}:root :is(.btn.primary,.btn.pri,.g-btn3d,.gn-acts button){font-family:var(--sans);font-weight:600}</style>
@@ -521,11 +521,11 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     });
   }
   function save(b, make, name) {
-    var was = b.textContent; b.disabled = true; b.textContent = '正在准备…';
+    var was = b.textContent; b.disabled = true; b.textContent = '正在准备…'; var end = gFx('load', b);
     excel().then(make).then(function (buf) {
-      var a = el('a'); a.href = URL.createObjectURL(new Blob([buf], { type: XLSX_MIME })); a.download = name; a.click();
+      var a = el('a'); a.href = URL.createObjectURL(new Blob([buf], { type: XLSX_MIME })); a.download = name; a.click(); end(true);
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
-    }).catch(function (e) { fail('Excel 没做出来：' + e.message); }).then(function () { b.disabled = false; b.textContent = was; });
+    }).catch(function (e) { end(false); fail('Excel 没做出来：' + e.message); }).then(function () { b.disabled = false; b.textContent = was; });
   }
   // 名单上只有编号、没有名称的中心：称呼用文件里的名称
   function named(c) { var o = odOf(c); return o && o.name && !Mail.centerText(c) ? Object.assign({}, c, { name: o.name }) : c; }

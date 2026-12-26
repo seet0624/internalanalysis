@@ -275,6 +275,50 @@
     var did = false, go = function () { if (!did) { did = true; fn(); } };
     setTimeout(go, DUSK / 2); setTimeout(function () { try { go(); } finally { d.remove(); } }, DUSK + 40);
   };
+  // 按钮小动画（只是画面，不挡按键）。sent：纸飞机飞走、打勾；solved：信封盖上、跳出勾；load：右上角转圈，回传 end(成功没有)
+  var BTN = {
+    sent: '<i class="c"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><svg class="t" viewBox="0 0 200 130"><path pathLength="1" d="M4 126C60 122 120 90 178 22"/></svg><svg class="f" viewBox="0 0 24 24"><path d="M22 2 2 9l9 4 4 9z"/><path d="M22 2 11 13"/></svg>',
+    solved: '<svg viewBox="0 0 120 120"><circle class="h" cx="60" cy="62" r="50"/><path class="b" d="M26 50h68v42a5 5 0 0 1-5 5H31a5 5 0 0 1-5-5z"/><path class="u" d="M26 50 60 24l34 26z"/><g class="l"><rect x="34" y="30" width="52" height="44" rx="3"/><path d="M42 40h36M42 48h36M42 56h22"/></g><path class="p" d="M26 50l34 26 34-26v42a5 5 0 0 1-5 5H31a5 5 0 0 1-5-5z"/><path class="d" d="M26 50h68L60 77z"/><g class="k"><circle cx="93" cy="93" r="15"/><path pathLength="1" d="M86 93.5l5 5 9-10"/></g></svg>',
+    load: '<svg viewBox="0 0 24 24"><circle class="o" cx="12" cy="12" r="9"/><circle class="a" cx="12" cy="12" r="9" pathLength="1"/><path pathLength="1" d="M7.5 12.4l3 3 6-6.4"/></svg>'
+  };
+  window.gFx = function (kind, at) {
+    var none = function () {}, r = at && at.getBoundingClientRect();
+    if (!r || !r.width || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return none;
+    if (!document.getElementById('gFxCss')) { var st = document.createElement('style'); st.id = 'gFxCss'; st.textContent = fxCss(); document.head.appendChild(st); }
+    var e = document.createElement('div'), load = kind === 'load'; e.className = 'g-fx ' + kind; e.setAttribute('aria-hidden', 'true'); e.innerHTML = BTN[kind];
+    (load && at.closest('dialog[open]') || document.body).appendChild(e);   // 开着的弹窗在最上层，要放进去才看得到
+    if (!load) {
+      if (kind === 'sent') { e.style.width = r.width + 'px'; e.style.height = r.height + 'px'; e.style.left = r.left + 'px'; e.style.top = r.top + 'px'; e.style.setProperty('--r', getComputedStyle(at).borderRadius); }
+      else { e.style.left = r.left + r.width / 2 + 'px'; e.style.top = innerHeight / 2 + 'px'; }
+      setTimeout(function () { e.remove(); }, 1800); return none;
+    }
+    (function follow() {   // 等的时候可能会卷动、按钮可能被重画
+      if (!e.isConnected) return;
+      if (!at.isConnected) return e.remove();
+      var q = at.getBoundingClientRect(); e.style.left = q.right + 'px'; e.style.top = q.top + 'px'; requestAnimationFrame(follow);
+    })();
+    return function (ok) { if (!ok) return e.remove(); e.classList.add('ok'); setTimeout(function () { e.remove(); }, 1400); };
+  };
+  function fxCss() {
+    return '.g-fx{position:fixed;z-index:2147483000;pointer-events:none}.g-fx svg{display:block;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}' +
+      '.g-fx.sent .c{position:absolute;inset:0;display:grid;place-items:center;border-radius:var(--r);background:linear-gradient(180deg,#2A211A,#120E0B);box-shadow:inset 0 0 0 1px #C9A668,0 8px 22px -10px rgba(201,166,104,.9);animation:gfxHold 1.7s both}' +
+      '.g-fx.sent .c svg{width:22px;height:22px;stroke:#F3D9A4;stroke-width:2.6}.g-fx.sent .c path{stroke-dasharray:1;animation:gfxDraw .35s .55s both ease-out}' +
+      '.g-fx.sent .t{position:absolute;left:50%;bottom:50%;width:200px;height:130px;stroke:#D9B36C;stroke-width:2;filter:drop-shadow(0 0 5px rgba(240,200,120,.8))}.g-fx.sent .t path{stroke-dasharray:.4 1.6;animation:gfxTrail .95s .08s both cubic-bezier(.45,0,.7,.6)}' +
+      '.g-fx.sent .f{position:absolute;left:calc(50% - 13px);top:calc(50% - 13px);width:26px;height:26px;fill:#E9CB90;stroke:#5A431C;stroke-width:1.2;filter:drop-shadow(0 4px 8px rgba(60,40,10,.45));animation:gfxFly .95s both cubic-bezier(.45,0,.7,.6)}' +
+      '.g-fx.solved{width:190px;height:190px;margin:-95px 0 0 -95px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#2B2119,#0E0B09 72%);box-shadow:inset 0 0 0 1px rgba(217,179,108,.75),0 30px 70px -24px rgba(0,0,0,.7);animation:gfxPop 1.75s both}' +
+      '.g-fx.solved svg{width:142px;height:142px}.g-fx.solved .h{stroke:#D9B36C;stroke-width:1.2;transform-origin:60px 62px;animation:gfxHalo .7s .95s both ease-out}' +
+      '.g-fx.solved :is(.b,.u){fill:#8A6A32}.g-fx.solved .p{fill:#D9B36C;stroke:#A98243;stroke-width:1}.g-fx.solved .d{fill:#EFD49C;stroke:#A98243;stroke-width:1}' +
+      '.g-fx.solved .l rect{fill:#FFFBF2}.g-fx.solved .l path{stroke:#C9B48C;stroke-width:2}.g-fx.solved .l{animation:gfxLetter .5s .15s both cubic-bezier(.5,0,.3,1)}' +
+      '.g-fx.solved .u{transform-origin:60px 50px;animation:gfxUp .16s .62s both linear}.g-fx.solved .d{transform-origin:60px 50px;animation:gfxDown .22s .78s both cubic-bezier(.3,.8,.4,1.2)}' +
+      '.g-fx.solved .k{transform-origin:93px 93px;animation:gfxBadge .4s .95s both cubic-bezier(.3,1.6,.5,1)}.g-fx.solved .k circle{fill:#2F9468;stroke:#0E0B09;stroke-width:3}.g-fx.solved .k path{stroke:#fff;stroke-width:3;stroke-dasharray:1;animation:gfxDraw .25s 1.12s both}' +
+      '.g-fx.load{width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#17120E;box-shadow:0 4px 12px -3px rgba(0,0,0,.5);animation:gfxIn .2s both}.g-fx.load svg{width:26px;height:26px;stroke-width:2.2}.g-fx.load .o{stroke:rgba(217,179,108,.28)}.g-fx.load .a{stroke:#EBC983;stroke-dasharray:.28 .72;transform-origin:12px 12px;animation:gfxSpin .8s linear infinite}.g-fx.load path{stroke:#fff;stroke-width:2.6;stroke-dasharray:1;stroke-dashoffset:1}' +
+      '.g-fx.load.ok{background:#2F9468;animation:gfxOk 1.4s both}.g-fx.load.ok circle{opacity:0}.g-fx.load.ok path{animation:gfxDraw .3s .1s both}' +
+      '@keyframes gfxDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes gfxHold{0%,100%{opacity:0}7%,84%{opacity:1}}@keyframes gfxTrail{0%{stroke-dashoffset:.4;opacity:1}75%{opacity:1}100%{stroke-dashoffset:-1;opacity:0}}' +
+      '@keyframes gfxFly{0%{transform:rotate(12deg) scale(.7);opacity:0}12%{opacity:1}20%{transform:translate(6px,0) rotate(34deg)}50%{transform:translate(72px,-22px) rotate(20deg)}80%{opacity:1}100%{transform:translate(178px,-108px) rotate(2deg) scale(.7);opacity:0}}' +
+      '@keyframes gfxPop{0%{opacity:0;transform:scale(.8)}10%{opacity:1;transform:none}85%{opacity:1;transform:none}100%{opacity:0;transform:scale(.94)}}@keyframes gfxHalo{0%{opacity:0;transform:scale(.7)}30%{opacity:1}100%{opacity:0;transform:scale(1.35)}}' +
+      '@keyframes gfxLetter{from{transform:translateY(-16px)}to{transform:translateY(20px)}}@keyframes gfxUp{to{transform:scaleY(0)}}@keyframes gfxDown{from{transform:scaleY(0)}to{transform:none}}@keyframes gfxBadge{from{transform:scale(0)}to{transform:none}}' +
+      '@keyframes gfxIn{from{opacity:0;transform:scale(.5)}}@keyframes gfxSpin{to{transform:rotate(1turn)}}@keyframes gfxOk{0%{transform:scale(.8)}14%{transform:scale(1.18)}24%,82%{transform:none;opacity:1}100%{opacity:0;transform:scale(.8)}}';
+  }
   function duskCss() {
     var K = {   // 0% 是白天、100% 是夜晚
       Veil: '0%,100%{opacity:0}24%,76%{opacity:1}', Night: '0%,30%{opacity:0}62%,100%{opacity:1}', Line: '0%,24%{opacity:.35}48%{opacity:.5}78%,100%{opacity:1}',

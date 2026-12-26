@@ -725,6 +725,30 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     const s = await open('handbook/mail/', 'shuyics', { still: true }); await s.locator('.g-prof-btn').click(); await s.locator('[data-pm=theme]').click(); ok('减少动态：直接换', await s.evaluate(() => !document.getElementById('gDusk') && document.documentElement.getAttribute('data-theme') === 'dark'));
     const w = await open('name/', 'dongfangcs'); await w.locator('.g-prof-btn').click(); const was = await w.evaluate(() => document.body.classList.contains('light')); await w.locator('[data-pm=theme]').click(); await w.waitForFunction(b => document.body.classList.contains('light') !== b, was); ok('名字审核也有，方向对', await w.locator('#gDusk').getAttribute('data-to') === (was ? 'dark' : 'light'));
   });
+  test('按钮小动画：寄出、下载、已解决', async () => {
+    const go = async (o) => {
+      const p = await open('handbook/mail/', 'shuyics', o), bad = {}, iso = h => new Date(Date.now() - h * 36e5).toISOString(), fx = k => p.locator('.g-fx.' + k).count();
+      const T = [{ id: 201, subject: '假主旨', counterpart: 'fake@example.com', counterpart_name: '假学员', status: 'doing', category: '订单查询', priority: 'medium', source: 'email', assignee: '假甲', created_at: iso(9), updated_at: iso(1), last_msg_at: iso(1), unread: false, solved_at: null, prev_id: null }];
+      await p.context().route(u => /\/rest\/v1\//.test(u.pathname), async r => {
+        const q = r.request(), u = decodeURIComponent(q.url()), H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }; let j = [];
+        for (const k of ['mail_file_get', 'mail_reply_send', 'PATCH']) if (q.method() !== 'OPTIONS' && (u.includes(k) || q.method() === k)) { await new Promise(s => setTimeout(s, 400)); if (bad[k]) return r.fulfill({ status: 500, headers: H, json: { message: '假故障' } }); }
+        if (q.method() === 'PATCH') { Object.assign(T[0], q.postDataJSON()); j = T; } else if (/mail_file_get/.test(u)) j = { name: '假资料.xlsx', data: Buffer.from('fake').toString('base64') }; else if (/rpc\//.test(u)) j = 1;
+        else if (/mail_tickets\?/.test(u)) j = /prev_id=eq/.test(u) || (!/[?&]id=eq/.test(u) && /in\.\(new/.test(u) === (T[0].status === 'done')) ? [] : T; else if (/mail_agents\?/.test(u)) j = [{ id: 1, name: '假甲', active: true }]; else if (/mail_categories\?/.test(u)) j = [{ id: 1, name: '订单查询', keywords: '', active: true, sort: 1 }];
+        else if (/mail_files\?/.test(u)) j = [{ id: 9, message_id: 1, name: '假资料.xlsx', size: 20480 }]; else if (/mail_messages\?/.test(u)) j = [{ id: 1, direction: 'in', from_addr: '假学员 <fake@example.com>', to_addr: 'x@example.com', body: '假内容', sent_at: iso(3), files: 1 }];
+        r.fulfill({ status: 200, headers: H, json: j });
+      });
+      await p.evaluate(() => localStorage.setItem('shuyi-mail-me', '假甲')); await p.goto(base + 'handbook/mail/#t/201'); await p.reload(); await p.locator('.att').waitFor(); await p.waitForTimeout(400);
+      return { p, bad, fx, shut: async () => { await p.locator('dialog.g-notice[open] .gn-ok').click(); await p.waitForTimeout(400); } };
+    };
+    const { p, bad, fx, shut } = await go({});
+    bad.mail_file_get = 1; await p.locator('.att').click(); await p.waitForTimeout(150); ok('下载中：转圈', await fx('load') === 1 && await fx('ok') === 0); await p.locator('dialog.g-notice[open]').waitFor(); ok('下载失败：不打勾', await fx('load') === 0); await shut();
+    bad.mail_file_get = 0; const dl = p.waitForEvent('download'); await p.locator('.att').click(); await dl; await p.waitForTimeout(100); ok('下载好了：打勾，然后自己拿掉', await fx('ok') === 1); await p.waitForFunction(() => !document.querySelector('.g-fx'), null, { timeout: 4000 });
+    bad.mail_reply_send = 1; await p.fill('#reply', '您好，内容'); await p.locator('#send').click(); await p.locator('dialog.g-notice[open]').waitFor(); ok('没寄成：纸飞机不飞', await fx('sent') === 0); await shut();
+    bad.mail_reply_send = 0; await p.locator('#send').click(); ok('还没排进去：不飞', await fx('sent') === 0); await p.locator('.g-fx.sent').waitFor({ timeout: 3000 }); ok('排进去了才飞，不挡按键', await p.locator('.g-fx.sent').evaluate(e => getComputedStyle(e).pointerEvents === 'none' && !!e.querySelector('svg.f') && !e.textContent)); await p.waitForFunction(() => !document.querySelector('.g-fx'), null, { timeout: 4000 });
+    bad.PATCH = 1; await p.locator('#solve').click(); await p.locator('dialog.g-notice[open] .gn-ok').click(); await p.waitForFunction(() => /改不了/.test((document.querySelector('dialog.g-notice[open]') || {}).innerText || '')); ok('改不成：信封不盖', await fx('solved') === 0); await shut();
+    bad.PATCH = 0; await p.locator('#solve').click(); await p.locator('dialog.g-notice[open] .gn-ok').click(); await p.locator('.g-fx.solved').waitFor({ timeout: 3000 }); ok('标成已解决：信封盖上', true); await p.waitForFunction(() => !document.querySelector('.g-fx'), null, { timeout: 4000 }); ok('没有程序错误', !p.errs.length, p.errs);
+    const s = await go({ still: true }); await s.p.fill('#reply', '您好，内容'); await s.p.locator('#send').click(); await s.p.waitForFunction(() => document.getElementById('reply').value === ''); ok('减少动态：照样寄出，不播', await s.fx('sent') === 0);
+  });
   test('退出的门', async () => {
     const p = await open('handbook/mail/'), d = p.locator('dialog.g-notice[open]'), out = () => p.evaluate(() => { HQAuth.confirmLogout(); }), on = () => p.evaluate(() => !!localStorage.getItem('hq-session')), turned = () => p.locator('.gn-dp').evaluate(e => getComputedStyle(e).transform !== 'none');
     await out(); ok('门先关着', !(await turned())); await d.locator('.gn-ok').hover(); await p.waitForTimeout(450); ok('指到退出：开一条缝', await turned());

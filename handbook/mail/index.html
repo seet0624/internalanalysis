@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>邮件工单 · 海外门户</title>
-<script src="../../hq/auth.js?v=20261226d" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261226k" data-nobadge></script>
 <script src="../../hq/festive.js?v=20261226a" data-side="#nav.nav" data-chat="#msgs" defer></script>
 <script src="../../hq/update.js?v=20261225a"></script>
 <script src="../../hq/side.js?v=20261225c" data-min="901"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
-<link rel="stylesheet" href="../../hq/gold.css?v=20261226d">
+<link rel="stylesheet" href="../../hq/gold.css?v=20261226k">
 <link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
 <style>
 /* 邮件工单（客服工单系统）：寄到 Gmail（csshuyi5796）的信变成工单，在这里分派、回信、写内部备注、看报表。
@@ -1449,15 +1449,16 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   }
   function save(x) { var a = el('a'); a.href = x.url; a.download = x.name; document.body.appendChild(a); a.click(); a.remove(); }
   function download(f, btn) {
-    btn.disabled = true;
-    getFile(f).then(save).catch(function (e) { if (e.message !== 'no-cloud') fail('附件下载不了（' + e.message + '），请到 Gmail 下载'); })
+    btn.disabled = true; var end = gFx('load', btn);
+    getFile(f).then(function (x) { save(x); end(true); }).catch(function (e) { end(false); if (e.message !== 'no-cloud') fail('附件下载不了（' + e.message + '），请到 Gmail 下载'); })
       .then(function () { btn.disabled = false; });
   }
   function view(f, btn) {
     if ($('viewer').open) return;
-    btn.disabled = true;
+    btn.disabled = true; var end = gFx('load', btn);
     getFile(f).then(function (x) {
-      if (!x.type) return save(x);
+      if (!x.type) { save(x); return end(true); }
+      end(false);   // 会开看图窗，不用打勾
       var body = clear($('vBody'));
       if (x.type === 'application/pdf') {
         body.appendChild(el('p', 'v-hint', '手机上可能只看得到第一页，请按「新分页打开」看全部。'));
@@ -1466,10 +1467,10 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       $('vName').textContent = x.name; $('vSize').textContent = Mail.size(f.size);
       $('vOpen').href = x.url; state.viewing = x;
       $('viewer').showModal();
-    }).catch(function (e) { if (e.message !== 'no-cloud') fail('附件打不开（' + e.message + '），请到 Gmail 看'); })
+    }).catch(function (e) { end(false); if (e.message !== 'no-cloud') fail('附件打不开（' + e.message + '），请到 Gmail 看'); })
       .then(function () { btn.disabled = false; });
   }
-  $('vSave').addEventListener('click', function () { if (state.viewing) save(state.viewing); });
+  $('vSave').addEventListener('click', function () { if (state.viewing) { save(state.viewing); gFx('load', this)(true); } });
   $('vClose').addEventListener('click', function () { $('viewer').close(); });
   $('viewer').addEventListener('close', function () { clear($('vBody')); state.viewing = null; });
   $('viewer').addEventListener('click', function (e) { if (e.target === this) this.close(); });
@@ -1746,6 +1747,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var t = state.open; if (!t) return;
     patch('mail_tickets?id=eq.' + t.id, p).then(function () {
       Object.assign(t, p); if (p.status) t.solved_at = isDone(t) ? new Date().toISOString() : null;
+      if (p.status === 'done' && state.open && state.open.id === t.id) gFx('solved', document.querySelector('.tk-main'));
       toast(msg || '已更新'); loadTickets().catch(report);   // 重新整理失败不算没改到
     }, function (e) { fillTicket(t); if (e && e.message !== 'no-cloud') fail(Mail.ticketNo(t) + ' 改不了：' + e.message); });
   }
@@ -1958,6 +1960,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
         d.files = d.files.filter(keep); if (!note && !(here ? $('reply').value : d.text).trim()) { d.tplBody = ''; d.tplText = ''; }   // 等的时候又套了模版：留着，[ ] 没换掉才挡得住
         if (here) renderFiles(); else if (!d.text && !d.files.length) delete state.drafts[t.id];
       }
+      if (!note && here) gFx('sent', btn);
       if (!note) dropFiles(files); if (here) { if (!$('reply').value) $('rHi').checked = true; rHello(); }
       if (!here) renderSideList();
       toast(note ? '内部备注存好了（学员看不到）' : '回信排队了，几分钟内由 Gmail 寄出' + (more ? '。你接着写的字还在，粗体、颜色这些要再选一次' : ''));
@@ -2058,6 +2061,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
           p_files: state.nFiles.map(function (f, i) { return { name: f.name, mime: f.type || 'application/octet-stream', data: data[i] }; }) });
       }) : rpc('mail_ticket_create', { p_subject: subj, p_name: $('nName').value, p_email: $('nEmail').value, p_category: $('nCat').value, p_priority: $('nPri').value, p_note: $('nNote').value, p_agent: me || null });
       return go.then(function (id) {
+        if (mail) gFx('sent', ok);
         $('newDlg').close(); dropFiles(state.nFiles);
         toast(mail ? '信排队了，几分钟内由 Gmail 寄出；学员回信会进这张工单' : (me ? '工单建立了，由 ' + me + ' 负责' : '工单建立了（还没指派）'));
         return Promise.all([loadQueue(), loadTickets()]).catch(report).then(function () { location.hash = '#t/' + id; });
