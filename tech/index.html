@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>技术单 · 五行</title>
 <script src="../hq/auth.js?v=20261226k" data-nobadge></script>
-<script src="../hq/festive.js?v=20261226a" data-side=".g-side" defer></script>
+<script src="../hq/festive.js?v=20261227a" data-side=".g-side" defer></script>
 <script src="../hq/side.js?v=20261225c" data-min="1000"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script src="../hq/tool-kit.js?v=20261127a"></script>
@@ -106,11 +106,6 @@ p{margin:0}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 
 /* upload */
-.drop{position:relative;border:2px dashed var(--field);border-radius:20px;background:var(--surface);padding:48px 20px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;cursor:pointer}
-.drop.over{border-color:var(--accent);background:var(--accent-soft)}
-.drop input{position:absolute;width:1px;height:1px;opacity:0}
-.drop .big{font-size:20px;font-weight:700}
-.drop .fake{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 28px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:16px}
 .loaded{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .loaded ul{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
 .loaded li{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--sunk);color:var(--muted);overflow-wrap:anywhere}
@@ -293,12 +288,6 @@ table.dl .fn{overflow-wrap:anywhere}
 .recon .bad{color:var(--crit)}.recon .good{color:var(--ok)}
 .inline-in{min-height:44px;padding:0 12px;border:1px solid var(--field);border-radius:10px;background:var(--surface);font-size:18px;font-weight:700;width:100%;max-width:200px;min-width:0;flex:1 1 140px}
 /* 检查员工的单 */
-.drop.ck-drop{overflow:hidden;align-items:flex-start;text-align:left;padding:44px 48px;min-height:230px;justify-content:center;isolation:isolate}
-.drop.ck-drop::after{content:"";position:absolute;z-index:-1;inset:0 0 0 auto;aspect-ratio:3/2;background:url(check-art.webp) center/cover no-repeat;mix-blend-mode:multiply;-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)}
-.ck-dt{display:flex;flex-direction:column;gap:6px;max-width:52%}
-.drop.ck-mini{flex-direction:row;align-items:center;min-height:0;padding:12px 16px;gap:14px;border-width:1.5px}
-.drop.ck-mini::after{display:none}
-.drop.ck-mini .ck-dt{max-width:none;gap:2px}.drop.ck-mini .big{font-size:15px}.drop.ck-mini .fake{margin-left:auto;min-height:40px;padding:0 18px;font-size:14px}
 .ck-sum{padding:16px 18px;display:grid;gap:12px}
 .ck-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .ck-stat{padding:12px 14px;border-radius:12px;background:var(--sunk);display:flex;align-items:baseline;gap:6px}
@@ -324,9 +313,8 @@ table.dl .fn{overflow-wrap:anywhere}
 .ck-list li{position:relative;padding:8px 12px 8px 28px;border-radius:10px;background:var(--crit-bg);color:var(--crit-ink);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .ck-list li::before{content:"";position:absolute;left:12px;top:15px;width:6px;height:6px;border-radius:50%;background:currentColor}
 .ck-list-ask li{background:var(--warn-bg);color:var(--warn)}
-:root[data-theme="dark"] .drop.ck-drop::after{mix-blend-mode:luminosity;opacity:.12}
-@media (max-width:640px){.ck-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.drop.ck-drop:not(.ck-mini){padding:28px 20px}.ck-dt{max-width:none}.drop.ck-drop::after{opacity:.22}
-  .drop.ck-mini{justify-content:space-between}.drop.ck-mini .ico,.drop.ck-mini .small{display:none}.drop.ck-mini .ck-dt{flex:1;min-width:0}.ck-head{flex-wrap:wrap}.ck-tags{justify-content:flex-start;padding-left:46px}}
+@media (max-width:640px){.ck-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ck-head{flex-wrap:wrap}.ck-tags{justify-content:flex-start;padding-left:46px}}
 .warnbox{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-radius:14px;background:var(--warn-bg);color:var(--warn)}
 .warnbox ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
 .go{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
@@ -393,7 +381,7 @@ table.dl .fn{overflow-wrap:anywhere}
 .g-note h2,.summary h2{display:flex;align-items:center;gap:8px}
 .g-note h2 svg{width:20px;height:20px;color:var(--accent)}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261226k">
+<link rel="stylesheet" href="../hq/gold.css?v=20261227a">
 </head>
 <body class="g-pat">
 
@@ -438,6 +426,7 @@ table.dl .fn{overflow-wrap:anywhere}
   function normDate(d) { return String(d || '').trim().replace(/[\-\/]/g, '.').replace(/^0(\d)\./, '$1.').replace(/\.0(\d)\./, '.$1.'); }
 
   var ICON = {
+    folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg>',
     cal: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
     up: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17H6a4 4 0 0 1-.5-7.97A6 6 0 0 1 17.3 7.5 4.5 4.5 0 0 1 18 16.9"/><path d="M12 12v9M8.5 15.5L12 12l3.5 3.5"/></svg>',
     dl: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>',
@@ -851,9 +840,10 @@ table.dl .fn{overflow-wrap:anywhere}
   function viewCheck() {
     var res = state.check, h = '<div class="page"><div class="narrow" style="max-width:1100px">';
     // 有结果时上传框缩成一条，结果往上
-    h += '<label class="drop ck-drop' + (res ? ' ck-mini' : '') + '" id="cdrop"><span class="ico">' + ICON.audit + '</span><span class="ck-dt"><span class="big">' + (res ? '再拖一批进来' : '把员工做好的技术单拖到这里') + '</span>' +
-      '<span class="small">一个或多个 .xlsx，或整包 .zip。只在你的电脑里检查，不会上传</span></span>' +
-      '<span class="fake">选择文件</span><input id="cpick" type="file" multiple accept=".xlsx,.zip"></label>';
+    h += '<label class="pk-drop' + (res ? ' mini' : '') + '" id="cdrop"><div class="pk-seal">' + ICON.audit + '</div>' +
+      '<div><h2 class="pk-brush">' + (res ? '再放一批进来' : '把员工做好的技术单放进来') + '</h2><p class="pk-cap">一个或多个 .xlsx，或整包 .zip。只在你的电脑里检查，不会上传。</p></div>' +
+      '<span class="pk-btn" aria-hidden="true">' + ICON.folder + '选择文件</span><input id="cpick" type="file" multiple accept=".xlsx,.zip" aria-label="选择文件">' +
+      '<ol class="pk-steps"><li><b>1</b>放进来</li><li><b>2</b>自动检查</li><li><b>3</b>看哪里漏了</li><li><b>4</b>给员工改</li></ol></label>';
     if (state.checkBusy) h += '<div class="status" role="status"><span class="spin" aria-hidden="true"></span>正在检查……</div>';
     if (state.checkError) h += '<div class="error" role="alert">' + esc(state.checkError) + '</div>';
     if ((state.checkNotes || []).length) h += '<div class="warnbox"><ul>' + state.checkNotes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
@@ -996,12 +986,10 @@ table.dl .fn{overflow-wrap:anywhere}
     if (!hasRes) h += '<section class="g-hero"><h2>技术单审核</h2><p>把今天的技术单拖进来：自动标红字、列出要你决定的事、分好文件再下载</p></section>';
     if (hasRes) h += '<section class="card pad loaded"><div style="min-width:0"><b>已上传 ' + state.inputs.length + ' 个技术单</b><ul>' + state.inputs.map(function (f) { return '<li>' + esc(f.name) + '</li>'; }).join('') + '</ul></div>' +
       '<div class="acts"><button type="button" class="btn" data-reset>清空重来</button><button type="button" class="btn primary" data-view="review" data-filter="todo">回工作台</button></div></section>';
-    h += '<label class="drop g-drop" id="drop"><img class="g-drop-art" src="../hq/brand/upload-art.svg" alt="" width="250" height="183"><span class="g-drop-txt">' +
-      '<span class="big">' + (hasRes ? '再拖文件进来（会合在一起审核）' : '把今天的技术单拖进来') + '</span>' +
-      '<span class="small">可以一次放多个 .xlsx、或者整包 .zip。所有处理都会在你的电脑里完成，不会上传到网上。</span>' +
-      '<span class="fake g-btn3d">' + ICON.up + '选择文件</span>' +
-      '<span class="small g-tip">名册展示写了简体 / 繁体就是海外单；没有名册展示这一栏才看文件名有没有 H</span></span>' +
-      '<input id="pick" type="file" multiple accept=".xlsx,.zip"></label>';
+    h += '<label class="pk-drop' + (hasRes ? ' mini' : '') + '" id="drop"><div class="pk-seal">' + ICON.folder + '</div>' +
+      '<div><h2 class="pk-brush">' + (hasRes ? '再放文件进来（会合在一起审核）' : '把今天的技术单放进来') + '</h2><p class="pk-cap">可以一次放多个 .xlsx，或者整包 .zip。所有处理都会在你的电脑里完成，不会上传到网上。名册展示写了简体 / 繁体就是海外单；没有名册展示这一栏才看文件名有没有 H。</p></div>' +
+      '<span class="pk-btn" aria-hidden="true">' + ICON.folder + '选择文件</span><input id="pick" type="file" multiple accept=".xlsx,.zip" aria-label="选择文件">' +
+      '<ol class="pk-steps"><li><b>1</b>放进来</li><li><b>2</b>自动标红字</li><li><b>3</b>决定要问的事</li><li><b>4</b>分好文件下载</li></ol></label>';
     h += settingsCard();
     if (!hasRes) h += '<section class="feats" aria-label="会做什么">' +
       feat('var(--crit-bg)', '<path d="M4 20h4l10-10-4-4L4 16v4z" fill="none" stroke="var(--crit)" stroke-width="1.8" stroke-linejoin="round"/>', '自动标红字', '子时、家人姓名、加急、起名要求……只改字体颜色，不动格式') +
