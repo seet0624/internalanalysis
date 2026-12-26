@@ -16,7 +16,7 @@ else { document.documentElement.setAttribute('data-in', ''); window.addEventList
 <link rel="stylesheet" href="../../hq/gold.css?v=20261225g">
 <style>:root{--g-kai:"Noto Serif SC Web","Songti SC","SimSun",serif;--g-brush:var(--g-kai)}
 /* 两页同一套：标题宋体，内文和按钮黑体（跟门户、邮件工单一样） */
-.in-hero h1{font-family:var(--g-kai)}:root :is(.btn.primary,.btn.pri,.g-btn3d){font-family:var(--sans);font-weight:600}</style>
+:is(.in-hero h1,.set h2){font-family:var(--g-kai)}:root :is(.btn.primary,.btn.pri,.g-btn3d,.gn-acts button){font-family:var(--sans);font-weight:600}</style>
 <style>
 /* 未提交订单提醒：放文件、勾几个服务中心，由 Gmail（csshuyi5796）每个中心各寄一封提醒。寄出去不开工单；对方回信才会在「邮件工单」变工单 */
 :root{--bg:#F4EFE5;--surface:#FFFDF8;--sunk:#F6F1E8;--hover:#FBF6EC;--ink:#2B2620;--muted:#6F6553;--line:#E8DFCC;--field:#DCCFB4;
@@ -263,7 +263,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   </form>
 </dialog>
 
-<script src="../mail/mail.js?v=20261226a"></script>
+<script src="../mail/mail.js?v=20261226b"></script>
 <script src="../orders/orders.js"></script>
 <script src="overdue.js?v=20261225d"></script>
 <script src="../../vendor/xlsx.full.min.js" defer></script>

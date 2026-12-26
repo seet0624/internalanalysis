@@ -92,10 +92,10 @@
     // 过节的问候：后面要是标点、结尾或学员名字（「新年快乐课程，已开通」不算）
     var fest = /^[^，,。！!？?]{0,12}?(?:(?:新年|新春|春节|春節|元旦|圣诞节?|聖誕節?|中秋节?|中秋節?|端午节?|端午節?|国庆节?|國慶節?|节日|節日|周末|週末)(?:好|快乐|快樂|愉快|安康)|恭喜发财|恭喜發財)|^(?:happy (?:new year|holidays|chinese new year|lunar new year|cny|deepavali|diwali|hari raya)|merry (?:christmas|xmas)|season'?s greetings|good night)(?![\w-])/i.exec(f);
     if (fest) { var tail = f.slice(fest[0].length), rest = tail.trim().toLowerCase(), who = hiName(name).toLowerCase(); if (!rest || /^([，,。.！!~～：:、；;]|\p{Extended_Pictographic}|[啊呀哦喔啦哟](?![\u3400-\u9fff])|& ?(happy|merry) )/u.test(rest) || /[\u3400-\u9fff]$/.test(fest[0]) && /^\s/.test(tail) || /^[a-z]+( [a-z]+)?[,!]$/.test(rest) || who && [who, who.split(' ')[0], who.slice(-2)].some(function (n) { return n.length > 1 && rest.indexOf(n) === 0; })) return true; }
-    if (/^[\u3400-\u9fff]{1,4}(先生|女士|小姐|老师|老師|同学|同學)\s*([,，:：!！]|$)/.test(f)) return true;   // 「陈先生，」
+    if (/^[\u3400-\u9fff]{1,4}(先生|女士|小姐|老师|老師|同学|同學)\s*([,，:：!！]|\p{Extended_Pictographic}|$)/u.test(f)) return true;   // 「陈先生，」
     if (ls.length > 1 && f.length <= 20 && /[,，]$/.test(f) && !/^(好的?|谢谢|感谢|多谢|收到|已收到|明白|了解|没问题|请问|请|不好意思|抱歉|是的?|可以|嗯|(thanks|thank you|noted|yes|no|ok|okay|sure|sorry|please)\b)/i.test(f)) return true;   // 「Maria,」换行再写
     name = hiName(name).toLowerCase(); if (!name) return false;
-    return [name].concat(name.split(' ')).concat(/^[\u3400-\u9fff]{3,4}$/.test(name) ? [name.slice(1), name.slice(-2)] : []).some(function (n) { return n.length > 1 && low.indexOf(n) === 0 && /^\s*(?:(先生|女士|小姐|老师|老師|同学|同學)\s*)?([,，:：!！]|$)/.test(f.slice(n.length)); });
+    return [name].concat(name.split(' ')).concat(/^[\u3400-\u9fff]{3,4}$/.test(name) ? [name.slice(1), name.slice(-2)] : []).some(function (n) { return n.length > 1 && low.indexOf(n) === 0 && /^\s*(?:(先生|女士|小姐|老师|老師|同学|同學)\s*)?([,，:：!！]|\p{Extended_Pictographic}|$)/u.test(f.slice(n.length)); });
   }
   // 自动称呼：中文信「张三你好」，英文信「Dear Maria,」（看哪种字多）。没有名字、已经有称呼就不加
   function greet(name, text) {
