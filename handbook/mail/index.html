@@ -1379,7 +1379,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     $('bulk').hidden = !ids.length;
     $('bulkN').textContent = '已选 ' + ids.length + ' 张';
     fillSel($('bStatus'), [['', '改状态…']].concat(Object.keys(Mail.STATUS).map(function (k) { return [k, Mail.STATUS[k]]; })), '');
-    fillSel($('bAsg'), boss ? [['', '指派给…'], ['-', '取消指派']].concat(people().map(function (p) { return [p, p === me ? p + '（我）' : p]; })) : [['', '负责…']].concat(me ? [[me, '由我负责（' + me + '）']] : []), '');
+    fillSel($('bAsg'), boss ? [['', '指派给…'], ['-', '取消指派']].concat(people().map(function (p) { return [p, p === me ? p + '（我）' : p]; })) : [['', me ? '负责…' : '负责：先选「我是」']].concat(me ? [[me, '由我负责（' + me + '）']] : []), '');
     var on = (state.pageIds || []).filter(function (id) { return state.sel[id]; }).length;
     $('selAll').checked = !!on && on === (state.pageIds || []).length;
     $('selAll').indeterminate = !!on && on < state.pageIds.length;
@@ -2007,9 +2007,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (!me) { toast('先在右上角「我是」选你是哪位客服'); $('meSel').focus(); return; }
     var t = state.open; if (!t) return;
     (t.assignee && t.assignee !== me ? HQAuth.ask('这张工单现在由 ' + t.assignee + ' 负责，确定后会换成 ' + me + '。', { title: '由你接手吗？', ok: '我来负责', cancel: '先不要' }) : Promise.resolve(true)).then(function (yes) {
-      if (!yes || state.open !== t) return;
+      if (!yes || !state.open || state.open.id !== t.id) return;   // 比编号：每分钟更新会换成新的物件
       $(boss ? 'tkAsg' : 'tkOwn').focus();   // 接手以后这个按钮会藏起来，焦点先放到负责
-      setTicket(t.status === 'new' && !tkBlockedBy() ? { assignee: me, status: 'doing' } : { assignee: me }, '这张工单由 ' + me + ' 处理');
+      setTicket(state.open.status === 'new' && !tkBlockedBy() ? { assignee: me, status: 'doing' } : { assignee: me }, '这张工单由 ' + me + ' 处理');
     });
   });
 

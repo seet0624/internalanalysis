@@ -476,6 +476,8 @@ html[data-in] .in-crumb b{font-weight:400}
 .btn.primary:not([disabled]):active,.btn.pri:not([disabled]):active,.g-btn3d:active,.pk-btn:not([disabled]):active,label:active>.pk-btn{background:linear-gradient(145deg,#6E450B,#8F5C14);box-shadow:inset 4px 4px 9px rgba(50,26,0,.6),inset -2px -2px 6px rgba(255,226,166,.28);transform:scale(.97);transition-duration:.08s}
 .btn:not(.primary):not(.pri):not(.link):not(.g-btn3d).soft{border-color:var(--accent)}.btn:not(.primary):not(.pri):not(.link):not(.g-btn3d).danger{border-color:color-mix(in srgb,var(--bad,var(--crit)) 45%,transparent)}
 :root .g-prof-btn{border-radius:999px}.os-acts .g-prof-btn{border-radius:14px!important}
+/* 技术单里选中的：保留原来的颜色，看得出选了什么 */
+:root .btn:not(.primary):not(.pri):not(.link):not(.g-btn3d).pick-on[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}:root .btn:not(.primary):not(.pri):not(.link):not(.g-btn3d).pick-red[aria-pressed="true"]{background:var(--crit);border-color:var(--crit);color:#fff}
 /* 按钮里的小图：碰到会动一下 */
 @media (prefers-reduced-motion:no-preference){
 .btn svg,.icon-btn svg,.tools svg,#back svg{transition:transform .35s cubic-bezier(.3,1.8,.5,1)}
