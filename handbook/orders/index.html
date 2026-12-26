@@ -14,12 +14,14 @@ else { document.documentElement.setAttribute('data-in', ''); window.addEventList
 </script>
 <link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
 <link rel="stylesheet" href="../../hq/gold.css?v=20261225g">
-<style>:root{--g-kai:"Noto Serif SC Web","Songti SC","SimSun",serif}</style>
+<style>:root{--g-kai:"Noto Serif SC Web","Songti SC","SimSun",serif;--g-brush:var(--g-kai)}
+/* 两页同一套：标题宋体，内文和按钮黑体（跟门户、邮件工单一样） */
+.in-hero h1{font-family:var(--g-kai)}:root :is(.btn.primary,.btn.pri,.g-btn3d){font-family:var(--sans);font-weight:600}</style>
 <style>
 /* 订购单提醒：后台「学员订购单列表」→ 每个服务中心一个 Excel（提醒他们尽快在后台新增订单），打包 zip。资料只在这台电脑处理，不上传 */
 :root{--bg:#F6F1E7;--surface:#FFFDF8;--sunk:#F3ECDF;--ink:#2B2620;--muted:#6F6553;--line:#E8DFCC;--field:#DCCFB4;
   --accent:#9A6B22;--accent-hover:#7E5718;--accent-soft:#F6ECD9;--on-accent:#FFFFFF;--bad:#B3261E;--bad-bg:#FBE9E7;--warn:#7A4300;--warn-bg:#FFF1DC;--ok:#137333;--ok-bg:#E6F4EA;
-  --sans:'PingFang SC','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif}
+  --sans:'Noto Sans SC Variable','Noto Sans SC','Source Han Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif}
 :root[data-theme="dark"]{--bg:#0F1217;--surface:#161A21;--sunk:#12151B;--ink:#E8EAED;--muted:#9AA7BD;--line:#2A303C;--field:#343B49;
   --accent:#D4AA5E;--accent-hover:#E2BE7A;--accent-soft:#3A2F1C;--on-accent:#1A1916;--bad:#FF8A80;--bad-bg:#3A1C1A;--warn:#F2B866;--warn-bg:#33270F;--ok:#7FCC8C;--ok-bg:#183020;color-scheme:dark}
 *{box-sizing:border-box}
