@@ -85,13 +85,13 @@
   }
   // 第一行已经有称呼了吗（模版的、客服自己写的）。宁可少加，不要加两次；画面会写「不会再加」
   function greeted(name, text) {
-    var ls = String(text || '').trim().split('\n'), f = ls[0].trim(), low = f.toLowerCase(), t = '(?=$|[\\s,，、.。!！:：~～])';
-    if (/^to [^,:]{1,40}[,:]$/i.test(f) || /^(my dear|dear|dearest|hi|hello|hallo|hey|hai|greetings|salam|assalamualaikum|selamat|good (morning|afternoon|evening|day))(?![\w-])/i.test(f) || /^(morning|afternoon|evening)(\s+\S+)?\s*([,!.]|$)/i.test(f) || /^(mr|ms|mrs|miss|mdm|madam|dr|cik|encik|puan|tuan)\b[^,:]{0,40}[,:]/i.test(f) || (ls.length > 1 && /^(Mr|Ms|Mrs|Miss|Mdm|Dr|Cik|Encik|Puan|Tuan)\.? [A-Z][a-z]*( [A-Z][a-z]*)?$/.test(f))) return true;
-    if (/^[^，,。.！!？?、；;]{0,40}?(您好|你好|妳好)(?!像|多|久|几|不|了|难)/.test(f) || /^(亲爱的|親愛的|尊敬的|敬爱的|敬愛的|嗨|嘿|哈喽|哈囉|哈啰|各位)/.test(f) || new RegExp('^[^，,。！!？?]{0,40}?(早安|午安|晚安|大家好|老师好|老師好|同学好|同学们好|同學們好|家长好|家長好)' + t).test(f) || /^[^，,。！!？?]{0,40}?(早上|上午|中午|下午|晚上)好(?![好的了像多久几])/.test(f)) return true;
-    if (/^(早|亲|亲们)[，,：:!！~～]/.test(f) || /^致(?![歉电電谢謝])[^，,。！!？?]{1,20}([：:]|$)/.test(f)) return true;
+    var ls = String(text || '').trim().split('\n'), f = ls[0].trim(), low = f.toLowerCase(), emo = '\\p{Extended_Pictographic}', t = '(?=$|[\\s,，、.。!！:：~～]|' + emo + ')';   // 后面直接接表情也算
+    if (/^to [^,:]{1,40}[,:]$/i.test(f) || /^(my dear|dear|dearest|hi|hello|hallo|hey|hai|greetings|salam|assalamualaikum|selamat|good (morning|afternoon|evening|day))(?![\w-])/i.test(f) || /^(morning|afternoon|evening)(\s+\S+)?\s*([,!.]|$)/i.test(f) || /^(mr|ms|mrs|miss|mdm|madam|dr|cik|encik|puan|tuan)\b[^,:]{0,40}[,:]/i.test(f) || (ls.length > 1 && /^(Mr|Ms|Mrs|Miss|Mdm|Dr|Cik|Encik|Puan|Tuan)\.? [A-Z][A-Za-z]*( [A-Z][A-Za-z]*)?$/.test(f))) return true;
+    if (/^[^，,。.！!？?、；;]{0,40}?(您好|你好|妳好)(?!像|多|久|几|不|了|难)/.test(f) || /^(亲爱的|親愛的|尊敬的|敬爱的|敬愛的|嗨|嘿|哈喽|哈囉|哈啰|各位)/.test(f) || new RegExp('^[^，,。！!？?]{0,40}?(早安|午安|晚安|大家好|老师好|老師好|同学好|同学们好|同學們好|家长好|家長好)' + t, 'u').test(f) || /^[^，,。！!？?]{0,40}?(早上|上午|中午|下午|晚上)好(?![好的了像多久几])/.test(f)) return true;
+    if (/^(早|亲|亲们)([，,：:!！~～]|\p{Extended_Pictographic})/u.test(f) || /^致(?![歉电電谢謝])[^，,。！!？?]{1,20}([：:]|$)/.test(f)) return true;
     // 过节的问候：后面要是标点、结尾或学员名字（「新年快乐课程，已开通」不算）
     var fest = /^[^，,。！!？?]{0,12}?(?:(?:新年|新春|春节|春節|元旦|圣诞节?|聖誕節?|中秋节?|中秋節?|端午节?|端午節?|国庆节?|國慶節?|节日|節日|周末|週末)(?:好|快乐|快樂|愉快|安康)|恭喜发财|恭喜發財)|^(?:happy (?:new year|holidays|chinese new year|lunar new year|cny|deepavali|diwali|hari raya)|merry (?:christmas|xmas)|season'?s greetings|good night)(?![\w-])/i.exec(f);
-    if (fest) { var rest = f.slice(fest[0].length).trim().toLowerCase(), who = hiName(name).toLowerCase(); if (!rest || /^[，,。.！!~～：:、；;]/.test(rest) || /^[a-z]+( [a-z]+)?[,!]$/.test(rest) || who && [who, who.split(' ')[0], who.slice(-2)].some(function (n) { return n.length > 1 && rest.indexOf(n) === 0; })) return true; }
+    if (fest) { var tail = f.slice(fest[0].length), rest = tail.trim().toLowerCase(), who = hiName(name).toLowerCase(); if (!rest || /^([，,。.！!~～：:、；;]|\p{Extended_Pictographic}|[啊呀哦喔啦哟](?![\u3400-\u9fff])|& ?(happy|merry) )/u.test(rest) || /[\u3400-\u9fff]$/.test(fest[0]) && /^\s/.test(tail) || /^[a-z]+( [a-z]+)?[,!]$/.test(rest) || who && [who, who.split(' ')[0], who.slice(-2)].some(function (n) { return n.length > 1 && rest.indexOf(n) === 0; })) return true; }
     if (/^[\u3400-\u9fff]{1,4}(先生|女士|小姐|老师|老師|同学|同學)\s*([,，:：!！]|$)/.test(f)) return true;   // 「陈先生，」
     if (ls.length > 1 && f.length <= 20 && /[,，]$/.test(f) && !/^(好的?|谢谢|感谢|多谢|收到|已收到|明白|了解|没问题|请问|请|不好意思|抱歉|是的?|可以|嗯|(thanks|thank you|noted|yes|no|ok|okay|sure|sorry|please)\b)/i.test(f)) return true;   // 「Maria,」换行再写
     name = hiName(name).toLowerCase(); if (!name) return false;
