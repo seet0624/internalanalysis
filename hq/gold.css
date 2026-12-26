@@ -174,10 +174,7 @@ header .g-tile{width:46px;height:46px} header .g-tile svg{width:22px;height:22px
 @media (prefers-reduced-motion:reduce){.g-hero::after{animation:none!important}}
 @media (max-width:600px){:root[data-theme="dark"] .g-hero::before,body:not(.light):not(.g-pat) .g-hero::before{background:linear-gradient(90deg,rgba(14,22,38,.92) 55%,rgba(14,22,38,.6))}}
 
-/* 换页转场在 hq/auth.js（幕布）。不用 @view-transition：它会把旧画面停住、等新页面载完才换，大的页面就觉得卡。下面只留换深浅色的淡入淡出 */
-html.g-theme-swap::view-transition-old(root){animation:gVtFade .9s ease both}
-html.g-theme-swap::view-transition-new(root){animation:gVtFade .9s ease reverse both}
-@keyframes gVtFade{to{opacity:0}}
+/* 换页转场在 hq/auth.js（幕布）。不用 @view-transition：它会把旧画面停住、等新页面载完才换，大的页面就觉得卡。换深浅色的日食也在 auth.js（gSwap） */
 /* ===== 系统提醒框（HQAuth.notice）：奶油白 + 香槟金双框 + 山水（右上远山亭台、左上金色树枝、底部金线）。取代浏览器的 alert / confirm ===== */
 .g-notice{width:min(600px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:auto;padding:0;border:1px solid #D4B47A;border-radius:20px;color:#3B2A14;
   background:linear-gradient(165deg,#FFFDF8 0%,#FBF5EA 55%,#F6ECDA 100%);
@@ -316,9 +313,9 @@ body.g-pat .top .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .g-pm hr{border:0;border-top:1px solid var(--line,#E8DFCC);margin:6px 4px}
 .g-pm-out{color:#A23B23}
 .g-sw{margin-left:auto;flex:none;width:38px;height:22px;border-radius:999px;background:#D9CFBC;position:relative;transition:background .2s}
-.g-sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.g-sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .35s,box-shadow .35s,background .35s}
 [aria-checked="true"]>.g-sw{background:linear-gradient(180deg,#C9923A,#8F5C14)}
-[aria-checked="true"]>.g-sw::after{transform:translateX(16px)}
+[aria-checked="true"]>.g-sw::after{transform:translateX(16px) rotate(-20deg);background:transparent;box-shadow:inset 5px -2px 0 #FFF6E2}
 .g-avagrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0 4px}
 .g-avagrid .g-ava{width:100%;height:auto;aspect-ratio:1;font-size:26px;border:0;cursor:pointer;transition:transform .15s}
 .g-avagrid .g-ava:hover{transform:translateY(-2px)}

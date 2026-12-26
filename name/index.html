@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>名字审核 · 名正言顺</title>
-<script src="../hq/auth.js?v=20261226a" data-nobadge></script>
+<script src="../hq/auth.js?v=20261226k" data-nobadge></script>
 <script src="../hq/festive.js?v=20261226a" data-side=".g-side" defer></script>
 <script src="../hq/side.js?v=20261225c" data-min="1000"></script>
 <script src="../hq/tool-kit.js?v=20261127a"></script>
@@ -460,7 +460,7 @@ body:not(.light) .qi.on{background:#3A2F1C;border-color:#B8873A}
 .g-rs>summary{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;list-style:none;font-family:var(--g-kai);font-weight:700;font-size:16px;color:var(--ink)}
 .g-rs>summary::before{content:"";flex:none;width:6px;height:18px;border-radius:3px;background:linear-gradient(#E9C27A,#B8873A)}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261226i">
+<link rel="stylesheet" href="../hq/gold.css?v=20261226k">
 </head>
 <body class="light"><!-- 预设金色浅色：先放 class，载入时才不会先闪一下深色 -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -2393,7 +2393,7 @@ function runAct(a){ var x=parsedFiles[activeFile];
     case 'rules': openHelp('rules'); break;
     case 'save': exportSession(); break;
     case 'load': importSession(); break;
-    case 'theme': gSwap(function(){ document.body.classList.toggle('light'); HQAuth.theme(document.body.classList.contains('light')?'light':'dark'); themeLbl(); }); break;
+    case 'theme': gSwap(function(){ document.body.classList.toggle('light'); HQAuth.theme(document.body.classList.contains('light')?'light':'dark'); themeLbl(); }, document.body.classList.contains('light')); break;
     case 'lang': lang=lang==='cn'?'en':'cn'; store('mzys_lang',lang); applyLang(); break;
     case 'help': openHelp('guide'); break;
     case 'changelog': openHelp('log'); break;
