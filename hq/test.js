@@ -277,6 +277,15 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
       ok(name + '：看静止图、没有错误', !(await p.locator('.side-vid.on').count()) && /side-night\.webp/.test(await p.locator('.g-side').evaluate(e => getComputedStyle(e).backgroundImage)) && !p.errs.length, p.errs); await p.context().close();
     }
   });
+  test('邮件工单：返回', async () => {
+    const p = await open('handbook/mail/'), at = h => p.evaluate(h => { location.hash = h; }, h), back = () => p.locator('#back').click(), hash = () => p.evaluate(() => location.hash);
+    await at('#p/' + encodeURIComponent('假甲')); await p.waitForTimeout(150); await at('#t/201'); await p.waitForTimeout(150); await back(); await p.waitForTimeout(150); ok('工单 → 回到刚才看的列表', decodeURIComponent(await hash()) === '#p/假甲', await hash());
+    await back(); await p.waitForTimeout(150); ok('列表 → 工单总览', await hash() === '#overview', await hash());
+    await at('#reports'); await p.waitForTimeout(150); await back(); await p.waitForTimeout(150); ok('报表 → 列表', await hash() === '#overview', await hash());
+    ok('海外门户搬到左栏，上面只剩返回', await p.locator('#nav a.it', { hasText: '海外门户' }).isVisible() && !(await p.locator('header.top a', { hasText: '海外门户' }).count()));
+    await p.setViewportSize({ width: 390, height: 844 }); await at('#t/201'); await p.waitForTimeout(150); await p.locator('#menuBtn').click(); ok('手机打开左栏：焦点在工单总览，不会误按离开', await p.evaluate(() => document.activeElement.dataset.r) === 'overview'); await p.keyboard.press('Escape'); await p.setViewportSize({ width: 1440, height: 900 }); await at('#overview'); await p.waitForTimeout(150);
+    await back(); await p.waitForURL(/handbook\/$/); ok('工单总览 → 海外门户', true); ok('没有程序错误', !p.errs.length, p.errs); await p.context().close();
+  });
   test('节日装饰', async () => {
     { const p = await open('cs/?fest=none', 'dongfangcs'); await p.waitForFunction(() => window.HQFest);
       const want = { '2026-12-11': '', '2026-12-12': 'xmas', '2026-12-25': 'xmas', '2026-12-28': 'xmas', '2026-12-29': 'newyear', '2027-01-01': 'newyear', '2027-01-04': '', '2027-02-06': 'cny', '2027-02-20': 'cny', '2027-02-21': '', '2027-03-10': 'raya', '2027-05-17': 'raya', '2027-05-20': 'wesak', '2027-08-31': 'merdeka', '2027-09-16': 'merdeka', '2027-10-28': 'deepavali', '2028-01-26': 'cny', '2028-02-27': 'raya', '2028-05-05': 'raya', '2028-05-09': 'wesak', '2028-10-17': 'deepavali', '2028-12-25': 'xmas' };
