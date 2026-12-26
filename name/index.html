@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>名字审核 · 名正言顺</title>
 <script src="../hq/auth.js?v=20261226k" data-nobadge></script>
-<script src="../hq/festive.js?v=20261226a" data-side=".g-side" defer></script>
+<script src="../hq/festive.js?v=20261227a" data-side=".g-side" defer></script>
 <script src="../hq/side.js?v=20261225c" data-min="1000"></script>
 <script src="../hq/tool-kit.js?v=20261127a"></script>
 <script src="../hq/bus.js?v=20261127a"></script>
@@ -101,13 +101,6 @@ kbd{font-family:inherit;font-size:11px;color:var(--muted);border:1px solid var(-
 /* ---------- welcome ---------- */
 .welcome{flex:1;overflow:auto;padding:36px 20px 48px}
 .home{max-width:1040px;margin:0 auto}
-.dropcard{text-align:center;border:1.5px dashed var(--sel-line);border-radius:20px;padding:38px 32px 34px;background:var(--panel);transition:.2s;margin-bottom:28px;cursor:pointer}
-.dropcard.over{border-color:var(--gold);background:var(--panel2)}
-.dropcard .big{font-family:var(--serif-tc);font-size:40px;font-weight:700;color:var(--gold);letter-spacing:6px;margin-bottom:8px}
-.dropcard h2{margin:0;font-weight:700;font-size:24px;color:var(--ink)}
-.dropcard p{margin:0;color:var(--muted);font-size:13px}
-.dropcard p{margin-top:6px!important}
-.dropcard .btn.pri{margin-top:22px;min-height:48px;padding:0 28px;font-size:15px}
 .home .priv{margin-top:22px;font-size:12px;color:var(--muted);text-align:center}
 .dragover{position:fixed;inset:0;z-index:95;background:rgba(10,10,12,.72);display:none;align-items:center;justify-content:center;pointer-events:none}
 .dragover.on{display:flex}
@@ -440,7 +433,7 @@ body:not(.light) .qi.on{background:#3A2F1C;border-color:#B8873A}
 .g-rec>div{display:flex;flex-direction:column;gap:2px;padding:12px 18px;border-left:1px solid var(--line);min-width:0}
 .g-rec>div:first-child{border-left:0}
 .g-rec span{font-size:12px;color:var(--muted)}.g-rec b{font-size:16px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.g-who-home{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px;color:var(--muted);vertical-align:middle}.g-who-home .g-who-in{font:inherit;font-size:16px;font-weight:700;color:var(--ink);background:transparent;border:0;border-bottom:1px dashed var(--line);padding:2px 0;min-width:8em;cursor:pointer}.g-who-home .g-who-in:focus{outline:none;border-bottom-color:var(--gold)}
+.g-who-home{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;font-size:14px;color:var(--muted);vertical-align:middle}.g-who-home .g-who-in{font:inherit;font-size:16px;font-weight:700;color:var(--ink);background:transparent;border:0;border-bottom:1px dashed var(--line);padding:2px 0;min-width:8em;cursor:pointer}.g-who-home .g-who-in:focus{outline:none;border-bottom-color:var(--gold)}
 .g-rec .g-who-in{font:inherit;font-size:16px;font-weight:700;color:inherit;background:transparent;border:0;border-bottom:1px dashed var(--line);padding:0;width:100%;min-width:0;cursor:pointer}.g-rec .g-who-in:focus{outline:none;border-bottom-color:var(--gold,#c8942e)}
 .g-rec b.ok{color:var(--ok)}.g-rec b.bad{color:var(--bad)}
 @media (max-width:700px){.g-rec{grid-template-columns:1fr 1fr}.g-rec>div:nth-child(3){border-left:0}}
@@ -460,7 +453,7 @@ body:not(.light) .qi.on{background:#3A2F1C;border-color:#B8873A}
 .g-rs>summary{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;list-style:none;font-family:var(--g-kai);font-weight:700;font-size:16px;color:var(--ink)}
 .g-rs>summary::before{content:"";flex:none;width:6px;height:18px;border-radius:3px;background:linear-gradient(#E9C27A,#B8873A)}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261226k">
+<link rel="stylesheet" href="../hq/gold.css?v=20261227a">
 </head>
 <body class="light"><!-- 预设金色浅色：先放 class，载入时才不会先闪一下深色 -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -574,14 +567,13 @@ body:not(.light) .qi.on{background:#3A2F1C;border-color:#B8873A}
 <div class="welcome g-pat" id="welcome">
   <div class="home">
     <section class="g-hero" style="margin-bottom:20px"><h2>名字审核</h2><p>把名正言顺技术单拖进来：撞名、读音、家人要求一次查完，再下载结果</p></section>
-    <section class="dropcard g-drop" id="drop" aria-label="载入技术单">
-      <img class="g-drop-art" src="../hq/brand/upload-art.svg" alt="" width="250" height="183">
-      <div class="g-drop-txt">
-      <h2 id="t_drop1">把名正言顺技术单拖到这里</h2>
-      <p id="t_drop2">拖到页面任何地方都行 · 可一次拖多份，也可以拖 zip · 会自动建「订单号 → 新名」总库做跨文件比对</p>
-      <button type="button" class="btn pri" id="pickBtn"><svg class="i"><use href="#i-upload"/></svg><span data-i18n="pick">选择文件</span></button>
+    <section class="pk-drop" id="drop" aria-label="载入技术单">
+      <div class="pk-seal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg></div>
+      <h2 id="t_drop1" class="pk-brush">把名正言顺技术单拖到这里</h2>
+      <p id="t_drop2" class="pk-cap">拖到页面任何地方都行 · 可一次拖多份，也可以拖 zip · 会自动建「订单号 → 新名」总库做跨文件比对</p>
+      <button type="button" class="pk-btn" id="pickBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg><span data-i18n="pick">选择文件</span></button>
       <label class="g-who-home">审核人 <select id="homeWho" class="g-who-in" aria-label="审核人（可以改成别人）"></select></label>
-      </div>
+      <ol class="pk-steps"><li><b>1</b>放进来</li><li><b>2</b>自动比对</li><li><b>3</b>审核、改结果</li><li><b>4</b>下载</li></ol>
     </section>
     <section class="g-feats" aria-label="会做什么"><div class="g-feat" style="--c:#C0392B"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h3M16 12h3"/><circle cx="12" cy="12" r="3.5"/><path d="M12 4v2M12 18v2"/></svg></span><div><b>撞字撞音一次查完</b><span>新名跟家人、同单兄弟比对，同字、同音（声调不同也算）自动标红</span></div></div><div class="g-feat" style="--c:#D9822B"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c.6-3.4 2.6-5 5-5s4.4 1.6 5 5M13.5 19c.5-2.6 1.9-3.8 3.5-3.8s3 1.2 3.5 3.8"/></svg></span><div><b>家人要求自动对照</b><span>备注里的订单号、关联编号会去订单库找家人新名，跨文件也能比</span></div></div><div class="g-feat" style="--c:#2E8B57"><span class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg></span><div><b>结果分两份下载</b><span>「有问题」和「干净 · 可上传」分开下载，每位写一句原因</span></div></div></section>
     <div id="homeInfo"></div>

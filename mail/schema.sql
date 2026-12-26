@@ -1241,6 +1241,8 @@ declare v bigint;
 begin
   if coalesce((select public.hq_role()), '') in ('boss', 'os') and not exists (select 1 from public.mail_agents a where a.name = p_agent and a.active) then
     raise exception '请先在右上角「我是」选你是哪位客服，才知道是谁寄的' using errcode = '22023'; end if;
+  -- 谁回信就由谁负责。放在排队之前：排队会查有没有负责人；后面任何一关不过，这里也一起退回
+  update public.mail_tickets set assignee = p_agent where id = p_ticket and assignee is distinct from p_agent and coalesce((select public.hq_role()), '') in ('boss', 'os');
   v := public.mail_reply_queue(p_ticket, p_body, p_files);   -- 权限、封锁、负责人、服务类型、附件都由原本的函数查
   update public.mail_outbox set html = p_html, agent = (select a.name from public.mail_agents a where a.name = p_agent and a.active) where id = v;
   return v;

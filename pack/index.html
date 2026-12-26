@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>文件整理</title>
 <script src="../hq/auth.js?v=20261226k" data-nobadge></script>
-<script src="../hq/festive.js?v=20261226a" data-side=".g-side" defer></script>
+<script src="../hq/festive.js?v=20261227a" data-side=".g-side" defer></script>
 <script src="../hq/side.js?v=20261225c" data-min="1000"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script src="../hq/bus.js?v=20261127a"></script>
@@ -53,38 +53,6 @@ p{margin:0}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);font-size:14px;box-shadow:0 10px 30px -10px rgba(0,0,0,.4)}
 /* ---- 文件整理 ---- */
 #app{display:flex;flex-direction:column;gap:22px}
-:root{--pk-gold:#B8873A;--pk-gold2:#C9923A;--pk-line:#D4B47A;--pk-paper:#FFFDF8;--pk-paper2:#FBF4E6;--pk-jade:#3F7D6B;--pk-jade-bg:#E7F1EC}
-:root[data-theme="dark"]{--pk-line:#7A6236;--pk-paper:#1B2130;--pk-paper2:#151A24;--pk-jade:#8CCBB5;--pk-jade-bg:#18302A}
-.pk-brush{font-family:var(--g-brush);font-weight:900;letter-spacing:2px}
-/* 放文件：像提醒框一样的双层金边、右下水墨 */
-.pk-drop{position:relative;display:block;isolation:isolate;overflow:hidden;cursor:pointer;border-radius:24px;padding:46px 32px 38px;text-align:center;
-  border:1px solid var(--pk-line);background:linear-gradient(165deg,var(--pk-paper) 0%,var(--pk-paper2) 100%);
-  box-shadow:inset 0 0 0 6px color-mix(in srgb,var(--pk-paper) 85%,transparent),inset 0 0 0 7px rgba(184,135,58,.3),0 34px 70px -44px rgba(110,75,18,.55)}
-.pk-drop::before{content:"";position:absolute;z-index:-1;right:0;bottom:0;width:60%;height:100%;background:url(../hq/brand/ink-hero.webp) right bottom/auto 100% no-repeat;opacity:.32;
-  -webkit-mask-image:radial-gradient(ellipse 90% 90% at 100% 100%,#000 30%,transparent 80%);mask-image:radial-gradient(ellipse 90% 90% at 100% 100%,#000 30%,transparent 80%)}
-:root[data-theme="dark"] .pk-drop::before{background-image:url(../hq/brand/ink-hero-night.webp);opacity:.28}
-.pk-drop input{position:absolute;width:1px;height:1px;opacity:0}
-.pk-drop.over{border-color:var(--pk-gold);box-shadow:inset 0 0 0 6px var(--accent-soft),inset 0 0 0 7px var(--pk-gold),0 34px 70px -44px rgba(110,75,18,.7)}
-.pk-seal{width:76px;height:76px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;color:#A9741E;
-  background:radial-gradient(circle at 35% 30%,#FFF8EA,#EED9AE);box-shadow:inset 0 0 0 1px rgba(184,135,58,.45),inset 0 0 0 5px #FFFBF2,inset 0 0 0 6px rgba(184,135,58,.35),0 12px 26px -12px rgba(150,100,20,.55)}
-:root[data-theme="dark"] .pk-seal{background:radial-gradient(circle at 35% 30%,#3A2F1C,#241D12);color:#E2BE7A;box-shadow:inset 0 0 0 1px rgba(212,170,94,.4),inset 0 0 0 5px #1B2130,inset 0 0 0 6px rgba(212,170,94,.3)}
-.pk-seal svg{width:34px;height:34px}
-.pk-drop h2{font-size:28px;color:var(--ink)}
-.pk-drop .pk-cap{margin:8px auto 0;max-width:520px;color:var(--muted);font-size:14.5px}
-.pk-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 28px;border-radius:14px;border:1px solid #8A5E1A;color:#FFF9EC;font-family:var(--g-brush);font-weight:900;font-size:16.5px;letter-spacing:1px;
-  background:linear-gradient(180deg,#C9923A 0%,#A46A1A 55%,#875410 100%);box-shadow:inset 0 1px 0 rgba(255,236,190,.55),0 12px 24px -12px rgba(120,75,10,.8);cursor:pointer;transition:transform .15s,box-shadow .15s}
-.pk-btn:hover{transform:translateY(-1px)}.pk-btn:active{transform:translateY(1px)}.pk-btn[disabled]{opacity:.45;cursor:default;transform:none}
-.pk-btn svg{width:18px;height:18px}
-.pk-drop .pk-btn{margin-top:22px}
-.pk-steps{display:flex;justify-content:center;gap:0;margin:28px auto 0;max-width:620px;list-style:none;padding:0}
-.pk-steps li{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
-.pk-steps li+li::before{content:"";position:absolute;top:13px;right:calc(50% + 20px);width:calc(100% - 40px);height:1px;background:linear-gradient(90deg,transparent,var(--pk-line),transparent)}
-.pk-steps b{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:var(--accent-ink);border:1px solid var(--pk-line);background:var(--pk-paper)}
-/* 有文件以后：上传框缩成一条 */
-.pk-drop.mini{display:flex;align-items:center;gap:16px;text-align:left;padding:16px 20px;border-radius:18px}
-.pk-drop.mini::before,.pk-drop.mini .pk-steps,.pk-drop.mini .pk-cap{display:none}
-.pk-drop.mini .pk-seal{width:46px;height:46px;margin:0}.pk-drop.mini .pk-seal svg{width:22px;height:22px}
-.pk-drop.mini h2{font-size:18px}.pk-drop.mini .pk-btn{margin:0 0 0 auto;min-height:42px;padding:0 20px;font-size:15px}
 /* 工作区：左边收到的文件、右边成品 */
 .pk-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px;align-items:start}
 .pk-panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px 20px 16px}
@@ -143,8 +111,7 @@ p{margin:0}
 @media (prefers-reduced-motion:reduce){.pk-spin{animation:none}.pk-btn{transition:none}}
 .error{background:var(--crit-bg);color:var(--crit);border-radius:12px;padding:12px 16px}
 @media (max-width:860px){.pk-grid{grid-template-columns:1fr}}
-@media (max-width:640px){.pk-drop{padding:34px 18px 28px}.pk-drop h2{font-size:23px}.pk-steps{display:none}.pk-drop.mini{flex-wrap:wrap}.pk-drop.mini .pk-btn{margin-left:0}
-  .pk-allbar{flex-wrap:wrap}.pk-allbar .pk-btn{margin-left:0}.pk-dossier{padding:18px 16px}}
+@media (max-width:640px){.pk-allbar{flex-wrap:wrap}.pk-allbar .pk-btn{margin-left:0}.pk-dossier{padding:18px 16px}}
 
 /* 三个工具：上面三张卡片选，下面换成那个工具（同一页，不换页） */
 .tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
@@ -182,7 +149,7 @@ p{margin:0}
 .tp .fn{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 .tp .acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261226k">
+<link rel="stylesheet" href="../hq/gold.css?v=20261227a">
 </head>
 <body class="g-pat">
 <div class="shell">

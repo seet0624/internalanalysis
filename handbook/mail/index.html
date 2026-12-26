@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>邮件工单 · 海外门户</title>
 <script src="../../hq/auth.js?v=20261226k" data-nobadge></script>
-<script src="../../hq/festive.js?v=20261226a" data-side="#nav.nav" data-chat="#msgs" defer></script>
+<script src="../../hq/festive.js?v=20261227a" data-side="#nav.nav" data-chat="#msgs" defer></script>
 <script src="../../hq/update.js?v=20261225a"></script>
 <script src="../../hq/side.js?v=20261225c" data-min="901"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
-<link rel="stylesheet" href="../../hq/gold.css?v=20261226k">
+<link rel="stylesheet" href="../../hq/gold.css?v=20261227a">
 <link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
 <style>
 /* 邮件工单（客服工单系统）：寄到 Gmail（csshuyi5796）的信变成工单，在这里分派、回信、写内部备注、看报表。
@@ -635,6 +635,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 #tkLinks:empty{display:none}#tkLinks{margin-top:8px}.lnk{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--accent);font-size:13px;text-decoration:none}.lnk:hover{background:var(--accent-soft)}
 .solvedbox{display:none;padding:18px 16px;border-top:2px solid var(--ok);background:var(--ok-bg)}.solvedbox b{color:var(--ok);font-size:15px}.solvedbox p{margin:4px 0 12px}
 .solved:not(.blocked) .solvedbox{display:block}.solved .composer>:not(.solvedbox):not(.lock),.noreply:not(.solved):not(.blocked) .composer>:not(.chead){display:none}.noreply .chead{padding-bottom:12px}
+.own{margin:0;min-height:36px;display:flex;align-items:center;padding:0 12px;border:1px dashed var(--field);border-radius:8px;font-weight:600}.own[hidden]{display:none}.own:focus{outline:none}#tkOwnH{display:block}#tkOwnH:empty{display:none}.miss .own{border-color:var(--bad)}
 .needbox{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 16px 0;padding:10px 12px;border:1px solid var(--warn);border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:13.5px}.needbox[hidden]{display:none}
 /* 内部备注：在工单资料里，可以随时改 */
 .notes{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--note-line);border-radius:12px;background:var(--note);min-width:0}
@@ -785,7 +786,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
           <form id="replyForm" class="composer" aria-label="回复学员">
             <div class="lock"><b>已封锁，不能回信</b><span class="meta">要回信、改状态，请先解封。内部备注照样可以写（在「工单资料」）。<span id="lockDraft" hidden>有一份没寄出的草稿，解封后还在。<button type="button" class="btn sm" id="lockClear">清掉草稿</button></span></span><button type="button" class="btn sm" data-tkunblock>解封寄件人</button></div>
             <div class="solvedbox" id="solvedBox"><b id="svT"></b><p class="meta" id="svP"></p><span class="row"><button type="button" class="btn primary" id="reopen">重新开单</button><button type="button" class="btn" id="undo">改回处理中</button><a class="btn primary" id="svNext" hidden></a><button type="button" class="btn" id="svUndup" hidden>标错了，取消重复</button></span></div>
-            <div class="needbox" id="needBox" role="status" hidden><b id="needT"></b><span class="row"><button type="button" class="btn sm soft" id="needMe"></button><button type="button" class="btn sm soft" id="needAsg">选负责人</button><button type="button" class="btn sm soft" id="needCat">选服务类型</button></span></div>
+            <div class="needbox" id="needBox" role="status" hidden><b id="needT"></b><span class="row"><button type="button" class="btn sm soft" id="needAsg">选我是谁</button><button type="button" class="btn sm soft" id="needCat">选服务类型</button></span></div>
             <div class="chead"><p class="hint" id="cHint"></p><label class="tplL" id="tplL" hidden>模版<select id="tpl"></select></label></div>
             <span id="replyL" class="vh">内容</span>
             <label class="hi" id="rHiL" hidden><input type="checkbox" id="rHi" checked><span id="rHiT"></span></label>
@@ -812,7 +813,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
           <label class="prop">状态<select id="tkStatus"></select></label>
           <label class="prop">优先级<select id="tkPri"></select></label>
           <label class="prop">服务类型<select id="tkCat"></select></label>
-          <div class="prop"><label for="tkAsg">负责</label><select id="tkAsg"></select></div>
+          <div class="prop"><label for="tkAsg">负责</label><select id="tkAsg" hidden></select><p class="own" id="tkOwn" tabindex="-1"></p><small class="meta" id="tkOwnH"></small></div>
           <hr class="sep">
           <dl class="kv">
             <dt>来源</dt><dd id="pSrc"></dd>
@@ -1378,7 +1379,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     $('bulk').hidden = !ids.length;
     $('bulkN').textContent = '已选 ' + ids.length + ' 张';
     fillSel($('bStatus'), [['', '改状态…']].concat(Object.keys(Mail.STATUS).map(function (k) { return [k, Mail.STATUS[k]]; })), '');
-    fillSel($('bAsg'), [['', '指派给…'], ['-', '取消指派']].concat(people().map(function (p) { return [p, p === me ? p + '（我）' : p]; })), '');
+    fillSel($('bAsg'), boss ? [['', '指派给…'], ['-', '取消指派']].concat(people().map(function (p) { return [p, p === me ? p + '（我）' : p]; })) : [['', '负责…']].concat(me ? [[me, '由我负责（' + me + '）']] : []), '');
     var on = (state.pageIds || []).filter(function (id) { return state.sel[id]; }).length;
     $('selAll').checked = !!on && on === (state.pageIds || []).length;
     $('selAll').indeterminate = !!on && on < state.pageIds.length;
@@ -1586,6 +1587,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     fillSel($('tkCat'), [['', '未分类']].concat(catNames([t.category]).map(function (c) { return [c, c]; })), t.category || '');
     var ppl = people(); if (t.assignee && ppl.indexOf(t.assignee) < 0) ppl.push(t.assignee);
     fillSel($('tkAsg'), [['', '未指派']].concat(ppl.map(function (p) { return [p, p === me ? p + '（我）' : p]; })), t.assignee || '');
+    // 负责跟着「我是」走，客服不能随意改成别人；只有老板能直接指派
+    $('tkAsg').hidden = !boss; $('tkOwn').hidden = boss; $('tkOwn').textContent = t.assignee ? t.assignee + (t.assignee === me ? '（我）' : '') : '未指派';
+    $('tkOwnH').textContent = t.source !== 'email' || isDone(t) || !me || t.assignee === me ? '' : '你回信后，就会换成 ' + me + ' 负责。';
     $('mine').textContent = me ? '我来处理（' + me + '）' : '我来处理';
     $('pWho').textContent = (t.counterpart_name ? t.counterpart_name + '\n' : '') + (t.counterpart || '（没有邮箱）');
     $('pAv').textContent = initial(t.counterpart_name || t.counterpart || '?');
@@ -1761,15 +1765,15 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     (lk.kind === 'dup' ? (that ? addLink(mine, other, 'dup') : addLink(other, mine, 'dup')) : addLink(mine, other, 'rel')).then(function (ok) { $('lkGo').disabled = false; if (ok) $('lkDlg').close(); });
   });
   // 没有负责人、没有服务类型：不能寄
+  function needs(t) { return Mail.needs(me ? Object.assign({}, t, { assignee: me }) : t); }   // 谁回信就由谁负责：选了「我是」就不缺负责人
   function renderNeed() {
     var t = state.open; if (!t) return;
-    var miss = t.source === 'email' && !isDone(t) ? Mail.needs(t) : [], a = miss.indexOf('负责人') >= 0, c = miss.indexOf('服务类型') >= 0;
+    var miss = t.source === 'email' && !isDone(t) ? needs(t) : [], a = miss.indexOf('负责人') >= 0, c = miss.indexOf('服务类型') >= 0;
     $('needBox').hidden = !miss.length; $('needT').textContent = '寄信前要先选：' + miss.join('、');
-    $('needMe').hidden = !a || !me; $('needMe').textContent = '由我负责（' + me + '）'; $('needAsg').hidden = !a; $('needCat').hidden = !c;
+    $('needAsg').hidden = !a; $('needCat').hidden = !c;
     $('tkAsg').parentNode.classList.toggle('miss', a); $('tkCat').parentNode.classList.toggle('miss', c);
   }
-  $('needMe').addEventListener('click', function () { $('mine').click(); });
-  $('needAsg').addEventListener('click', function () { $('tkAsg').focus(); $('tkAsg').scrollIntoView({ block: 'center' }); });
+  $('needAsg').addEventListener('click', function () { $('meSel').focus(); });
   $('needCat').addEventListener('click', function () { $('tkCat').focus(); $('tkCat').scrollIntoView({ block: 'center' }); });
   function solve(st) {
     var t = state.open; if (!t) return;
@@ -2001,8 +2005,12 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   $('tkAsg').addEventListener('change', function () { setTicket({ assignee: this.value || null }, this.value ? '指派给 ' + this.value : '已取消指派'); });
   $('mine').addEventListener('click', function () {
     if (!me) { toast('先在右上角「我是」选你是哪位客服'); $('meSel').focus(); return; }
-    $('tkAsg').focus();   // 接手以后这个按钮会藏起来，焦点先放到负责
-    setTicket(state.open && state.open.status === 'new' && !tkBlockedBy() ? { assignee: me, status: 'doing' } : { assignee: me }, '这张工单由 ' + me + ' 处理');
+    var t = state.open; if (!t) return;
+    (t.assignee && t.assignee !== me ? HQAuth.ask('这张工单现在由 ' + t.assignee + ' 负责，确定后会换成 ' + me + '。', { title: '由你接手吗？', ok: '我来负责', cancel: '先不要' }) : Promise.resolve(true)).then(function (yes) {
+      if (!yes || state.open !== t) return;
+      $(boss ? 'tkAsg' : 'tkOwn').focus();   // 接手以后这个按钮会藏起来，焦点先放到负责
+      setTicket(t.status === 'new' && !tkBlockedBy() ? { assignee: me, status: 'doing' } : { assignee: me }, '这张工单由 ' + me + ' 处理');
+    });
   });
 
   // 自动称呼：寄出前看得到会加什么，不要就拿掉勾。回信和写新邮件共用
@@ -2163,7 +2171,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (recording) return fail('还在录音，请先按一下停止。');
     if (tkBlockedBy()) return fail('这个寄件人已封锁，不能回信。要回信请先解封。');
     if (isDone(t)) return fail('这张工单已经解决，不能回信。要继续请按「重新开单」。');
-    var miss = Mail.needs(t); if (miss.length) { $(miss[0] === '负责人' ? 'tkAsg' : 'tkCat').focus(); return fail('还没选' + miss.join('、') + '，不能寄。请先在「工单资料」选好。'); }
+    var miss = needs(t); if (miss.length) { $('tkCat').focus(); return fail('还没选' + miss.join('、') + '，不能寄。请先在「工单资料」选好。'); }
     var err = Mail.checkFiles(state.files); if (err) return fail(err);
     var left = state.tplBody ? Mail.tplLeft(text, state.tplBody) : [];
     if (left.length) return fail('模版里的 [' + left.join('] [') + '] 还没换成真的内容，请改好再寄。');
