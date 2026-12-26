@@ -1267,3 +1267,26 @@ revoke execute on function public.mail_compose_queue(text, text, text, text, tex
 -- 直接新增 mail_outbox 的旧路也收掉（不会记是谁寄的）
 revoke insert on public.mail_outbox from authenticated;
 revoke insert (kind, ticket_id, center_id, subject, body) on public.mail_outbox from authenticated;
+
+-- 内部备注可以改：大家都能改任何一条，写明最后是谁改的（migration mail_note_edit）
+-- 只走这个函数，不开放直接 update：不能改是谁写的、什么时候写的、换到别张工单
+alter table public.mail_notes add column edited_by text references public.mail_agents (name) on update cascade, add column edited_at timestamptz;
+create function public.mail_note_edit(p_id bigint, p_body text, p_agent text, p_was text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_agent text;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限改备注' using errcode = '42501'; end if;
+  select a.name into v_agent from public.mail_agents a where a.name = p_agent and a.active;
+  if v_agent is null and (select public.hq_role()) <> 'boss' then raise exception '请先在右上角「我是」选你是哪位客服，才知道是谁改的' using errcode = '22023'; end if;
+  if coalesce(p_body, '') !~ '\S' or length(p_body) > 5000 then raise exception '备注要有内容，最多 5000 字' using errcode = '22023'; end if;
+  update public.mail_notes set body = p_body, edited_by = v_agent, edited_at = now() where id = p_id and body = p_was;   -- 两个人同时改：后存的先看过新的内容，不会不知不觉盖掉
+  if not found then
+    if exists (select 1 from public.mail_notes where id = p_id) then raise exception '同事刚改过这条备注，请先看过新的内容再改' using errcode = '22023'; end if;
+    raise exception '找不到这条备注' using errcode = '22023';
+  end if;
+end $$;
+revoke execute on function public.mail_note_edit(bigint, text, text, text) from public, anon;
+grant execute on function public.mail_note_edit(bigint, text, text, text) to authenticated;
+-- 改了也算有动静：同事的画面一分钟内会跟着更新
+drop trigger mail_notes_touch on public.mail_notes;
+create trigger mail_notes_touch after insert or update of body on public.mail_notes for each row execute function public.mail_notes_touch();
