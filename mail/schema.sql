@@ -1290,3 +1290,209 @@ grant execute on function public.mail_note_edit(bigint, text, text, text) to aut
 -- 改了也算有动静：同事的画面一分钟内会跟着更新
 drop trigger mail_notes_touch on public.mail_notes;
 create trigger mail_notes_touch after insert or update of body on public.mail_notes for each row execute function public.mail_notes_touch();
+
+-- 工单连接（migration mail_ticket_links）：dup＝ticket_id 是重复的，并到 to_id；rel＝两张相关、各自处理；not＝看过了，不是同一件事（不再提示）
+-- 两张之间最多一条；一张最多并到一张。信、备注都留在原来的工单，所以标错了可以取消
+create table public.mail_links (
+  id bigint generated always as identity primary key,
+  ticket_id bigint not null references public.mail_tickets(id) on delete cascade,
+  to_id bigint not null references public.mail_tickets(id) on delete cascade,
+  kind text not null check (kind in ('dup', 'rel', 'not')),
+  was text,                                          -- 标成重复以前的状态：取消时改回去
+  agent text references public.mail_agents (name) on update cascade,
+  created_at timestamptz not null default now(),
+  check (ticket_id <> to_id)
+);
+create unique index mail_links_pair on public.mail_links (least(ticket_id, to_id), greatest(ticket_id, to_id));
+create unique index mail_links_dup on public.mail_links (ticket_id) where kind = 'dup';
+create index mail_links_to on public.mail_links (to_id);
+create index mail_links_agent on public.mail_links (agent);
+alter table public.mail_links enable row level security;
+revoke all on public.mail_links from public, anon, authenticated;
+grant select on public.mail_links to authenticated;
+create policy mail_links_read on public.mail_links for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+
+-- 重复的工单现在由哪一张处理：主工单解决后又开了新的，就跟着到新的
+create function public.mail_ticket_home(p_id bigint) returns bigint language plpgsql stable security definer set search_path = '' as $$
+declare v bigint := p_id; x bigint;
+begin
+  for i in 1..20 loop
+    select l.to_id into x from public.mail_links l where l.ticket_id = v and l.kind = 'dup';
+    if x is null and v <> p_id then select t.id into x from public.mail_tickets t where t.prev_id = v; end if;
+    exit when x is null;
+    v := x;
+  end loop;
+  return v;
+end $$;
+revoke execute on function public.mail_ticket_home(bigint) from public, anon, authenticated;
+
+create function public.mail_link_add(p_ticket bigint, p_to bigint, p_kind text, p_agent text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare a public.mail_tickets; b public.mail_tickets; v_agent text; v_old text; v bigint;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限连接工单' using errcode = '42501'; end if;
+  select x.name into v_agent from public.mail_agents x where x.name = p_agent and x.active;
+  if v_agent is null and (select public.hq_role()) <> 'boss' then raise exception '请先在右上角「我是」选你是哪位客服，才知道是谁连接的' using errcode = '22023'; end if;
+  if p_kind is null or p_kind not in ('dup', 'rel', 'not') then raise exception '不认识的连接方式' using errcode = '22023'; end if;
+  if p_ticket = p_to then raise exception '不能连接自己，请选另一张' using errcode = '22023'; end if;
+  perform 1 from public.mail_tickets where id in (p_ticket, p_to) order by id for update;
+  select * into a from public.mail_tickets where id = p_ticket;
+  select * into b from public.mail_tickets where id = p_to;
+  if a.id is null or b.id is null then raise exception '找不到这张工单，请看一下编号' using errcode = '22023'; end if;
+  select l.kind into v_old from public.mail_links l where least(l.ticket_id, l.to_id) = least(a.id, b.id) and greatest(l.ticket_id, l.to_id) = greatest(a.id, b.id);
+  if v_old = 'dup' then raise exception '这两张已经标成重复了' using errcode = '22023'; end if;
+  if v_old = 'rel' and p_kind <> 'dup' then raise exception '这两张已经连接了' using errcode = '22023'; end if;
+  if p_kind = 'dup' then
+    if exists (select 1 from public.mail_links l where l.ticket_id = a.id and l.kind = 'dup') then raise exception '这张已经标成重复，并到别张了' using errcode = '22023'; end if;
+    if exists (select 1 from public.mail_links l where l.ticket_id = b.id and l.kind = 'dup') then raise exception '要留下来的那张自己也是重复的，请选它的主工单' using errcode = '22023'; end if;
+    if b.status in ('done', 'closed') then raise exception '要留下来的那张已经结束了，请选还在处理的那张' using errcode = '22023'; end if;
+    if a.source = 'email' and (b.source <> 'email' or a.counterpart = '' or lower(a.counterpart) <> lower(b.counterpart)) then
+      raise exception '不是同一个邮箱，不能并成一张（怕看到别人的资料）。请改用「连接相关工单」' using errcode = '22023'; end if;
+    if exists (select 1 from public.mail_tickets t where t.prev_id = a.id) then raise exception '这张已经有新工单接着，请用新的那张' using errcode = '22023'; end if;
+    if a.thread_id like 'pending-%' or b.thread_id like 'pending-%'
+       or exists (select 1 from public.mail_outbox o where o.ticket_id = a.id and o.kind in ('reply', 'compose') and o.status in ('queued', 'sending', 'failed')) then
+      raise exception '还有信没寄出去，请等寄好，或处理寄失败的那封再标' using errcode = '22023'; end if;
+    -- 已经并到这张的，一起改并到主工单
+    delete from public.mail_links l where l.kind <> 'dup' and exists (select 1 from public.mail_links d where d.to_id = a.id and d.kind = 'dup'
+      and least(l.ticket_id, l.to_id) = least(d.ticket_id, b.id) and greatest(l.ticket_id, l.to_id) = greatest(d.ticket_id, b.id));
+    update public.mail_links set to_id = b.id where to_id = a.id and kind = 'dup';
+  end if;
+  delete from public.mail_links l where least(l.ticket_id, l.to_id) = least(a.id, b.id) and greatest(l.ticket_id, l.to_id) = greatest(a.id, b.id);
+  if p_kind = 'dup' and a.status not in ('done', 'closed') then
+    update public.mail_tickets set status = 'closed', unread = false where id = a.id;
+    if a.unread then update public.mail_tickets set unread = true where id = b.id; end if;   -- 重复那张有没看过的信：改在主工单亮着
+    v_old := a.status; else v_old := null;
+  end if;
+  insert into public.mail_links (ticket_id, to_id, kind, was, agent) values (a.id, b.id, p_kind, v_old, v_agent) returning id into v;
+  if p_kind <> 'not' then update public.mail_tickets set updated_at = now() where id in (a.id, b.id); end if;   -- 同事的画面跟着更新
+  return v;
+end $$;
+revoke execute on function public.mail_link_add(bigint, bigint, text, text) from public, anon;
+grant execute on function public.mail_link_add(bigint, bigint, text, text) to authenticated;
+
+-- 取消连接。重复的：3 天内会改回原来的状态（回 true）；超过就只取消，要继续就重新开单
+create function public.mail_link_remove(p_id bigint, p_agent text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare l public.mail_links; back boolean := false;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限取消连接' using errcode = '42501'; end if;
+  if (select public.hq_role()) <> 'boss' and not exists (select 1 from public.mail_agents x where x.name = p_agent and x.active) then
+    raise exception '请先在右上角「我是」选你是哪位客服' using errcode = '22023'; end if;
+  perform 1 from public.mail_tickets t join public.mail_links k on t.id in (k.ticket_id, k.to_id) where k.id = p_id order by t.id for update of t;
+  delete from public.mail_links where id = p_id returning * into l;
+  if l.id is null then raise exception '这个连接已经取消了' using errcode = '22023'; end if;
+  if l.kind = 'dup' and l.was is not null then
+    update public.mail_tickets t set status = l.was where t.id = l.ticket_id and t.status = 'closed' and t.solved_at > now() - interval '3 days'
+      and not (t.source = 'email' and public.mail_is_blocked(t.counterpart));
+    back := found;
+  end if;
+  update public.mail_tickets set updated_at = now() where id in (l.ticket_id, l.to_id);
+  return back;
+end $$;
+revoke execute on function public.mail_link_remove(bigint, text) from public, anon;
+grant execute on function public.mail_link_remove(bigint, text) to authenticated;
+
+-- 标成重复的：不能自己改回来、不能重新开单，要先取消重复
+create or replace function public.mail_tickets_locked() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if old.status in ('done', 'closed') and new.status <> old.status and coalesce((select public.hq_role()), '') in ('boss', 'os')
+     and (exists (select 1 from public.mail_tickets x where x.prev_id = old.id) or old.solved_at < now() - interval '3 days')
+     and not (new.status = 'closed' and new.source = 'email' and public.mail_is_blocked(new.counterpart)) then
+    raise exception '这张工单已经解决超过 3 天，或已经有新工单接着，不能再改状态。要继续处理请按「重新开单」' using errcode = '42501'; end if;
+  if old.status in ('done', 'closed') and new.status not in ('done', 'closed') and coalesce((select public.hq_role()), '') in ('boss', 'os')
+     and exists (select 1 from public.mail_links l where l.ticket_id = old.id and l.kind = 'dup') then
+    raise exception '这张标成重复了，请到主工单处理，或先取消重复' using errcode = '42501'; end if;
+  return new;
+end $$;
+create or replace function public.mail_ticket_reopen(p_ticket bigint, p_agent text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare t public.mail_tickets;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限开工单' using errcode = '42501'; end if;
+  select * into t from public.mail_tickets where id = p_ticket;
+  if not found then raise exception '找不到这张工单' using errcode = '22023'; end if;
+  if t.status not in ('done', 'closed') then raise exception '这张工单还没解决，直接处理就可以' using errcode = '22023'; end if;
+  if exists (select 1 from public.mail_links l where l.ticket_id = p_ticket and l.kind = 'dup') then raise exception '这张标成重复了，请到主工单处理，或先取消重复' using errcode = '22023'; end if;
+  if t.source = 'email' and public.mail_is_blocked(t.counterpart) then raise exception '这个寄件人已封锁，要重新开单请先解封' using errcode = '42501'; end if;
+  if t.thread_id like 'pending-%' then raise exception '这封新邮件没有寄出过，请重新写一封' using errcode = '22023'; end if;
+  return public.mail_ticket_follow(p_ticket, p_agent, 'doing');
+end $$;
+
+-- 下面是改过的函数（整个重写）
+CREATE OR REPLACE FUNCTION public.mail_bridge_push(p_key text, p_me text, p_threads jsonb)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  t jsonb; m jsonb; tid bigint; fresh boolean; d text; got int; n int := 0; v_me text := public.mail_addr(p_me); who text; at timestamptz; f text; nf int;
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  if v_me = '' or jsonb_typeof(p_threads) is distinct from 'array' or jsonb_array_length(p_threads) > 50 then
+    raise exception 'bad payload' using errcode = '22023';
+  end if;
+  update public.mail_bridge set last_seen = now(), me = left(v_me, 200) where id = 1;
+  for t in select value from jsonb_array_elements(p_threads) loop
+    continue when coalesce(t ->> 'id', '') = '' or jsonb_typeof(t -> 'messages') is distinct from 'array';
+    if not exists (select 1 from public.mail_tickets x where x.thread_id = left(t ->> 'id', 100))
+       and not exists (select 1 from jsonb_array_elements(t -> 'messages') x
+                       where public.mail_addr(x ->> 'from') <> v_me and not public.mail_is_auto(public.mail_addr(x ->> 'from')) and not public.mail_is_blocked(public.mail_addr(x ->> 'from'))) then
+      continue when not exists (select 1 from jsonb_array_elements(t -> 'messages') x where public.mail_addr(x ->> 'from') <> v_me);
+      update public.mail_bridge set skipped = skipped + 1,
+          last_skipped_from = left((select public.mail_addr(x ->> 'from') from jsonb_array_elements(t -> 'messages') x
+                                    where public.mail_addr(x ->> 'from') <> v_me limit 1), 200),
+          last_skipped_at = now()
+        where id = 1;
+      continue;
+    end if;
+    insert into public.mail_tickets (thread_id, subject, last_at)
+      values (left(t ->> 'id', 100), left(coalesce(t ->> 'subject', ''), 250), '-infinity')
+      on conflict (thread_id) do update set thread_id = excluded.thread_id
+      returning id, (xmax = 0) into tid, fresh;
+    for m in select value from jsonb_array_elements(t -> 'messages') limit 50 loop
+      continue when coalesce(m ->> 'id', '') = '';
+      f := public.mail_addr(m ->> 'from');
+      continue when f <> v_me and public.mail_is_system(f);
+      d := case when f = v_me then 'out' else 'in' end;
+      at := least(coalesce(nullif(m ->> 'date', '')::timestamptz, now()), now());
+      nf := least(greatest(coalesce(case when m ->> 'files' ~ '^[0-9]{1,4}$' then (m ->> 'files')::int end, 0), 0), 20);
+      insert into public.mail_messages (ticket_id, gmail_id, direction, from_addr, to_addr, body, sent_at, files)
+        values (tid, left(m ->> 'id', 100), d, left(coalesce(m ->> 'from', ''), 300), left(coalesce(m ->> 'to', ''), 1000),
+                left(coalesce(m ->> 'body', ''), 20000), at, nf)
+        on conflict (gmail_id) do nothing;
+      get diagnostics got = row_count;
+      if got = 0 then
+        update public.mail_messages set files = nf where gmail_id = left(m ->> 'id', 100) and files < nf and not files_closed;
+        continue;
+      end if;
+      n := n + 1;
+      -- 学员回复标成重复的那张：信放进留下来处理的主工单
+      if d = 'in' and exists (select 1 from public.mail_links l where l.ticket_id = tid and l.kind = 'dup') then
+        tid := public.mail_ticket_home(tid);
+        update public.mail_messages set ticket_id = tid where gmail_id = left(m ->> 'id', 100);
+      end if;
+      -- 学员回复已解决／已关闭的工单：开一张接着的新工单，这封信放进新的；旧的不动。通知服务中心那种一开始就是已解决的（没有解决时间）照旧重新打开
+      if d = 'in' and exists (select 1 from public.mail_tickets x where x.id = tid and x.status in ('done', 'closed') and x.solved_at is not null and not public.mail_is_blocked(x.counterpart)) then
+        tid := public.mail_ticket_follow(tid, null, 'new');
+        update public.mail_messages set ticket_id = tid where gmail_id = left(m ->> 'id', 100);
+      end if;
+      who := case when d = 'in' then m ->> 'from' else m ->> 'to' end;
+      update public.mail_tickets set
+        last_at = greatest(last_at, at),
+        counterpart = case when counterpart = '' then left(public.mail_addr(who), 200) else counterpart end,
+        counterpart_name = case when counterpart = '' then public.mail_name(who) else counterpart_name end,
+        unread = unread or d = 'in',
+        snippet = case when at >= last_at then left(regexp_replace(coalesce(m ->> 'body', ''), '\s+', ' ', 'g'), 160) else snippet end,
+        status = case when d = 'in' and status in ('doing', 'done', 'closed') then 'waiting' else status end
+      where id = tid;
+    end loop;
+    update public.mail_tickets set last_at = now() where id = tid and last_at = '-infinity';
+    if fresh then
+      update public.mail_tickets x set category = public.mail_guess_category(x.subject || ' ' || x.snippet),
+          priority = public.mail_guess_priority(x.subject || ' ' || x.snippet)
+        where x.id = tid;
+    end if;
+  end loop;
+  return n;
+end $function$;
