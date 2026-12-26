@@ -189,7 +189,7 @@
       logout(); turn(ROOT + '?bye=1', { kind: 'bye' });
     }
     if (document.querySelector('link[href*="gold.css"]')) {
-      ask(tip, { title: '确定要退出吗？', ok: '退出' }).then(function (yes) { if (yes) leave(); });
+      ask(tip, { title: '确定要退出吗？', ok: '退出', door: true, bye: '下次见' }).then(function (yes) { if (yes) leave(); });
       return;
     }
     var d = document.createElement('dialog');
@@ -216,7 +216,7 @@
       '<path d="M0 92 C180 62 330 118 520 86 S800 58 900 84" fill="none" stroke="url(#' + id + 'G)" stroke-width="1.6"/><path d="M0 108 C200 82 360 126 560 100 S820 80 900 98" fill="none" stroke="url(#' + id + 'G)" stroke-width="1" opacity=".7"/></svg>' +
       '<button type="button" class="gn-x" aria-label="关闭">×</button>' +
       (o.badge ? '<span class="gn-badge">' + esc(o.badge) + '</span>' : '') +
-      '<div class="gn-head"><span class="gn-ic">' + (o.input != null ? svg('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', 1.9) : o.tone === 'info' ? svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.8"/>', 1.9) : svg('<path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5M12 17h.01"/>', 1.9)) + '</span>' +
+      '<div class="gn-head"><span class="gn-ic' + (o.door ? ' gn-door' : '') + '">' + (o.door ? '<i class="gn-dl"></i><i class="gn-dp"></i>' + svg('<path d="M4 12h13M12 6.5 17.5 12 12 17.5"/>', 2.4) : o.input != null ? svg('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', 1.9) : o.tone === 'info' ? svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.8"/>', 1.9) : svg('<path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5M12 17h.01"/>', 1.9)) + '</span>' +
         '<div><h2 id="' + id + 'T">' + esc(o.title) + '</h2>' + (o.sub ? '<p>' + esc(o.sub) + '</p>' : '') + '</div></div>' +
       '<hr class="gn-rule">' +
       (o.count != null ? '<p class="gn-count"><b>' + esc(o.count) + '</b>' + esc(o.countText || '') + '</p>' : '') +
@@ -243,12 +243,21 @@
       });
       d.showModal();
       if (inp) inp.select();
+      // 退出：门打开、金光出来、箭头走出去，再接金色过场。设了「减少动态」就直接退出
+      if (o.door) d.querySelector('form').addEventListener('submit', function (e) {
+        if (!e.submitter || e.submitter.value !== 'ok' || vtStill()) return;
+        e.preventDefault(); if (d.classList.contains('gn-out')) return;
+        d.classList.add('gn-out'); d.querySelector('h2').textContent = o.bye;
+        var g = d.querySelector('.gn-door').getBoundingClientRect(), f = document.createElement('i'); f.className = 'gn-flood';   // 金光从门里铺满画面，底色跟过场一样，关掉弹窗时不会闪一下页面
+        f.style.setProperty('--x', g.left + g.width / 2 + 'px'); f.style.setProperty('--y', g.top + g.height / 2 + 'px'); d.querySelector('form').appendChild(f);
+        setTimeout(function () { if (!d.open) return; vtSet('hold', 'bye'); vtTimer = setTimeout(vtLift, 10000); d.close('ok'); }, 1100);   // 中途按 Esc：已经关掉，算取消
+      });
     });
   }
   // 取代 alert：只有一个「知道了」
   function say(msg, o) { o = o || {}; return notice({ title: o.title || '提示', tone: o.tone, desc: msg, ok: o.ok || '知道了' }); }
   // 取代 confirm：回传 true / false
-  function ask(msg, o) { o = o || {}; return notice({ title: o.title || '请确认', desc: msg, ok: o.ok || '确定', back: o.cancel || '取消' }).then(function (a) { return a === 'ok'; }); }
+  function ask(msg, o) { o = o || {}; return notice({ title: o.title || '请确认', desc: msg, ok: o.ok || '确定', back: o.cancel || '取消', door: o.door, bye: o.bye }).then(function (a) { return a === 'ok'; }); }
   // 取代 prompt：回传输入的字，取消回传 null
   function input(title, value, o) { o = o || {}; return notice({ title: title, desc: o.desc, input: value == null ? '' : String(value), ok: o.ok || '确定', back: '取消' }); }
   // 换深浅色：浏览器支援就慢慢淡过去（像天黑 / 天亮），不支援或设了减少动态就直接换

@@ -706,10 +706,18 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok('取消：还登入着、写的还在', await signed() && await s.inputValue() === '假主旨');
     await out(); await box.locator('.gn-ok').click(); await p.waitForFunction(() => document.getElementById('loginForm'), null, { timeout: 15000 }).catch(() => {}); ok('退出：真的回到登入页，浏览器没有再问', !(await signed()) && !asked.length && !/handbook/.test(p.url()), [asked, p.url()]);
   });
+  test('退出的门', async () => {
+    const p = await open('handbook/mail/'), d = p.locator('dialog.g-notice[open]'), out = () => p.evaluate(() => { HQAuth.confirmLogout(); }), on = () => p.evaluate(() => !!localStorage.getItem('hq-session')), turned = () => p.locator('.gn-dp').evaluate(e => getComputedStyle(e).transform !== 'none');
+    await out(); ok('门先关着', !(await turned())); await d.locator('.gn-ok').hover(); await p.waitForTimeout(450); ok('指到退出：开一条缝', await turned());
+    await d.locator('.gn-ok').click(); await p.waitForTimeout(150); ok('按下去：下次见，还没退出', await d.locator('h2').innerText() === '下次见' && await on()); await p.keyboard.press('Escape'); await p.waitForTimeout(1300); ok('门开到一半按 Esc：不退出', await on() && !(await vt(p)) && /mail/.test(p.url()) && !(await d.count()));
+    await out(); await d.locator('.gn-back').click(); await p.waitForTimeout(400); ok('取消：马上关，不播开门', !(await d.count()) && await on());
+    await p.locator('#back').click(); ok('离开邮件工单不用这扇门', !(await d.locator('.gn-door').count())); ok('没有程序错误', !p.errs.length, p.errs);
+    const s = await open('handbook/mail/', 'shuyics', { still: true }); await s.evaluate(() => { HQAuth.confirmLogout(); }); await s.locator('.gn-ok').click(); await s.waitForFunction(() => document.getElementById('loginForm')); ok('减少动态：直接退出', !(await s.evaluate(() => localStorage.getItem('hq-session'))));
+  });
   test('退出', async () => {
     const p = await open('handbook/mail/'); await p.evaluate(() => { HQAuth.confirmLogout(); }); await p.locator('.gn-ok').click();
     await p.waitForFunction(() => document.getElementById('loginForm') && document.getElementById('loginForm').offsetParent, null, { timeout: 15000 }); const v = await log(p);
-    ok('退出：金光接到登入页的过场，登入页不再盖一次', eq(v, ['/handbook/mail/ cover:bye', '/handbook/mail/ hold:bye']), v);
+    ok('退出：金光接到登入页的过场，登入页不再盖一次', eq(v, ['/handbook/mail/ hold:bye']), v);
   });
   test('同一个模版（左边导航）：不盖幕布，边栏不动，只有内容区淡入', async () => {
     const p = await open('cs/', 'dongfangcs');

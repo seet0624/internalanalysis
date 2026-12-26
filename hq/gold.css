@@ -410,3 +410,22 @@ html[data-in] .in-crumb b{font-weight:400}
 :root .gn-sm.gn-sm .gn-back{border:1px solid rgba(237,230,216,.2);color:#E4DBC9;background:transparent}
 :root .gn-sm.gn-sm .gn-back:hover{border-color:rgba(237,230,216,.38);background:rgba(255,255,255,.05);box-shadow:none}
 :root .g-notice.gn-sm.gn-sm :focus-visible{outline-color:#F0D08A}
+/* 退出的门：平常关着，指到「退出」先开一条缝，按下去整扇打开、金光照出来、箭头走出门 */
+:root .gn-sm.gn-sm .gn-door{position:relative;width:60px;height:60px;margin-right:4px;border-radius:16px;perspective:170px;background:rgba(222,186,112,.07);transition:box-shadow .5s}
+.gn-door i{position:absolute;left:18px;top:11px;width:24px;height:38px;border-radius:3px 3px 1px 1px}
+.gn-dl{background:radial-gradient(90% 70% at 50% 60%,#FFFBEA,#FFDF97 55%,#D9A544);box-shadow:0 0 0 2px #A67C34}
+.gn-dp{background:linear-gradient(100deg,#7E5718,#D9B262 48%,#9C6F22);transform-origin:0 50%;transition:transform .35s cubic-bezier(.3,.8,.3,1);box-shadow:inset 0 0 0 1px rgba(255,236,190,.5),inset 0 0 0 4px rgba(94,62,14,.22)}
+.gn-dp::after{content:"";position:absolute;right:4px;top:18px;width:3px;height:3px;border-radius:50%;background:#FFF6DC}
+:root .gn-sm.gn-sm .gn-door svg{position:absolute;left:19px;top:19px;width:22px;height:22px;color:#6B4710;opacity:0}
+.gn-in:has(.gn-ok:hover) .gn-dp{transform:rotateY(-24deg)}
+.gn-out .gn-dp{transform:rotateY(-104deg)!important;transition-duration:.5s}
+:root .gn-sm.gn-out .gn-door{box-shadow:inset 0 0 0 1px rgba(255,226,160,.7),0 0 70px 26px rgba(255,212,130,.42)}
+:root .gn-sm.gn-sm.gn-out .gn-door svg{animation:gnWalk .62s .24s cubic-bezier(.5,0,.6,1) both}
+.gn-out .gn-head h2{animation:gnBye .45s ease-out}
+.gn-out .gn-acts,.gn-out .gn-desc,.gn-out .gn-x{opacity:.25;pointer-events:none;transition:opacity .3s}
+@keyframes gnWalk{0%{opacity:0;transform:translateX(-7px)}35%{opacity:1;color:#6B4710}100%{opacity:0;transform:translateX(38px);color:#FFE7B0}}
+/* 底色要跟 auth.js 里退出过场（data-vt-k=bye）一样 */
+.gn-flood{position:fixed;inset:0;z-index:9;background:radial-gradient(circle at 50% 50%,#FFF6DD 0,#F7D58C 38%,#E2AE55 75%,#C98E3A 100%);animation:gnFlood .5s .56s cubic-bezier(.5,0,.3,1) both}
+@keyframes gnFlood{from{clip-path:circle(0 at var(--x) var(--y))}to{clip-path:circle(150vmax at var(--x) var(--y))}}
+@keyframes gnBye{from{opacity:0;transform:translateX(-10px)}}
+@media (prefers-reduced-motion:reduce){.gn-dp{transition:none}}
