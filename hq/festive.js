@@ -1,6 +1,7 @@
 // 节日装饰：照马来西亚的日期，左栏夜景自动加上会动的圣诞树、灯笼、ketupat、油灯…，过了就收起来。没有左栏的页面放在左下角。
 // 只是装饰：不挡按钮、读屏软件略过、读不到图就什么都不放。手机、「减少动态」不动或不放。先看样子：网址后面加 ?fest=xmas（newyear cny raya merdeka wesak deepavali）
-// 每年日期不同的（农历新年、开斋节、哈芝节、卫塞节、屠妖节）要排在 MOVE 里：日期看 https://www.mef.org.my/PublicHoliday.aspx。开斋节以官方看新月为准，前后多留几天就不怕差一天
+// 每年日期不同的（农历新年、开斋节、哈芝节、卫塞节、屠妖节）要排在 MOVE 里：日期看 https://www.mef.org.my/PublicHoliday.aspx。开斋节以官方看新月为准，前后多留几天就不怕差一天。
+// 注意：MOVE 只排到 2028 年 10 月，2029 年起要补，不然这几个节日会静静地不出现（圣诞、跨年、国庆照常）；剩不到半年时 hq/test.js 会红
 (function () {
   'use strict';
   var me = document.currentScript, base = new URL('fest/', me.src).href, V = '?v=20261226a';
@@ -23,8 +24,8 @@
     return hit ? hit[2] : '';
   }
   function today() { return new Date(Date.now() + 288e5).toISOString().slice(0, 10); }   // 马来西亚时间，不看电脑设在哪一区
-  window.HQFest = { on: kindOn };
-  var ask = new URLSearchParams(location.search).get('fest'), kind = Object.prototype.hasOwnProperty.call(KIND, ask || '') ? ask : kindOn(today()), K = KIND[kind];
+  window.HQFest = { on: kindOn, until: MOVE[MOVE.length - 1][1] };
+  var ask = new URLSearchParams(location.search).get('fest'), kind = ask === 'none' ? '' : Object.prototype.hasOwnProperty.call(KIND, ask || '') ? ask : kindOn(today()), K = KIND[kind];
   if (!K || window.top !== window) return;   // 嵌在门户里的页面不放，外面已经有了
 
   var css = '.fest{position:absolute!important;left:0;right:0;bottom:0;height:100vh;overflow:hidden;pointer-events:none;z-index:-1!important;--z:1}.g-side>.fest{z-index:0!important}.fest canvas{position:absolute;inset:0;width:100%;height:100%}' +
@@ -34,9 +35,9 @@
     '.fest-o u{width:var(--s);height:calc(var(--s)*2.1);margin:calc(var(--s)*-2.1) 0 0 calc(var(--s)/-2);transform-origin:50% 100%;border-radius:50% 50% 50% 50%/72% 72% 28% 28%;background:radial-gradient(ellipse at 50% 78%,#FFFDF0 0 22%,#FFD35C 48%,#FF8A1E 78%,rgba(255,90,0,.2));box-shadow:0 0 9px 2px rgba(255,160,50,.75);opacity:0}.fest-in u{opacity:1;animation:festFlame var(--d) ease-in-out var(--w) infinite}' +
     '.fest-pole{left:20px;top:52px;bottom:0;width:3px;border-radius:2px;background:linear-gradient(90deg,#F4DDA6,#A87B32)}.fest-pole::before{content:"";position:absolute;left:-2px;top:-5px;width:7px;height:7px;border-radius:50%;background:#F4DDA6}.fest-flag{left:23px;top:56px;width:104px;height:52px;display:flex}' +
     '.fest-flag s{flex:1;background-size:2600% 100%;margin-right:-.4px;animation:festWave 1.5s ease-in-out infinite}' +
-    '.fest-corner{position:fixed!important;left:10px;right:auto;bottom:56px;width:106px;height:300px;z-index:5!important;--z:.78}.fest-corner .fest-o,.fest-corner.fest-hang .fest-o{bottom:0}#login>.fest-corner{width:300px;height:520px;--z:1}#login .fest-corner .fest-o{right:auto;left:0}.fest-right{left:auto;right:22px}.fest.fest-chat{height:auto;--z:1!important}.fest-chat .fest-o,.fest-chat.fest-hang .fest-o{right:14px;bottom:6px;opacity:.8}.fest-chat canvas{opacity:.85}.fest-chat.fest-busy .fest-o{opacity:.3}.fest-chat.fest-busy canvas{opacity:.45}' +
+    '.fest-corner{position:fixed!important;left:10px;right:auto;bottom:56px;width:106px;height:300px;z-index:5!important;--z:.78}.fest-corner .fest-o,.fest-corner.fest-hang .fest-o{bottom:0}#login>.fest-corner{width:300px;height:520px;--z:1}#login .fest-corner .fest-o{right:auto;left:0}.fest-right{left:auto;right:22px}.fest.fest-chat{height:auto;--z:1!important}.fest-chat .fest-o,.fest-chat.fest-hang .fest-o{right:14px;bottom:6px;opacity:.8}.fest-chat canvas{opacity:.85}.fest-chat .fest-o,.fest-chat canvas{transition:opacity .8s .3s}.fest-chat.fest-busy .fest-o{opacity:.3}.fest-chat.fest-busy canvas{opacity:.45}' +
     'html[data-side=mini] .fest:not(.fest-corner),.os-side.mini .fest{--z:.46!important}@media (max-height:860px){.fest:not(.fest-corner){--z:.6}}' +
-    '@media (max-width:1100px),(max-height:599px){.fest-chat{display:none}}@media (max-width:1100px){.fest-corner{display:none}}@media (max-width:700px),print{.fest{display:none}}' +
+    '@media (max-width:1100px),(max-height:599px){.fest-chat{display:none}}@media (max-width:1100px),(max-height:660px){.fest-corner{display:none}}@media (max-width:1400px){body>.fest-corner:not(.fest-right){display:none}}@media (max-width:700px),print{.fest{display:none}}' +
     '@keyframes festSwing{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}@keyframes festLean{0%,100%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg)}}@keyframes festLit{0%,100%{opacity:.08}45%,60%{opacity:1}}' +
     '@keyframes festBob{0%,100%{transform:translate(-5px,3px) rotate(-2.5deg)}50%{transform:translate(5px,-6px) rotate(2.5deg)}}@keyframes festDrift{0%,100%{transform:translate(-34px,4px) rotate(-3deg)}25%{transform:translate(-14px,-3px) rotate(3deg)}50%{transform:translate(0,4px) rotate(-3deg)}75%{transform:translate(-14px,-3px) rotate(3deg)}}' +
     '@keyframes festFlame{0%,100%{transform:scale(1) skewX(0)}20%{transform:scale(.86,1.22) skewX(6deg)}45%{transform:scale(1.1,.84) skewX(-7deg)}70%{transform:scale(.92,1.16) skewX(-3deg)}85%{transform:scale(1.05,.92) skewX(8deg)}}@keyframes festWave{0%,100%{transform:translateY(-4px)}50%{transform:translateY(4px)}}' +
@@ -86,7 +87,7 @@
     function step(now) {
       if (box.gone) return; requestAnimationFrame(step); if (now - last < 30) return; var dt = Math.min(.05, (now - last) / 1000); last = now;
       if (still.matches || !c.clientWidth) return;
-      if (c.clientWidth !== W || c.clientHeight !== H) { var r = Math.min(2, window.devicePixelRatio || 1); W = c.clientWidth; H = c.clientHeight; c.width = W * r; c.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); air = []; if (K.air) for (var i = 0; i < K.air[1] * (chat ? 2 : 1); i++) air.push(fresh({})); }
+      if (c.clientWidth !== W || c.clientHeight !== H) { var r = Math.min(2, window.devicePixelRatio || 1), old = W; W = c.clientWidth; H = c.clientHeight; c.width = W * r; c.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); air.forEach(function (a) { a.x *= W / old; }); if (K.air && !air.length) for (var i = 0; i < K.air[1] * (chat ? 2 : 1); i++) air.push(fresh({})); }
       T += dt; draw(dt);
     }
     requestAnimationFrame(step);
@@ -108,7 +109,7 @@
     var talk = me.dataset.chat && document.querySelector(me.dataset.chat);
     if (talk) {   // 邮件工单的对话区：垫在对话后面，只盖到对话那一块，不进回信框
       var cb = make(false, true), fit = function () { cb.style.top = talk.offsetTop + 'px'; cb.style.bottom = 'auto'; cb.style.height = talk.offsetHeight + 'px'; cb.classList.toggle('fest-busy', talk.scrollHeight > talk.clientHeight + 2); };
-      talk.parentNode.insertBefore(cb, talk); fit(); new ResizeObserver(fit).observe(talk); new MutationObserver(fit).observe(talk, { childList: true });
+      talk.parentNode.insertBefore(cb, talk); fit(); new ResizeObserver(fit).observe(talk); new MutationObserver(fit).observe(talk, { childList: true }); talk.addEventListener('load', fit, true);   // 附件图晚一点读到，对话才变长
     }
     var sel = me.dataset.side; if (!sel) { (document.documentElement.classList.contains('hq-anon') && document.getElementById('login') || document.body).appendChild(make(true)); return; }   // 没登入时，登录框以外的都藏着
     var box = make(false), side = null;
