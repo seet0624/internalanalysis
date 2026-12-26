@@ -1595,7 +1595,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   $('needCat').addEventListener('click', function () { $('tkCat').focus(); $('tkCat').scrollIntoView({ block: 'center' }); });
   function solve(st) {
     var t = state.open; if (!t) return;
-    if (recording) return fail('还在录音，请先按一下停止。');
+    if (recording) { fillTicket(t); return fail('还在录音，请先按一下停止。'); }   // 选单跳回原状
     var draft = $('reply').value.trim() || state.files.length;
     HQAuth.ask(Mail.ticketNo(t) + ' · ' + (t.counterpart_name || t.counterpart || '') + '\n' + (t.subject || '（没有主旨）') + (draft ? '\n\n回信框里还有没寄出的内容，标了以后就不能寄。' : '') +
       '\n\n3 天内还能改回来，之后会锁住。学员再来信会自动开新工单，接着这张的记录。', { title: '标成「' + Mail.STATUS[st] + '」？', ok: '确定，' + Mail.STATUS[st], cancel: '还没' }).then(function (yes) {
@@ -1603,11 +1603,17 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (yes) setTicket({ status: st }, Mail.ticketNo(t) + ' ' + Mail.STATUS[st]); else fillTicket(state.open);
     }).catch(report);
   }
-  // 没寄出的草稿跟着去新工单；新工单已经有草稿就不盖
+  // 没寄出的草稿跟着去新工单；新工单已经有草稿就接在后面，两份都留。其中一份是内部备注就停在备注那边，不会不小心寄给学员
   function carryDraft(from, to) {
-    if (state.drafts[to]) return;
+    if (state.composeFor === to) return;   // 已经开着新工单：不动画面上的字
     if (state.composeFor === from) { keepDraft(); $('reply').value = ''; state.files = []; renderFiles(); }
-    if (state.drafts[from]) { state.drafts[to] = state.drafts[from]; delete state.drafts[from]; }
+    var a = state.drafts[from], b = state.drafts[to]; if (!a) return;
+    delete state.drafts[from];
+    if (b) {
+      var both = function (k, gap) { return [b[k], a[k]].filter(Boolean).join(gap); };
+      a = { text: both('text', '\n\n'), html: both('html', '<div><br></div>'), tplBody: both('tplBody', '\n'), tplText: '', files: b.files.concat(a.files), mode: a.text && a.mode === 'note' ? 'note' : b.mode, noHi: b.noHi };
+    }
+    state.drafts[to] = a;
   }
   $('svNext').addEventListener('click', function (e) { var t = state.open, nx = nextOf(t); if (nx && !e.ctrlKey && !e.metaKey && !e.shiftKey) carryDraft(t.id, nx.id); });
   $('solve').addEventListener('click', function () { solve('done'); });
