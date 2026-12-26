@@ -1309,6 +1309,7 @@ create index mail_links_to on public.mail_links (to_id);
 create index mail_links_agent on public.mail_links (agent);
 alter table public.mail_links enable row level security;
 revoke all on public.mail_links from public, anon, authenticated;
+revoke all on sequence public.mail_links_id_seq from public, anon, authenticated;
 grant select on public.mail_links to authenticated;
 create policy mail_links_read on public.mail_links for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
 
@@ -1325,6 +1326,14 @@ begin
   return v;
 end $$;
 revoke execute on function public.mail_ticket_home(bigint) from public, anon, authenticated;
+
+-- 寄件人就是主工单的学员，而且主工单最后来信的也是他（回信才不会寄给别人）
+create function public.mail_dup_same(p_id bigint, p_from text) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.mail_links l where l.ticket_id = p_id and l.kind = 'dup')
+     and exists (select 1 from public.mail_tickets h where h.id = public.mail_ticket_home(p_id) and lower(h.counterpart) = lower(p_from)
+       and coalesce((select lower(public.mail_addr(m.from_addr)) from public.mail_messages m where m.ticket_id in (h.id, h.prev_id) and m.direction = 'in' order by m.sent_at desc, m.id desc limit 1), lower(p_from)) = lower(p_from))
+$$;
+revoke execute on function public.mail_dup_same(bigint, text) from public, anon, authenticated;
 
 create function public.mail_link_add(p_ticket bigint, p_to bigint, p_kind text, p_agent text) returns bigint
 language plpgsql security definer set search_path = '' as $$
@@ -1361,6 +1370,7 @@ begin
   if p_kind = 'dup' and a.status not in ('done', 'closed') then
     update public.mail_tickets set status = 'closed', unread = false where id = a.id;
     if a.unread then update public.mail_tickets set unread = true where id = b.id; end if;   -- 重复那张有没看过的信：改在主工单亮着
+    if a.status in ('new', 'waiting') and b.status = 'doing' then update public.mail_tickets set status = 'waiting' where id = b.id; end if;   -- 重复那张还没回：主工单要回到「待我处理」
     v_old := a.status; else v_old := null;
   end if;
   insert into public.mail_links (ticket_id, to_id, kind, was, agent) values (a.id, b.id, p_kind, v_old, v_agent) returning id into v;
@@ -1383,7 +1393,8 @@ begin
   if l.id is null then raise exception '这个连接已经取消了' using errcode = '22023'; end if;
   if l.kind = 'dup' and l.was is not null then
     update public.mail_tickets t set status = l.was where t.id = l.ticket_id and t.status = 'closed' and t.solved_at > now() - interval '3 days'
-      and not (t.source = 'email' and public.mail_is_blocked(t.counterpart));
+      and not (t.source = 'email' and public.mail_is_blocked(t.counterpart))
+      and not exists (select 1 from public.mail_tickets x where x.prev_id = t.id);   -- 已经有新工单接着：只取消连接
     back := found;
   end if;
   update public.mail_tickets set updated_at = now() where id in (l.ticket_id, l.to_id);
@@ -1467,8 +1478,9 @@ begin
         continue;
       end if;
       n := n + 1;
-      -- 学员回复标成重复的那张：信放进留下来处理的主工单
-      if d = 'in' and exists (select 1 from public.mail_links l where l.ticket_id = tid and l.kind = 'dup') then
+      -- 学员回复标成重复的那张：信放进留下来处理的主工单。只有同一个学员才搬：桥回信是回给主工单邮件串里最后来信的人，
+      -- 别人（被抄送、转寄的）的信搬过去，答复会寄错人；那种就照旧，下面会接着重复那张开新工单
+      if d = 'in' and public.mail_dup_same(tid, f) then
         tid := public.mail_ticket_home(tid);
         update public.mail_messages set ticket_id = tid where gmail_id = left(m ->> 'id', 100);
       end if;
