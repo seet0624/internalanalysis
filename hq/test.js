@@ -717,6 +717,14 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok('取消：还登入着、写的还在', await signed() && await s.inputValue() === '假主旨');
     await out(); await box.locator('.gn-ok').click(); await p.waitForFunction(() => document.getElementById('loginForm'), null, { timeout: 15000 }).catch(() => {}); ok('退出：真的回到登入页，浏览器没有再问', !(await signed()) && !asked.length && !/handbook/.test(p.url()), [asked, p.url()]);
   });
+  test('换深浅色：日食', async () => {
+    const p = await open('handbook/mail/'), mode = () => p.evaluate(() => document.documentElement.getAttribute('data-theme')), n = () => p.locator('#gDusk').count(), hit = async () => { await p.locator('.g-prof-btn').click(); await p.locator('[data-pm=theme]').click(); };
+    await hit(); await p.waitForTimeout(300); ok('盖上来，还没换色', await n() === 1 && await mode() !== 'dark'); await p.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'dark'); ok('盖满的时候才换', await p.locator('#gDusk').evaluate(e => +getComputedStyle(e).opacity) > .95);
+    await p.waitForFunction(() => !document.getElementById('gDusk')); ok('播完拿掉、记住深色', await mode() === 'dark' && await p.evaluate(() => localStorage.getItem('hq-theme')) === 'dark');
+    await p.evaluate(() => { gSwap(() => { window.a1 = 1; }, false); gSwap(() => { window.a2 = 1; }, true); }); ok('播到一半再换：第二次马上换，不叠两层', await n() === 1 && await p.evaluate(() => window.a2 === 1 && !window.a1)); await p.waitForFunction(() => !document.getElementById('gDusk')); ok('第一次的也有换到', await p.evaluate(() => window.a1 === 1)); ok('没有程序错误', !p.errs.length, p.errs);
+    const s = await open('handbook/mail/', 'shuyics', { still: true }); await s.locator('.g-prof-btn').click(); await s.locator('[data-pm=theme]').click(); ok('减少动态：直接换', await s.evaluate(() => !document.getElementById('gDusk') && document.documentElement.getAttribute('data-theme') === 'dark'));
+    const w = await open('name/', 'dongfangcs'); await w.locator('.g-prof-btn').click(); const was = await w.evaluate(() => document.body.classList.contains('light')); await w.locator('[data-pm=theme]').click(); await w.waitForFunction(b => document.body.classList.contains('light') !== b, was); ok('名字审核也有，方向对', await w.locator('#gDusk').getAttribute('data-to') === (was ? 'dark' : 'light'));
+  });
   test('退出的门', async () => {
     const p = await open('handbook/mail/'), d = p.locator('dialog.g-notice[open]'), out = () => p.evaluate(() => { HQAuth.confirmLogout(); }), on = () => p.evaluate(() => !!localStorage.getItem('hq-session')), turned = () => p.locator('.gn-dp').evaluate(e => getComputedStyle(e).transform !== 'none');
     await out(); ok('门先关着', !(await turned())); await d.locator('.gn-ok').hover(); await p.waitForTimeout(450); ok('指到退出：开一条缝', await turned());

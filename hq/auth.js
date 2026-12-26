@@ -260,14 +260,42 @@
   function ask(msg, o) { o = o || {}; return notice({ title: o.title || '请确认', desc: msg, ok: o.ok || '确定', back: o.cancel || '取消', door: o.door, bye: o.bye }).then(function (a) { return a === 'ok'; }); }
   // 取代 prompt：回传输入的字，取消回传 null
   function input(title, value, o) { o = o || {}; return notice({ title: title, desc: o.desc, input: value == null ? '' : String(value), ok: o.ok || '确定', back: '取消' }); }
-  // 换深浅色：浏览器支援就慢慢淡过去（像天黑 / 天亮），不支援或设了减少动态就直接换
-  window.gSwap = function (fn) {
-    var de = document.documentElement;
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { fn(); return; }
-    de.classList.add('g-theme-swap');
-    try { document.startViewTransition(fn).finished.finally(function () { de.classList.remove('g-theme-swap'); }); }
-    catch (e) { de.classList.remove('g-theme-swap'); fn(); }   // 浏览器不让做过场就直接换
+  // 换深浅色：一颗玻璃开关滑过去，太阳日食成一圈金环、再变成月亮，灯光跟着暗下来（换回浅色倒着播）；盖满画面时才真的换色
+  // 设了「减少动态」、或上一次还没播完：直接换
+  var DUSK = 1600;
+  window.gSwap = function (fn, dark) {
+    if (document.getElementById('gDusk') || matchMedia('(prefers-reduced-motion: reduce)').matches) { fn(); return; }
+    if (!document.getElementById('gDuskCss')) { var st = document.createElement('style'); st.id = 'gDuskCss'; st.textContent = duskCss(); document.head.appendChild(st); }
+    var d = document.createElement('div'); d.id = 'gDusk'; d.setAttribute('aria-hidden', 'true'); d.setAttribute('data-to', dark ? 'dark' : 'light');
+    var L = '<path d="M-20 210C180 380 260 400 420 330S820 190 1020 120"/><path d="M300 620C420 500 430 430 560 372S900 330 1020 250"/>';
+    d.innerHTML = '<b></b><svg class="ln" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice"><g class="w">' + L + '</g><g>' + L + '</g></svg>' +
+      '<div class="p"><svg class="s1" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.6"/><path d="M12 3v2.2M12 18.8V21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M3 12h2.2M18.8 12H21M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/></svg><svg class="m1" viewBox="0 0 24 24"><path d="M19 14.4A7.6 7.6 0 1 1 9.6 5a6 6 0 0 0 9.4 9.4z"/></svg>' +
+      '<div class="k"><i class="kd"></i><svg class="ry" viewBox="0 0 60 60"><path d="M30 6v7M30 47v7M13 13l5 5M42 42l5 5M6 30h7M47 30h7M13 47l5-5M42 18l5-5"/></svg><i class="sn"></i><i class="mn"><u></u></i><i class="rg"></i></div></div>';
+    document.documentElement.appendChild(d);
+    var did = false, go = function () { if (!did) { did = true; fn(); } };
+    setTimeout(go, DUSK / 2); setTimeout(function () { try { go(); } finally { d.remove(); } }, DUSK + 40);
   };
+  function duskCss() {
+    var K = {   // 0% 是白天、100% 是夜晚
+      Veil: '0%,100%{opacity:0}24%,76%{opacity:1}', Night: '0%,30%{opacity:0}62%,100%{opacity:1}', Line: '0%,24%{opacity:.35}48%{opacity:.5}78%,100%{opacity:1}',
+      Pop: '0%,100%{transform:scale(.92)}24%,76%{transform:none}', Knob: '0%,22%{transform:translateX(0)}76%,100%{transform:translateX(128px)}', KnobIn: '0%,34%{opacity:0}56%,100%{opacity:1}',
+      Rays: '0%,26%{opacity:1;transform:none}44%,100%{opacity:0;transform:rotate(40deg) scale(.6)}', Sun: '0%,34%{background:#2A2019}48%,100%{background:#070504}',
+      Ring: '0%,36%{opacity:0}48%,58%{opacity:1}72%,100%{opacity:0}', Moon: '0%,50%{opacity:0}56%,100%{opacity:1}', Shade: '0%,54%{transform:none}78%,100%{transform:translate(10px,-8px)}',
+      IconSun: '0%,60%{opacity:0}78%,100%{opacity:.75}', IconMoon: '0%,20%{opacity:.75}38%,100%{opacity:0}', Glass: '0%,30%{border-color:rgba(150,120,80,.4);background:rgba(255,255,255,.35)}62%,100%{border-color:rgba(233,205,150,.5);background:rgba(255,236,200,.05)}'
+    }, A = [['', 'Veil'], [' b', 'Night'], [' .ln g:not(.w)', 'Line'], [' .p', 'Pop,gDuskGlass'], [' .k', 'Knob'], [' .kd', 'KnobIn'], [' .ry', 'Rays'], [' .sn', 'Sun'], [' .rg', 'Ring'], [' .mn', 'Moon'], [' u', 'Shade'], [' .s1', 'IconSun'], [' .m1', 'IconMoon']];
+    return '#gDusk{position:fixed;inset:0;z-index:2147483644;display:grid;place-items:center;overflow:hidden;background:radial-gradient(120% 90% at 50% 0,#FFFDF8,#F1E8DA 60%,#DDD0BC)}' +
+      '#gDusk b{position:absolute;inset:0;background:radial-gradient(80% 60% at 50% 55%,#1D1712,#0C0A08 60%,#050403)}' +
+      '#gDusk .ln{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#F0CF8E;stroke-width:2.2;filter:drop-shadow(0 0 14px rgba(240,200,120,.75))}#gDusk .ln .w{stroke:#F6D79B;stroke-width:54;opacity:.3;filter:blur(24px)}' +
+      '#gDusk .p{position:relative;width:248px;height:120px;border-radius:60px;border:1.5px solid;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 30px 60px -30px rgba(0,0,0,.55)}' +
+      '#gDusk .p>svg{position:absolute;top:46px;width:26px;height:26px;fill:none;stroke:#C9A668;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#gDusk .s1{left:47px}#gDusk .m1{right:47px}' +
+      '#gDusk .k{position:absolute;left:6px;top:6px;width:108px;height:105px;border-radius:54px;border:1px solid rgba(255,255,255,.7);background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,248,235,.55));box-shadow:0 12px 26px -10px rgba(60,40,10,.5),inset 0 2px 5px #FFF}' +
+      '#gDusk .k i{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%}#gDusk .k .kd{inset:-1px;width:auto;height:auto;margin:0;border-radius:54px;border:1px solid rgba(240,214,160,.55);background:linear-gradient(160deg,#3A3026,#120E0B 60%,#241C14);box-shadow:inset 0 1px 0 rgba(255,240,210,.45),0 0 34px -4px rgba(240,200,120,.35)}' +
+      '#gDusk .ry{position:absolute;inset:0;margin:auto;width:74px;height:74px;fill:none;stroke:#2A2019;stroke-width:3;stroke-linecap:round}#gDusk .k .sn{width:32px;height:32px;margin:-16px 0 0 -16px}' +
+      '#gDusk .rg{border:2px solid #F3D38E;box-shadow:0 0 18px 3px rgba(243,205,130,.75),inset 0 0 8px rgba(243,205,130,.6)}#gDusk .mn{overflow:hidden;background:#FFF6E2}#gDusk u{position:absolute;inset:-1px;border-radius:50%;background:#17120D}' +
+      A.map(function (x) { return '#gDusk' + x[0] + '{animation:gDusk' + x[1].replace(',', ' ' + DUSK + 'ms cubic-bezier(.45,0,.4,1) both,') + ' ' + DUSK + 'ms ' + (x[1] === 'Knob' || x[1] === 'Shade' ? 'cubic-bezier(.45,0,.3,1)' : 'linear') + ' both}'; }).join('') +
+      '#gDusk[data-to=light],#gDusk[data-to=light] *{animation-direction:reverse!important}' +
+      Object.keys(K).map(function (k) { return '@keyframes gDusk' + k + '{' + K[k] + '}'; }).join('') + '@media print{#gDusk{display:none}}';
+  }
   // 深浅色：四个工具（名字、技术单、保健品、手册）共用一个设定，在一页换了别页也跟着
   function theme(mode) {
     try {
@@ -291,7 +319,7 @@
     };
     apply(theme());
     // 照画面上的来翻，存不进去也能来回切
-    btn.addEventListener('click', function () { var n = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; theme(n); window.gSwap(function () { apply(n); }); });
+    btn.addEventListener('click', function () { var n = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; theme(n); window.gSwap(function () { apply(n); }, n === 'dark'); });
   }
   // ---------- 个人选单 ----------
   var AVA_KEY = 'hq-avatar', NICK_KEY = 'hq-nick';
@@ -379,7 +407,7 @@
       if (k === 'theme') {
         var b = themeBtnOf(), want = !isDark();   // 换色有过场时按钮状态晚一点才变：开关直接照要换成的显示
         if (b) b.click();
-        else { theme(want ? 'dark' : 'light'); window.gSwap(function () { document.documentElement.setAttribute('data-theme', want ? 'dark' : 'light'); }); }
+        else { theme(want ? 'dark' : 'light'); window.gSwap(function () { document.documentElement.setAttribute('data-theme', want ? 'dark' : 'light'); }, want); }
         sw.setAttribute('aria-checked', String(want));
         return;
       }

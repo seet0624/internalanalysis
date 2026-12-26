@@ -355,7 +355,7 @@ html.lg-day.hq-anon body{background:#EAF0F2 url("hq/brand/login-day.webp") left 
   .hq-room-boss small,.hq-room-main small{display:inline}
 }
 </style>
-<script src="hq/auth.js?v=20261226a" data-page="hq"></script>
+<script src="hq/auth.js?v=20261226d" data-page="hq"></script>
 <script src="hq/festive.js?v=20261226a" defer></script>
 <script>
 // 已经登入、会被转到别页的：先盖住旧办公室，只留金色 logo，免得闪一下
@@ -495,7 +495,7 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
       moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>' };
     const btn = $('lgScene'), de = document.documentElement;
     const show = () => { const day = de.classList.contains('lg-day'); btn.innerHTML = day ? ICON.moon + '夜晚' : ICON.sun + '白天'; btn.setAttribute('aria-pressed', String(day)); btn.setAttribute('aria-label', day ? '换成夜晚' : '换成白天'); };
-    btn.addEventListener('click', () => { const day = !de.classList.contains('lg-day'); gSwap(() => { de.classList.toggle('lg-day', day); show(); if (window.lgVideo) lgVideo(); }); if (window.lgPreloadEnter) setTimeout(lgPreloadEnter, 800); });
+    btn.addEventListener('click', () => { const day = !de.classList.contains('lg-day'); gSwap(() => { de.classList.toggle('lg-day', day); show(); if (window.lgVideo) lgVideo(); }, !day); if (window.lgPreloadEnter) setTimeout(lgPreloadEnter, 1600); });
     show();
     // 背景视频：桌面、网络够快、没设减少动态才播；手机或省流量就停在第一格的静态图
     const vid = $('lgVid'), conn = navigator.connection || {};
