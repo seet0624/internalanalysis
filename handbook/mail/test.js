@@ -759,9 +759,9 @@ t('页面上每个 kset 用的颜色名字都认得（打错字会永远不上�
   assert.strictEqual(M.tone('solved', 4), 'ok');
 });
 
-t('对话版面：学员靠左、我们靠右、备注在中间，名字从寄件人取', function () {
+t('对话版面：学员靠左、我们靠右，内部备注不混在里面；名字从寄件人取', function () {
   var h = read('index.html');
-  ['.chat.out{align-self:flex-end', '.chat.note{align-self:center'].forEach(function (x) { assert.ok(h.indexOf(x) >= 0, x); });
+  assert.ok(h.indexOf('.chat.out{align-self:flex-end') >= 0 && h.indexOf('id="ntList"') > h.indexOf('aria-label="工单资料"'));
   assert.deepStrictEqual(M.parseFrom('"Amy Tan" <amy@example.com>'), { name: 'Amy Tan', addr: 'amy@example.com' });
 });
 
