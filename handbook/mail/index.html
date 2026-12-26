@@ -625,6 +625,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 .notes h3{margin:0;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--ink)}.notes h3 span{margin-left:auto;font-size:12px;font-weight:400;color:var(--muted)}
 .notes textarea{width:100%;min-height:76px;padding:8px 10px;outline-offset:-2px;box-shadow:none;font-size:14px;line-height:1.55;resize:vertical;background:var(--surface)}
 #ntNew:placeholder-shown:not(:focus){min-height:0;height:40px;resize:none;overflow:hidden}#ntAdd:disabled{display:none}
+.notes .oth{margin:0 0 6px;padding:7px 9px;border-left:3px solid var(--gold,#b8933f);background:rgba(184,147,63,.14);border-radius:6px}
 .notes ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;max-height:240px;overflow-y:auto;scrollbar-width:thin}
 .notes li{padding:9px 0;border-top:1px dashed var(--note-line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:start}
 .notes li p{margin:0;font-size:14px;line-height:1.55;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}.notes li small{grid-column:1/-1;font-size:12px;color:var(--muted);line-height:1.5}
@@ -968,7 +969,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   try { pp = Number(localStorage.getItem('shuyi-mail-pp')) || 20; } catch (e) {}
   if ([20, 50, 100].indexOf(pp) < 0) pp = 20;
   var state = { tickets: [], cats: [], agents: [], tpls: [], tplBody: '', tplText: '', queue: [], nt: {}, notes: null, loaded: false, r: {}, lastList: '#overview', f: blankF(), q: '', pg: 1, pp: pp, sel: {},
-    open: null, next: {}, prev: [], prevFor: null, sig: '', composeFor: null, mode: 'reply', files: [], drafts: {}, last: { scope: 'overview' }, tlQ: '', nFiles: [], nMode: 'mail', blocked: [], blobs: {}, viewing: null, rDays: 30, webUrl: '', lastSeen: 0, busy: false };
+    open: null, next: {}, prev: [], prevFor: null, sig: '', composeFor: null, files: [], drafts: {}, last: { scope: 'overview' }, tlQ: '', nFiles: [], nMode: 'mail', blocked: [], blobs: {}, viewing: null, rDays: 30, webUrl: '', lastSeen: 0, busy: false };
   function blankF() { return { tab: 'all', category: '', priority: '', assignee: '', since: 0, stale: 0, today: 0, sort: 'updated', asc: false }; }
 
   // ── 小工具 ──
@@ -1683,15 +1684,21 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     $('ntAdd').disabled = !x.add.trim() || !!x.busy;
     clear(ul);
     if (!v || v.bad) return ul.appendChild(el('li', 'meta', v ? '备注读不到，一分钟后会自动再试。' : '载入中…'));
+    if (v.gap) ul.appendChild(el('li', 'meta', '之前工单的备注读不到，一分钟后会自动再试。')); else if (!v.list.length) ul.appendChild(el('li', 'meta', '还没有备注。'));
     v.list.forEach(function (r) {
-      var n = r.n, e = x.ed[n.id], li = el('li', e ? 'ed' : ''), who = (n.agent || n.created_by) + ' · ' + full(n.created_at) + (n.edited_at ? ' · ' + (n.edited_by || '老板') + ' 改过 ' + full(n.edited_at) : '') + (r.from ? ' · 来自 ' + Mail.ticketNo(r.from) : '');
+      var n = r.n, e = x.ed[n.id];
+      if (e && !e.busy && n.body !== e.was) {   // 改到一半，同事先改了：把新的内容摆出来，看得到了才用它去比对
+        if (n.body === e.text.trim()) { delete x.ed[n.id]; e = null; }
+        else { if (e.text === e.was) e.text = n.body; else e.other = (n.edited_by || '老板') + ' 刚改成：' + n.body; e.was = n.body; }
+      }
+      var li = el('li', e ? 'ed' : ''), who = (n.agent || n.created_by) + ' · ' + full(n.created_at) + (n.edited_at ? ' · ' + (n.edited_by || '老板') + ' 改过 ' + full(n.edited_at) : '') + (r.from ? ' · 来自 ' + Mail.ticketNo(r.from) : '');
       if (e) {
         var ta = el('textarea'), row = el('span', 'row'), no = el('button', 'btn sm', '取消'), yes = el('button', 'btn sm primary', '存'); no.type = yes.type = 'button';
-        ta.maxLength = 5000; ta.value = e.text; ta.dataset.ed = n.id; ta.setAttribute('aria-label', '修改备注'); yes.disabled = !!e.busy;
+        ta.maxLength = 5000; ta.value = e.text; ta.dataset.ed = n.id; ta.setAttribute('aria-label', '修改备注'); yes.disabled = no.disabled = ta.readOnly = !!e.busy;
         ta.addEventListener('input', function () { e.text = ta.value; });
         no.addEventListener('click', function () { delete x.ed[n.id]; renderNotes(); });
         yes.addEventListener('click', function () { saveNote(t.id, n, e); });
-        row.appendChild(no); row.appendChild(yes); li.appendChild(ta); li.appendChild(row);
+        row.appendChild(no); row.appendChild(yes); if (e.other) li.appendChild(el('p', 'oth', e.other)); li.appendChild(ta); li.appendChild(row);
       } else {
         var b = el('button', 'btn sm', '改'); b.type = 'button'; b.setAttribute('aria-label', '修改这条备注');
         b.addEventListener('click', function () { x.ed[n.id] = { text: n.body, was: n.body }; renderNotes(); var q = ul.querySelector('[data-ed="' + n.id + '"]'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); });
@@ -1703,7 +1710,8 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (foc) { var f = ul.querySelector('[data-ed="' + foc[0] + '"]'); if (f) { f.focus(); f.setSelectionRange(foc[1], foc[2]); } }
   }
   function noteMe() { if (me || boss) return true; fail('先在右上角「我是」选你是哪位客服，同事才知道是谁写的（学员看不到）。'); $('meSel').focus(); return false; }
-  function noteDone(id, msg) { toast(msg); renderSideList(); state.sig = ''; return loadTickets().then(function () { if (state.open && state.open.id === id) return openTicket(id, true); }).catch(report); }   // 重新整理失败不算没存进去
+  function noteDone(id, msg) { if (msg) toast(msg); renderSideList(); state.sig = ''; return loadTickets().then(function () { if (state.open && state.open.id === id) return openTicket(id, true); }).catch(report); }   // 重新整理失败不算没存进去
+  var NTLOST = '刚才断线了，不确定备注有没有存进去。网络恢复后先看一下列表，没有再存一次。写的字还在。';
   function saveNote(id, n, e) {
     var text = e.text.trim(); if (e.busy) return;
     if (!text) return fail('备注不能是空的。');
@@ -1712,7 +1720,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     e.busy = true; renderNotes();
     rpc('mail_note_edit', { p_id: n.id, p_body: text, p_agent: me || null, p_was: e.was }).then(function () {
       delete ntOf(id).ed[n.id]; n.body = text; n.edited_by = me || null; n.edited_at = new Date().toISOString(); renderNotes(); noteDone(id, '备注改好了');
-    }, function (e2) { e.busy = false; renderNotes(); if (e2.message !== 'no-cloud') fail('备注没改成：' + e2.message); });
+    }, function (e2) { e.busy = false; renderNotes(); if (e2.message === 'no-cloud') return; if (/同事刚改过/.test(e2.message)) noteDone(id); fail(e2 instanceof TypeError ? NTLOST : '备注没改成：' + e2.message); });
   }
   $('ntNew').addEventListener('input', function () { if (!state.open) return; var x = ntOf(state.open.id); x.add = this.value; $('ntAdd').disabled = !x.add.trim() || !!x.busy; });
   $('ntAdd').addEventListener('click', function () {
@@ -1720,7 +1728,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     x.busy = true; renderNotes();
     send('POST', 'mail_notes', { ticket_id: t.id, body: raw.trim(), agent: me || null }).then(function () {
       x.busy = false; x.add = x.add.indexOf(raw) === 0 ? x.add.slice(raw.length).trim() : x.add; renderNotes(); noteDone(t.id, '内部备注存好了（学员看不到）');   // 存的时候接着写的字留着
-    }, function (e) { x.busy = false; renderNotes(); if (e.message !== 'no-cloud') fail(Mail.ticketNo(t) + ' 备注没存进去：' + e.message); });
+    }, function (e) { x.busy = false; renderNotes(); if (e.message !== 'no-cloud') fail(e instanceof TypeError ? NTLOST : Mail.ticketNo(t) + ' 备注没存进去：' + e.message); });
   });
   function loadConv(t) { return loadPrev(t).then(function (prev) { return loadConv2(t, prev); }); }
   function loadConv2(t, prev) {
@@ -1742,7 +1750,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       state.convMsgs = { id: id, list: before.concat(r[0][0] || []) };   // 新工单可能还没有信：回给谁要看前面那张
       if (!r[3] || prev.bad) state.sig = 'retry';   // 有一部分读不到：下一分钟再抓
       var nts = (r[2] || []).map(function (n) { return { n: n }; }); prev.forEach(function (p) { p.notes.forEach(function (n) { nts.push({ n: n, from: p.t }); }); });
-      state.notes = { id: id, list: nts.sort(function (a, b) { return Date.parse(b.n.created_at) - Date.parse(a.n.created_at); }) }; renderNotes();   // 新的在上面；接着的工单也看得到之前的
+      state.notes = { id: id, gap: prev.bad, list: nts.sort(function (a, b) { return Date.parse(b.n.created_at) - Date.parse(a.n.created_at); }) }; renderNotes();   // 新的在上面；接着的工单也看得到之前的
       state.prev = prev; state.prevFor = id; if ((r[4] || [])[0]) state.next[id] = r[4][0]; renderDone();
       renderReply();   // 「回信给…」换成真正的收件人
       var items = [], files = r[0][1], ours = state.convMsgs.list.filter(function (m) { return m.direction === 'out'; }), whose = r[3] ? Mail.whoSentAll(ours.map(function (m) { return m.sent_at; }), r[3]) : null;
@@ -1806,7 +1814,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   $('tkCat').addEventListener('change', function () { setTicket({ category: this.value }); });
   window.addEventListener('storage', function (e) { if (e.key === 'shuyi-mail-me') { me = e.newValue || ''; render(); } });   // 别的分页改了「我是」
   $('meSel').addEventListener('change', function () {
-    if (me && this.value !== me && ($('reply').value.trim() || state.files.length || Object.keys(state.drafts).length)) HQAuth.say('回信框里还有 ' + me + ' 没寄出的内容，寄之前请先看过。', { tone: 'warn' });
+    if (me && this.value !== me && ($('reply').value.trim() || state.files.length || Object.keys(state.drafts).length || Object.keys(state.nt).some(ntDirty))) HQAuth.say('还有 ' + me + ' 没寄出的回信或没存的备注，寄出、存之前请先看过。', { tone: 'warn' });
     setMe(this.value); render();
     toast(me ? '这台电脑现在是 ' + me + '（会记住）' : '已清掉「我是」');
   });

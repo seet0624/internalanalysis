@@ -1278,7 +1278,7 @@ begin
   if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限改备注' using errcode = '42501'; end if;
   select a.name into v_agent from public.mail_agents a where a.name = p_agent and a.active;
   if v_agent is null and (select public.hq_role()) <> 'boss' then raise exception '请先在右上角「我是」选你是哪位客服，才知道是谁改的' using errcode = '22023'; end if;
-  if length(trim(coalesce(p_body, ''))) not between 1 and 5000 then raise exception '备注要有内容，最多 5000 字' using errcode = '22023'; end if;
+  if coalesce(p_body, '') !~ '\S' or length(p_body) > 5000 then raise exception '备注要有内容，最多 5000 字' using errcode = '22023'; end if;
   update public.mail_notes set body = p_body, edited_by = v_agent, edited_at = now() where id = p_id and body = p_was;   -- 两个人同时改：后存的先看过新的内容，不会不知不觉盖掉
   if not found then
     if exists (select 1 from public.mail_notes where id = p_id) then raise exception '同事刚改过这条备注，请先看过新的内容再改' using errcode = '22023'; end if;
