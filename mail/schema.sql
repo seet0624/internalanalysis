@@ -1060,3 +1060,203 @@ begin
   return new;
 end $$;
 create trigger mail_centers_owner before update on public.mail_centers for each row execute function public.mail_centers_owner();
+
+-- 回信要有负责人和服务类型；已解决的工单锁住，要继续就开一张接着的新工单（migration mail_ticket_follow）
+-- prev_id：接着哪一张。每张最多只有一张接着它，按两次也不会开两张。
+-- 重新开单时 Gmail 邮件串编号（thread_id）交给新工单，旧的改成 'old-<编号>-<原来的>'；旧信、旧备注留在旧工单不动
+alter table public.mail_tickets add column prev_id bigint references public.mail_tickets(id) on delete set null;
+create unique index mail_tickets_prev on public.mail_tickets (prev_id) where prev_id is not null;
+-- 直接在 Gmail 寄的、以前没记名的信：同事事后补上是谁回的
+alter table public.mail_messages add column agent text references public.mail_agents (name) on update cascade;
+
+create function public.mail_ticket_follow(p_old bigint, p_agent text, p_status text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare o public.mail_tickets; v bigint;
+begin
+  select * into o from public.mail_tickets where id = p_old for update;
+  select id into v from public.mail_tickets where prev_id = p_old;
+  if v is not null then return v; end if;
+  insert into public.mail_tickets (thread_id, subject, counterpart, counterpart_name, source, status, unread, priority, category, snippet, assignee, prev_id, last_at)
+    values (case when o.source = 'manual' then 'manual-' else 'tmp-' end || gen_random_uuid(), o.subject, o.counterpart, o.counterpart_name, o.source, p_status, false, o.priority, o.category, o.snippet,
+      (select a.name from public.mail_agents a where a.active and a.name in (p_agent, o.assignee) order by (a.name = p_agent) desc nulls last limit 1), o.id,
+      case when p_status = 'new' then '-infinity'::timestamptz else now() end)
+    returning id into v;
+  update public.mail_tickets set unread = false where id = o.id;
+  update public.mail_outbox set ticket_id = v where ticket_id = o.id and kind = 'reply' and status in ('queued', 'sending');   -- 还没寄出去的回信跟着邮件串走
+  if o.source = 'email' then
+    update public.mail_tickets set thread_id = 'old-' || o.id || '-' || o.thread_id where id = o.id;
+    update public.mail_tickets set thread_id = o.thread_id where id = v;
+  end if;
+  return v;
+end $$;
+revoke execute on function public.mail_ticket_follow(bigint, text, text) from public, anon, authenticated;
+
+-- 客服按「重新开单」
+create function public.mail_ticket_reopen(p_ticket bigint, p_agent text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare t public.mail_tickets;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限开工单' using errcode = '42501'; end if;
+  select * into t from public.mail_tickets where id = p_ticket;
+  if not found then raise exception '找不到这张工单' using errcode = '22023'; end if;
+  if t.status not in ('done', 'closed') then raise exception '这张工单还没解决，直接处理就可以' using errcode = '22023'; end if;
+  if t.source = 'email' and public.mail_is_blocked(t.counterpart) then raise exception '这个寄件人已封锁，要重新开单请先解封' using errcode = '42501'; end if;
+  if t.thread_id like 'pending-%' then raise exception '这封新邮件没有寄出过，请重新写一封' using errcode = '22023'; end if;
+  return public.mail_ticket_follow(p_ticket, p_agent, 'doing');
+end $$;
+revoke execute on function public.mail_ticket_reopen(bigint, text) from public, anon;
+grant execute on function public.mail_ticket_reopen(bigint, text) to authenticated;
+
+create function public.mail_message_by(p_id bigint, p_agent text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限' using errcode = '42501'; end if;
+  if not exists (select 1 from public.mail_agents a where a.name = p_agent) then raise exception '客服名单上没有这个人' using errcode = '22023'; end if;
+  update public.mail_messages set agent = p_agent where id = p_id and direction = 'out';
+  if not found then raise exception '找不到这封寄出的信' using errcode = '22023'; end if;
+end $$;
+revoke execute on function public.mail_message_by(bigint, text) from public, anon;
+grant execute on function public.mail_message_by(bigint, text) to authenticated;
+
+-- 已解决、已关闭：3 天内还能改状态，过了就锁住；已经有新工单接着的马上锁住（封锁寄件人时自动关掉的例外）。名字排在 mail_tickets_a_blocked 后面、mail_tickets_touch 前面
+create function public.mail_tickets_locked() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if old.status in ('done', 'closed') and new.status <> old.status and coalesce((select public.hq_role()), '') in ('boss', 'os')
+     and (exists (select 1 from public.mail_tickets x where x.prev_id = old.id) or old.solved_at < now() - interval '3 days')
+     and not (new.status = 'closed' and new.source = 'email' and public.mail_is_blocked(new.counterpart)) then
+    raise exception '这张工单已经解决超过 3 天，或已经有新工单接着，不能再改状态。要继续处理请按「重新开单」' using errcode = '42501'; end if;
+  return new;
+end $$;
+revoke execute on function public.mail_tickets_locked() from public, anon, authenticated;
+create trigger mail_tickets_b_locked before update on public.mail_tickets for each row execute function public.mail_tickets_locked();
+
+
+-- 下面是改过的函数（整个重写）
+CREATE OR REPLACE FUNCTION public.mail_bridge_push(p_key text, p_me text, p_threads jsonb)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  t jsonb; m jsonb; tid bigint; fresh boolean; d text; got int; n int := 0; v_me text := public.mail_addr(p_me); who text; at timestamptz; f text; nf int;
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  if v_me = '' or jsonb_typeof(p_threads) is distinct from 'array' or jsonb_array_length(p_threads) > 50 then
+    raise exception 'bad payload' using errcode = '22023';
+  end if;
+  update public.mail_bridge set last_seen = now(), me = left(v_me, 200) where id = 1;
+  for t in select value from jsonb_array_elements(p_threads) loop
+    continue when coalesce(t ->> 'id', '') = '' or jsonb_typeof(t -> 'messages') is distinct from 'array';
+    if not exists (select 1 from public.mail_tickets x where x.thread_id = left(t ->> 'id', 100))
+       and not exists (select 1 from jsonb_array_elements(t -> 'messages') x
+                       where public.mail_addr(x ->> 'from') <> v_me and not public.mail_is_auto(public.mail_addr(x ->> 'from')) and not public.mail_is_blocked(public.mail_addr(x ->> 'from'))) then
+      continue when not exists (select 1 from jsonb_array_elements(t -> 'messages') x where public.mail_addr(x ->> 'from') <> v_me);
+      update public.mail_bridge set skipped = skipped + 1,
+          last_skipped_from = left((select public.mail_addr(x ->> 'from') from jsonb_array_elements(t -> 'messages') x
+                                    where public.mail_addr(x ->> 'from') <> v_me limit 1), 200),
+          last_skipped_at = now()
+        where id = 1;
+      continue;
+    end if;
+    insert into public.mail_tickets (thread_id, subject, last_at)
+      values (left(t ->> 'id', 100), left(coalesce(t ->> 'subject', ''), 250), '-infinity')
+      on conflict (thread_id) do update set thread_id = excluded.thread_id
+      returning id, (xmax = 0) into tid, fresh;
+    for m in select value from jsonb_array_elements(t -> 'messages') limit 50 loop
+      continue when coalesce(m ->> 'id', '') = '';
+      f := public.mail_addr(m ->> 'from');
+      continue when f <> v_me and public.mail_is_system(f);
+      d := case when f = v_me then 'out' else 'in' end;
+      at := least(coalesce(nullif(m ->> 'date', '')::timestamptz, now()), now());
+      nf := least(greatest(coalesce(case when m ->> 'files' ~ '^[0-9]{1,4}$' then (m ->> 'files')::int end, 0), 0), 20);
+      insert into public.mail_messages (ticket_id, gmail_id, direction, from_addr, to_addr, body, sent_at, files)
+        values (tid, left(m ->> 'id', 100), d, left(coalesce(m ->> 'from', ''), 300), left(coalesce(m ->> 'to', ''), 1000),
+                left(coalesce(m ->> 'body', ''), 20000), at, nf)
+        on conflict (gmail_id) do nothing;
+      get diagnostics got = row_count;
+      if got = 0 then
+        update public.mail_messages set files = nf where gmail_id = left(m ->> 'id', 100) and files < nf and not files_closed;
+        continue;
+      end if;
+      n := n + 1;
+      -- 学员回复已解决／已关闭的工单：开一张接着的新工单，这封信放进新的；旧的不动。通知服务中心那种一开始就是已解决的（没有解决时间）照旧重新打开
+      if d = 'in' and exists (select 1 from public.mail_tickets x where x.id = tid and x.status in ('done', 'closed') and x.solved_at is not null and not public.mail_is_blocked(x.counterpart)) then
+        tid := public.mail_ticket_follow(tid, null, 'new');
+        update public.mail_messages set ticket_id = tid where gmail_id = left(m ->> 'id', 100);
+      end if;
+      who := case when d = 'in' then m ->> 'from' else m ->> 'to' end;
+      update public.mail_tickets set
+        last_at = greatest(last_at, at),
+        counterpart = case when counterpart = '' then left(public.mail_addr(who), 200) else counterpart end,
+        counterpart_name = case when counterpart = '' then public.mail_name(who) else counterpart_name end,
+        unread = unread or d = 'in',
+        snippet = case when at >= last_at then left(regexp_replace(coalesce(m ->> 'body', ''), '\s+', ' ', 'g'), 160) else snippet end,
+        status = case when d = 'in' and status in ('doing', 'done', 'closed') then 'waiting' else status end
+      where id = tid;
+    end loop;
+    update public.mail_tickets set last_at = now() where id = tid and last_at = '-infinity';
+    if fresh then
+      update public.mail_tickets x set category = public.mail_guess_category(x.subject || ' ' || x.snippet),
+          priority = public.mail_guess_priority(x.subject || ' ' || x.snippet)
+        where x.id = tid;
+    end if;
+  end loop;
+  return n;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.mail_outbox_blocked()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare k public.mail_tickets;
+begin
+  -- 先看身份：别的账号本来就不能写，不要让他从不同的错误讯息试出哪张工单被封锁
+  if new.kind in ('reply', 'compose') and coalesce((select public.hq_role()), '') in ('boss', 'os')
+     and exists (select 1 from public.mail_tickets t where t.id = new.ticket_id and public.mail_is_blocked(t.counterpart)) then
+    raise exception '这个邮箱已封锁，不能寄信给他。要寄请先解封' using errcode = '42501'; end if;
+  -- 没有负责人、没有服务类型、已经解决的，都不能寄（回信、新邮件、重寄都经过这里）
+  if new.kind in ('reply', 'compose') and coalesce((select public.hq_role()), '') in ('boss', 'os') then
+    select * into k from public.mail_tickets where id = new.ticket_id;
+    if k.status in ('done', 'closed') then raise exception '这张工单已经解决，要寄信请先改回处理中（3 天内）或按「重新开单」' using errcode = '22023'; end if;
+    if k.assignee is null then raise exception '还没有负责人，不能寄。请先在「工单资料」选负责人' using errcode = '22023'; end if;
+    if k.category = '' then raise exception '还没选服务类型，不能寄。请先选服务类型' using errcode = '22023'; end if;
+  end if;
+  return new;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.mail_reply_send(p_ticket bigint, p_body text, p_files jsonb, p_html text, p_agent text)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v bigint;
+begin
+  if coalesce((select public.hq_role()), '') in ('boss', 'os') and not exists (select 1 from public.mail_agents a where a.name = p_agent and a.active) then
+    raise exception '请先在右上角「我是」选你是哪位客服，才知道是谁寄的' using errcode = '22023'; end if;
+  v := public.mail_reply_queue(p_ticket, p_body, p_files);   -- 权限、封锁、负责人、服务类型、附件都由原本的函数查
+  update public.mail_outbox set html = p_html, agent = (select a.name from public.mail_agents a where a.name = p_agent and a.active) where id = v;
+  return v;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.mail_compose_send(p_to text, p_name text, p_subject text, p_body text, p_category text, p_priority text, p_agent text, p_files jsonb, p_html text)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v bigint;
+begin
+  if coalesce((select public.hq_role()), '') in ('boss', 'os') and not exists (select 1 from public.mail_agents a where a.name = p_agent and a.active) then
+    raise exception '请先在右上角「我是」选你是哪位客服，才知道是谁寄的' using errcode = '22023'; end if;
+  v := public.mail_compose_queue(p_to, p_name, p_subject, p_body, p_category, p_priority, p_agent, p_files);
+  update public.mail_outbox set html = p_html, agent = (select a.name from public.mail_agents a where a.name = p_agent and a.active) where ticket_id = v and kind = 'compose';
+  return v;
+end $function$;
+
+-- 旧网页用的入口没有记是谁寄的：网页都改用 mail_reply_send、mail_compose_send 了，不再开放
+revoke execute on function public.mail_reply_queue(bigint, text, jsonb) from authenticated;
+revoke execute on function public.mail_compose_queue(text, text, text, text, text, text, text, jsonb) from authenticated;

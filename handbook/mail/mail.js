@@ -211,6 +211,11 @@
     return 'TK-' + String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + id;
   }
 
+  // 已解决（已关闭）3 天内还能改状态：还剩多少毫秒；没有解决时间的（通知服务中心）不锁
+  function lockLeft(t, now) { return t.solved_at ? ms(t.solved_at) + 3 * DAY - (now || Date.now()) : Infinity; }
+  // 寄信前一定要有的，缺哪些
+  function needs(t) { return [t.assignee ? '' : '负责人', t.category ? '' : '服务类型'].filter(Boolean); }
+
   // 侧边栏的范围。待我处理 = 还没人回或学员又来信（待处理/待回复），是我的或还没人接
   function inScope(t, scope, me) {
     if (scope === 'mine') return !!me && t.assignee === me;
@@ -249,7 +254,7 @@
     var n = { fresh: 0, reply: 0 };
     list.forEach(function (t) {
       if (t.source === 'manual' || (t.status !== 'waiting' && t.status !== 'new')) return;
-      if (!Object.prototype.hasOwnProperty.call(had, t.id)) { if (ms(t.last_at) - ms(t.created_at) > 864e5) n.reply++; else n.fresh++; }
+      if (!Object.prototype.hasOwnProperty.call(had, t.id)) { if (t.prev_id || ms(t.last_at) - ms(t.created_at) > 864e5) n.reply++; else n.fresh++; }
       else if (ms(t.last_at) > ms(had[t.id])) n.reply++;
     });
     return n;
@@ -398,6 +403,6 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { whoSent: whoSent, whoSentAll: whoSentAll, tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, greet: greet, greeted: greeted, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
+  return { lockLeft: lockLeft, needs: needs, whoSent: whoSent, whoSentAll: whoSentAll, tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, greet: greet, greeted: greeted, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
     PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, arrived: arrived, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });
