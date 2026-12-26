@@ -116,7 +116,8 @@
     } });
     Object.defineProperty(el, 'html', { get: function () { return toHtml(el); }, set: function (v) { (String(v).match(/color:#[0-9a-f]{6}/g) || []).forEach(function (x) { allow(x.slice(6)); }); el.innerHTML = safe(v) ? v : ''; last = null; mark(); } });
     Object.defineProperty(el, 'placeholder', { get: function () { return el.dataset.ph || ''; }, set: function (v) { el.dataset.ph = v; el.setAttribute('aria-placeholder', v); } });
-    doc.addEventListener('selectionchange', function () { var s = body(); if (s.rangeCount && el.contains(s.getRangeAt(0).commonAncestorContainer)) { last = s.getRangeAt(0).cloneRange(); state(); } });
+    function seen() { var s = body(), r = s.rangeCount && s.getRangeAt(0); if (r && el.contains(r.commonAncestorContainer)) { last = r.cloneRange(); return true; } }   // 浏览器的通知会晚一点到：要用的时候自己再看一次
+    doc.addEventListener('selectionchange', function () { if (seen()) state(); });
     function back() { var s = body(); if (doc.activeElement === el && s.rangeCount && el.contains(s.getRangeAt(0).commonAncestorContainer)) return; el.focus(); if (last && el.contains(last.commonAncestorContainer)) { s.removeAllRanges(); s.addRange(last); } else { s.selectAllChildren(el); s.collapseToEnd(); } }
     function run(c, v) { back(); doc.execCommand('styleWithCSS', false, false); var n = /List$/.test(c) && body().isCollapsed ? after() : -1; doc.execCommand(c, false, v == null ? null : v); if (n >= 0) caret(n); mark(); state(); }
     // 做成清单后浏览器会把光标跳到最前面：记住光标后面还有几个字，做完放回去
@@ -137,7 +138,7 @@
     el.addEventListener('paste', function (e) { var t = e.clipboardData && e.clipboardData.getData('text/plain'); e.preventDefault(); if (t) doc.execCommand('insertText', false, t); mark(); });   // 只有图片、没有文字的也不收：外站的图会连出去，寄的时候又不见；截图由外面那层放进附件
     el.addEventListener('drop', function (e) { var d = e.dataTransfer; if (d && !d.files.length) { e.preventDefault(); back(); doc.execCommand('insertText', false, d.getData('text/plain')); mark(); } });
     mark();
-    return { run: run, size: size, insert: function (t) { run('insertText', t); }, to: function (r) { el.focus(); var s = body(); s.removeAllRanges(); s.addRange(r); }, end: function () { if (doc.activeElement === el) caret(0); }, spot: function () { return last && last.cloneRange(); }, link: function (u, r0) {
+    return { run: run, size: size, insert: function (t) { run('insertText', t); }, to: function (r) { el.focus(); var s = body(); s.removeAllRanges(); s.addRange(r); }, end: function () { if (doc.activeElement === el) caret(0); }, spot: function () { seen(); return last && last.cloneRange(); }, link: function (u, r0) {
       el.focus(); last = r0 || null; var s = body(); if (r0 && el.contains(r0.commonAncestorContainer)) { s.removeAllRanges(); s.addRange(r0); } else { s.selectAllChildren(el); s.collapseToEnd(); }   // 照打开视窗前选的地方放：视窗关掉后光标会跑掉
       if (s.isCollapsed) { var a = doc.createElement('a'); a.href = u; a.textContent = u.replace(/^(https?:\/\/|mailto:)/, ''); var r = s.getRangeAt(0); r.insertNode(a); var sp = doc.createTextNode('\u00a0'); a.after(sp); r.setStartAfter(sp); r.collapse(true); s.removeAllRanges(); s.addRange(r); last = r.cloneRange(); mark(); el.dispatchEvent(new Event('input', { bubbles: true })); }
       else run('createLink', u);

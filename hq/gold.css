@@ -390,3 +390,42 @@ html[data-in] .in-crumb b{font-weight:400}
 @media (prefers-reduced-motion:no-preference){.g-set svg{animation:g-gear 9s linear infinite}@keyframes g-gear{to{transform:rotate(1turn)}}}
 @media (prefers-reduced-motion:reduce){.g-up,.g-up img,.g-set i,.in-steps li::after{transition:none}.g-set:hover i,.g-up:is(.on,.over) img{transform:none}}
 @media (max-width:720px){.g-up{grid-template-columns:minmax(0,1fr);justify-items:center;padding:20px 16px}.g-up img{width:170px}.g-up-t{align-items:center;text-align:center}.g-up ul{justify-content:center}.g-up.has{grid-template-columns:64px minmax(0,1fr);padding:12px}.g-up.has img{width:64px}.g-up.has .g-up-t{text-align:left}}
+/* ===== 小提醒窗（确认、提示、输入）：黑金哑光，不放山水图案；深浅色同一套。只有一道极细的金边和从上面照下来的香槟光 ===== */
+:root .g-notice.gn-sm.gn-sm{color:#EDE6D8;border:1px solid rgba(214,180,112,.34);border-radius:22px;
+  background:radial-gradient(120% 90% at 50% -30%,rgba(222,186,112,.2),transparent 62%),linear-gradient(180deg,#1D1915 0%,#14110E 100%);
+  box-shadow:inset 0 1px 0 rgba(255,232,184,.16),0 50px 110px -30px rgba(0,0,0,.8),0 0 0 1px rgba(0,0,0,.35)}
+:root .g-notice.gn-sm.gn-sm::backdrop{background:radial-gradient(90% 90% at 50% 45%,rgba(18,14,10,.74),rgba(8,6,4,.93));-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15)}
+.gn-sm .gn-in{padding:28px 28px 24px}
+:root .gn-sm.gn-sm .gn-in::before{inset:0 14% auto;width:auto;height:1px;border-radius:0;opacity:1;-webkit-mask:none;mask:none;background:linear-gradient(90deg,transparent,#F0D08A 50%,transparent)}
+.gn-sm .gn-in::after,.gn-sm .gn-lines{display:none}
+:root .gn-sm.gn-sm .gn-ic{border-radius:50%;color:#E9C98A;background:rgba(222,186,112,.09);box-shadow:inset 0 0 0 1px rgba(222,186,112,.36)}
+:root .gn-sm.gn-sm .gn-head h2{color:#F7F0E2;letter-spacing:1px}
+:root .gn-sm.gn-sm .gn-head p,:root .gn-sm.gn-sm .gn-desc{color:#CFC4AF}
+:root .gn-sm.gn-sm .gn-rule{margin:18px 0 14px;background:linear-gradient(90deg,rgba(222,186,112,.32),transparent)}
+:root .gn-sm.gn-sm .gn-x{border-color:transparent;background:transparent;color:#A99A7C}
+:root .gn-sm.gn-sm .gn-x:hover{color:#F7F0E2;background:rgba(255,255,255,.07)}
+:root .gn-sm.gn-sm .gn-input{border-color:rgba(222,186,112,.45);background:#0F0D0A;color:#F7F0E2}
+.gn-sm .gn-acts{margin-top:20px;gap:12px}
+:root .gn-sm.gn-sm .gn-ok{border-color:#D9B469;color:#20170A;background:linear-gradient(180deg,#EED49A,#CFA553);box-shadow:inset 0 1px 0 rgba(255,250,232,.6),0 12px 26px -14px rgba(222,180,100,.7)}
+:root .gn-sm.gn-sm .gn-back{border:1px solid rgba(237,230,216,.2);color:#E4DBC9;background:transparent}
+:root .gn-sm.gn-sm .gn-back:hover{border-color:rgba(237,230,216,.38);background:rgba(255,255,255,.05);box-shadow:none}
+:root .g-notice.gn-sm.gn-sm :focus-visible{outline-color:#F0D08A}
+/* 退出的门：平常关着，指到「退出」先开一条缝，按下去整扇打开、金光照出来、箭头走出门 */
+:root .gn-sm.gn-sm .gn-door{position:relative;width:60px;height:60px;margin-right:4px;border-radius:16px;perspective:170px;background:rgba(222,186,112,.07);transition:box-shadow .5s}
+.gn-door i{position:absolute;left:18px;top:11px;width:24px;height:38px;border-radius:3px 3px 1px 1px}
+.gn-dl{background:radial-gradient(90% 70% at 50% 60%,#FFFBEA,#FFDF97 55%,#D9A544);box-shadow:0 0 0 2px #A67C34}
+.gn-dp{background:linear-gradient(100deg,#7E5718,#D9B262 48%,#9C6F22);transform-origin:0 50%;transition:transform .35s cubic-bezier(.3,.8,.3,1);box-shadow:inset 0 0 0 1px rgba(255,236,190,.5),inset 0 0 0 4px rgba(94,62,14,.22)}
+.gn-dp::after{content:"";position:absolute;right:4px;top:18px;width:3px;height:3px;border-radius:50%;background:#FFF6DC}
+:root .gn-sm.gn-sm .gn-door svg{position:absolute;left:19px;top:19px;width:22px;height:22px;color:#6B4710;opacity:0}
+.gn-in:has(.gn-ok:hover) .gn-dp{transform:rotateY(-24deg)}
+.gn-out .gn-dp{transform:rotateY(-104deg)!important;transition-duration:.5s}
+:root .gn-sm.gn-out .gn-door{box-shadow:inset 0 0 0 1px rgba(255,226,160,.7),0 0 70px 26px rgba(255,212,130,.42)}
+:root .gn-sm.gn-sm.gn-out .gn-door svg{animation:gnWalk .62s .24s cubic-bezier(.5,0,.6,1) both}
+.gn-out .gn-head h2{animation:gnBye .45s ease-out}
+.gn-out .gn-acts,.gn-out .gn-desc,.gn-out .gn-x{opacity:.25;pointer-events:none;transition:opacity .3s}
+@keyframes gnWalk{0%{opacity:0;transform:translateX(-7px)}35%{opacity:1;color:#6B4710}100%{opacity:0;transform:translateX(38px);color:#FFE7B0}}
+/* 底色要跟 auth.js 里退出过场（data-vt-k=bye）一样 */
+.gn-flood{position:fixed;inset:0;z-index:9;background:radial-gradient(circle at 50% 50%,#FFF6DD 0,#F7D58C 38%,#E2AE55 75%,#C98E3A 100%);animation:gnFlood .5s .56s cubic-bezier(.5,0,.3,1) both}
+@keyframes gnFlood{from{clip-path:circle(0 at var(--x) var(--y))}to{clip-path:circle(150vmax at var(--x) var(--y))}}
+@keyframes gnBye{from{opacity:0;transform:translateX(-10px)}}
+@media (prefers-reduced-motion:reduce){.gn-dp{transition:none}}

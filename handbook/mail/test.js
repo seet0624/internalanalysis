@@ -622,6 +622,14 @@ t('工单：状态五种、优先级三种都有中文', function () {
   assert.deepStrictEqual(M.PRIORITY, { high: '高', medium: '中', low: '低' });
 });
 
+t('已解决 3 天内能改回来；没有解决时间的不锁；寄信缺什么', function () {
+  assert.strictEqual(M.lockLeft(tk(1, { solved_at: iso(NOW - 2 * DAY) }), NOW), DAY);
+  assert.ok(M.lockLeft(tk(1, { solved_at: iso(NOW - 3 * DAY - 1) }), NOW) < 0);
+  assert.strictEqual(M.lockLeft(tk(1), NOW), Infinity);
+  assert.deepStrictEqual(M.needs(tk(1)), ['负责人', '服务类型']); assert.deepStrictEqual(M.needs(tk(1, { assignee: '假甲', category: '其他' })), []);
+  var sql = read('../../mail/schema.sql'); assert.ok(/solved_at < now\(\) - interval '3 days'/.test(sql), '云端也是 3 天');
+});
+
 t('工单编号：TK-建单日(本地)-四位编号', function () {
   var d = new Date(2026, 11, 7, 23, 59);   // 本地时间 12/7 深夜
   assert.strictEqual(M.ticketNo({ id: 42, created_at: d.toISOString() }), 'TK-261207-0042');
