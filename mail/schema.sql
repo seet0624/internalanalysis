@@ -1331,7 +1331,7 @@ revoke execute on function public.mail_ticket_home(bigint) from public, anon, au
 create function public.mail_dup_same(p_id bigint, p_from text) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.mail_links l where l.ticket_id = p_id and l.kind = 'dup')
      and exists (select 1 from public.mail_tickets h where h.id = public.mail_ticket_home(p_id) and lower(h.counterpart) = lower(p_from)
-       and coalesce((select lower(public.mail_addr(m.from_addr)) from public.mail_messages m where m.ticket_id in (h.id, h.prev_id) and m.direction = 'in' order by m.sent_at desc, m.id desc limit 1), lower(p_from)) = lower(p_from))
+       and coalesce((select lower(public.mail_addr(m.from_addr)) from public.mail_messages m where m.ticket_id in (with recursive c(id, prev_id) as (select h.id, h.prev_id union select p.id, p.prev_id from public.mail_tickets p join c on p.id = c.prev_id) select c.id from c) and m.direction = 'in' order by m.sent_at desc, m.id desc limit 1), lower(p_from)) = lower(p_from))
 $$;
 revoke execute on function public.mail_dup_same(bigint, text) from public, anon, authenticated;
 

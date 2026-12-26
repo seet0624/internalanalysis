@@ -1617,7 +1617,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     $('solve').hidden = done || b;
     $('tkStatus').disabled = b || lock; $('tkStatus').title = b ? '已封锁的工单固定是「已关闭」，解封后才能改' : dp ? '标成重复了，请到主工单处理' : lock ? '已经解决，不能再改状态；要继续处理请按「重新开单」' : '';
     $('svT').textContent = dp ? '这张标成重复了' : '这张工单' + Mail.STATUS[t.status];
-    $('svP').textContent = dp ? '由主工单 ' + noOf(hm) + ' 处理。学员回这里的信，也会进到那一张。' + (dp.agent ? dp.agent + ' ' : '') + when(dp.created_at) + ' 标的。' + (state.composeFor === t.id && ($('reply').value.trim() || state.files.length) ? '没寄出的草稿会跟着过去。' : '') : nx ? '之后的对话在新工单 ' + Mail.ticketNo(nx) + '，这一张只留作记录，不能再改状态。' + (state.composeFor === t.id && ($('reply').value.trim() || state.files.length) ? '没寄出的草稿会跟着过去。' : '')
+    $('svP').textContent = dp ? '由主工单 ' + noOf(hm) + ' 处理。' + (nextOf(t) ? '' : '学员回这里的信，也会进到那一张。') + (dp.agent ? dp.agent + ' ' : '') + when(dp.created_at) + ' 标的。' + (state.composeFor === t.id && ($('reply').value.trim() || state.files.length) ? '没寄出的草稿会跟着过去。' : '') : nx ? '之后的对话在新工单 ' + Mail.ticketNo(nx) + '，这一张只留作记录，不能再改状态。' + (state.composeFor === t.id && ($('reply').value.trim() || state.files.length) ? '没寄出的草稿会跟着过去。' : '')
       : lock ? '解决超过 3 天，不能再改状态。要继续处理请重新开单，新工单会接着这里的记录。'
       : (left === Infinity ? '' : '还能改回来：剩 ' + Mail.dur(left) + '。之后就会锁住。') + (t.source === 'email' ? '学员再来信，系统会自动开一张接着的新工单。' : '');
     $('reopen').hidden = !!nx || !!dp; $('undo').hidden = lock; $('svNext').hidden = !nx && !dp; $('svUndup').hidden = !dp;
