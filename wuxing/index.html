@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>五行审核</title>
-<script src="../hq/auth.js?v=20261227a" data-nobadge></script>
+<script src="../hq/auth.js?v=20261227d" data-nobadge></script>
 <script src="../hq/festive.js?v=20261227c" data-side=".g-side" defer></script>
 <script src="../hq/side.js?v=20261225c" data-min="1000"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
@@ -108,7 +108,7 @@ td.res{min-width:180px}
 .file table{table-layout:fixed;min-width:760px}
 .file th:nth-child(1){width:11%}.file th:nth-child(2){width:15%}.file th:nth-child(3){width:13%}.file th:nth-child(4){width:33%}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261227a">
+<link rel="stylesheet" href="../hq/gold.css?v=20261227d">
 </head>
 <body class="g-pat">
 <div class="shell">
@@ -181,6 +181,7 @@ td.res{min-width:180px}
           var zip = await JSZip.loadAsync(await f.arrayBuffer(), { decodeFileName: zipName });
           var names = Object.keys(zip.files).filter(function (n) { return /\.xlsx$/i.test(n) && !/(^|\/)(__MACOSX|~\$)/.test(n); });
           if (!names.length) unread.push(f.name + '（zip 里没有 .xlsx）');
+          else Object.keys(zip.files).filter(function (n) { return /\.xls$/i.test(n) && !/(^|\/)(__MACOSX|~\$)/.test(n); }).forEach(function (n) { unread.push(n.split('/').pop() + '（在「' + f.name + '」里；旧的 .xls 请先用 Excel 另存成 .xlsx）'); });
           for (var j = 0; j < names.length; j++) out.push({ name: names[j].split('/').pop(), buffer: await zip.files[names[j]].async('arraybuffer') });
         } else if (/\.xlsx$/i.test(f.name)) out.push({ name: f.name, buffer: await f.arrayBuffer() });
         else unread.push(f.name + '（只收 .xlsx 或 .zip；旧的 .xls 请先用 Excel 另存成 .xlsx）');
@@ -207,15 +208,19 @@ td.res{min-width:180px}
     cell.style = Object.assign({}, cell.style, { font: Object.assign({}, cell.font || {}, { color: { argb: RED } }) });
   }
 
+  var turn = 0;
   async function run(files) {
+    var me = ++turn;   // 中途又放了一批：以后放的为准，旧的那轮不画、不回报
     if (document.readyState !== 'complete') await new Promise(function (r) { addEventListener('load', r, { once: true }); });   // 组件是 defer：load 才保证都载完
-    $('out').innerHTML = '<div class="status" role="status">正在审核……</div>';
+    $('out').innerHTML = '<div class="status" role="status"><i class="g-w g-w8" aria-hidden="true"></i>正在审核……</div>';
+    var up = gUp(files, '正在审核');
     try {
       if (!window.ExcelJS || !window.JSZip) throw new Error('读 Excel 的组件没载入，请重新整理页面');
       var unread = [], list = await inputs(files, unread);
       if (!list.length) throw new Error('没有找到 .xlsx 技术单' + (unread.length ? '：' + unread.join('；') : ''));
       var done = [], names = [];
       for (var i = 0; i < list.length; i++) {
+        await up.step(i, list.length, '正在审核第 ' + (i + 1) + ' / ' + list.length + ' 个');
         var f = list[i], wb, ws, r = { ok: false };
         try { wb = await workbook(f.buffer); } catch (e) { unread.push(f.name + '（' + (e.message || e) + '）'); continue; }
         var isName = false;
@@ -227,12 +232,15 @@ td.res{min-width:180px}
         done.push({ name: f.name, rows: r.rows, bad: bad, wb: bad.length ? wb : null });
       }
       var orders = done.reduce(function (a, d) { return a + d.rows.length; }, 0), problem = done.reduce(function (a, d) { return a + d.bad.length; }, 0);
+      if (me !== turn) return up.end();
+      var left = [unread.length && unread.length + ' 个文件没审到', names.length && names.length + ' 个是名正言顺，要去名字审核'].filter(Boolean).join('，');
+      if (orders && left) up.ok('审到 ' + orders + ' 单，' + (orders - problem) + ' 单没问题', left); else if (orders) up.ok('审核完成：' + orders + ' 单里 ' + (orders - problem) + ' 单没问题（' + Math.floor((orders - problem) / orders * 100) + '%）'); else up.end();
       state = { done: done, unread: unread, names: names, orders: orders, problem: problem };
       filterNow = 'all';
       render();
       if (done.length) window.HQBus && HQBus.emit({ tool: 'wuxing', kind: 'processed', files: done.length, items: orders, problem: problem });   // 只有名正言顺 / 都读不到：不算一次
     } catch (e) {
-      state = null;
+      up.end(); if (me !== turn) return; state = null;
       $('out').innerHTML = '<div class="error" role="alert">读不出来：' + esc(e.message || e) + '</div>';
     }
   }

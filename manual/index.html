@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>客服手册</title>
 <meta name="robots" content="noindex, nofollow">
-<script src="../hq/auth.js?v=20261227a" data-nobadge></script>
+<script src="../hq/auth.js?v=20261227d" data-nobadge></script>
 <script src="../hq/festive.js?v=20261227c" data-side=".g-side" defer></script>
 <script src="../hq/side.js?v=20261225c" data-min="1000"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
@@ -279,7 +279,7 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
 .home{white-space:nowrap}
 @media (max-width:480px){.bigsearch input{padding-right:16px}.bigsearch button{display:none}.ahead h2{font-size:25px}}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261227a">
+<link rel="stylesheet" href="../hq/gold.css?v=20261227d">
 </head>
 <body class="g-pat">
 <div class="shell">
@@ -303,7 +303,7 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
         <div><h1>客服手册</h1><p class="sub" id="upd">业务流程 · 操作指引 · 规范说明 · 常见问题</p></div></div>
       <div class="top-r"><nav class="g-sysnav desk-only" aria-label="切换审核系统"><a class="g-btn3d" href="../name/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>名字审核</a><a class="g-btn3d" href="../tech/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>技术单 · 五行</a><a class="g-btn3d" href="../pack/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg>文件整理</a></nav><button type="button" class="btn small theme" id="theme" aria-pressed="false"></button><span class="g-user" id="gUser"></span><button type="button" class="btn small g-logout" onclick="HQAuth.confirmLogout()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg>退出</button></div>
     </div></header>
-    <main class="page" id="out"><div class="status" role="status">正在从云端载入客服手册……</div></main>
+    <main class="page" id="out"><div class="status" role="status"><i class="g-w g-w4" aria-hidden="true"></i>正在从云端载入客服手册……</div></main>
   </div>
 </div>
 <script src="manual.js?v=20261214a"></script>
@@ -466,7 +466,7 @@ mark{background:#FBE7B5;color:inherit;border-radius:3px;padding:0 1px}
   function blockHtml(b) {
     if (b.type === 'h') return '<h4>' + hl(b.text) + '</h4>';
     if (b.type === 'p') return '<p class="para">' + hl(b.text) + '</p>';
-    if (b.type === 'img') { var k = MANUAL.imgKey(b); if (!k) console.warn('教学截图名字不对', b && b.key); return k ? '<figure class="shot"><div class="wait" data-img="' + esc(k) + '" data-alt="' + esc(b.alt || '') + '">图片载入中…</div>' + (b.alt ? '<figcaption>' + hl(b.alt) + '</figcaption>' : '') + '</figure>' : '<figure class="shot"><div class="wait" role="alert">这里少一张图（图片名字不对），请告诉组长。</div></figure>'; }
+    if (b.type === 'img') { var k = MANUAL.imgKey(b); if (!k) console.warn('教学截图名字不对', b && b.key); return k ? '<figure class="shot"><div class="wait" data-img="' + esc(k) + '" data-alt="' + esc(b.alt || '') + '"><span><i class="g-w g-w2 big" aria-hidden="true"></i>图片载入中…</span></div>' + (b.alt ? '<figcaption>' + hl(b.alt) + '</figcaption>' : '') + '</figure>' : '<figure class="shot"><div class="wait" role="alert">这里少一张图（图片名字不对），请告诉组长。</div></figure>'; }
     if (b.type === 'ul') return '<ul class="bul">' + b.items.map(function (x) { return '<li>' + itemHtml(x) + '</li>'; }).join('') + '</ul>';
     if (b.type === 'ol') return '<ol class="steps">' + b.items.map(stepHtml).join('') + '</ol>';
     if (b.type === 'table') {

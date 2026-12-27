@@ -275,6 +275,60 @@
     var did = false, go = function () { if (!did) { did = true; fn(); } };
     setTimeout(go, DUSK / 2); setTimeout(function () { try { go(); } finally { d.remove(); } }, DUSK + 40);
   };
+  // ---------- 等待和上传的动画（全站共用；九款转圈在 hq/ld/，照地方挑不同款） ----------
+  // 1 点点圈（清单）2 双弧（连线）3 粗环（上传、审核）4 拖尾弧（整页）5 圈里三点（回答、讨论）6 细弧和星（记录）7 四条棒（合并）8 四段环（检查）9 放射线（按钮）
+  // 写在 HTML：<i class="g-w g-w1" aria-hidden="true"></i>；程序里用 gWait（之后再设 textContent 就会一起拿掉）
+  window.gWait = function (at, n, text, big) {
+    at.textContent = text; var i = document.createElement('i'); i.className = 'g-w g-w' + n + (big ? ' big' : ''); i.setAttribute('aria-hidden', 'true'); at.insertBefore(i, at.firstChild); return at;
+  };
+  // 右上角的上传卡：文件名、大小、真的做到第几个、好了打勾。只是画面：出错也不能连累读文件、上传
+  // gUp(文件, '正在审核') → step(做好几个, 共几个, 说明；不到两个就不写百分比)、ok(说明, 没读到的)、end()（没成功：直接收掉，原因由页面讲）。有没读到的就不打勾，变黄色；这时说明里不要写百分比。step 要 await 一下，画面才来得及动
+  function gPaint() { if (document.hidden) return Promise.resolve(); return new Promise(function (ok) { var t = setTimeout(ok, 80); requestAnimationFrame(function () { requestAnimationFrame(function () { clearTimeout(t); ok(); }); }); }); }
+  var upNow = null;
+  window.gUp = function (files, verb) {
+    var none = { step: function () { return Promise.resolve(); }, ok: function () {}, end: function () {} };
+    if (!files || !files.length) return none;
+    try { return upCard(Array.prototype.slice.call(files || []), verb || '正在读取'); } catch (e) { console.warn('上传动画没播', e); document.querySelectorAll('.g-upc').forEach(function (x) { x.remove(); }); return none; }
+  };
+  function upCard(fs, verb) {
+    if (upNow) upNow.remove();
+    var kb = fs.reduce(function (n, f) { return n + (f.size || 0); }, 0) / 1024, name = fs.length ? fs[0].name || '文件' : '文件', ext = (/\.([a-z0-9]{2,4})$/i.exec(name) || [0, 'file'])[1];
+    var d = document.createElement('div'); d.className = 'g-upc'; if (d.showPopover) d.setAttribute('popover', 'manual');   // 放到最上层：开着窗口时也看得到
+    d.innerHTML = '<span class="f" aria-hidden="true"><b></b><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="m"><b></b><small></small><i class="l"><i></i></i></span><em aria-hidden="true"></em><span class="s" role="status"></span>';
+    var $ = function (q) { return d.querySelector(q); }, size = kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb ? Math.max(1, Math.round(kb)) + ' KB' : '';
+    $('.f b').textContent = ext.toUpperCase(); $('.m b').textContent = name + (fs.length > 1 ? ' 等 ' + fs.length + ' 个文件' : '');
+    var say = function (t) { $('small').textContent = (size ? size + ' · ' : '') + t; };
+    say(verb + '…'); $('.s').textContent = verb; d.classList.add('ind'); document.body.appendChild(d); if (d.showPopover) d.showPopover(); upNow = d;
+    var seen = 0, gone = function () { d.remove(); if (upNow === d) upNow = null; };
+    return {
+      step: function (i, n, t) {
+        var p = n > 1 ? Math.max(0, Math.min(100, Math.round(i / n * 100))) : null; d.classList.toggle('ind', p === null); d.style.setProperty('--p', (p || 0) / 100); $('em').textContent = p === null ? '' : p + '%'; say(t);
+        if (Date.now() - seen < 60) return Promise.resolve();   // 文件多的时候不要每个都停下来等画面
+        return gPaint().then(function () { seen = Date.now(); });
+      },
+      ok: function (t, left) {
+        t = (t || '好了') + (left ? '。' + left : ''); d.classList.remove('ind'); d.style.setProperty('--p', 1); d.classList.add(left ? 'part' : 'ok'); if (left) $('.f b').textContent = '!'; $('em').textContent = ''; $('small').textContent = t; $('.s').textContent = t;
+        setTimeout(function () { d.classList.add('bye'); setTimeout(gone, 320); }, left ? 9000 : 3600);
+      },
+      end: gone
+    };
+  }
+  (function () {
+    var LD = ROOT + 'hq/ld/', st = document.createElement('style'); st.id = 'gLdCss';
+    st.textContent = '.g-w{display:inline-block;flex:none;width:1.45em;height:1.45em;margin-right:.5em;vertical-align:-.36em;background:center/contain no-repeat}.g-w.big{display:block;width:46px;height:46px;margin:0 auto 12px}' +
+      [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '.g-w' + n + '{background-image:url("' + LD + n + '.svg")}'; }).join('') +
+      '.g-upc{position:fixed;inset:14px 16px auto auto;z-index:2147483000;margin:0;pointer-events:none;box-sizing:border-box;width:min(380px,calc(100vw - 32px));display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid rgba(214,180,112,.4);border-radius:18px;color:#EDE6D8;font:14px/1.45 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;text-align:left;overflow:hidden;' +
+      'background:radial-gradient(120% 120% at 10% -30%,rgba(222,186,112,.24),transparent 60%),linear-gradient(180deg,#1D1915,#14110E);box-shadow:0 24px 60px -24px rgba(0,0,0,.65);animation:guIn .45s cubic-bezier(.2,.9,.25,1.15) both}' +
+      '.g-upc .f{position:relative;flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:13px;background:linear-gradient(160deg,#E7C47C,#9A6B22);color:#241805;animation:guDrop .6s .05s cubic-bezier(.3,1.5,.5,1) both}.g-upc .f>b{font-size:12px;letter-spacing:.3px}.g-upc .f svg{position:absolute;width:26px;height:26px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0}' +
+      '.g-upc .f::after{content:"";position:absolute;inset:0;border-radius:inherit;border:1.5px solid #E7C47C;animation:guRing 1.1s .15s ease-out both}' +
+      '.g-upc .m{flex:1;min-width:0;display:grid;gap:3px}.g-upc .m>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14.5px}.g-upc small{color:#BFB29A;font-size:13px;overflow-wrap:anywhere}.g-upc em{flex:none;min-width:2.9em;text-align:right;font:600 16px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#F0CF8E}.g-upc em:empty{display:none}' +
+      '.g-upc .l{position:relative;display:block;height:5px;margin-top:5px;border-radius:9px;background:rgba(231,196,124,.18);overflow:hidden}.g-upc .l i{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#B9822F,#F3D59A);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .3s ease-out}' +
+      '.g-upc.ind .l i{transform:none;width:38%;animation:guGo 1.15s ease-in-out infinite}.g-upc .s{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}' +
+      '.g-upc.ok .f{background:linear-gradient(160deg,#45B783,#23744F)}.g-upc.ok .f>b{opacity:0}.g-upc.ok .f svg{opacity:1}.g-upc.ok .f path{stroke-dasharray:1;animation:guTick .35s .1s ease-out both}.g-upc.ok .f::after{border-color:#6FD9A8;animation:guRing2 .9s ease-out both}.g-upc.part .f{background:linear-gradient(160deg,#FFC857,#C77800)}.g-upc.part .f>b{font-size:26px}.g-upc.part small{color:#FFD68A}.g-upc.bye{opacity:0;transform:translateY(-14px);transition:.3s}' +
+      '@keyframes guIn{from{opacity:0;transform:translateY(-22px) scale(.96)}}@keyframes guDrop{from{opacity:0;transform:translateY(-26px) rotate(-14deg)}}@keyframes guRing{from{opacity:.9;transform:none}to{opacity:0;transform:scale(1.9)}}@keyframes guRing2{from{opacity:.9;transform:none}to{opacity:0;transform:scale(2)}}@keyframes guGo{from{left:-40%}to{left:102%}}@keyframes guTick{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}' +
+      '@media (prefers-reduced-motion:reduce){.g-upc,.g-upc *,.g-upc .f::after{animation:none!important;transition:none!important}.g-upc .f::after{opacity:0}.g-upc.ind .l i{width:100%;opacity:.4}}@media print{.g-upc{display:none!important}}';
+    document.head.appendChild(st);
+  })();
   // 按钮小动画（只是画面，不挡按键）。sent：纸飞机飞走、打勾；solved：信封盖上、跳出勾；load：右上角转圈，回传 end(成功没有)
   var BTN = {
     sent: '<i class="c"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><svg class="t" viewBox="0 0 200 130"><path pathLength="1" d="M4 126C60 122 120 90 178 22"/></svg><svg class="f" viewBox="0 0 24 24"><path d="M22 2 2 9l9 4 4 9z"/><path d="M22 2 11 13"/></svg>',

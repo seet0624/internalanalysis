@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>文件整理</title>
-<script src="../hq/auth.js?v=20261227a" data-nobadge></script>
+<script src="../hq/auth.js?v=20261227d" data-nobadge></script>
 <script src="../hq/festive.js?v=20261227c" data-side=".g-side" defer></script>
 <script src="../hq/side.js?v=20261225c" data-min="1000"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
@@ -106,9 +106,7 @@ p{margin:0}
 .pk-field input{border:0;border-bottom:1.5px solid var(--pk-line);background:transparent;padding:8px 2px;font-size:15px;color:var(--ink);border-radius:0}
 .pk-field input:focus{outline:none;border-bottom-color:var(--pk-gold)}
 .pk-busy{display:flex;align-items:center;gap:10px;color:var(--accent-ink);font-size:14px}
-.pk-spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--accent-soft);border-top-color:var(--accent);animation:pkspin .8s linear infinite}
-@keyframes pkspin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.pk-spin{animation:none}.pk-btn{transition:none}}
+@media (prefers-reduced-motion:reduce){.pk-btn{transition:none}}
 .error{background:var(--crit-bg);color:var(--crit);border-radius:12px;padding:12px 16px}
 @media (max-width:860px){.pk-grid{grid-template-columns:1fr}}
 @media (max-width:640px){.pk-allbar{flex-wrap:wrap}.pk-allbar .pk-btn{margin-left:0}.pk-dossier{padding:18px 16px}}
@@ -149,7 +147,7 @@ p{margin:0}
 .tp .fn{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 .tp .acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261227a">
+<link rel="stylesheet" href="../hq/gold.css?v=20261227d">
 </head>
 <body class="g-pat">
 <div class="shell">
@@ -243,27 +241,36 @@ p{margin:0}
   async function add0(fl) {
     if (document.readyState !== 'complete') await new Promise(function (r) { addEventListener('load', r, { once: true }); });   // 组件是 defer：load 才保证都载完
     if (!window.ExcelJS || !window.JSZip) { toast('读 Excel 的组件没载入，请重新整理页面'); return; }
-    var skip = []; fl = Array.prototype.slice.call(fl || []); MG.error = '';   // 先抄下来：选择框会马上被清空
+    var skip = [], dup = []; fl = Array.prototype.slice.call(fl || []); MG.error = '';   // 先抄下来：选择框会马上被清空
+    var up = gUp(fl, '正在读取'), many = fl.length > 1 ? fl.length + 1 : 0, put = function (n, b) { if (!push(n, b)) dup.push(n); };
     try {
       for (var i = 0; i < fl.length; i++) {
+        await up.step(i, many, '正在读第 ' + (i + 1) + ' / ' + fl.length + ' 个文件');
         var f = fl[i], buf = await f.arrayBuffer();
         if (/\.zip$/i.test(f.name)) {
           var zip = await JSZip.loadAsync(buf, { decodeFileName: decodeZipEntryName });
           var ents = Object.keys(zip.files).filter(function (n) { return /\.xlsx?$/i.test(n) && !/(^|[\/\\])(__MACOSX|~\$)/.test(n); });
-          for (var j = 0; j < ents.length; j++) push(ents[j].split(/[\/\\]/).pop(), await zip.files[ents[j]].async('arraybuffer'));
+          for (var j = 0; j < ents.length; j++) put(ents[j].split(/[\/\\]/).pop(), await zip.files[ents[j]].async('arraybuffer'));
           if (!ents.length) skip.push(f.name + '（里面没有 Excel）');
-        } else if (/\.xlsx?$/i.test(f.name)) push(f.name, buf);
+        } else if (/\.xlsx?$/i.test(f.name)) put(f.name, buf);
         else skip.push(f.name);
       }
     } catch (e) { MG.error = '读不出来：' + (e && e.message || e); }
-    if (skip.length) toast('这些不是 Excel，没有加进来：' + skip.join('、'));
+    var why = [skip.length && '这些不是 Excel，没有加进来：' + skip.join('、'), dup.length && '这些已经有同名的，没有换成新的：' + dup.join('、')].filter(Boolean).join('。'); if (why) toast(why);
     MG.files = TechMerge.order(MG.files); MG.names = {};
+    if (!MG.error) await up.step(fl.length, many, '正在分类、合并');
     var gen = MG.gen + 1; await refresh();
-    if (!fl.length || gen !== MG.gen) return;   // 没加到东西、或已经有更新的一轮：不回报
+    if (!fl.length || gen !== MG.gen) return up.end();   // 没加到东西、或已经有更新的一轮：不回报
+    var fail = MG.groups.filter(function (g) { return g.error; }).length;
+    if (MG.error || !MG.files.length || skip.length === fl.length) up.end(); else up.ok('一共 ' + MG.files.length + ' 个文件', [skip.length && skip.length + ' 个不是 Excel，没加', dup.length && dup.length + ' 个已经有同名的，没有换成新的', fail && fail + ' 天合并不了'].filter(Boolean).join('，'));
     var people = MG.groups.reduce(function (n, g) { return n + ((g.result && g.result.count) || 0); }, 0);
     window.HQBus && HQBus.emit({ tool: 'pack', kind: 'processed', files: MG.files.length, items: people, problem: MG.groups.filter(function (g) { return g.error; }).length });
   }
-  function push(name, buffer) { if (!MG.files.some(function (x) { return x.name === name; })) MG.files.push({ name: name, buffer: buffer }); }
+  // 同名的不加（留着原本那份）。内容一样就当作已经有了；不一样要讲
+  function push(name, buffer) {
+    var old = MG.files.filter(function (x) { return x.name === name; })[0]; if (!old) return MG.files.push({ name: name, buffer: buffer });
+    var a = new Uint8Array(old.buffer), b = new Uint8Array(buffer); return a.length === b.length && a.every(function (v, i) { return v === b[i]; });
+  }
   async function refresh() {
     var gen = ++MG.gen;   // 合并中又改了顺序 / 分类：旧的那一轮结果不要
     MG.cls = TechMerge.classify(MG.files, MG.kinds);
@@ -337,7 +344,7 @@ p{margin:0}
       (kinds.length > 1 ? '<button type="button" class="pk-btn" data-all' + (MG.busy ? ' disabled' : '') + '>' + IC.dl + '全部下载</button>' : '') + '</div>';
     if (c.rename.length) {
       h += '<section class="pk-dossier"><div class="pk-dh"><span class="pk-dic">' + IC.stack + '</span><div><h3 class="pk-brush">二次命名 · （总）表</h3><p>' + c.rename.length + ' 份，同一天的合成一份，再全部放进一个 zip</p></div></div><hr class="pk-rule"><ul class="pk-docs">';
-      if (MG.busy) h += '<li class="pk-busy"><span class="pk-spin" aria-hidden="true"></span>正在合并……</li>';
+      if (MG.busy) h += '<li class="pk-busy"><i class="g-w g-w7" aria-hidden="true"></i>正在合并……</li>';
       MG.groups.forEach(function (g, i) {
         var r = g.result;
         if (g.error) { h += '<li class="pk-doc err">' + esc((g.date || '没写日期') + '：' + g.error) + '</li>'; return; }
@@ -436,7 +443,8 @@ p{margin:0}
 
   async function load(file) {
     if(document.readyState!=='complete') await new Promise(function(r){ addEventListener('load',r,{once:true}); });   // 读 Excel 的组件是 defer：太早拖文件进来就先等它们载完（load 才保证 defer 都跑完）
-    $('out').innerHTML = '<div class="status" role="status">正在读「' + esc(file.name) + '」……</div>';
+    $('out').innerHTML = '<div class="status" role="status"><i class="g-w g-w4" aria-hidden="true"></i>正在读「' + esc(file.name) + '」……</div>';
+    var up = gUp([file], '正在读取'); await up.step(0, 0, '正在读取、分店铺');
     try {
       if (!window.XLSX || !window.ExcelJS || !window.SHOP_DATA) throw new Error('组件或店铺表没载入，请重新整理页面');
       var wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
@@ -448,10 +456,10 @@ p{margin:0}
       if (!p.rows.length) throw new Error('第一个工作表「' + sheet + '」没有资料');
       var g = BJP.group(p.rows, window.SHOP_DATA);
       state = { file: file.name, sheet: sheet, month: BJP.monthOf(sheet, file.name), rows: p.rows, groups: g.groups, problems: g.problems, warnings: g.warnings, optional: p.optional };
-      render();
+      render(); if (g.groups.length) up.ok('读好了：' + p.rows.length + ' 单，分成 ' + g.groups.length + ' 份', g.problems.length && g.problems.length + ' 单分不到督导，没放进文件'); else up.end();
       window.HQBus && HQBus.emit({ tool: 'bjp', kind: 'processed', files: 1, items: p.rows.length, groups: g.groups.length, problem: g.problems.length });
     } catch (e) {
-      state = null;
+      up.end(); state = null;
       $('out').innerHTML = '<div class="error" role="alert">读不出来：' + esc(e.message || e) + '</div>';
     }
   }
@@ -515,25 +523,26 @@ p{margin:0}
 (function () {
   var $ = function (id) { return document.getElementById('factory-' + id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var KEY = 'fac-reviewer', files = [], state = null, run = 0, picks = 0;
+  var KEY = 'fac-reviewer', files = [], skipped = [], state = null, run = 0, picks = 0;
   var stored = null; try { stored = localStorage.getItem(KEY); } catch (e) {}
   $('reviewer').value = stored == null ? 'martin' : stored;
   var now = new Date(); $('day').value = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
   function dayOf() { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('day').value); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 
-  async function processAll() {
-    try { await processRun(); }
-    catch (e) { $('out').innerHTML = '<div class="error" role="alert">整理失败：' + esc(e.message || e) + '</div>'; }
+  async function processAll(up) {
+    up = up && up.step ? up : gUp([]);   // 改审核人、日期时重跑：不跳上传卡
+    try { await processRun(up); }
+    catch (e) { up.end(); $('out').innerHTML = '<div class="error" role="alert">整理失败：' + esc(e.message || e) + '</div>'; }
   }
-  async function processRun() {
+  async function processRun(up) {
     if (!files.length) return;
     var me = ++run, day = dayOf();
-    if (!day) { $('out').innerHTML = '<div class="error" role="alert">请先选制单日期</div>'; return; }
+    if (!day) { up.end(); $('out').innerHTML = '<div class="error" role="alert">请先选制单日期</div>'; return; }
     if (document.readyState !== 'complete') await new Promise(function (r) { addEventListener('load', r, { once: true }); });   // 组件是 defer：load 才保证都载完
-    $('out').innerHTML = '<div class="status" role="status">正在整理 ' + files.length + ' 个文件……</div>';
-    var outputs = [], problems = [], orders = 0;
+    $('out').innerHTML = '<div class="status" role="status"><i class="g-w g-w7" aria-hidden="true"></i>正在整理 ' + files.length + ' 个文件……</div>';
+    var outputs = [], problems = skipped.map(function (n) { return n + '：没有整理（只收 .xlsx；旧版 .xls 请先在 Excel 另存为 .xlsx）'; }), orders = 0;
     for (var i = 0; i < files.length; i++) {
-      var f = files[i];
+      var f = files[i]; await up.step(i, files.length, '正在整理第 ' + (i + 1) + ' / ' + files.length + ' 个文件');
       try {
         if (!window.ExcelJS || !window.JSZip || !window.FactoryUrgent) throw new Error('组件没载入，请重新整理页面');
         var r = await FactoryUrgent.processFile({ name: f.name, buffer: f.buffer }, { reviewer: $('reviewer').value, today: day });
@@ -541,13 +550,13 @@ p{margin:0}
         r.problems.forEach(function (p) { problems.push(f.name + '：' + p); });
         if (!r.outputs.length && !r.problems.length) problems.push(f.name + '：没有可以整理的工作表');
       } catch (e) { problems.push(f.name + '：读不出来（' + (e.message || e) + '）'); }
-      if (me !== run) return;   // 中途又改了审核人或日期：这一轮作废
+      if (me !== run) return up.end();   // 中途又改了审核人或日期：这一轮作废
     }
     // 不同文件出来同名：后面的加（2）（3）
     var taken = {};
     outputs.forEach(function (o) { var n = o.name, k = 1; while (taken[n]) n = FactoryUrgent.dupName(o.name, ++k); taken[n] = 1; o.name = n; });
     state = { outputs: outputs, problems: problems, day: $('day').value };
-    render();
+    render(); if (outputs.length) up.ok('整理好了：' + orders + ' 单，' + outputs.length + ' 个文件', problems.length && '有 ' + problems.length + ' 个要看'); else up.end();
     window.HQBus && HQBus.emit({ tool: 'factory', kind: 'processed', files: files.length, items: orders, outputs: outputs.length, problem: problems.length });
   }
 
@@ -584,14 +593,15 @@ p{margin:0}
   });
 
   async function take(list) {
+    var not = Array.prototype.filter.call(list || [], function (f) { return !/\.xlsx$/i.test(f.name); }).map(function (f) { return f.name; });
     list = Array.prototype.filter.call(list || [], function (f) { return /\.xlsx$/i.test(f.name); });
     if (!list.length) { $('out').innerHTML = '<div class="error" role="alert">只收 .xlsx 文件</div>'; return; }
     var me = ++picks;
     try { var got = await Promise.all(list.map(async function (f) { return { name: f.name, buffer: await f.arrayBuffer() }; })); }
     catch (e) { $('out').innerHTML = '<div class="error" role="alert">读不到文件：' + esc(e.message || e) + '</div>'; return; }
     if (me !== picks) return;   // 读的时候又放了别的文件：以后放的为准
-    files = got;
-    processAll();
+    files = got; skipped = not;
+    processAll(gUp(list, '正在整理'));
   }
   $('reviewer').addEventListener('change', function () { try { localStorage.setItem(KEY, this.value.trim()); } catch (e) {} processAll(); });
   $('day').addEventListener('change', processAll);
