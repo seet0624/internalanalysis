@@ -282,8 +282,8 @@
     at.textContent = text; var i = document.createElement('i'); i.className = 'g-w g-w' + n + (big ? ' big' : ''); i.setAttribute('aria-hidden', 'true'); at.insertBefore(i, at.firstChild); return at;
   };
   // 右上角的上传卡：文件名、大小、真的做到第几个、好了打勾。只是画面：出错也不能连累读文件、上传
-  // gUp(文件, '正在审核') → step(做好几个, 共几个, 说明；不到两个就不写百分比)、ok(说明)、end()（没成功：直接收掉，原因由页面讲）。step 要 await 一下，画面才来得及动
-  function gPaint() { return new Promise(function (ok) { var t = setTimeout(ok, 80); requestAnimationFrame(function () { requestAnimationFrame(function () { clearTimeout(t); ok(); }); }); }); }
+  // gUp(文件, '正在审核') → step(做好几个, 共几个, 说明；不到两个就不写百分比)、ok(说明, 没读到的)、end()（没成功：直接收掉，原因由页面讲）。有没读到的就不打勾，变黄色；这时说明里不要写百分比。step 要 await 一下，画面才来得及动
+  function gPaint() { if (document.hidden) return Promise.resolve(); return new Promise(function (ok) { var t = setTimeout(ok, 80); requestAnimationFrame(function () { requestAnimationFrame(function () { clearTimeout(t); ok(); }); }); }); }
   var upNow = null;
   window.gUp = function (files, verb) {
     var none = { step: function () { return Promise.resolve(); }, ok: function () {}, end: function () {} };
@@ -306,9 +306,9 @@
         if (Date.now() - seen < 60) return Promise.resolve();   // 文件多的时候不要每个都停下来等画面
         return gPaint().then(function () { seen = Date.now(); });
       },
-      ok: function (t) {
-        d.classList.remove('ind'); d.style.setProperty('--p', 1); d.classList.add('ok'); $('em').textContent = ''; $('small').textContent = t || '好了'; $('.s').textContent = t || '好了';
-        setTimeout(function () { d.classList.add('bye'); setTimeout(gone, 320); }, 3600);
+      ok: function (t, left) {
+        t = (t || '好了') + (left ? '。' + left : ''); d.classList.remove('ind'); d.style.setProperty('--p', 1); d.classList.add(left ? 'part' : 'ok'); if (left) $('.f b').textContent = '!'; $('em').textContent = ''; $('small').textContent = t; $('.s').textContent = t;
+        setTimeout(function () { d.classList.add('bye'); setTimeout(gone, 320); }, left ? 9000 : 3600);
       },
       end: gone
     };
@@ -324,7 +324,7 @@
       '.g-upc .m{flex:1;min-width:0;display:grid;gap:3px}.g-upc .m>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14.5px}.g-upc small{color:#BFB29A;font-size:13px;overflow-wrap:anywhere}.g-upc em{flex:none;min-width:2.9em;text-align:right;font:600 16px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#F0CF8E}.g-upc em:empty{display:none}' +
       '.g-upc .l{position:relative;display:block;height:5px;margin-top:5px;border-radius:9px;background:rgba(231,196,124,.18);overflow:hidden}.g-upc .l i{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#B9822F,#F3D59A);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .3s ease-out}' +
       '.g-upc.ind .l i{transform:none;width:38%;animation:guGo 1.15s ease-in-out infinite}.g-upc .s{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}' +
-      '.g-upc.ok .f{background:linear-gradient(160deg,#45B783,#23744F)}.g-upc.ok .f>b{opacity:0}.g-upc.ok .f svg{opacity:1}.g-upc.ok .f path{stroke-dasharray:1;animation:guTick .35s .1s ease-out both}.g-upc.ok .f::after{border-color:#6FD9A8;animation:guRing2 .9s ease-out both}.g-upc.bye{opacity:0;transform:translateY(-14px);transition:.3s}' +
+      '.g-upc.ok .f{background:linear-gradient(160deg,#45B783,#23744F)}.g-upc.ok .f>b{opacity:0}.g-upc.ok .f svg{opacity:1}.g-upc.ok .f path{stroke-dasharray:1;animation:guTick .35s .1s ease-out both}.g-upc.ok .f::after{border-color:#6FD9A8;animation:guRing2 .9s ease-out both}.g-upc.part .f{background:linear-gradient(160deg,#FFC857,#C77800)}.g-upc.part .f>b{font-size:26px}.g-upc.part small{color:#FFD68A}.g-upc.bye{opacity:0;transform:translateY(-14px);transition:.3s}' +
       '@keyframes guIn{from{opacity:0;transform:translateY(-22px) scale(.96)}}@keyframes guDrop{from{opacity:0;transform:translateY(-26px) rotate(-14deg)}}@keyframes guRing{from{opacity:.9;transform:none}to{opacity:0;transform:scale(1.9)}}@keyframes guRing2{from{opacity:.9;transform:none}to{opacity:0;transform:scale(2)}}@keyframes guGo{from{left:-40%}to{left:102%}}@keyframes guTick{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}' +
       '@media (prefers-reduced-motion:reduce){.g-upc,.g-upc *,.g-upc .f::after{animation:none!important;transition:none!important}.g-upc .f::after{opacity:0}.g-upc.ind .l i{width:100%;opacity:.4}}@media print{.g-upc{display:none!important}}';
     document.head.appendChild(st);

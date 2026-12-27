@@ -395,7 +395,7 @@ p{margin:0}
       cloud = now;
       return Promise.all(files.map(function (f) {
         return f.arrayBuffer().then(function (b) {
-          return up.step(done++, files.length + 1, '正在读第 ' + done + ' / ' + files.length + ' 个文件').then(function () { try { return Overdue.parse(f.name, new Uint8Array(b), window.XLSX, f.lastModified); } catch (e) { return { file: f.name, error: e.message }; } });
+          return up.step(done++, files.length > 1 ? files.length + 1 : 0, '正在读第 ' + done + ' / ' + files.length + ' 个文件').then(function () { try { return Overdue.parse(f.name, new Uint8Array(b), window.XLSX, f.lastModified); } catch (e) { return { file: f.name, error: e.message }; } });
         }, function () { return { file: f.name, error: '文件打不开' }; });
       }));
     }).then(function (rs) {
@@ -420,7 +420,7 @@ p{margin:0}
           risky.forEach(function (g) { bad.push({ file: g.file, error: '没有日期、会取代 ' + short(g.period) + ' 那周的数字，你选了不存' }); });
         }
         var badText = bad.map(function (b) { return '「' + b.file + '」' + b.error; }).join('；');
-        if (!good.length) up.end(); else up.step(files.length, files.length + 1, '正在存到云端');
+        if (!good.length) up.end(); else up.step(files.length, files.length > 1 ? files.length + 1 : 0, '正在存到云端');
         if (!good.length) return HQAuth.say('没有存任何东西。' + badText, { title: yes ? '文件读不懂' : '没有存' });
         var who = (HQAuth.session() || {}).id || '', now = new Date().toISOString();
         var replaced = good.filter(has).length;
@@ -435,7 +435,7 @@ p{margin:0}
           var warn = [].concat.apply([], good.map(function (x) { return x.warn.map(function (w) { return x.supplier + '：' + w; }); }));
           var undated = good.filter(function (x) { return !x.dated; });   // 文件名没日期：用文件存下来的日期，要让人看一眼周对不对
           if (undated.length) warn.push('文件名没有日期，按文件存下来的日期记在 ' + undated.map(function (x) { return x.supplier + ' → ' + short(x.period) + ' 那周'; }).join('、') + '。周不对的话：先在那周那一行按「删除」，再在文件名加上日期重新上传');
-          up.ok('存好了：' + good.length + ' 个供应商');
+          up.ok('存好了：' + good.length + ' 个供应商', bad.length && bad.length + ' 个文件没存');
           return load().then(function () {
             return HQAuth.say('存好了：' + good.length + ' 个供应商、共 ' + items + ' 笔' + (replaced ? '（' + replaced + ' 个取代之前上传的）' : '') + '。' +
               (warn.length ? '请看一下：' + warn.join('；') + '。' : '') + (bad.length ? '这些没存：' + badText + '。' : ''), { title: '超期报告', tone: warn.length || bad.length ? '' : 'info' });

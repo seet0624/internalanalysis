@@ -207,7 +207,9 @@ td.res{min-width:180px}
     cell.style = Object.assign({}, cell.style, { font: Object.assign({}, cell.font || {}, { color: { argb: RED } }) });
   }
 
+  var turn = 0;
   async function run(files) {
+    var me = ++turn;   // 中途又放了一批：以后放的为准，旧的那轮不画、不回报
     if (document.readyState !== 'complete') await new Promise(function (r) { addEventListener('load', r, { once: true }); });   // 组件是 defer：load 才保证都载完
     $('out').innerHTML = '<div class="status" role="status"><i class="g-w g-w8" aria-hidden="true"></i>正在审核……</div>';
     var up = gUp(files, '正在审核');
@@ -229,13 +231,15 @@ td.res{min-width:180px}
         done.push({ name: f.name, rows: r.rows, bad: bad, wb: bad.length ? wb : null });
       }
       var orders = done.reduce(function (a, d) { return a + d.rows.length; }, 0), problem = done.reduce(function (a, d) { return a + d.bad.length; }, 0);
-      if (orders) up.ok('审核完成：' + orders + ' 单里 ' + (orders - problem) + ' 单没问题（' + Math.floor((orders - problem) / orders * 100) + '%）'); else up.end();
+      if (me !== turn) return up.end();
+      var left = [unread.length && unread.length + ' 个文件没审到', names.length && names.length + ' 个是名正言顺，要去名字审核'].filter(Boolean).join('，');
+      if (orders && left) up.ok('审到 ' + orders + ' 单，' + (orders - problem) + ' 单没问题', left); else if (orders) up.ok('审核完成：' + orders + ' 单里 ' + (orders - problem) + ' 单没问题（' + Math.floor((orders - problem) / orders * 100) + '%）'); else up.end();
       state = { done: done, unread: unread, names: names, orders: orders, problem: problem };
       filterNow = 'all';
       render();
       if (done.length) window.HQBus && HQBus.emit({ tool: 'wuxing', kind: 'processed', files: done.length, items: orders, problem: problem });   // 只有名正言顺 / 都读不到：不算一次
     } catch (e) {
-      up.end(); state = null;
+      up.end(); if (me !== turn) return; state = null;
       $('out').innerHTML = '<div class="error" role="alert">读不出来：' + esc(e.message || e) + '</div>';
     }
   }

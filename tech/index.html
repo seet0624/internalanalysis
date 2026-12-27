@@ -515,6 +515,7 @@ table.dl .fn{overflow-wrap:anywhere}
     if (!state.error) reportToHQ('processed');
     return !state.error;
   }
+  function unreadNames() { return (state.seen || []).filter(function (n) { return !/\.(xlsx|zip)$/i.test(n); }); }   // 不是 .xlsx 的、里面没有 .xlsx 的 zip
   async function addFiles(fl) {
     if(document.readyState!=='complete') await new Promise(function(r){ addEventListener('load',r,{once:true}); });   // 读 Excel 的组件是 defer：太早拖文件进来就先等它们载完（load 才保证 defer 都跑完）
     if (!window.ExcelJS || !window.JSZip) {
@@ -539,7 +540,9 @@ table.dl .fn{overflow-wrap:anywhere}
         else { list[list.indexOf(old)] = f; state.uploadNotes.push('「' + f.name + '」上传了两次，内容不一样，现在用的是后来的那一份；不对就按「清空重来」。'); }
       });
       state.inputs = list;
-      var good = await run(up); if (!good) up.end(); else { var os = items(), ok = os.filter(function (x) { return !x.o.problem; }).length; up.ok(os.length ? '审核完成：' + os.length + ' 张里 ' + ok + ' 张没问题（' + Math.floor(ok / os.length * 100) + '%）' : '审核完成'); }
+      var skipped = unreadNames(); if (skipped.length) state.uploadNotes.push('这些没有审核：' + skipped.join('、') + '（只收 .xlsx；旧版 .xls 请先在 Excel 另存为 .xlsx）');
+      var good = await run(up); var os = items(), ok = os.filter(function (x) { return !x.o.problem; }).length, miss = skipped.length + (state.results || []).filter(function (r) { return r.error; }).length;
+      if (!good || !os.length) up.end(); else if (miss) up.ok('审到 ' + os.length + ' 张，' + ok + ' 张没问题', miss + ' 个文件没审到'); else up.ok('审核完成：' + os.length + ' 张里 ' + ok + ' 张没问题（' + Math.floor(ok / os.length * 100) + '%）');
       if (good) { state.view = 'review'; state.filter = 'todo'; render(); window.scrollTo(0, 0); }
     } catch (e) { up.end(); state.error = '读取文件失败：' + (e && e.message || e); state.busy = false; render(); }
   }
@@ -834,8 +837,9 @@ table.dl .fn{overflow-wrap:anywhere}
       // same settings as the review page, so the check expects what the page would make
       else state.check = await E.checkFiles(got, { onStep: function (i, n) { return up.step(i, n, '正在检查第 ' + (i + 1) + ' / ' + n + ' 个技术单'); }, date: E.todayStr(), askFirstProducts: list(state.set.askfirst), splitWatchBrands: list(state.set.brands), urgentWords: list(state.set.urgent) });
     } catch (e) { state.checkError = '检查失败：' + (e && e.message || e); }
-    state.seen = keepSeen; state.uploadNotes = keepNotes;
-    if (state.checkError || !state.check) up.end(); else { var all = state.check.length, fine = all - checkBad(); up.ok('检查完成：' + all + ' 份里 ' + fine + ' 份没问题（' + Math.floor(fine / all * 100) + '%）'); }
+    var miss = unreadNames().length; state.seen = keepSeen; state.uploadNotes = keepNotes;
+    if (state.checkError || !state.check) up.end();
+    else { var all = state.check.length, fine = state.check.filter(function (r) { return !r.errors.length && !r.red.length && !r.confirms.length; }).length; if (miss) up.ok('检查了 ' + all + ' 份，' + fine + ' 份全对', miss + ' 个文件没检查'); else up.ok('检查完成：' + all + ' 份里 ' + fine + ' 份全对（' + Math.floor(fine / all * 100) + '%）'); }
     state.checkBusy = false; render();
   }
   function viewCheck() {
