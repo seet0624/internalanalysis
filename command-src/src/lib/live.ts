@@ -168,11 +168,12 @@ async function connect() {
         publish({ ...all, [key]: key === 'chat' || key === 'events' || key === 'tasks' ? byTime(next as ChatMsg[]) : next });
       });
     }
-    let first = true, again = 0;
+    let first = true, again = 0, on = false;
     // 断过线：把漏掉的补回来，真的补到了才说「连线中」
-    const catchUp = () => { window.clearTimeout(again); fetchAll().then(() => publish({ ...all, stale: false }), () => { again = window.setTimeout(catchUp, 10000); }); };
+    const catchUp = () => { window.clearTimeout(again); fetchAll().then(() => { if (on) publish({ ...all, stale: false }); }, () => { again = window.setTimeout(catchUp, 10000); }); };
     ch.subscribe((status) => {
-      if (status !== 'SUBSCRIBED') publish({ ...all, stale: true });
+      on = status === 'SUBSCRIBED';
+      if (!on) { window.clearTimeout(again); publish({ ...all, stale: true }); }
       else if (first && !all.stale) first = false;
       else { first = false; catchUp(); }
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.warn('[live] 即时同步中断，会自动重连', status);
@@ -187,8 +188,8 @@ async function connect() {
 }
 function goLocal() {
   publish({ ...loadLocal(), mode: 'local' });
-  flushQueue();
   if (wantSeed) seedDemo();
+  flushQueue();
 }
 // 还在连云端时按的动作先排队，连好（或确定用本机）再做，不会不见
 const queue: (() => void)[] = [];
@@ -210,14 +211,14 @@ function push(table: string, op: 'insert' | 'update' | 'delete', row: Row, id?: 
 const isCloud = () => all.mode === 'cloud';
 const connected = () => (all.mode === 'connecting' ? new Promise<void>((res) => queue.push(res)) : Promise.resolve());
 // 等云端回覆。回传写到的那一笔；没写到就回传给老板看的说明（文字）。
-// 15 秒没回应或断线 = 不确定：重拿一次资料找找看，找不到也不能说「没送到」，不然重送会变两件
+// 15 秒没回应、断线、云端中间出错（5xx）= 不确定：重拿一次资料找找看，找不到也不能说「没送到」，不然重送会变两件
 async function saved<T>(q: { abortSignal: (s: AbortSignal) => PromiseLike<{ data: Row[] | null; error: { message: string } | null; status: number }> }, map: (r: Row) => T, find: () => T | undefined): Promise<T | string> {
   const stop = new AbortController(), timer = window.setTimeout(() => stop.abort(), 15000);
   try {
-    const { data, error, status } = await q.abortSignal(stop.signal);
+    const { data, error, status } = await withTimeout(q.abortSignal(stop.signal), 16000);   // 外面再套一层：写入前更新登入凭证那一步不听 stop
     if (!error && data?.length) return map(data[0]);
     console.warn('[live]', status, error?.message ?? '云端回 0 笔');
-    if (status) return '没有送到，字还在，请再送一次。';
+    if (status && status < 500) return '没有送到，字还在，请再送一次。';
   } catch (e) { console.warn('[live]', e); } finally { window.clearTimeout(timer); }
   await fetchAll().catch(() => undefined);
   return find() ?? '云端没有回应，不确定有没有送到。请等一下，先看有没有出现，再决定要不要重送。';
@@ -334,7 +335,7 @@ export const live = {
       if (typeof row === 'string') return row.replace('没有送到，字还在，请再送一次。', '没有改到，任务还是原来的状态，请再按一次。');
       commit({ ...all, missions: upsert(all.missions, row) });
     } else commit({ ...all, missions: all.missions.map((x) => (x.id === missionId ? { ...x, status, updatedAt: Date.now() } : x)) });
-    void live.commentMission(missionId, note, by);
+    void live.commentMission(missionId, note, by).then((why) => { if (why) window.dispatchEvent(new CustomEvent('live-error', { detail: { text: '状态已经改好，只是备注没写到。' } })); });
     return '';
   }
 };

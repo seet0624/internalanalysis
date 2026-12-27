@@ -53,7 +53,7 @@ export function MissionsView() {
         </aside>
         <section className="min-w-0">
           {showForm ? <NewMission onDone={(id) => { setCreating(false); if (id) setSel(id); }} onCancel={missions.length ? () => setCreating(false) : undefined} />
-            : current ? <MissionDetail m={current} /> : null}
+            : current ? <MissionDetail key={current.id} m={current} /> : null}
         </section>
       </div>
     </ViewShell>
@@ -117,14 +117,15 @@ function NewMission({ onDone, onCancel }: { onDone: (id?: string) => void; onCan
   const [kind, setKind] = useState<MissionKind>('general');
   const [priority, setPriority] = useState<Ticket['priority']>('medium');
   const [teams, setTeams] = useState<string[]>([]);
+  const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const depts = s.model.departments.filter((d) => CORE_DEPTS.includes(d.id)).sort((a, b) => CORE_DEPTS.indexOf(a.id) - CORE_DEPTS.indexOf(b.id));   // AI 团队只派给核心部门
   const submit = async () => {
     if (!title.trim() || busy) return;
-    setBusy(true);
+    setBusy(true); setErr('');
     const m = await live.createMission({ title: title.trim(), brief: brief.trim(), kind, priority, teams, scope: kind === 'cs' || teams.some((t) => depts.find((d) => d.id === t)?.floor === '2F') ? '2F' : 'company' }, 'ceo-01');
     setBusy(false);
-    if (typeof m === 'string') s.flash(m); else { s.flash(`已派出 ${m.no}，${nextRound(Date.now())} 分钟后开工`); onDone(m.id); }
+    if (typeof m === 'string') setErr(m); else { s.flash(`已派出 ${m.no}，${nextRound(Date.now())} 分钟后开工`); onDone(m.id); }
   };
   return (
     <div className="rounded-2xl border border-[#2A303C] bg-surface p-5">
@@ -151,6 +152,7 @@ function NewMission({ onDone, onCancel }: { onDone: (id?: string) => void; onCan
         </div>
       </details>
       <button type="button" disabled={!title.trim() || busy} onClick={submit} className="mt-5 flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40"><Send className="size-4" />{busy ? '派出中…' : '派给 AI CEO'}</button>
+      {err && <p role="alert" className="mt-2 text-sm text-[#F28B82]">{err}</p>}
     </div>
   );
 }
@@ -164,9 +166,9 @@ function MissionDetail({ m }: { m: Mission }) {
   const evs = events.filter((e) => e.mission === m.id);
   const k = stepIndex(m.status);
   const crew = [...new Set(m.assignees)].map(person).filter(Boolean);
-  const [busy, setBusy] = useState(false);
-  const send = async () => { const v = text.trim(); if (!v || busy) return; setBusy(true); const why = await live.commentMission(m.id, v, 'ceo-01'); setBusy(false); if (why) s.flash(why); else setText((x) => (x.trim() === v ? '' : x)); };
-  const change = async (to: MissionStatus, note: string) => { const why = await live.setMissionStatus(m.id, to, 'ceo-01', note); if (why) s.flash(why); };
+  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const send = async () => { const v = text.trim(); if (!v || busy) return; setBusy(true); setErr(''); const why = await live.commentMission(m.id, v, 'ceo-01'); setBusy(false); if (why) setErr(why); else setText((x) => (x.trim() === v ? '' : x)); };
+  const change = async (to: MissionStatus, note: string) => { setErr(''); setErr(await live.setMissionStatus(m.id, to, 'ceo-01', note)); };
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-[#2A303C] bg-surface p-5">
@@ -198,6 +200,7 @@ function MissionDetail({ m }: { m: Mission }) {
         </div>
       </div>
 
+      {err && <p role="alert" className="mt-2 text-sm text-[#F28B82]">{err}</p>}
       {m.plan && <Block title="AI CEO 的计划" tone="border-l-[#9334E6]">{m.plan}</Block>}
       {m.result && <Block title="成果" tone="border-l-[#1E8E3E]">{m.result}</Block>}
       {m.links.some((l) => /^https:\/\//.test(l.url)) && (
