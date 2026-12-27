@@ -55,3 +55,23 @@
 /* 3D 场景里的 HTML 标签（drei Html） */
 .tag3d { pointer-events: none; user-select: none; white-space: nowrap; }
 .tag3d.click { pointer-events: auto; cursor: pointer; }
+
+/* 老板首页 AI 中枢 */
+.hub-node { position: absolute; left: 0; top: 0; width: 96px; display: flex; flex-direction: column; align-items: center; gap: 1px; color: #E8EEFB; text-shadow: 0 1px 6px #050812, 0 0 2px #050812; will-change: transform; }
+.hub-node b { font-size: 14px; margin-top: 5px; }
+.hub-node small { font-size: 12px; color: #A9BADB; }
+.hub-ring { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; color: var(--c); border: 2px solid var(--c); background: radial-gradient(circle, color-mix(in srgb, var(--c) 26%, #070B16), #070B16 72%); box-shadow: 0 0 16px color-mix(in srgb, var(--c) 45%, transparent); transition: box-shadow .25s; }
+.hub-node:hover .hub-ring, .hub-node:focus-visible .hub-ring, .hub-node.on .hub-ring { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 22%, transparent), 0 0 34px var(--c); }
+.hub-node.work .hub-ring { animation: hubWork 1.8s ease-in-out infinite; }
+.hub-node.work small { color: #BFD4FF; }
+@keyframes hubWork { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--c) 18%, transparent), 0 0 38px var(--c); } }
+.hub-say { position: absolute; left: 0; top: 0; z-index: 40; width: min(290px, 70%); padding: 9px 12px 10px; pointer-events: none; background: rgb(6 11 24 / .93); border-left: 3px solid #4F8DFF; border-radius: 0 10px 10px 0; box-shadow: 0 10px 30px rgb(0 0 0 / .5); animation: hubSay 7s both; }
+.hub-say div { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #8FA3C8; }
+.hub-say b { color: #F5C451; }
+.hub-say p { margin-top: 3px; font-size: 13px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@keyframes hubSay { 0%, 100% { opacity: 0; } 7%, 93% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hub-say { animation: none !important; } }
+.hub-card { border: 1px solid #1E2C4C; border-top: 3px solid; border-radius: 14px; background: rgb(9 15 30 / .95); }
+.hub-in { border: 1px solid #2C416F; border-radius: 10px; background: #060B18; color: #E8EEFB; }
+.hub-in::placeholder { color: #7F92B8; }
+.hub-in:focus { outline: 2px solid #4F8DFF; outline-offset: 0; }

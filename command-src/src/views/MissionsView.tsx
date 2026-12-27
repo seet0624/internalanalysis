@@ -1,5 +1,6 @@
 // 老板派任务：你派 → AI CEO 规划 → 审核部看计划、给意见 → 团队执行（开发组写程序）→ 审核部验收 → 你看成果
 // 资料在云端（Supabase）；每小时整点，自动执行的 Claude 会照这个流程把任务往前推，所有讨论都写回这里和 3D 办公室。
+import { nextRound } from '../components/AgentCard';
 import { useMemo, useState } from 'react';
 import { Check, CircleDot, Cloud, CloudOff, ExternalLink, Flag, MessageSquare, Plus, Rocket, RotateCcw, Send, X } from 'lucide-react';
 import { useStore } from '../lib/store';
@@ -52,7 +53,7 @@ export function MissionsView() {
         </aside>
         <section className="min-w-0">
           {showForm ? <NewMission onDone={(id) => { setCreating(false); if (id) setSel(id); }} onCancel={missions.length ? () => setCreating(false) : undefined} />
-            : current ? <MissionDetail m={current} /> : null}
+            : current ? <MissionDetail key={current.id} m={current} /> : null}
         </section>
       </div>
     </ViewShell>
@@ -116,14 +117,15 @@ function NewMission({ onDone, onCancel }: { onDone: (id?: string) => void; onCan
   const [kind, setKind] = useState<MissionKind>('general');
   const [priority, setPriority] = useState<Ticket['priority']>('medium');
   const [teams, setTeams] = useState<string[]>([]);
+  const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const depts = s.model.departments.filter((d) => CORE_DEPTS.includes(d.id)).sort((a, b) => CORE_DEPTS.indexOf(a.id) - CORE_DEPTS.indexOf(b.id));   // AI 团队只派给核心部门
   const submit = async () => {
     if (!title.trim() || busy) return;
-    setBusy(true);
+    setBusy(true); setErr('');
     const m = await live.createMission({ title: title.trim(), brief: brief.trim(), kind, priority, teams, scope: kind === 'cs' || teams.some((t) => depts.find((d) => d.id === t)?.floor === '2F') ? '2F' : 'company' }, 'ceo-01');
     setBusy(false);
-    if (m) { s.flash(`已派出 ${m.no}，AI CEO 下一个整点会接手`); onDone(m.id); }
+    if (typeof m === 'string') setErr(m); else { s.flash(`已派出 ${m.no}，${nextRound(Date.now())} 分钟后开工`); onDone(m.id); }
   };
   return (
     <div className="rounded-2xl border border-[#2A303C] bg-surface p-5">
@@ -150,6 +152,7 @@ function NewMission({ onDone, onCancel }: { onDone: (id?: string) => void; onCan
         </div>
       </details>
       <button type="button" disabled={!title.trim() || busy} onClick={submit} className="mt-5 flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40"><Send className="size-4" />{busy ? '派出中…' : '派给 AI CEO'}</button>
+      {err && <p role="alert" className="mt-2 text-sm text-[#F28B82]">{err}</p>}
     </div>
   );
 }
@@ -163,7 +166,9 @@ function MissionDetail({ m }: { m: Mission }) {
   const evs = events.filter((e) => e.mission === m.id);
   const k = stepIndex(m.status);
   const crew = [...new Set(m.assignees)].map(person).filter(Boolean);
-  const send = () => { const v = text.trim(); if (!v) return; live.commentMission(m.id, v, 'ceo-01'); setText(''); };
+  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const send = async () => { const v = text.trim(); if (!v || busy) return; setBusy(true); setErr(''); const why = await live.commentMission(m.id, v, 'ceo-01'); setBusy(false); if (why) setErr(why); else setText((x) => (x.trim() === v ? '' : x)); };
+  const change = async (to: MissionStatus, note: string) => { setErr(''); setErr(await live.setMissionStatus(m.id, to, 'ceo-01', note)); };
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-[#2A303C] bg-surface p-5">
@@ -190,21 +195,22 @@ function MissionDetail({ m }: { m: Mission }) {
           </div>
         )}
         <div className="mt-4 flex flex-wrap gap-2">
-          {(m.status === 'done' || m.status === 'result_review') && <button type="button" onClick={() => live.setMissionStatus(m.id, 'rework', 'ceo-01', '老板：这个要重做，请看我的留言。')} className="flex items-center gap-1.5 rounded-full border border-[#2A303C] px-3 py-1.5 text-xs hover:bg-elevated"><RotateCcw className="size-3.5" />要重做</button>}
-          {m.status !== 'done' && m.status !== 'cancelled' && <button type="button" onClick={() => { if (confirm(`取消任务 ${m.no}？`)) live.setMissionStatus(m.id, 'cancelled', 'ceo-01', '老板取消了这个任务。'); }} className="flex items-center gap-1.5 rounded-full border border-[#2A303C] px-3 py-1.5 text-xs text-[#F28B82] hover:bg-[#D93025]/20"><X className="size-3.5" />取消任务</button>}
+          {(m.status === 'done' || m.status === 'result_review') && <button type="button" onClick={() => void change('rework', '老板：这个要重做，请看我的留言。')} className="flex items-center gap-1.5 rounded-full border border-[#2A303C] px-3 py-1.5 text-xs hover:bg-elevated"><RotateCcw className="size-3.5" />要重做</button>}
+          {m.status !== 'done' && m.status !== 'cancelled' && <button type="button" onClick={() => { if (confirm(`取消任务 ${m.no}？`)) void change('cancelled', '老板取消了这个任务。'); }} className="flex items-center gap-1.5 rounded-full border border-[#2A303C] px-3 py-1.5 text-xs text-[#F28B82] hover:bg-[#D93025]/20"><X className="size-3.5" />取消任务</button>}
         </div>
       </div>
 
+      {err && <p role="alert" className="mt-2 text-sm text-[#F28B82]">{err}</p>}
       {m.plan && <Block title="AI CEO 的计划" tone="border-l-[#9334E6]">{m.plan}</Block>}
       {m.result && <Block title="成果" tone="border-l-[#1E8E3E]">{m.result}</Block>}
-      {m.links.length > 0 && (
-        <div className="flex flex-wrap gap-2">{m.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-full border border-[#2A303C] bg-surface px-3 py-1.5 text-xs text-[#8AB4F8] hover:bg-[#1A73E8]/20"><ExternalLink className="size-3.5" />{l.label}</a>)}</div>
+      {m.links.some((l) => /^https:\/\//.test(l.url)) && (
+        <div className="flex flex-wrap gap-2">{m.links.filter((l) => /^https:\/\//.test(l.url)).map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-full border border-[#2A303C] bg-surface px-3 py-1.5 text-xs text-[#8AB4F8] hover:bg-[#1A73E8]/20"><ExternalLink className="size-3.5" />{l.label}</a>)}</div>
       )}
 
       <div className="rounded-2xl border border-[#2A303C] bg-surface">
         <h4 className="flex items-center gap-2 border-b border-[#2A303C] px-4 py-3 text-sm font-semibold"><MessageSquare className="size-4 text-brand" />讨论和进度 <span className="text-faint">({evs.length})</span></h4>
         <ul className="space-y-3 px-4 py-3">
-          {evs.length === 0 && <li className="py-3 text-center text-xs text-faint">AI CEO 下一个整点会接手，到时候计划、审核意见、进度都会出现在这里，3D 办公室里也看得到他们讨论。</li>}
+          {evs.length === 0 && <li className="py-3 text-center text-xs text-faint">AI CEO 每小时 :35 接手，到时候计划、审核意见、进度都会出现在这里，3D 办公室里也看得到他们讨论。</li>}
           {evs.map((e) => {
             const p = person(e.actor);
             const [label, tone] = EVENT_LABEL[e.kind];

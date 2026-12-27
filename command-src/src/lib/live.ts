@@ -43,6 +43,7 @@ export type CeoReport = { id: string; text: string; t: number; stats: Record<str
 export type LiveMode = 'connecting' | 'cloud' | 'local';
 type State = {
   mode: LiveMode;
+  stale?: boolean;   // 连上云端，但即时更新断了（自动重连中）
   chat: ChatMsg[]; tickets: Ticket[]; tasks: TaskItem[];
   missions: Mission[]; events: MissionEvent[]; reports: CeoReport[];
   me: string | null; seeded: boolean;
@@ -67,8 +68,8 @@ function loadLocal(): State {
 }
 
 // AI 团队会先把整段讨论写好、时间排在接下来一小时；时间到了才显示，3D 办公室整个小时都有人在讨论。
-let all = loadLocal();
-let state: State = { ...all, mode: 'connecting', chat: due(all.chat) };
+let all: State = { ...loadLocal(), mode: 'connecting' };
+let state: State = { ...all, chat: due(all.chat) };
 function due(chat: ChatMsg[], now = Date.now()) { return chat.filter((m) => m.t <= now); }
 
 const subs = new Set<() => void>();
@@ -167,10 +168,14 @@ async function connect() {
         publish({ ...all, [key]: key === 'chat' || key === 'events' || key === 'tasks' ? byTime(next as ChatMsg[]) : next });
       });
     }
-    let first = true;
+    let first = true, again = 0, on = false;
+    // 断过线：把漏掉的补回来，真的补到了才说「连线中」
+    const catchUp = () => { window.clearTimeout(again); fetchAll().then(() => { if (on) publish({ ...all, stale: false }); }, () => { again = window.setTimeout(catchUp, 10000); }); };
     ch.subscribe((status) => {
-      if (status === 'SUBSCRIBED' && !first) void fetchAll().catch(() => undefined);
-      if (status === 'SUBSCRIBED') first = false;
+      on = status === 'SUBSCRIBED';
+      if (!on) { window.clearTimeout(again); publish({ ...all, stale: true }); }
+      else if (first && !all.stale) first = false;
+      else { first = false; catchUp(); }
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.warn('[live] 即时同步中断，会自动重连', status);
     });
     await fetchAll();
@@ -183,8 +188,8 @@ async function connect() {
 }
 function goLocal() {
   publish({ ...loadLocal(), mode: 'local' });
-  flushQueue();
   if (wantSeed) seedDemo();
+  flushQueue();
 }
 // 还在连云端时按的动作先排队，连好（或确定用本机）再做，不会不见
 const queue: (() => void)[] = [];
@@ -204,6 +209,20 @@ function push(table: string, op: 'insert' | 'update' | 'delete', row: Row, id?: 
   void q.then(({ error }) => { if (error) { console.warn('[live]', table, error.message); window.dispatchEvent(new CustomEvent('live-error', { detail: error.message })); } });
 }
 const isCloud = () => all.mode === 'cloud';
+const connected = () => (all.mode === 'connecting' ? new Promise<void>((res) => queue.push(res)) : Promise.resolve());
+// 等云端回覆。回传写到的那一笔；没写到就回传给老板看的说明（文字）。
+// 15 秒没回应、断线、云端中间出错（5xx）= 不确定：重拿一次资料找找看，找不到也不能说「没送到」，不然重送会变两件
+async function saved<T>(q: { abortSignal: (s: AbortSignal) => PromiseLike<{ data: Row[] | null; error: { message: string } | null; status: number }> }, map: (r: Row) => T, find: () => T | undefined): Promise<T | string> {
+  const stop = new AbortController(), timer = window.setTimeout(() => stop.abort(), 15000);
+  try {
+    const { data, error, status } = await withTimeout(q.abortSignal(stop.signal), 16000);   // 外面再套一层：写入前更新登入凭证那一步不听 stop
+    if (!error && data?.length) return map(data[0]);
+    console.warn('[live]', status, error?.message ?? '云端回 0 笔');
+    if (status && status < 500) return '没有送到，字还在，请再送一次。';
+  } catch (e) { console.warn('[live]', e); } finally { window.clearTimeout(timer); }
+  await fetchAll().catch(() => undefined);
+  return find() ?? '云端没有回应，不确定有没有送到。请等一下，先看有没有出现，再决定要不要重送。';
+}
 
 // 第一次用（本机模式）：放几张示范工单、任务（标示范，可以一键清掉）。对话不放假的。云端只放真实资料。
 let wantSeed = false;
@@ -286,38 +305,39 @@ export const live = {
   removeTask: ready((id: string) => { if (isCloud()) push('tasks', 'delete', {}, id); commit({ ...all, tasks: all.tasks.filter((x) => x.id !== id) }); }),
 
   // ---------- 老板派任务 ----------
-  createMission: async (m: { title: string; brief: string; kind: MissionKind; priority: Ticket['priority']; teams: string[]; scope: Scope }, by: string): Promise<Mission | null> => {
-    if (all.mode === 'connecting') await new Promise<void>((res) => queue.push(res));
+  createMission: async (m: { title: string; brief: string; kind: MissionKind; priority: Ticket['priority']; teams: string[]; assignees?: string[]; scope: Scope }, by: string): Promise<Mission | string> => {
+    await connected();
+    if (!isCloud()) return '没连上云端，AI 看不到。请登出再登入，再交代一次。';
     const id = newId(), now = Date.now();
-    let mission: Mission = { id, no: 'M-' + String(all.missions.length + 1).padStart(3, '0'), ...m, status: 'new', assignees: [], links: [], reviewRound: 0, createdBy: by, createdAt: now, updatedAt: now };
-    if (isCloud()) {
-      const { data, error } = await cloud().from('missions')
-        .insert({ id, title: m.title, brief: m.brief, kind: m.kind, priority: m.priority, teams: m.teams, scope: m.scope, created_by: by })
-        .select().single();
-      if (error || !data) { window.dispatchEvent(new CustomEvent('live-error', { detail: error?.message ?? '派任务失败' })); return null; }
-      mission = mapMission(data as Row);
-      push('mission_events', 'insert', { mission_id: id, actor: by, kind: 'created', body: m.brief || m.title });
-    }
-    const ev: MissionEvent = { id: newId(), mission: id, actor: by, kind: 'created', text: m.brief || m.title, t: now };
-    const next = { ...all, missions: upsert(all.missions, mission), events: isCloud() ? all.events : [...all.events, ev] };
+    const mission = await saved(cloud().from('missions')
+        .insert({ id, title: m.title, brief: m.brief, kind: m.kind, priority: m.priority, teams: m.teams, assignees: m.assignees ?? [], scope: m.scope, created_by: by })
+        .select(), mapMission, () => all.missions.find((x) => x.id === id));
+    if (typeof mission === 'string') return mission;
+    void cloud().from('mission_events').insert({ mission_id: id, actor: by, kind: 'created', body: m.brief || m.title }).then(({ error }) => { if (error) window.dispatchEvent(new CustomEvent('live-error', { detail: { text: `任务 ${mission.no} 已经派出，只是派任务的纪录没写到，不用再派一次。` } })); });
+    const next = { ...all, missions: upsert(all.missions, mission) };
     commit(addChat({ id: newId(), t: now, ch: 'mission', from: by, scope: m.scope, mission: id, text: `派了新任务 ${mission.no}「${m.title}」，请 AI CEO 安排团队。` }, next));
     return mission;
   },
-  commentMission: ready((missionId: string, text: string, by: string) => {
-    const ev: MissionEvent = { id: newId(), mission: missionId, actor: by, kind: 'comment', text, t: Date.now() };
-    if (isCloud()) push('mission_events', 'insert', { mission_id: missionId, actor: by, kind: 'comment', body: text });
-    commit({ ...all, events: isCloud() ? all.events : [...all.events, ev] });
-  }),
-  setMissionStatus: ready((missionId: string, status: MissionStatus, by: string, note: string) => {
-    const mi = all.missions.find((x) => x.id === missionId);
-    if (!mi) return;
+  // 回传空字 = 真的存到（这时才更新画面）；有字 = 要给老板看的说明，画面保持原样
+  commentMission: async (missionId: string, text: string, by: string): Promise<string> => {
+    await connected();
+    if (!isCloud()) { commit({ ...all, events: [...all.events, { id: newId(), mission: missionId, actor: by, kind: 'comment', text, t: Date.now() }] }); return ''; }
+    const had = new Set(all.events.map((e) => e.id));
+    const row = await saved(cloud().from('mission_events').insert({ mission_id: missionId, actor: by, kind: 'comment', body: text }).select(), mapEvent, () => all.events.find((e) => !had.has(e.id) && e.mission === missionId && e.actor === by && e.text === text));
+    if (typeof row === 'string') return row;
+    commit({ ...all, events: byTime(upsert(all.events, row)) });
+    return '';
+  },
+  setMissionStatus: async (missionId: string, status: MissionStatus, by: string, note: string): Promise<string> => {
+    await connected();
     if (isCloud()) {
-      push('missions', 'update', { status }, missionId);
-      push('mission_events', 'insert', { mission_id: missionId, actor: by, kind: 'comment', body: note });
-    }
-    const ev: MissionEvent = { id: newId(), mission: missionId, actor: by, kind: 'comment', text: note, t: Date.now() };
-    commit({ ...all, missions: all.missions.map((x) => (x.id === missionId ? { ...x, status, updatedAt: Date.now() } : x)), events: isCloud() ? all.events : [...all.events, ev] });
-  })
+      const row = await saved(cloud().from('missions').update({ status }).eq('id', missionId).select(), mapMission, () => all.missions.find((x) => x.id === missionId && x.status === status));   // 权限挡住时云端不报错，只回 0 笔
+      if (typeof row === 'string') return row.replace('没有送到，字还在，请再送一次。', '没有改到，任务还是原来的状态，请再按一次。');
+      commit({ ...all, missions: upsert(all.missions, row) });
+    } else commit({ ...all, missions: all.missions.map((x) => (x.id === missionId ? { ...x, status, updatedAt: Date.now() } : x)) });
+    void live.commentMission(missionId, note, by).then((why) => { if (why) window.dispatchEvent(new CustomEvent('live-error', { detail: { text: '状态已经改好，只是备注没写到。' } })); });
+    return '';
+  }
 };
 
 export function useLive(): State {

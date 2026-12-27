@@ -69,10 +69,9 @@ export function OfficeHUD({ cards = true, className }: { cards?: boolean; classN
     return c;
   }, [ppl]);
   const boss = s.role === 'boss' && !s.csView;
-  const stop = () => {
+  const stop = async () => {
     if (!mission || !confirm(`停止任务 ${mission.no}「${mission.title}」？\n大家会停下手上的工作，任务标成「已取消」。`)) return;
-    live.setMissionStatus(mission.id, 'cancelled', 'ceo-01', '老板在办公室按了「停止」。');
-    s.flash(`已停止 ${mission.no}`);
+    s.flash(await live.setMissionStatus(mission.id, 'cancelled', 'ceo-01', '老板在办公室按了「停止」。') || `已停止 ${mission.no}`);
   };
   const onMission = (p: Person) => !!mission && (mission.assignees.includes(p.id) || (mission.assignees.length === 0 && mission.teams.includes(s.room)));
   const taskOf = (p: Person) => {

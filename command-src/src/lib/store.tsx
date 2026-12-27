@@ -15,6 +15,7 @@ type State = {
   role: Role; userName: string;
   section: Section; setSection: (s: Section) => void;
   room: string; setRoom: (deptId: string) => void;          // 现在看哪个部门的办公室（上面的分页）
+  hub: boolean; setHub: (v: boolean) => void;               // 首页中枢：true = 核心循环，false = 只看 room 那个部门的 AI
   floor: string | null; selectFloor: (id: string | null) => void;   // 旧的「楼层」：= 这个部门在哪一层；选楼层 → 跳到那层第一个部门
   mode: '3d' | '2d'; setMode: (m: '3d' | '2d') => void;
   dept: string | null; selectDept: (id: string | null) => void;
@@ -50,6 +51,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [lastEvent, setLastEvent] = useState<HQEvent | null>(null);
   const [section, setSection] = useState<Section>(role === 'boss' ? 'overview' : 'features');   // 老板先看公司总览
   const [room, setRoomState] = useState<string>(role === 'cs' ? 'cs' : 'review');   // 国内客服：自己的客服部；老板先看审核部
+  const [hub, setHub] = useState(true);
   const [mode, setMode] = useState<'3d' | '2d'>('3d');
   const [dept, selectDept] = useState<string | null>(null);
   const [person, selectPerson] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // 云端没存到（权限、断线）：要让人知道，不能默默失败
   useEffect(() => {
-    const h = (e: Event) => flashRef.current('云端没有存到，请检查网络后再试一次（' + String((e as CustomEvent).detail ?? '').slice(0, 60) + '）');
+    const h = (e: Event) => { const d = (e as CustomEvent).detail; flashRef.current(d?.text ?? '云端没有存到，请检查网络后再试一次（' + String(d ?? '').slice(0, 60) + '）'); };
     window.addEventListener('live-error', h);
     return () => window.removeEventListener('live-error', h);
   }, []);
@@ -89,7 +91,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const d = model.departments.find((x) => x.id === id);
     if (!d) return;
     if (!canEnter(d.floor)) { flashRef.current('这个部门你没有权限进去'); return; }
-    setRoomState(id); selectDept(null); selectPerson(null);
+    setRoomState(id); setHub(false); selectDept(null); selectPerson(null);
   }, [model.departments, canEnter]);
   const selectFloor = useCallback((id: string | null) => {
     selectDept(null);
@@ -107,10 +109,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<State>(() => ({
     model, role, userName: session?.name ?? '',
-    section, setSection, room, setRoom, floor, selectFloor, mode, setMode, dept, selectDept, person, selectPerson,
+    section, setSection, room, setRoom, hub, setHub, floor, selectFloor, mode, setMode, dept, selectDept, person, selectPerson,
     hoverFloor, setHoverFloor, cam, camera, filters, setFilters, settings, setSettings,
     commOpen, setCommOpen, assistantOpen, setAssistantOpen, canEnter, toast, flash, lastEvent, csView, setCsView
-  }), [csView, model, role, session?.name, section, room, setRoom, floor, selectFloor, mode, dept, person, hoverFloor, cam, camera, filters, setFilters,
+  }), [csView, model, role, session?.name, section, room, setRoom, hub, floor, selectFloor, mode, dept, person, hoverFloor, cam, camera, filters, setFilters,
     settings, setSettings, commOpen, assistantOpen, canEnter, toast, flash, lastEvent]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
