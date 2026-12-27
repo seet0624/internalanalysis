@@ -23,8 +23,8 @@ export const waitsBoss = (m: Mission, events: MissionEvent[]) => { if (!isOpen(m
 
 // 每位 AI、每个任务各有自己的草稿：换人、收起、换部门都还在；送成功只清自己那一份
 const kept: Record<string, string> = {}, watch = new Set<() => void>();
-const keep = (k: string, v: string) => { kept[k] = v; watch.forEach((f) => f()); };
-const useKept = (k: string) => useSyncExternalStore((f) => { watch.add(f); return () => { watch.delete(f); }; }, () => kept[k] ?? '');
+export const keep = (k: string, v: string) => { kept[k] = v; watch.forEach((f) => f()); };
+export const useKept = (k: string) => useSyncExternalStore((f) => { watch.add(f); return () => { watch.delete(f); }; }, () => kept[k] ?? '');
 // 圆圈和工作台用同一个算法：只看负责人；Aria 管全部
 export const stateOf = (missions: Mission[], id: string): '工作中' | '等开工' | '待命' => { const l = missions.filter((m) => isOpen(m) && (id === 'ceo-02' || m.assignees.includes(id))); return l.some((m) => m.status !== 'new') ? '工作中' : l.length ? '等开工' : '待命'; };
 

@@ -1,6 +1,6 @@
 // 老板派任务：你派 → AI CEO 规划 → 审核部看计划、给意见 → 团队执行（开发组写程序）→ 审核部验收 → 你看成果
 // 资料在云端（Supabase）；每小时整点，自动执行的 Claude 会照这个流程把任务往前推，所有讨论都写回这里和 3D 办公室。
-import { nextRound } from '../components/AgentCard';
+import { keep, nextRound, useKept } from '../components/AgentCard';
 import { useMemo, useState } from 'react';
 import { Check, CircleDot, Cloud, CloudOff, ExternalLink, Flag, MessageSquare, Plus, Rocket, RotateCcw, Send, X } from 'lucide-react';
 import { useStore } from '../lib/store';
@@ -161,13 +161,13 @@ function MissionDetail({ m }: { m: Mission }) {
   const s = useStore();
   const { tr } = useLang();
   const { events } = useLive();
-  const [text, setText] = useState('');
+  const text = useKept(m.id);   // 跟首页工作台同一份草稿：画面跳到别的任务，字也还在
   const person = (id: string) => s.model.people.find((p) => p.id === id);
   const evs = events.filter((e) => e.mission === m.id);
   const k = stepIndex(m.status);
   const crew = [...new Set(m.assignees)].map(person).filter(Boolean);
-  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const send = async () => { const v = text.trim(); if (!v || busy) return; setBusy(true); setErr(''); const why = await live.commentMission(m.id, v, 'ceo-01'); setBusy(false); if (why) setErr(why); else setText((x) => (x.trim() === v ? '' : x)); };
+  const busy = !!useKept(m.id + ':busy'), err = useKept(m.id + ':err'), setBusy = (v: boolean) => keep(m.id + ':busy', v ? '1' : ''), setErr = (v: string) => keep(m.id + ':err', v);
+  const send = async () => { const v = text.trim(); if (!v || busy) return; setBusy(true); setErr(''); const why = await live.commentMission(m.id, v, 'ceo-01'); setBusy(false); if (why) setErr(why); else keep(m.id, ''); };
   const change = async (to: MissionStatus, note: string) => { setErr(''); setErr(await live.setMissionStatus(m.id, to, 'ceo-01', note)); };
   return (
     <div className="space-y-4">
@@ -227,7 +227,7 @@ function MissionDetail({ m }: { m: Mission }) {
         </ul>
         {m.status !== 'cancelled' && (
           <div className="flex items-center gap-2 border-t border-[#2A303C] p-2.5">
-            <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) send(); }} placeholder="给团队留言、补充要求（AI CEO 下次会看到）" aria-label="留言"
+            <input value={text} readOnly={busy} onChange={(e) => keep(m.id, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) send(); }} placeholder="给团队留言、补充要求（AI CEO 下次会看到）" aria-label="留言"
               className="h-10 min-w-0 flex-1 rounded-full border border-[#2A303C] px-4 text-sm focus:border-brand focus:outline-none" />
             <button type="button" onClick={send} className="grid size-10 place-items-center rounded-full bg-brand text-white hover:brightness-110" aria-label="发送"><Send className="size-[18px]" /></button>
           </div>

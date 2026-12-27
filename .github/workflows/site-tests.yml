@@ -31,4 +31,5 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node hq/test.js
       - run: node handbook/test.js
+      - run: node rules/test.js
       - run: node name/tests/run.js
