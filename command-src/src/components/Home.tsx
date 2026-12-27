@@ -22,10 +22,10 @@ export function HomeHeader({ onMenu }: { onMenu: () => void }) {
   const rest = depts.filter((d) => !core.includes(d));
   const go = (id: string) => { s.setRoom(id); s.setSection('overview'); };
   // 同事提出、等老板批准的规则修改有几个；读不到就不显示数字
-  const mode = useLive().mode, [wait, setWait] = useState(0);
+  const mode = useLive().mode, [wait, setWait] = useState(0), [blind, setBlind] = useState(false);
   useEffect(() => {
     if (mode !== 'cloud') return;
-    const load = () => { if (!document.hidden) void cloud().from('hq_rule_changes').select('id', { count: 'exact', head: true }).eq('status', 'pending').then(({ count, error }) => { if (!error) setWait(count ?? 0); }); };
+    const load = () => { if (!document.hidden) void cloud().from('hq_rule_changes').select('id', { count: 'exact', head: true }).eq('status', 'pending').then(({ count, error }) => { setBlind(!!error); if (!error) setWait(count ?? 0); }); };
     load(); const id = window.setInterval(load, 60000); document.addEventListener('visibilitychange', load);
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', load); };
   }, [mode]);
@@ -56,7 +56,7 @@ export function HomeHeader({ onMenu }: { onMenu: () => void }) {
       </nav>
       <div className="ml-auto flex items-center gap-1">
         {/* 窄屏只放图标（文字给读屏），标题列才不会被挤成好几行 */}
-        <a href="../rules/" title={wait ? `规则中心：${wait} 个修改等你批准` : '规则中心'} className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-[#F5C451] hover:bg-white/10"><ScrollText className="size-4" /><span className="hidden min-[1100px]:inline">规则中心</span>{wait > 0 && <b className="num rounded-full bg-[#D93025] px-1.5 text-xs text-white">{wait}<span className="sr-only"> 个修改等你批准</span></b>}</a>
+        <a href="../rules/" title={wait ? `规则中心：${wait} 个修改等你批准` : blind ? '规则中心（读不到有没有修改等你批准）' : '规则中心'} className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-[#F5C451] hover:bg-white/10"><ScrollText className="size-4" /><span className="hidden min-[1100px]:inline">规则中心</span>{wait > 0 && <b className="num rounded-full bg-[#D93025] px-1.5 text-xs text-white">{wait}<span className="sr-only"> 个修改等你批准</span></b>}</a>
         <a href="../name/" aria-label="名字审核" title="名字审核" className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-[#C8D0DC] hover:bg-white/10"><ClipboardCheck className="size-4" /><span className="hidden min-[1400px]:inline">名字审核</span></a>
         <a href="../tech/" aria-label="技术单审核" title="技术单审核" className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-[#C8D0DC] hover:bg-white/10"><FileSpreadsheet className="size-4" /><span className="hidden min-[1400px]:inline">技术单审核</span></a>
         <a href="../bjp/" aria-label="保健品分督导" title="保健品分督导" className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-[#C8D0DC] hover:bg-white/10"><Package className="size-4" /><span className="hidden min-[1400px]:inline">保健品分督导</span></a>
