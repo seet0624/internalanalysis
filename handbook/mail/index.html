@@ -283,6 +283,11 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:2px 0}
 .chart .b1{fill:var(--accent)}.chart .b2{fill:var(--info)}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-bottom:6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+/* 开关 */
+.sw{display:inline-flex;align-items:center;gap:12px;min-height:40px;cursor:pointer}.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{flex:none;position:relative;width:46px;height:26px;border-radius:999px;background:var(--field);transition:background .25s}.sw i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:999px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:left .3s cubic-bezier(.3,1.4,.5,1),width .2s}
+.sw input:checked+i{background:var(--accent)}.sw input:checked+i::after{left:23px}.sw:active input:enabled+i::after{width:24px}.sw:active input:checked:enabled+i::after{left:19px}.sw input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}.sw input:disabled+i{opacity:.55}
+@media (prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
 /* AI 帮你看：摘要、要不要回、草稿。分析时一层会流动的薄雾 */
 .ai{position:relative;flex:0 1 auto;min-height:44px;display:flex;flex-direction:column;margin:12px 14px 0;border:1px solid color-mix(in srgb,var(--accent) 34%,transparent);border-radius:16px;background:var(--surface);overflow:hidden;font-size:13.5px;line-height:1.6}
 .ai[hidden]{display:none}
@@ -890,6 +895,10 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
         <section class="card set"><h2>Gmail 连线</h2>
           <p id="sBridge" class="meta"></p>
           <p class="meta">寄到 csshuyi5796@gmail.com 的信会自动变成工单（系统信、no-reply 不会）。回信由 Gmail 寄出，对方看到的是平常的邮件往来；按右上角的同步图示（转圈箭头）可以马上收信寄信，不用等。</p></section>
+        <section class="card set" aria-labelledby="ai-h"><h2 id="ai-h">AI 帮你看</h2>
+          <label class="sw"><input type="checkbox" role="switch" id="aiSw" disabled><i aria-hidden="true"></i><b id="aiSwT">读取中…</b></label>
+          <p class="meta">开着：打开学员的来信，AI 自动看要不要回、还缺什么，再写一份回信草稿；不会自己寄。关掉：不显示、也不会把信送去 AI。改了，全部海外客服一分钟内跟着变。</p>
+          <p class="meta" id="aiWho"></p></section>
         <section class="card set" id="outbox" aria-labelledby="ob-h"><h2 id="ob-h">排队中、没寄出的信（7 天内）</h2>
           <p class="meta">排队中的可以取消；没寄出的看原因，处理好按「知道了」。</p>
           <ul class="oblist" id="obList"></ul></section>
@@ -1154,6 +1163,24 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     });
   }
   function activeTpls() { return state.tpls.filter(function (x) { return x.active; }); }
+  // 「AI 帮你看」的开关，全部人共用。读不到就当不知道：不自动送信出去，要按才看
+  function loadAi() {
+    var n = state.aiSeq = (state.aiSeq || 0) + 1;
+    return api('mail_settings?select=enabled,agent,updated_at&key=eq.ai').then(function (r) {
+      if (n !== state.aiSeq || !r || !r[0]) return;
+      var was = state.aiOn; state.aiSet = r[0]; state.aiOn = r[0].enabled === true; renderAiSet();
+      if (was !== state.aiOn && state.open) aiAuto(state.open, state.aiFiles);   // 刚读到、或同事刚改：开着的工单跟着变
+    });
+  }
+  function renderAiSet() {
+    var known = state.aiOn !== undefined, x = state.aiSet || {}; $('aiSw').checked = state.aiOn === true; $('aiSw').disabled = !known || !!state.aiSaving;
+    $('aiSwT').textContent = known ? state.aiOn ? '开着' : '关掉了' : '读取中…'; $('aiWho').textContent = x.agent ? '上次由 ' + x.agent + ' 改，' + full(x.updated_at) : '';
+  }
+  function saveAi() {
+    var on = $('aiSw').checked; state.aiSaving = true; state.aiSeq = (state.aiSeq || 0) + 1; renderAiSet(); $('aiSw').checked = on;   // 正在路上的旧读取不要盖回来
+    patch('mail_settings?key=eq.ai', { enabled: on, agent: me || S.name || S.id }).then(function () { toast(on ? '开了：打开来信会自动看' : '关了：不再显示，也不会把信送去 AI'); }, function (e) { fail('没改成：' + e.message); })
+      .then(function () { state.aiSaving = false; renderAiSet(); return loadAi(); }).catch(function (e) { report(e); });
+  }
   function loadCats() {
     return api('mail_categories?select=id,name,keywords,sort,active&order=sort.asc,id.asc').then(function (r) { state.cats = r || []; state.catsOk = true; render(); });
   }
@@ -1203,6 +1230,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       });
     });
   }
+  $('aiSw').addEventListener('change', saveAi);
   $('queue').addEventListener('click', function () { location.hash = '#settings/mail'; });
   // 没寄出的新邮件：同一张工单重寄（附件已经清掉的话就不带，会先说）
   function retryCompose(id, btn) {
@@ -1896,7 +1924,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   // 学员在等我们（最后一封是来信、还没解决）才自动看；其他的按了才看
   function aiAuto(t, files) {
     var l = aiMsgs(t), k = aiKey(t); clearTimeout(state.aiT);
-    if (k && !state.ai[k] && l[l.length - 1].direction === 'in' && !isDone(t) && !state.noReply && !tkBlockedBy()) state.aiT = setTimeout(function () { if (state.open && state.open.id === t.id && aiKey(t) === k) aiAsk(t, files); }, 900);   // 快速翻过去的不看
+    if (state.aiOn === true && k && !state.ai[k] && l[l.length - 1].direction === 'in' && !isDone(t) && !state.noReply && !tkBlockedBy()) state.aiT = setTimeout(function () { if (state.aiOn === true && state.open && state.open.id === t.id && aiKey(t) === k) aiAsk(t, files); }, 900);   // 快速翻过去的不看
     state.aiFiles = files; renderAi();
   }
   function renderAi() {   // 卡片变高变矮，本来停在最新一封的还是停在最新一封
@@ -1904,7 +1932,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   }
   function drawAi() {
     var box = $('ai'), t = state.open, k = t && aiKey(t), a = k && state.ai[k], r = a && a.r;
-    box.hidden = !k || state.noReply && !r; if (box.hidden) return;
+    box.hidden = !k || state.aiOn === false || state.noReply && !r; if (box.hidden) return;
     if (box.dataset.k === k && a && a === box._a) return;   // 每分钟更新：没变就不重画
     box.dataset.k = k; box._a = a; clear(box); box.classList.toggle('busy', !!(a && a.busy));
     var h = el('div', 'ah'), sp = svg('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' }); sp.appendChild(svg('path', { d: 'M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2zM19 16l.9 2.6 2.6.9-2.6.9L19 23l-.9-2.6-2.6-.9 2.6-.9z' }));
@@ -1928,7 +1956,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       var d = el('div'); d.appendChild(el('h4', null, '回信草稿（称呼会自动加）')); d.appendChild(el('div', 'dr', r.draft)); put(d);
       more.lastChild.appendChild(btn('重写一份', 'soft redo', again));
     }
-    put(el('p', 'meta', 'AI 写的，可能会错：看过、改好再寄。' + (r.sources.length ? '依据手册：' + r.sources.map(function (s) { return s.title; }).join('、') + '。' : '') + '附件内容它看不到。'));
+    put(el('p', 'meta', 'AI 写的，可能会错：看过、改好再寄。' + (r.sources.length ? '依据手册：' + r.sources.map(function (s) { return s.title; }).join('、') + '。' : '') + '附件内容它看不到。不想用可以在「设定 → 邮件与封锁」关掉。'));
     top.appendChild(more); box.appendChild(top); a.fresh = false;
   }
   function aiUse(t, text) {
@@ -2565,6 +2593,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   function renderSettings() {
     var sec = state.r.sec;
     Array.prototype.forEach.call(document.querySelectorAll('.set-tabs a'), function (a) { if (a.dataset.tab === sec) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    if (sec === 'mail') renderAiSet();
     if (sec === 'mail') { if (!state.blockedOk && !state.blockedTry) { state.blockedTry = true; state.blockedErr = false; loadBlocked().catch(function (e) { state.blockedErr = true; renderBlocked(); report(e); }); } else renderBlocked(); }
     Array.prototype.forEach.call(document.querySelectorAll('#vSettings [data-sec]'), function (d) { d.hidden = d.dataset.sec !== sec; });
     if (sec === 'categories') renderCats();
@@ -2761,7 +2790,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (document.hidden || state.busy) return;
     state.busy = true;
     var fails = [], soft = function (p) { return p && p.catch(function (e) { fails.push(e); }); };
-    Promise.all([soft(loadBridge()), soft(loadQueue()), soft(loadTickets()), state.catsOk ? null : soft(loadCats()), soft(loadAgents()), soft(loadTpls()), state.r.view === 'settings' ? null : soft(loadBlocked())]).then(function () {   // 封锁名单也重读：同事封锁、解封后，开着的工单跟着变
+    Promise.all([soft(loadBridge()), soft(loadQueue()), soft(loadTickets()), state.catsOk ? null : soft(loadCats()), soft(loadAgents()), soft(loadTpls()), soft(loadAi()), state.r.view === 'settings' ? null : soft(loadBlocked())]).then(function () {   // 封锁名单也重读：同事封锁、解封后，开着的工单跟着变
       if (fails.length) report(fails[0]); else $('off').hidden = true;
       if (state.r.view === 'ticket') return openTicket(state.r.id, true);
     }).catch(report).then(function () { state.busy = false; });

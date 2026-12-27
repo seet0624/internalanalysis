@@ -593,6 +593,47 @@
     d.addEventListener('close', function () { d.remove(); });
     d.showModal();
   }
+  // ---------- 顶栏的分页切换（名字审核｜技术单｜文件整理） ----------
+  // 金色那块从上一页的位置滑过来（前面的边先到、后面的边跟上，像水滴拉长），图标跟着画一遍；滑鼠移过去有一层淡金跟着走
+  function navMove() {
+    var KEY = 'hq-nav', ease = 'cubic-bezier(.3,.9,.3,1)';
+    Array.prototype.forEach.call(document.querySelectorAll('.g-sysnav'), function (nav) {
+      var as = Array.prototype.slice.call(nav.querySelectorAll('a')), cur = nav.querySelector('a[aria-current]'), ghost = document.createElement('i'), was = null;
+      var draw = function (a, wait) {
+        Array.prototype.forEach.call(a.querySelectorAll('svg *'), function (p, i) {
+          if (!p.getTotalLength) return; var n = p.getTotalLength();
+          p.animate([{ strokeDasharray: n + ' ' + n, strokeDashoffset: n }, { strokeDasharray: n + ' ' + n, strokeDashoffset: 0 }], { duration: 420, delay: (wait || 0) + i * 110, easing: 'ease-out', fill: 'backwards' });
+        });
+      };
+      ghost.className = 'g-ghost'; ghost.setAttribute('aria-hidden', 'true'); nav.insertBefore(ghost, nav.firstChild); nav.classList.add('g-move');
+      if (cur) { var pill = document.createElement('i'); pill.className = 'g-pill'; pill.setAttribute('aria-hidden', 'true'); cur.insertBefore(pill, cur.firstChild); }
+      try { was = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) {}
+      var from = was && Date.now() - was.t < 20000 ? as[was.i] : null;
+      if (cur && from !== cur && cur.offsetWidth) {
+        var l = from ? from.offsetLeft - cur.offsetLeft : 0, r = from ? cur.offsetLeft + cur.offsetWidth - from.offsetLeft - from.offsetWidth : 0, wait = root.hasAttribute('data-vt') ? 420 : 60;
+        var kf = !from ? [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }] : [{ left: l + 'px', right: r + 'px' }, l < 0 ? { left: l * .55 + 'px', right: '0px', offset: .45 } : { left: '0px', right: r * .55 + 'px', offset: .45 }, { left: '0px', right: '0px' }];
+        pill.animate(kf, { duration: 560, delay: wait, easing: ease, fill: 'backwards' });
+        cur.animate([{ color: getComputedStyle(as.filter(function (a) { return a !== cur; })[0] || cur).color }, {}], { duration: 300, delay: wait + 120, fill: 'backwards' });
+        draw(cur, wait + 200);
+      }
+      var mark = function () { if (cur) try { sessionStorage.setItem(KEY, JSON.stringify({ i: as.indexOf(cur), t: Date.now() })); } catch (e) {} };
+      mark(); window.addEventListener('pagehide', mark);
+      as.forEach(function (a) {
+        a.addEventListener('pointerenter', function (e) {
+          if (e.pointerType === 'touch') return;
+          if (!nav.classList.contains('hov')) { ghost.style.transition = 'opacity .2s'; }   // 第一次出现：直接在那里淡入，不从别处飞来
+          ghost.style.left = a.offsetLeft + 'px'; ghost.style.width = a.offsetWidth + 'px'; void ghost.offsetWidth; ghost.style.transition = '';
+          nav.classList.toggle('hov', true); ghost.style.opacity = a === cur ? 0 : 1; draw(a);
+        });
+      });
+      nav.addEventListener('pointerleave', function () { nav.classList.remove('hov'); ghost.style.opacity = 0; });
+    });
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // 那一条一读到就接手，不等整页读完：不然会先闪一下新位置，再跳回去滑
+    if (document.readyState !== 'loading') navMove();
+    else { var navOb = new MutationObserver(function () { var n = document.querySelector('.g-sysnav'); if (n && (n.nextSibling || document.readyState !== 'loading')) { navOb.disconnect(); navMove(); } }); navOb.observe(document, { childList: true, subtree: true }); }
+  }
   // ---------- 换页转场（全站同一套） ----------
   // 按下去马上动：一片金、一片墨带着弧形的边流过来，中间浮出金色 logo；下一页在底下载入，好了就继续往同个方向流走。
   // 不用背景图，全部是纯色块在动（只动 transform / clip-path，不用等图、也不卡）；六种动作（FX）洗牌轮流，全部出过一轮才会再出现同一个

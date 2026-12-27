@@ -1735,7 +1735,7 @@ class Component extends DCLogic {
       chatModeNote:endpoint?'根据客服手册回答，每条都附出处':'离线模式 · 按关键词查手册',
       chatMsgs, chatBusy:!!S.chatBusy,
       showSuggest:!(S.chatMsgs||[]).length && !S.chatBusy,
-      suggest:['学员想转团队，怎么办？','学员说要改单','工具几时可以拿到？','学员说后台登不进去','寄西马邮费多少？'].map(t=>({ t, ask:()=>this.askAssistant(t) })),
+      suggest:['学员想转团队，怎么办？','天解手表多少钱？什么材质？','买天晋手表，算不算服务中心？','学员说后台登不进去','寄西马邮费多少？'].map(t=>({ t, ask:()=>this.askAssistant(t) })),
       chatInput:S.chatInput||'',
       onChatInput:(e)=>this.setState({ chatInput:e.target.value }),
       onChatKey:(e)=>{ if(e.key==='Enter' && !e.shiftKey && !e.isComposing && e.keyCode!==229){ if(e.preventDefault) e.preventDefault(); send(); } },
