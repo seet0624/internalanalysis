@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>技术单 · 五行</title>
-<script src="../hq/auth.js?v=20261227d" data-nobadge></script>
+<script src="../hq/auth.js?v=20261227e" data-nobadge></script>
 <script src="../hq/festive.js?v=20261227c" data-side=".g-side" defer></script>
 <script src="../hq/side.js?v=20261225c" data-min="1000"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
@@ -378,7 +378,7 @@ table.dl .fn{overflow-wrap:anywhere}
 .g-note h2,.summary h2{display:flex;align-items:center;gap:8px}
 .g-note h2 svg{width:20px;height:20px;color:var(--accent)}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261227d">
+<link rel="stylesheet" href="../hq/gold.css?v=20261227e">
 </head>
 <body class="g-pat">
 
@@ -545,7 +545,7 @@ table.dl .fn{overflow-wrap:anywhere}
       var skipped = unreadNames(); if (skipped.length) state.uploadNotes.push('这些没有审核：' + skipped.join('、') + '（只收 .xlsx；旧版 .xls 请先在 Excel 另存为 .xlsx）');
       var good = await run(up); var os = items(), ok = os.filter(function (x) { return !x.o.problem; }).length, miss = skipped.length + (state.results || []).filter(function (r) { return r.error; }).length;
       if (!good || !os.length) up.end(); else if (miss) up.ok('审到 ' + os.length + ' 张，' + ok + ' 张没问题', miss + ' 个文件没审到'); else up.ok('审核完成：' + os.length + ' 张里 ' + ok + ' 张没问题（' + Math.floor(ok / os.length * 100) + '%）');
-      if (good) { state.view = 'review'; state.filter = 'todo'; render(); window.scrollTo(0, 0); }
+      if (good) { state.view = 'review'; state.filter = 'todo'; render(); window.scrollTo(0, 0); gData(document.querySelector('.kpis')); }
     } catch (e) { up.end(); state.error = '读取文件失败：' + (e && e.message || e); state.busy = false; render(); }
   }
 
@@ -842,7 +842,7 @@ table.dl .fn{overflow-wrap:anywhere}
     var miss = unreadNames().length; state.seen = keepSeen; state.uploadNotes = keepNotes;
     if (state.checkError || !state.check) up.end();
     else { var all = state.check.length, fine = state.check.filter(function (r) { return !r.errors.length && !r.red.length && !r.confirms.length; }).length; if (miss) up.ok('检查了 ' + all + ' 份，' + fine + ' 份全对', miss + ' 个文件没检查'); else up.ok('检查完成：' + all + ' 份里 ' + fine + ' 份全对（' + Math.floor(fine / all * 100) + '%）'); }
-    state.checkBusy = false; render();
+    state.checkBusy = false; render(); gData(document.querySelector('.ck-stats'));
   }
   function viewCheck() {
     var res = state.check, h = '<div class="page"><div class="narrow" style="max-width:1100px">';

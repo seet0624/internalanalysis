@@ -111,7 +111,11 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
   await p.fill('header input', '判定器'); await p.waitForTimeout(200);
   ok('搜索找得到功能', (await p.locator('.hd-fn').count()) === 2, await p.locator('.hd-fn').count());
   await p.locator('header button[aria-label="清除"]').click(); await p.waitForSelector('.hd-hero');
-  await p.locator('.hd-ai').click(); ok('AI 助手打得开', await p.locator('.chatpanel').isVisible()); await p.keyboard.press('Escape');
+  await p.locator('.hd-ai').click(); ok('AI 助手打得开', await p.locator('.chatpanel').isVisible());
+  { const asked = [], H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }; await p.context().route(/shuyi-assistant/, r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H }); asked.push(r.request().postDataJSON()); r.fulfill({ status: 200, headers: H, json: asked.length === 1 ? { answer: '陪你一步步看。', askBack: '买过工具吗？', options: ['买过', '没买过', 5, ''], reply: '', sources: [] } : { answer: '可以申请。', askBack: '', options: ['怎么回学员？'], reply: '您好，可以申请。', sources: [] } }); });
+    await p.locator('#chat-input').fill('怎么转团队'); await p.keyboard.press('Enter'); const opt = p.locator('.chat-opts button'); await opt.first().waitFor(); ok('助手反问：给按钮，只收文字', (await p.locator('.chatpanel').innerText()).includes('买过工具吗？') && eq(await opt.allInnerTexts(), ['买过', '没买过']));
+    await opt.first().click(); await p.getByText('您好，可以申请。').waitFor(); ok('按了就等于回答；反问的话也带给助手', asked[1].question === '买过' && /买过工具吗？/.test(asked[1].history[1].content), asked[1]); ok('按过的收起来，只留最新的', eq(await opt.allInnerTexts(), ['怎么回学员？'])); await p.context().unroute(/shuyi-assistant/); }
+  await p.keyboard.press('Escape');
   await p.locator('.g-prof-btn').click(); ok('个人选单打得开', await p.locator('#gProfMenu').isVisible()); await p.keyboard.press('Escape');
   await p.locator('.os-fold').click(); ok('左栏收得起来', (await p.locator('.os-side').boundingBox()).width < 100);
   ok('没有错误、没有破图', p.errs.length === 0, p.errs);

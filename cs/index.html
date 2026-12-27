@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>国内客服系统</title>
-<script src="../hq/auth.js?v=20261227d" data-nobadge></script>
+<script src="../hq/auth.js?v=20261227e" data-nobadge></script>
 <script src="../hq/festive.js?v=20261227c" data-side=".g-side" defer></script>
 <script src="../hq/side.js?v=20261225c" data-min="1000"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
@@ -141,7 +141,7 @@ p{margin:0}
 @media (prefers-reduced-motion:reduce){.hm-card,.hm-card .meta .go{transition:none}.hm-card:hover{transform:none}}
 @media (max-width:640px){.hm-hero{padding:24px 20px;background-image:none}.hm-hero::before{display:none}.hm-count b{font-size:52px}.hm-stats{grid-template-columns:1fr 1fr 1fr;gap:8px}.hm-stat{padding:12px}.hm-stat b{font-size:24px}}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261227d">
+<link rel="stylesheet" href="../hq/gold.css?v=20261227e">
 </head>
 <body class="g-pat">
 <div class="shell">
@@ -247,6 +247,7 @@ p{margin:0}
   $('hmStats').innerHTML = [[files, '今天处理的文件', ''], [orders, '今天看过的单 / 学员', ''], [prob, '有问题要处理', prob ? ' hot' : '']].map(function (x) {
     return '<div class="hm-stat' + x[2] + '"><b>' + x[0] + '</b><span>' + x[1] + '</span></div>';
   }).join('');
+  gData($('hmStats'));
 
   // 功能卡片（搜寻会把对不到的藏起来）
   function card(it, i) {

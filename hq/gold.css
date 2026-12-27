@@ -267,6 +267,15 @@ header .g-tile{width:46px;height:46px} header .g-tile svg{width:22px;height:22px
 :root[data-theme="dark"] .g-sysnav a.g-btn3d,body:not(.light):not(.g-pat) .g-sysnav a.g-btn3d{color:#E9C98A;background:none;border:0;box-shadow:none;text-shadow:none}
 :root[data-theme="dark"] .g-sysnav a.g-btn3d:hover,body:not(.light):not(.g-pat) .g-sysnav a.g-btn3d:hover{background:rgba(212,170,94,.13);color:#F7E2B3}
 :root[data-theme="dark"] .g-sysnav a.g-btn3d[aria-current],body:not(.light):not(.g-pat) .g-sysnav a.g-btn3d[aria-current]{color:#1F1608;background:linear-gradient(180deg,#F0D08E 0%,#D4AA5E 55%,#B8873A 100%);box-shadow:0 4px 12px -5px rgba(0,0,0,.6);text-shadow:none}
+/* 会动的版本（hq/auth.js navMove 加上 .g-move）：金色那块是 .g-pill，从上一页的位置滑过来；.g-ghost 是滑鼠移过去的淡金 */
+.g-sysnav.g-move{position:relative}
+.g-sysnav.g-move a.g-btn3d{position:relative;z-index:2;transition:color .2s,transform .16s}
+.g-sysnav.g-move a.g-btn3d[aria-current]{z-index:1;isolation:isolate}
+.g-sysnav.g-move a.g-btn3d,.g-sysnav.g-move a.g-btn3d:hover,.g-sysnav.g-move a.g-btn3d[aria-current]{background:none!important;box-shadow:none!important}
+.g-sysnav.g-move a.g-btn3d:active{transform:scale(.95)}
+.g-pill{position:absolute;inset:0;z-index:-1;border-radius:10px;background:linear-gradient(180deg,#B98436 0%,#8F5C14 55%,#7A4D0C 100%);box-shadow:inset 0 1px 0 rgba(255,236,190,.5),0 4px 10px -4px rgba(110,70,10,.6)}
+.g-ghost{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:10px;opacity:0;pointer-events:none;background:rgba(184,135,58,.16);transition:left .34s cubic-bezier(.3,1.2,.4,1),width .34s cubic-bezier(.3,1.2,.4,1),opacity .2s}
+:root[data-theme="dark"] .g-pill,body:not(.light):not(.g-pat) .g-pill{background:linear-gradient(180deg,#F0D08E 0%,#D4AA5E 55%,#B8873A 100%);box-shadow:0 4px 12px -5px rgba(0,0,0,.6)}
 @media (max-width:1760px){.g-sysnav a.g-btn3d{padding:0 12px;font-size:14px;letter-spacing:0}}
 header .g-user{min-height:38px;padding:0 12px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 header .btn.small,header .g-logout{min-height:38px}

@@ -395,6 +395,21 @@
   }
   function whoSent(sentAt, outs) { return whoSentAll([sentAt], outs)[0]; }
   // 附件档名：去掉控制字元和会把档名倒过来显示的方向字元（例：「invoice[RLO]fdp.exe」看起来像 .pdf），Windows 不能用的字元换成 _
+  // 给 AI 看之前先遮掉电邮、证件／学员编号、电话和户口；日期、金额、PV 留着。
+  // 跟助手后端 cshandbook 的 ask/mask.mjs 同一套，改一边要改两边。不用 (?<!…)：旧 iPhone 会整个档读不到
+  var DATE = /(\b(?:20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]20\d{2})\b)/;
+  var MONEY = /^(RM|MYR|USD|SGD|CNY|RMB|HKD|TWD|NTD|NT|IDR|RP|VND|PHP|THB|BND|AUD|PV)$/i;
+  function mask(s) {
+    return String(s == null ? '' : s)
+      .replace(/[０-９Ａ-Ｚａ-ｚ＠．－＋＿]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[\u2010-\u2015\u2212]/g, '-')
+      .replace(/[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/g, '[电邮]')
+      .split(DATE).map(function (x, i) {
+        return i % 2 ? x : x
+          .replace(/(^|[^A-Za-z])([A-Za-z]{1,8})([-_ ]?)(\d{4,})([A-Za-z]{0,3})(?![A-Za-z0-9])/g, function (all, pre, a, gap, n, z) { return !z && (MONEY.test(a) || (gap === ' ' && /^20\d\d$/.test(n))) ? all : pre + '[编号]'; })
+          .replace(/(^|[^\d.,])((?:\+\d{0,3}|0)\d{1,3}(?:[./]\d{2,4}){2,4})(?!\d)/g, '$1[号码]')
+          .replace(/\+?\d[\d\s()-]{6,}\d/g, '[号码]');
+      }).join('');
+  }
   function safeName(name) {
     return String(name || '').replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').trim() || 'file';
   }
@@ -416,6 +431,6 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { sameThing: sameThing, lockLeft: lockLeft, needs: needs, whoSent: whoSent, whoSentAll: whoSentAll, tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, greet: greet, greeted: greeted, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
+  return { sameThing: sameThing, lockLeft: lockLeft, needs: needs, whoSent: whoSent, whoSentAll: whoSentAll, tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, greet: greet, greeted: greeted, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, mask: mask, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
     PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, arrived: arrived, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });

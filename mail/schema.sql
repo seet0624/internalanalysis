@@ -1511,3 +1511,19 @@ begin
   end loop;
   return n;
 end $function$;
+
+-- 设定的开关，全部海外客服共用。现在只有一个：ai = 工单的「AI 帮你看」
+create table public.mail_settings (
+  key text primary key,
+  enabled boolean not null,
+  agent text check (agent is null or length(agent) <= 60),
+  updated_at timestamptz not null default now()
+);
+insert into public.mail_settings (key, enabled) values ('ai', true);
+alter table public.mail_settings enable row level security;
+revoke all on public.mail_settings from anon, authenticated;
+grant select, update (enabled, agent) on public.mail_settings to authenticated;
+create policy mail_settings_read on public.mail_settings for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+create policy mail_settings_edit on public.mail_settings for update to authenticated using ((select public.hq_role()) in ('boss', 'os')) with check ((select public.hq_role()) in ('boss', 'os'));
+create function public.mail_settings_touch() returns trigger language plpgsql set search_path = '' as $$ begin new.updated_at := now(); return new; end $$;
+create trigger mail_settings_touch before update on public.mail_settings for each row execute function public.mail_settings_touch();

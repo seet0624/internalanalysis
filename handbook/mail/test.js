@@ -907,4 +907,9 @@ t('tplParts: 模版预览把格子标出来（自动填的、要自己换的）'
   'Maria, we received it|Maria,\nText|Ms Tan,\nText|Hai Maria,|Morning Maria,|Selamat pagi Maria,|Salam Maria,|Hello😊 we got it|Tan, thanks|To Maria,|Dearest Maria,|Hallo Maria,|My dear Maria,|Happy New Year Maria,|Merry Christmas!|Merry Xmas Maria,|Season\'s greetings,|Happy CNY,|Merry Christmas 🎄|Maria 😊|Happy New Year🎉 we got it|Merry Christmas & Happy New Year,|Mr TAN\nwe got it|Happy Deepavali!|Happy New Year Maria we got it|Good night Maria,|Ms Tan\nwe got it'.split('|').forEach(function (x) { assert.strictEqual(g('Maria Tan', x), '', '会有两个称呼：' + x); });
   const t0 = Date.now(); g('假学员', '假学员' + ' '.repeat(20000) + '字'); assert.ok(g('假', '新年快乐' + ' '.repeat(20000) + '字') !== 0 && g('Maria', 'happy new year' + ' a'.repeat(10000)) && Date.now() - t0 < 500, '很多空格会卡住');
 })();
+t('mask: 送去 AI 前遮掉个人资料（跟 cshandbook tools/test_ticket.mjs 同一批假样本）', function () {
+  ['S1234567D', 'K1234567A', 'AB12345C', 'AD_123456', 'AD123456_bank.pdf', 'MEMBER12345', '012.345.6789', '+60.12.345.6789', '0912/345/678', '９１２３ ４５６７', '012‑345‑6789', 'a.b＠x.test', '012-345 6789', '900101-14-5678', 'A12345678'].forEach(function (x) { var m = M.mask(x); assert.ok(/\[(编号|号码|电邮)\]/.test(m) && !/\d{3}/.test(m), x + ' → ' + m); });
+  ['RM600', 'RM1,035', 'RM 12000', 'RM12000', 'PV 4630', 'Dec 2026', '6.5', '2026-12-01', '165平衡牌', 'Rp 3.795.000', '1.5.2026'].forEach(function (x) { assert.strictEqual(M.mask(x), x); });
+  var at = Date.now(); M.mask('a'.repeat(200000)); M.mask('1 '.repeat(100000)); assert.ok(Date.now() - at < 800, '长信不能卡住');
+});
 console.log(n + ' passed');
