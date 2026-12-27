@@ -67,7 +67,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // 云端没存到（权限、断线）：要让人知道，不能默默失败
   useEffect(() => {
-    const h = (e: Event) => flashRef.current('云端没有存到，请检查网络后再试一次（' + String((e as CustomEvent).detail ?? '').slice(0, 60) + '）');
+    const h = (e: Event) => { const d = (e as CustomEvent).detail; flashRef.current(d?.text ?? '云端没有存到，请检查网络后再试一次（' + String(d ?? '').slice(0, 60) + '）'); };
     window.addEventListener('live-error', h);
     return () => window.removeEventListener('live-error', h);
   }, []);

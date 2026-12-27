@@ -164,7 +164,7 @@ export function Home() {
       <div className="flex shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:shrink lg:flex-row">
         <div className="relative order-3 hidden w-[290px] shrink-0 p-3 xl:order-none xl:flex"><AIFeed onPick={pick} /></div>
         <div className="relative h-[62vh] min-h-[430px] shrink-0 lg:h-auto lg:min-h-0 lg:flex-1">
-          <Hub people={people} picked={picked} onPick={tap} states={states} paused={s.section !== 'overview'} lines={lines} />
+          <Hub people={people} picked={picked} onPick={tap} states={states} paused={s.section !== 'overview' && s.section !== 'building'} lines={lines} />
           <h1 className="pointer-events-none absolute left-4 top-3 text-2xl font-black tracking-wide text-[#F8E3B0] md:left-6">AI <span className="text-[#4F8DFF]">中枢</span><small className="mt-0.5 block text-[13px] font-normal tracking-normal text-[#A9BADB]">{s.hub ? '核心循环' : short(tr(s.model.departments.find((d) => d.id === s.room)!.name))} · {people.length} 位 AI</small></h1>
           {!people.length && <p className="absolute inset-0 grid place-items-center text-sm text-[#A9BADB]">这个部门没有 AI 成员</p>}
           <ol aria-label="任务走到哪一步" className="pointer-events-none absolute inset-x-4 bottom-2 mx-auto flex max-w-xl gap-1.5">{STAGES.map((x) => { const c = open.filter((m) => x.keys.includes(m.status)).length; return <li key={x.label} className={cn('flex-1 border-t-2 pt-1 text-center text-[13px]', c ? 'border-[#4F8DFF] font-bold text-white' : 'border-[#22345C] text-[#8FA3C8]')}>{x.label}{c > 0 && <span className="num ml-1 text-[#F5C451]">{c}</span>}</li>; })}</ol>
