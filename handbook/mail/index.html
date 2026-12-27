@@ -1112,8 +1112,8 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   }
   function send(method, path, body) { return api(path, { method: method, headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(body) }); }
   // 改资料：要回传改到的列，0 列（被权限挡掉、或那一列已经不在）当成失败，不要显示「存好了」
-  function patch(path, body) {
-    return api(path + (path.indexOf('?') < 0 ? '?' : '&') + 'select=id', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify(body) })
+  function patch(path, body, col) {   // col：没有 id 栏的表（mail_settings）用自己的主键
+    return api(path + (path.indexOf('?') < 0 ? '?' : '&') + 'select=' + (col || 'id'), { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify(body) })
       .then(function (rows) { if (!rows || !rows.length) { var e = new Error('没有改到（可能没有权限，或这一列已经不在）'); e.zero = true; throw e; } return rows; });
   }
   function rpc(name, body) { return api('rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); }
@@ -1163,13 +1163,16 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     });
   }
   function activeTpls() { return state.tpls.filter(function (x) { return x.active; }); }
-  // 「AI 帮你看」的开关，全部人共用。读不到就当不知道：不自动送信出去，要按才看
+  // 「AI 帮你看」的开关，全部人共用。确定是开着才显示、才送；读不到当作关着
   function loadAi() {
     var n = state.aiSeq = (state.aiSeq || 0) + 1;
     return api('mail_settings?select=enabled,agent,updated_at&key=eq.ai').then(function (r) {
-      if (n !== state.aiSeq || !r || !r[0]) return;
+      if (n !== state.aiSeq) return;
+      if (!r || !r[0]) throw new Error('没有这个设定');
       var was = state.aiOn; state.aiSet = r[0]; state.aiOn = r[0].enabled === true; renderAiSet();
       if (was !== state.aiOn && state.open) aiAuto(state.open, state.aiFiles);   // 刚读到、或同事刚改：开着的工单跟着变
+    }).catch(function (e) {   // 只影响 AI，不挂全页的「连不上云端」；已经知道的照旧
+      if (n !== state.aiSeq) return; console.warn('AI 开关读不到', e); if (state.aiOn === undefined) { $('aiSwT').textContent = '读不到'; $('aiWho').textContent = '先当作关着，每分钟会再读一次。'; }
     });
   }
   function renderAiSet() {
@@ -1178,8 +1181,8 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   }
   function saveAi() {
     var on = $('aiSw').checked; state.aiSaving = true; state.aiSeq = (state.aiSeq || 0) + 1; renderAiSet(); $('aiSw').checked = on;   // 正在路上的旧读取不要盖回来
-    patch('mail_settings?key=eq.ai', { enabled: on, agent: me || S.name || S.id }).then(function () { toast(on ? '开了：打开来信会自动看' : '关了：不再显示，也不会把信送去 AI'); }, function (e) { fail('没改成：' + e.message); })
-      .then(function () { state.aiSaving = false; renderAiSet(); return loadAi(); }).catch(function (e) { report(e); });
+    patch('mail_settings?key=eq.ai', { enabled: on, agent: me || S.name || S.id }, 'key').then(function () { state.aiOn = on; if (state.open) aiAuto(state.open, state.aiFiles); toast(on ? '开了：打开来信会自动看' : '关了：不再显示，也不会把信送去 AI'); }, function (e) { fail('没改成：' + e.message); })
+      .then(function () { state.aiSaving = false; renderAiSet(); return loadAi(); });
   }
   function loadCats() {
     return api('mail_categories?select=id,name,keywords,sort,active&order=sort.asc,id.asc').then(function (r) { state.cats = r || []; state.catsOk = true; render(); });
@@ -1612,7 +1615,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (state.r.view !== 'ticket' || state.r.id !== id) return;
       $('tkMissing').hidden = !!t; $('tkBody').hidden = !t; $('tkM').hidden = !t;
       if (!t) { $('tkSubj').textContent = '找不到工单'; $('tkNo').textContent = ''; clear($('tkPills')); return; }
-      state.open = t; fillTicket(t);
+      state.open = t; renderAi(); fillTicket(t);   // 上一位的 AI 摘要先收起来，不等新的信读完
       // 每分钟重新整理：工单和它排队中的回信都没变就不重抓
       var sig = t.updated_at + '|' + t.last_at + '|' + JSON.stringify(linksOf(id).map(function (l) { return l.id + l.kind; })) + '|' + JSON.stringify(state.queue.filter(function (o) { return o.ticket_id === id; }).map(function (o) { return o.id + o.status; }));
       if (isQuiet && sig === state.sig) return;
@@ -1908,7 +1911,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   function aiMsgs(t) { return state.convMsgs && state.convMsgs.id === t.id ? state.convMsgs.list : []; }
   function aiKey(t) { var l = aiMsgs(t); return l.length ? t.id + ':' + l.length + ':' + l[l.length - 1].id : ''; }   // 有新的信就要重看
   function aiAsk(t, files) {
-    var k = aiKey(t); if (!k || (state.ai[k] || {}).busy) return;
+    var k = aiKey(t); if (!k || state.aiOn !== true || (state.ai[k] || {}).busy) return;
     state.ai[k] = { busy: true, files: files }; renderAi();
     var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, 60000);
     var body = { subject: Mail.mask(t.subject), category: t.category || '', messages: aiMsgs(t).slice(-12).map(function (m) {
@@ -1916,8 +1919,11 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     }) };
     Promise.resolve(HQAuth.cloudAccess()).then(function (tok) {
       if (!tok) throw new Error('要用云端账号登入');
+      if (state.aiOn !== true) throw new Error('刚刚关掉了');
       return fetch(AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(body), signal: ac.signal });
-    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !NEED[j.need]) throw new Error(j.error || '服务回了错误 ' + r.status); return j; }); })
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j && j.error || '服务回了错误 ' + r.status);
+      if (!j || !NEED[j.need] || !j.summary) throw new Error('AI 回来的内容不完整');
+      ['found', 'missing', 'steps', 'sources'].forEach(function (x) { if (!Array.isArray(j[x])) j[x] = []; }); j.draft = j.draft || ''; j.why = j.why || ''; return j; }); })
       .then(function (j) { state.ai[k] = { r: j, fresh: true, files: files }; }, function (e) { console.warn('AI 没看成', e); state.ai[k] = { err: e.name === 'AbortError' ? '等了一分钟还没回应' : e instanceof TypeError ? '连不上 AI' : e.message, files: files }; })
       .then(function () { clearTimeout(tm); renderAi(); });
   }
@@ -1932,9 +1938,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   }
   function drawAi() {
     var box = $('ai'), t = state.open, k = t && aiKey(t), a = k && state.ai[k], r = a && a.r;
-    box.hidden = !k || state.aiOn === false || state.noReply && !r; if (box.hidden) return;
-    if (box.dataset.k === k && a && a === box._a) return;   // 每分钟更新：没变就不重画
-    box.dataset.k = k; box._a = a; clear(box); box.classList.toggle('busy', !!(a && a.busy));
+    box.hidden = !k || state.aiOn !== true || state.noReply && !r; if (box.hidden) return;
+    var key = k + (state.noReply || isDone(t) ? '|x' : ''); if (box.dataset.k === key && a && a === box._a) return;   // 每分钟更新：没变就不重画
+    box.dataset.k = key; box._a = a; clear(box); box.classList.toggle('busy', !!(a && a.busy));
     var h = el('div', 'ah'), sp = svg('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' }); sp.appendChild(svg('path', { d: 'M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2zM19 16l.9 2.6 2.6.9-2.6.9L19 23l-.9-2.6-2.6-.9 2.6-.9z' }));
     h.appendChild(sp); h.appendChild(el('b', null, 'AI 帮你看')); box.appendChild(h);
     var btn = function (text, cls, fn) { var b = el('button', 'btn sm ' + cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
@@ -2152,6 +2158,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   // 回信的真正对象（跟 bridge 一样：邮件串里最后一封对方来信的人）；信还没读到就不猜名字
   function replyTo(t) { return Mail.replyTo(t, state.convMsgs && state.convMsgs.id === t.id ? state.convMsgs.list : null); }
   function renderReply() {
+    renderAi();   // 变成已解决、封锁：「放进回信框」跟着收起来
     var t = state.open, pend = !!(t && state.pendingCompose && state.convMsgs && state.convMsgs.id === t.id), no = !!t && (t.source !== 'email' || pend), rt = t && !no ? replyTo(t) : null;
     state.noReply = no; document.querySelector('.tk-main').classList.toggle('noreply', no);   // 不能回信：只留一句说明（已解决的照样看得到重新开单）
     if (no) rTool.close(true);   // 录到一半：停下来，录音留在附件
