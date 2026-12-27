@@ -475,7 +475,7 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     await $('#odPick').waitFor(); await still(p); await p.waitForTimeout(500);
     await put({ name: '假.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('<table><tr><td>订单编号</td></tr></table>') }); ok('网页改名的假文件：挡下来', /不是真的 Excel/.test(await $('dialog[open]').innerText())); await close();
     const many = []; for (let i = 1; i <= 35; i++) many.push(o('N' + i + '.', code(i), 20 + i)); many.push(o('D1.', 'A200090', 30), o('E1.', code(2), 6));
-    await put(file(many)); ok('名单还没到：讲清楚', /名单还没读到[^]*模版也还没读到/.test(await $('#odWarn').innerText())); late(); await $('#clist label').first().waitFor(); await p.waitForTimeout(300);
+    await put(file(many)); ok('名单还没到：讲清楚', /名单还没读到[^]*模版也还没读到/.test(await $('#odWarn').innerText())); late(); await $('#picked', { hasText: '已勾' }).waitFor({ timeout: 8000 }).catch(() => {});   // 名单和寄出纪录都到了才会勾
     ok('名单后到也会勾，最多 30 个；两个邮箱的不自动勾', await picked() === '已勾 30 个' && !(await row('A200090').first().locator('input').isChecked()) && /几个邮箱.*x@example.com/.test(await $('#odWarn').innerText()), await picked());
     await row(code(1)).locator('label').click(); await $('#grace').fill('8'); ok('取消的中心，改天数不会勾回来', !(await row(code(1)).locator('input').isChecked()) && await picked() === '已勾 30 个'); await $('#grace').fill('7');
     await $('#subj').fill('改过的主旨 [Order Count]'); await $('#send').click(); await yes();
