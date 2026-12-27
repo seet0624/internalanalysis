@@ -181,6 +181,7 @@ td.res{min-width:180px}
           var zip = await JSZip.loadAsync(await f.arrayBuffer(), { decodeFileName: zipName });
           var names = Object.keys(zip.files).filter(function (n) { return /\.xlsx$/i.test(n) && !/(^|\/)(__MACOSX|~\$)/.test(n); });
           if (!names.length) unread.push(f.name + '（zip 里没有 .xlsx）');
+          else Object.keys(zip.files).filter(function (n) { return /\.xls$/i.test(n) && !/(^|\/)(__MACOSX|~\$)/.test(n); }).forEach(function (n) { unread.push(n.split('/').pop() + '（在「' + f.name + '」里；旧的 .xls 请先用 Excel 另存成 .xlsx）'); });
           for (var j = 0; j < names.length; j++) out.push({ name: names[j].split('/').pop(), buffer: await zip.files[names[j]].async('arraybuffer') });
         } else if (/\.xlsx$/i.test(f.name)) out.push({ name: f.name, buffer: await f.arrayBuffer() });
         else unread.push(f.name + '（只收 .xlsx 或 .zip；旧的 .xls 请先用 Excel 另存成 .xlsx）');

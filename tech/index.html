@@ -480,7 +480,9 @@ table.dl .fn{overflow-wrap:anywhere}
       if (/\.zip$/i.test(f.name)) {
         var zip = await JSZip.loadAsync(buf, { decodeFileName: decodeZipEntryName });
         var names = Object.keys(zip.files).filter(function (n) { return /\.xlsx$/i.test(n) && !/(^|\/)(__MACOSX|~\$)/.test(n); });
-        if (!names.length) state.seen.push('（zip 里：' + Object.keys(zip.files).join('、') + '）');
+        // 没审到的要讲：里面没有 .xlsx 的 zip，和 zip 里的旧版 .xls
+        if (!names.length) state.seen.splice(-1, 1, f.name + '（zip 里：' + Object.keys(zip.files).join('、') + '）');
+        else Object.keys(zip.files).filter(function (n) { return /\.xls$/i.test(n) && !/(^|\/)(__MACOSX|~\$)/.test(n); }).forEach(function (n) { state.seen.push(n.split('/').pop() + '（在「' + f.name + '」里）'); });
         // H on the zip (海外) carries over to every sheet inside it
         var zipH = E.isOverseasName(f.name), zipDate = E.dateFromName(f.name);
         for (var j = 0; j < names.length; j++) {
@@ -831,7 +833,7 @@ table.dl .fn{overflow-wrap:anywhere}
     state.uploadNotes = []; fl = Array.prototype.slice.call(fl || []); var up = gUp(fl, '正在检查');
     try {
       var got = await readInputs(fl, up);
-      var skipped = (state.seen || []).filter(function (n) { return !/\.(xlsx|zip)$/i.test(n) && !/^（zip 里/.test(n); });
+      var skipped = unreadNames();
       state.checkNotes = state.uploadNotes.concat(skipped.length ? ['这些不是 .xlsx，没有检查：' + skipped.join('、') + '（旧版 .xls 请先在 Excel 另存为 .xlsx）'] : []);
       if (!got.length) state.checkError = '没有找到 .xlsx 技术单，请上传 .xlsx 或装着 .xlsx 的 .zip。';
       // same settings as the review page, so the check expects what the page would make
