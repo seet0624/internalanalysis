@@ -1912,7 +1912,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     state.ai[k] = { busy: true, files: files }; renderAi();
     var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, 60000);
     var body = { subject: Mail.mask(t.subject), category: t.category || '', messages: aiMsgs(t).slice(-12).map(function (m) {
-      return { who: m.direction === 'out' ? 'us' : 'student', at: full(m.sent_at), text: Mail.mask(m.body).slice(0, 4000), files: m.files ? (files || []).filter(function (f) { return f.message_id === m.id; }).map(function (f) { return Mail.mask(f.name); }).concat(files ? [] : ['有 ' + m.files + ' 个附件']) : [] };
+      return { who: m.direction === 'out' ? 'us' : 'student', at: full(m.sent_at), text: Mail.mask(String(m.body || '').slice(0, 4200)).slice(0, 4000), files: m.files ? (files || []).filter(function (f) { return f.message_id === m.id; }).map(function (f) { return Mail.mask(f.name); }).concat(files ? [] : ['有 ' + m.files + ' 个附件']) : [] };
     }) };
     Promise.resolve(HQAuth.cloudAccess()).then(function (tok) {
       if (!tok) throw new Error('要用云端账号登入');

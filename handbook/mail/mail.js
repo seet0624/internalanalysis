@@ -395,12 +395,20 @@
   }
   function whoSent(sentAt, outs) { return whoSentAll([sentAt], outs)[0]; }
   // 附件档名：去掉控制字元和会把档名倒过来显示的方向字元（例：「invoice[RLO]fdp.exe」看起来像 .pdf），Windows 不能用的字元换成 _
-  // 给 AI 看之前先遮掉电邮、编号、电话（日期留着，看期限要用）。跟助手后端 ticket.mjs 的 mask 一样
+  // 给 AI 看之前先遮掉电邮、证件／学员编号、电话和户口；日期、金额、PV 留着。
+  // 跟助手后端 cshandbook 的 ask/mask.mjs 同一套，改一边要改两边。不用 (?<!…)：旧 iPhone 会整个档读不到
   var DATE = /(\b(?:20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]20\d{2})\b)/;
+  var MONEY = /^(RM|MYR|USD|SGD|CNY|RMB|HKD|TWD|NTD|NT|IDR|RP|VND|PHP|THB|BND|AUD|PV)$/i;
   function mask(s) {
-    return String(s == null ? '' : s).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[电邮]').split(DATE).map(function (x, i) {
-      return i % 2 ? x : x.replace(/\b[A-Za-z]{1,4}[- ]?\d{4,}\b/g, '[编号]').replace(/\+?\d[\d\s()-]{6,}\d/g, '[号码]');
-    }).join('');
+    return String(s == null ? '' : s)
+      .replace(/[０-９Ａ-Ｚａ-ｚ＠．－＋＿]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[\u2010-\u2015\u2212]/g, '-')
+      .replace(/[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/g, '[电邮]')
+      .split(DATE).map(function (x, i) {
+        return i % 2 ? x : x
+          .replace(/(^|[^A-Za-z])([A-Za-z]{1,8})([-_ ]?)(\d{4,})([A-Za-z]{0,3})(?![A-Za-z0-9])/g, function (all, pre, a, gap, n, z) { return !z && (MONEY.test(a) || (gap === ' ' && /^20\d\d$/.test(n))) ? all : pre + '[编号]'; })
+          .replace(/(^|[^\d.,])((?:\+\d{0,3}|0)\d{1,3}(?:[./]\d{2,4}){2,4})(?!\d)/g, '$1[号码]')
+          .replace(/\+?\d[\d\s()-]{6,}\d/g, '[号码]');
+      }).join('');
   }
   function safeName(name) {
     return String(name || '').replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').trim() || 'file';
