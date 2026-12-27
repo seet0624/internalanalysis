@@ -235,45 +235,65 @@ p{margin:0}
 
   // ---------- 资料：一次丢进来，照档名分类 ----------
   // 二次命名 → 每天合成一份（总）表，再全部包成一个 zip；名册（图）→ 照原样包成 zip；其他 → 另外包
-  var MG = { files: [], cls: { rename: [], roster: [], other: [] }, groups: [], error: '', busy: false, names: {}, kinds: {}, gen: 0 };
+  var MG = { reading: 0, age: 0, notes: [], files: [], cls: { rename: [], roster: [], other: [] }, groups: [], busy: false, names: {}, kinds: {}, gen: 0 };
   var KIND = { rename: '二次命名', roster: '名册（图）', other: '其他' };
   function add(fl) { return add0(fl).catch(function (e) { toast('处理失败：' + (e && e.message || e)); }); }
   async function add0(fl) {
     if (document.readyState !== 'complete') await new Promise(function (r) { addEventListener('load', r, { once: true }); });   // 组件是 defer：load 才保证都载完
     if (!window.ExcelJS || !window.JSZip) { toast('读 Excel 的组件没载入，请重新整理页面'); return; }
-    var skip = [], dup = [], swap = [], turn = ++addTurn; fl = Array.prototype.slice.call(fl || []); MG.error = '';   // 先抄下来：选择框会马上被清空
-    var up = gUp(fl, '正在读取'), many = fl.length > 1 ? fl.length + 1 : 0, put = function (n, b) { var r = push(n, b, turn); if (r === 'new') swap.push(n); if (r === 'both') dup.push(n); };
+    fl = Array.prototype.slice.call(fl || []);   // 先抄下来：选择框会马上被清空
+    var skip = [], bad = [], dup = [], swap = [], got = 0, turn = ++addTurn, age = MG.age, many = fl.length > 1 ? fl.length + 1 : 0;
+    if (!MG.reading) MG.notes = [];   // 还有一批没读完：它的提醒不能清掉
+    var up = gUp(fl, '正在读取'), put = function (n, b, at) { if (!looksExcel(n, b)) { bad.push(at || n); return; } got++; var r = push(n, b, turn, at || n); if (r === 'new') swap.push(n); if (r && r.kept) dup.push('留了「' + r.kept + '」，没加「' + (at || n) + '」'); };
+    MG.reading++;
     try {
-      for (var i = 0; i < fl.length; i++) {
+      for (var i = 0; i < fl.length && age === MG.age; i++) {
         await up.step(i, many, '正在读第 ' + (i + 1) + ' / ' + fl.length + ' 个文件');
-        var f = fl[i], buf = await f.arrayBuffer();
-        if (/\.zip$/i.test(f.name)) {
-          var zip = await JSZip.loadAsync(buf, { decodeFileName: decodeZipEntryName });
-          var ents = Object.keys(zip.files).filter(function (n) { return /\.xlsx?$/i.test(n) && !/(^|[\/\\])(__MACOSX|~\$)/.test(n); });
-          for (var j = 0; j < ents.length; j++) put(ents[j].split(/[\/\\]/).pop(), await zip.files[ents[j]].async('arraybuffer'));
-          if (!ents.length) skip.push(f.name + '（里面没有 Excel）');
-        } else if (/\.xlsx?$/i.test(f.name)) put(f.name, buf);
-        else skip.push(f.name);
+        var f = fl[i];
+        try {   // 一个坏掉不影响后面的
+          if (/\.zip$/i.test(f.name)) {
+            var zip = await JSZip.loadAsync(await f.arrayBuffer(), { decodeFileName: decodeZipEntryName });
+            var ents = Object.keys(zip.files).filter(function (n) { return /\.xlsx?$/i.test(n) && !/(^|[\/\\])(__MACOSX|~\$)/.test(n); });
+            for (var j = 0; j < ents.length; j++) {
+              var one = null; try { one = await zip.files[ents[j]].async('arraybuffer'); } catch (e) { console.warn('zip 里的文件解不开', e); bad.push(ents[j]); }
+              if (one && age === MG.age) put(ents[j].split(/[\/\\]/).pop(), one, ents[j]);
+            }
+            if (!ents.length) skip.push(f.name + '（里面没有 Excel）');
+          } else if (/\.xlsx?$/i.test(f.name)) { var buf = await f.arrayBuffer(); if (age === MG.age) put(f.name, buf); }
+          else skip.push(f.name);
+        } catch (e) { console.warn('文件读不出来', e); bad.push(f.name); }
       }
-    } catch (e) { MG.error = '读不出来：' + (e && e.message || e); }
-    var why = [skip.length && '这些不是 Excel，没有加进来：' + skip.join('、'), swap.length && '同名的已经换成新的：' + swap.join('、'), dup.length && '这次放进来的有两份同名、内容不同，只留第一份：' + dup.join('、') + '。两份都要的话，改个文件名再放'].filter(Boolean).join('。'); if (why) toast(why);
+    } finally { MG.reading--; }
+    if (age !== MG.age) return up.end();   // 读的时候按了「全部清空」：不要又放回来
+    if (bad.length) MG.notes.push('读不出来，没有加进来：' + bad.join('、') + '。请重新下载或另存一份再放。');
+    if (skip.length) MG.notes.push('这些不是 Excel，没有加进来：' + skip.join('、'));
+    if (dup.length) MG.notes.push('同一次放进来的有同名、内容不同，分不出哪份新：' + dup.join('；') + '。都要的话，改个文件名再放。');
     MG.files = TechMerge.order(MG.files); MG.names = {};
-    if (!MG.error) await up.step(fl.length, many, '正在分类、合并');
+    await up.step(fl.length, many, '正在分类、合并');
     var gen = MG.gen + 1; await refresh();
-    if (!fl.length || gen !== MG.gen) return up.end();   // 没加到东西、或已经有更新的一轮：不回报
+    if (swap.length) toast('同名的已经换成新的：' + swap.join('、'));
+    if (!fl.length) return up.end();
     var fail = MG.groups.filter(function (g) { return g.error; }).length;
-    if (MG.error || !MG.files.length || skip.length === fl.length) up.end(); else up.ok('一共 ' + MG.files.length + ' 个文件' + (swap.length ? '，' + swap.length + ' 个换成新的' : ''), [skip.length && skip.length + ' 个不是 Excel，没加', dup.length && dup.length + ' 个跟这次放的另一份同名，没加', fail && fail + ' 天合并不了'].filter(Boolean).join('，'));
+    if (!got) up.end();   // 一个都没读到：原因写在页面上
+    else up.ok('一共 ' + MG.files.length + ' 个文件' + (swap.length ? '，' + swap.length + ' 个换成新的' : ''), [bad.length && bad.length + ' 个读不出来，没加', skip.length && skip.length + ' 个不是 Excel，没加', dup.length && dup.length + ' 个跟这次放的另一份同名，没加', fail && fail + ' 天合并不了'].filter(Boolean).join('，'));
+    if (gen !== MG.gen) return;   // 已经有更新的一轮：由它回报
     var people = MG.groups.reduce(function (n, g) { return n + ((g.result && g.result.count) || 0); }, 0);
-    window.HQBus && HQBus.emit({ tool: 'pack', kind: 'processed', files: MG.files.length, items: people, problem: MG.groups.filter(function (g) { return g.error; }).length });
+    window.HQBus && HQBus.emit({ tool: 'pack', kind: 'processed', files: MG.files.length, items: people, problem: fail });
+  }
+  // 开头不是 Excel 的记号（xlsx 是 PK，旧版 xls、有密码的是 D0CF）就是坏的：不能换掉好的那份。旧版 .xls 有些系统导出的其实是网页文字，只挡空的
+  function looksExcel(name, buffer) {
+    var b = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
+    return b.length >= 4 && (!/\.xlsx$/i.test(name) || b[0] === 0x50 && b[1] === 0x4B || b[0] === 0xD0 && b[1] === 0xCF);
   }
   // 同名：内容一样当作已经有了；之前放的换成新的；同一次放进来的两份（例如 zip 里国内、海外各一份）分不出新旧，不换、要讲
   var addTurn = 0;
-  function push(name, buffer, turn) {
-    var old = MG.files.filter(function (x) { return x.name === name; })[0]; if (!old) { MG.files.push({ name: name, buffer: buffer, turn: turn }); return; }
-    var a = new Uint8Array(old.buffer), b = new Uint8Array(buffer); if (a.length === b.length && a.every(function (v, i) { return v === b[i]; })) { old.turn = Math.max(old.turn, turn); return; }
-    if (old.turn === turn) return 'both';
+  function push(name, buffer, turn, at) {
+    var old = MG.files.filter(function (x) { return x.name === name; })[0]; if (!old) { MG.files.push({ name: name, buffer: buffer, turn: turn, at: at }); return; }
+    var a = new Uint8Array(old.buffer), b = new Uint8Array(buffer);
+    if (a.length === b.length && a.every(function (v, i) { return v === b[i]; })) { if (turn > old.turn) { old.turn = turn; old.at = at; } return; }
+    if (old.turn === turn) return { kept: old.at };
     if (old.turn > turn) return;   // 先放的那批读得慢：后放的已经在了，不要盖回去
-    MG.files[MG.files.indexOf(old)] = { name: name, buffer: buffer, turn: turn }; return 'new';
+    old.buffer = buffer; old.turn = turn; old.at = at; return 'new';   // 改同一个物件：分类清单也指着它
   }
   async function refresh() {
     var gen = ++MG.gen;   // 合并中又改了顺序 / 分类：旧的那一轮结果不要
@@ -316,7 +336,7 @@ p{margin:0}
       '<div><h2 class="pk-brush">' + (n ? '再放文件进来' : '把今天的文件放进来') + '</h2><p class="pk-cap">.xlsx、.xls 或整包 .zip 都可以，zip 里的会自己拆开（二次命名要 .xlsx 才能合成总表）。只在你的电脑里处理，不会上传。</p></div>' +
       '<span class="pk-btn" aria-hidden="true">' + IC.folder + '选择文件</span><input id="mpick" type="file" multiple accept=".xlsx,.xls,.zip" aria-label="选择文件">' +
       '<ol class="pk-steps"><li><b>1</b>放进来</li><li><b>2</b>自己分类</li><li><b>3</b>合成、打包</li><li><b>4</b>下载</li></ol></label>';
-    if (MG.error) h += '<div class="error" role="alert">' + esc(MG.error) + '</div>';
+    MG.notes.forEach(function (x) { h += '<div class="error" role="alert">' + esc(x) + '</div>'; });
     if (!n) { $('app').innerHTML = h + guide(); return; }
     h += '<div class="pk-grid">' + listPanel(n) + '<div class="pk-outs">' + outputs() + '</div></div>';
     $('app').innerHTML = h;
@@ -386,7 +406,7 @@ p{margin:0}
   // ---------- 操作 ----------
   document.addEventListener('click', async function (e) {
     var b = e.target.closest('#app button'); if (!b) return; var d = b.dataset;
-    if ('clear' in d) { MG.gen++; MG.busy = false; MG.files = []; MG.groups = []; MG.kinds = {}; MG.names = {}; MG.cls = { rename: [], roster: [], other: [] }; MG.error = ''; render(); return; }
+    if ('clear' in d) { MG.gen++; MG.age++; MG.notes = []; MG.busy = false; MG.files = []; MG.groups = []; MG.kinds = {}; MG.names = {}; MG.cls = { rename: [], roster: [], other: [] }; render(); return; }
     if (d.up != null || d.down != null || d.del != null) {
       var i = +(d.up != null ? d.up : d.down != null ? d.down : d.del), j = d.up != null ? i - 1 : i + 1;
       if (d.del != null) MG.files.splice(i, 1); else if (MG.files[j]) { var t = MG.files[i]; MG.files[i] = MG.files[j]; MG.files[j] = t; }
