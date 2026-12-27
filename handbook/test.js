@@ -77,8 +77,8 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
   ok('四个数字来自云端，各接各的条件', eq(v, ['工单总数 128', '处理中 7', '今日解决 5', '逾期工单 3']), v);
   ok('数字卡片都通到邮件工单', (await p.$$eval('.hd-stat', a => a.every(e => e.getAttribute('href') === 'mail/'))));
 
-  const FN = ['邮件工单', '提醒服务中心', '服务中心判定器', '改线判定器', '物流速查', '后台汇率转换器', '停运编号对照'];
-  v = await p.$$eval('.hd-fn .hd-fn-t', a => a.map(e => e.textContent)); ok('七个业务功能都在', eq(v, FN), v);
+  const FN = ['邮件工单', '提醒服务中心', '服务中心判定器', '改线判定器', '物流速查', '后台汇率转换器', '停运编号对照', '规则中心'];
+  v = await p.$$eval('.hd-fn .hd-fn-t', a => a.map(e => e.textContent)); ok('八个业务功能都在', eq(v, FN), v);
   const KEY = { 服务中心判定器: '判定', 改线判定器: '判定', 物流速查: '速查', 后台汇率转换器: '汇率转换器', 停运编号对照: '停运编号' };   // 真手册的章节标题跟按钮名字略有不同
   for (const where of ['.hd-grid .hd-fn', '.os-side .os-fn']) for (const t of FN) {
     const el = p.locator(where, { hasText: t }).first(), href = await el.getAttribute('href');
