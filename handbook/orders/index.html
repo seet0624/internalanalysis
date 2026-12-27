@@ -16,7 +16,7 @@ else { document.documentElement.setAttribute('data-in', ''); window.addEventList
 <link rel="stylesheet" href="../../hq/gold.css?v=20261227d">
 <style>:root{--g-kai:"Noto Serif SC Web","Songti SC","SimSun",serif;--g-brush:var(--g-kai)}
 /* 两页同一套：标题宋体，内文和按钮黑体（跟门户、邮件工单一样） */
-.in-hero h1{font-family:var(--g-kai)}:root :is(.btn.primary,.btn.pri,.g-btn3d,.gn-acts button){font-family:var(--sans);font-weight:600}</style>
+.in-hero h1{font-family:var(--g-kai)}:root :is(.btn.primary,.btn.pri,.g-btn3d,.pk-btn,.gn-acts button){font-family:var(--sans);font-weight:600}</style>
 <style>
 /* 订购单提醒：后台「学员订购单列表」→ 每个服务中心一个 Excel（提醒他们尽快在后台新增订单），打包 zip。资料只在这台电脑处理，不上传 */
 :root{--bg:#F6F1E7;--surface:#FFFDF8;--sunk:#F3ECDF;--ink:#2B2620;--muted:#6F6553;--line:#E8DFCC;--field:#DCCFB4;
@@ -46,7 +46,7 @@ h2{margin:0;font-size:20px;line-height:1.35}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 .dot.r{background:#B3261E}.dot.o{background:#D9822B}
 .in-hero{background:linear-gradient(90deg,rgba(10,16,29,.82),rgba(10,16,29,.45) 48%,transparent 72%),#0E1626 url(../notice/hero.webp) right center/cover no-repeat}
-#drop:has(#file:focus-visible) .btn{outline:2px solid var(--accent);outline-offset:3px}
+#drop:has(#file:focus-visible) .pk-btn{outline:2px solid var(--accent);outline-offset:3px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--field);background:var(--surface);font-weight:600}
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -121,7 +121,7 @@ h2{margin:0;font-size:20px;line-height:1.35}
       <div class="g-up-t">
         <h3 id="upT">把「学员订购单列表」放进来</h3>
         <p>照服务中心分好、算好超期几天，每个中心一个 Excel。</p>
-        <label class="btn primary" for="file">选择「学员订购单列表」文件</label>
+        <label class="pk-btn" for="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg><span id="pickT">选择「学员订购单列表」文件</span></label>
         <input type="file" id="file" class="vh" accept=".xls,.xlsx">
         <ul><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg>也可以直接拖进来</li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>.xls 或 .xlsx</li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.500c0 4.500-3 8-7 9.500-4-1.500-7-5-7-9.500V6z"/><path d="M9 12l2 2 4-4"/></svg>只在这台电脑整理，不会上传</li></ul>
       </div>
@@ -193,10 +193,10 @@ h2{margin:0;font-size:20px;line-height:1.35}
       var date = today(), g = Orders.group(XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }), date);
       g.date = date;
       if (!g.centers.length) throw new Error(g.added ? '这份文件的学员都已经新增了（「是否新增工具」都是「是」），没有要提醒的。' : '文件里没有学员资料。');
-      data = g; show(f.name); $('drop').classList.add('has'); $('upT').textContent = f.name; up.ok('分好了：' + g.centers.length + ' 个服务中心、' + g.total + ' 位学员');
+      data = g; show(f.name); $('drop').classList.add('has'); $('pickT').textContent = '换一个文件'; $('upT').textContent = f.name; up.ok('分好了：' + g.centers.length + ' 个服务中心、' + g.total + ' 位学员');
     }).catch(function (e) {
       up.end();
-      data = null; $('result').hidden = true; $('drop').classList.remove('has'); $('upT').textContent = '把「学员订购单列表」放进来'; [].forEach.call($('steps').children, function (li, i) { li.classList.toggle('on', !i); });
+      data = null; $('result').hidden = true; $('drop').classList.remove('has'); $('pickT').textContent = '选择「学员订购单列表」文件'; $('upT').textContent = '把「学员订购单列表」放进来'; [].forEach.call($('steps').children, function (li, i) { li.classList.toggle('on', !i); });
       HQAuth.say((e && e.message) || '文件读不懂，请确认是后台导出的 Excel。', { title: '文件读不懂', tone: 'warn' });
     });
   }

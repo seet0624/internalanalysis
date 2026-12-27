@@ -16,7 +16,7 @@ else { document.documentElement.setAttribute('data-in', ''); window.addEventList
 <link rel="stylesheet" href="../../hq/gold.css?v=20261227d">
 <style>:root{--g-kai:"Noto Serif SC Web","Songti SC","SimSun",serif;--g-brush:var(--g-kai)}
 /* 两页同一套：标题宋体，内文和按钮黑体（跟门户、邮件工单一样） */
-:is(.in-hero h1,.set h2){font-family:var(--g-kai)}:root :is(.btn.primary,.btn.pri,.g-btn3d,.gn-acts button){font-family:var(--sans);font-weight:600}</style>
+:is(.in-hero h1,.set h2){font-family:var(--g-kai)}:root :is(.btn.primary,.btn.pri,.g-btn3d,.pk-btn,.gn-acts button){font-family:var(--sans);font-weight:600}</style>
 <style>
 /* 未提交订单提醒：放文件、勾几个服务中心，由 Gmail（csshuyi5796）每个中心各寄一封提醒。寄出去不开工单；对方回信才会在「邮件工单」变工单 */
 :root{--bg:#F4EFE5;--surface:#FFFDF8;--sunk:#F6F1E8;--hover:#FBF6EC;--ink:#2B2620;--muted:#6F6553;--line:#E8DFCC;--field:#DCCFB4;
@@ -186,7 +186,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
       <div class="g-up-t">
         <p class="t" id="odName">把后台导出的「订单列表」放进来</p>
         <p>照服务中心编号分好，一个中心可以寄邮件、发 WhatsApp，或给他一份 Excel。</p>
-        <button type="button" class="btn primary" id="odPick">选择「订单列表」文件</button>
+        <button type="button" class="pk-btn" id="odPick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg><span id="odPickT">选择「订单列表」文件</span></button>
         <input type="file" id="odFile" accept=".xls,.xlsx" hidden>
         <ul><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg>也可以直接拖进来</li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>.xls 或 .xlsx</li><li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.500c0 4.500-3 8-7 9.500-4-1.500-7-5-7-9.500V6z"/><path d="M9 12l2 2 4-4"/></svg>只在这台电脑里读，不会上传；按了寄邮件才会送出那个中心的单</li></ul>
       </div>
@@ -219,8 +219,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
       <div class="fields" id="fields"></div>
       <label class="f">主旨<input type="text" id="subj" maxlength="250"></label>
       <label class="f">内容（[Service Center Name] 寄出时会换成每个中心的名称）<textarea id="body" maxlength="20000"></textarea></label>
-      <div class="drop" id="drop">
-        <p>把文件拖到这里，或 <button type="button" class="btn sm" id="pickFile">选择文件</button></p>
+      <div class="drop g-dz" id="drop" style="position:relative">
+        <p>把文件拖到这里，或 <button type="button" class="pk-btn sm" id="pickFile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg>选择文件</button></p>
         <p class="meta">最多 5 个、合计 10 MB。每个中心都会收到这些附件。</p>
         <input type="file" id="file" multiple hidden>
       </div>
@@ -451,7 +451,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     }).then(function (yes) {
       if (!yes || turn !== state.turn) return up.end();
       if (state.busy) { up.end(); return fail('正在寄出，等寄完再放文件。'); }
-      state.rows = rows; state.copied = {}; state.hand = {}; state.values = {}; state.files = []; $('grace').value = Overdue.GRACE; $('odName').textContent = f.name; $('odPick').textContent = '换一个文件'; $('odPick').classList.remove('primary'); $('odDrop').classList.add('has'); $('odClear').hidden = false;
+      state.rows = rows; state.copied = {}; state.hand = {}; state.values = {}; state.files = []; $('grace').value = Overdue.GRACE; $('odName').textContent = f.name; $('odPickT').textContent = '换一个文件'; $('odDrop').classList.add('has'); $('odClear').hidden = false;
       useFile(true); renderFiles(); up.ok('读好了：' + state.od.centers.length + ' 个服务中心有超期的单');
     }).catch(function (e) { up.end(); fail('这个文件读不了：' + e.message); });
   }
@@ -608,7 +608,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
   $('odFile').addEventListener('change', function () { readFile(this.files[0]); this.value = ''; });
   $('grace').addEventListener('input', function () { useFile(); });
   $('odClear').addEventListener('click', function () {
-    var was = byFile(); state.od = state.rows = null; state.hand = {}; if (was) { state.picked = {}; state.auto = ''; } $('odName').textContent = '把后台导出的「订单列表」放进来'; $('odPick').textContent = '选择「订单列表」文件'; $('odPick').classList.add('primary'); $('odDrop').classList.remove('has'); this.hidden = true;
+    var was = byFile(); state.od = state.rows = null; state.hand = {}; if (was) { state.picked = {}; state.auto = ''; } $('odName').textContent = '把后台导出的「订单列表」放进来'; $('odPickT').textContent = '选择「订单列表」文件'; $('odDrop').classList.remove('has'); this.hidden = true;
     renderTpls(); if (was) useTpl(); renderFile(); renderCenters();
   });
   dropZone($('odDrop'), function (fs) { readFile(fs[0]); });
