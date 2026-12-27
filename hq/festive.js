@@ -1,14 +1,15 @@
 // 节日装饰：照马来西亚的日期，左栏夜景自动加上会动的圣诞树、灯笼、ketupat、油灯…，过了就收起来。没有左栏的页面放在左下角。
 // 只是装饰：不挡按钮、读屏软件略过、读不到图就什么都不放。手机、「减少动态」不动或不放。先看样子：网址后面加 ?fest=xmas（newyear cny raya merdeka wesak deepavali）
-// 每年日期不同的（农历新年、开斋节、哈芝节、卫塞节、屠妖节）要排在 MOVE 里：日期看 https://www.mef.org.my/PublicHoliday.aspx。开斋节以官方看新月为准，前后多留几天就不怕差一天。
+// 每年日期不同的（农历新年、开斋节、哈芝节、卫塞节、屠妖节）要排在 MOVE 里：日期看 https://www.mef.org.my/PublicHoliday.aspx。开斋节、哈芝节以官方看新月为准，公布的日期不同就要改这里。2028 年的官方还没公布，公布后要对一次。
 // 注意：MOVE 只排到 2028 年 10 月，2029 年起要补，不然这几个节日会静静地不出现（圣诞、跨年、国庆照常）；剩不到半年时 hq/test.js 会红
 (function () {
   'use strict';
   var me = document.currentScript, base = new URL('fest/', me.src).href, V = '?v=20261226a';
+  // 老板的规定：节日前 3 天才出现，节日当天（有连假的到假期最后一天）过完就关。两个节日靠得近时，先到的过完才换下一个
   var MOVE = [   // 从哪天到哪天（含）
-    ['2027-01-27', '2027-02-20', 'cny'], ['2027-03-05', '2027-03-17', 'raya'], ['2027-05-14', '2027-05-18', 'raya'], ['2027-05-19', '2027-05-21', 'wesak'], ['2027-10-21', '2027-10-30', 'deepavali'],
-    ['2028-01-16', '2028-02-09', 'cny'], ['2028-02-22', '2028-03-05', 'raya'], ['2028-05-02', '2028-05-07', 'raya'], ['2028-05-08', '2028-05-10', 'wesak'], ['2028-10-10', '2028-10-19', 'deepavali']];
-  var FIX = [['12-12', '12-26', 'xmas'], ['12-27', '12-31', 'newyear'], ['01-01', '01-03', 'newyear'], ['08-25', '09-17', 'merdeka']];   // 每年一样：圣诞、跨年、国庆到马来西亚日
+    ['2027-02-03', '2027-02-07', 'cny'], ['2027-03-07', '2027-03-11', 'raya'], ['2027-05-14', '2027-05-17', 'raya'], ['2027-05-18', '2027-05-20', 'wesak'], ['2027-10-25', '2027-10-28', 'deepavali'],
+    ['2028-01-23', '2028-01-27', 'cny'], ['2028-02-24', '2028-02-28', 'raya'], ['2028-05-02', '2028-05-05', 'raya'], ['2028-05-06', '2028-05-09', 'wesak'], ['2028-10-14', '2028-10-17', 'deepavali']];
+  var FIX = [['12-22', '12-25', 'xmas'], ['12-29', '12-31', 'newyear'], ['01-01', '01-01', 'newyear'], ['08-28', '08-31', 'merdeka'], ['09-13', '09-16', 'merdeka']];   // 每年一样：圣诞、跨年、国庆、马来西亚日
   // count：倒数到元旦；p：一件一件的东西 [图, 离左边, 离上面, 宽, 高, 怎么动, 几秒一圈]；lit：灯火 [左, 上, 大小]；air：飘的东西和数量；fire：几秒放一次烟花；fly：飞过去的图
   var KIND = {
     xmas: { p: [['xmas', 24, 22, 106, 160, 'lean', 6]], lit: [[77, 30, 46], [62, 62, 14], [90, 74, 14], [70, 98, 16], [98, 114, 15], [52, 120, 14], [79, 140, 16], [111, 148, 14], [40, 148, 14], [66, 78, 12], [84, 122, 12]], air: ['snow', 34], fly: 'sleigh' },
@@ -25,7 +26,7 @@
   }
   function today() { return new Date(Date.now() + 288e5).toISOString().slice(0, 10); }   // 马来西亚时间，不看电脑设在哪一区
   window.HQFest = { on: kindOn, until: MOVE[MOVE.length - 1][1] };
-  var ask = new URLSearchParams(location.search).get('fest'), kind = ask === 'none' ? '' : Object.prototype.hasOwnProperty.call(KIND, ask || '') ? ask : kindOn(today()), K = KIND[kind];
+  var ask = new URLSearchParams(location.search).get('fest'), kind = ask === 'none' ? '' : Object.prototype.hasOwnProperty.call(KIND, ask || '') ? ask : kindOn(today()), K = KIND[kind], boxes = [];
   if (!K || window.top !== window) return;   // 嵌在门户里的页面不放，外面已经有了
 
   var css = '.fest{position:absolute!important;left:0;right:0;bottom:0;height:100vh;overflow:hidden;pointer-events:none;z-index:-1!important;--z:1}.g-side>.fest{z-index:0!important}.fest canvas{position:absolute;inset:0;width:100%;height:100%}' +
@@ -111,7 +112,7 @@
   }
   function make(corner, chat, full) {
     var box = el('div', 'fest fest-' + kind + (K.hang ? ' fest-hang' : '') + (full ? ' fest-full' : '') + (corner ? ' fest-corner' + (me.hasAttribute('data-right') ? ' fest-right' : '') : '') + (chat ? ' fest-chat' : '')), o, left = K.p.length;
-    box.setAttribute('aria-hidden', 'true'); sky(box, chat, full); o = box.appendChild(el('div', 'fest-o')); if (K.count && !chat) count(o, full, box);
+    boxes.push(box); box.setAttribute('aria-hidden', 'true'); sky(box, chat, full); o = box.appendChild(el('div', 'fest-o')); if (K.count && !chat) count(o, full, box);
     K.p.forEach(function (x, n) {
       var img = new Image(); img.alt = ''; img.className = 'fest-' + x[5]; [['left', x[1]], ['top', x[2]], ['width', x[3]], ['height', x[4]]].forEach(function (y) { img.style[y[0]] = y[1] + 'px'; }); img.style.setProperty('--d', x[6] + 's'); img.style.setProperty('--w', -n * .9 + 's');
       img.onload = function () { if (!--left) box.classList.add('fest-in'); }; img.onerror = function () { box.gone = true; box.remove(); }; img.src = base + x[0] + '.webp' + V; o.appendChild(img);
@@ -122,6 +123,7 @@
     return box;
   }
   function start() {
+    if (kind !== ask) var off = setInterval(function () { if (kindOn(today()) === kind) return; clearInterval(off); boxes.forEach(function (b) { b.gone = true; b.remove(); }); }, 20000);   // 页面一直开着：节日一过也自己收掉
     var st = el('style'); st.textContent = css; document.head.appendChild(st);
     var talk = me.dataset.chat && document.querySelector(me.dataset.chat);
     if (talk) {   // 邮件工单的对话区：垫在对话后面，只盖到对话那一块，不进回信框
