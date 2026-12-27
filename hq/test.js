@@ -894,24 +894,48 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     ok('没有错误', !p.errs.length, p.errs);
   });
   test('老板首页 AI 中枢', async () => {
-    const p = await open('command/', 'martin', { dark: true }), node = n => p.locator('.hub-node', { hasText: n }), card = p.locator('.hub-card'), said = [];
+    const p = await open('command/', 'martin', { dark: true }), node = n => p.locator('.hub-node', { hasText: n }), card = p.locator('.hub-card'), said = [], posts = [];
     p.on('dialog', d => { said.push(d.message()); d.accept(); });
-    const now = Date.now(), m = (id, no, title, status, assignees, x) => Object.assign({ id, no, title, brief: title, kind: 'general', priority: 'medium', status, scope: 'company', teams: [], assignees, links: [], reviewRound: 0, createdBy: 'ceo-01', createdAt: now - 36e5, updatedAt: now - 6e5 }, x);
-    await p.evaluate(s => localStorage.setItem('cmd-live-v1:martin', JSON.stringify(s)), { seeded: true, chat: [], tickets: [], tasks: [], missions: [m('a', 'M-001', '假任务甲', 'executing', ['dev-22']), m('b', 'M-002', '假任务乙', 'done', ['dev-22'], { result: '假成果乙', links: [{ label: '好连结', url: 'https://example.com/' }, { label: '坏连结', url: 'javascript:alert(1)' }] }), m('c', 'M-003', '假任务丙', 'planning', ['uiux-70'])], events: [{ id: 'e1', mission: 'c', actor: 'ceo-02', kind: 'comment', text: '假问题？', t: now - 3e5 }] });
-    await p.reload(); await p.locator('.hub-node').first().waitFor(); await p.waitForTimeout(500);
+    const send = card.getByRole('button', { name: '交代下去' }), box = card.locator('#agent-in');
+    ok('本机模式：写明 AI 看不到，不能交代', /没连上云端，AI 看不到/.test(await card.innerText()) && await box.fill('假字').then(() => send.isDisabled())); await box.fill('');
+    // 假云端：真的存、真的回；deny = 拒绝哪一种，slow = 慢多久
+    const at = m => new Date(Date.now() - m * 6e4).toISOString(); let deny = '', slow = 0;
+    const M = (id, no, title, status, assignees, x) => Object.assign({ id, no, title, brief: title, kind: 'general', priority: 'medium', status, scope: 'company', teams: [], assignees, plan: null, result: null, links: [], review_round: 0, created_by: 'ceo-01', created_at: at(60), updated_at: at(10) }, x), E = (id, mission_id, actor, kind, m) => ({ id, mission_id, actor, kind, body: '假内容 ' + id, at: at(m), author_role: actor === 'ceo-01' ? 'boss' : 'worker' });
+    const db = { missions: [M('a', 'M-001', '假任务甲', 'executing', ['dev-22']), M('b', 'M-002', '假任务乙', 'done', ['dev-22'], { result: '假成果乙', links: [{ label: '好连结', url: 'https://example.com/' }, { label: '坏连结', url: 'javascript:alert(1)' }] }), M('c', 'M-003', '假任务丙', 'new', []), M('d', 'M-005', '假任务丁', 'new', ['uiux-70'])],
+      mission_events: [E('q', 'c', 'ceo-02', 'comment', 5), E('j', 'a', 'review-02', 'review', 8)].concat(Array.from({ length: 28 }, (_, i) => E('p' + i, 'a', 'dev-22', 'progress', 60 + i * 40))), chat: [], tickets: [], tasks: [], ceo_reports: [] };
+    const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    await p.context().route(u => /supabase\.co$/.test(u.hostname), async r => {
+      const q = r.request(), u = new URL(q.url()), t = u.pathname.split('/').pop(), w = q.method(), one = /vnd\.pgrst\.object/.test(q.headers().accept || '');
+      if (w === 'OPTIONS') return r.fulfill({ status: 204, headers: h }); if (!db[t]) return r.fulfill({ headers: h, json: {} }); if (w === 'GET') return r.fulfill({ headers: h, json: db[t] });
+      const x = q.postDataJSON(); posts.push([w, t, x]); if (slow) await new Promise(f => setTimeout(f, slow)); if (deny === w + t) return r.fulfill({ status: 403, headers: h, json: { message: '假拒绝' } }); if (deny === '0' + t) return r.fulfill({ headers: h, json: [] });
+      let row; if (w === 'POST') { row = t === 'missions' ? M(x.id, 'M-006', x.title, 'new', x.assignees, x) : Object.assign(E('n' + posts.length, x.mission_id, x.actor, x.kind, 0), { body: x.body }); db[t].push(row); } else { row = db[t].find(y => 'eq.' + y.id === u.searchParams.get('id')); Object.assign(row, x, { updated_at: at(0) }); }
+      return r.fulfill({ status: w === 'POST' ? 201 : 200, headers: h, json: one ? row : [row] });
+    });
+    await p.context().addInitScript(() => { const J = o => btoa(JSON.stringify(o)).replace(/=+$/, ''), exp = Math.floor(Date.now() / 1000) + 9000, user = { id: 'u', aud: 'authenticated', email: 'martin@shuyi-hq.app', app_metadata: { role: 'boss', account: 'martin' }, user_metadata: {} }; localStorage.setItem('sb-xmtljgxdzhrptsazklls-auth-token', JSON.stringify({ access_token: J({ alg: 'HS256', typ: 'JWT' }) + '.' + J({ sub: 'u', exp, app_metadata: user.app_metadata }) + '.x', refresh_token: 'r', token_type: 'bearer', expires_in: 9000, expires_at: exp, user })); });
+    await p.reload(); await p.locator('.hub-node').first().waitFor(); await card.getByText('M-001').waitFor(); const text = () => card.innerText(), job = n => card.locator('li', { hasText: n }), posted = (w, t) => posts.filter(x => x[0] === w && x[1] === t);
     ok('核心循环 8 位、不再有 3D 办公室', await p.locator('.hub-node').count() === 8 && await p.locator('.hub canvas').count() === 1 && await p.locator('#scene canvas').count() === 1);
-    ok('一进来是 Aria，看得到全公司的任务；她问的那件标「等你回话」', /全公司的任务和成果\s*3/.test(await card.innerText()) && /M-003 · 等你回话/.test(await card.innerText()), await card.innerText());
+    ok('一进来是 Aria，看得到全公司的任务；她问的那件只写「等你回话」，不写几分钟后开工', /全公司的任务和成果\s*4/.test(await text()) && /M-003 · 等你回话 · (?!\d+ 分钟后)/.test(await text()), await text());
+    ok('时间线数全部动作，菱形只画 12 个', /30 个任务动作/.test(await p.getByLabel('过去 24 小时').innerText()) && await p.getByLabel('过去 24 小时').locator('i').count() === 12, await p.getByLabel('过去 24 小时').innerText());
+    for (const [n, st] of [['Forge', '工作中'], ['Judge', '待命'], ['Canvas', '等开工']]) { await node(n).click(); ok(n + '：圆圈和工作台写的一样（' + st + '）', (await node(n).innerText()).includes(st) && (await card.locator('header').innerText()).includes(st), [await node(n).innerText(), await card.locator('header').innerText()]); }
     const pic = () => p.locator('.hub canvas').evaluate(c => c.toDataURL().length + c.toDataURL().slice(-400)); const a = await pic(); await p.waitForTimeout(300); ok('中间的光一直在动', a !== await pic());
-    await node('Forge').click(); ok('点 Forge：换成他的工作台，只有他的任务', /M-001/.test(await card.innerText()) && /M-002/.test(await card.innerText()) && !/M-003/.test(await card.innerText()));
+    await node('Forge').click(); ok('点 Forge：换成他的工作台，只有他的任务', /M-001/.test(await text()) && /M-002/.test(await text()) && !/M-003/.test(await text()) && !/国内客服看得到/.test(await text()));
     await card.getByRole('button', { name: /假任务乙/ }).click(); ok('看得到成果；只有 https 连结能点', await card.getByText('假成果乙').isVisible() && await card.getByText('好连结').isVisible() && !(await card.getByText('坏连结').count()));
-    const send = card.getByRole('button', { name: '交代下去' }); ok('没写字不能送', await send.isDisabled());
-    await card.locator('#agent-in').fill('假工作：第一行\n第二行'); await send.click(); await p.waitForFunction(() => JSON.parse(localStorage.getItem('cmd-live-v1:martin')).missions.length === 4);
-    const got = await p.evaluate(() => JSON.parse(localStorage.getItem('cmd-live-v1:martin')).missions.find(x => x.no === 'M-004')); ok('交代 = 派任务，指定由 Forge 负责', got.title === '假工作：第一行' && /第二行/.test(got.brief) && eq(got.assignees, ['dev-22']) && eq(got.teams, ['tech']) && got.kind === 'code', got);
-    ok('刚交代：写几分钟后开工，输入框清空', /M-004 · 你派任务 · \d+ 分钟后开工/.test(await card.innerText()) && await card.locator('#agent-in').inputValue() === '');
-    await node('Aria').click(); await card.getByLabel('对 M-003 补充一句').fill('假回答'); await card.locator('li', { hasText: 'M-003' }).getByRole('button', { name: '送出' }).click(); await p.waitForTimeout(300); ok('回答以后，不再等你', !/等你回话/.test(await card.innerText()));
-    await node('Forge').click(); await card.locator('li', { hasText: 'M-001' }).getByRole('button', { name: '停止这个任务' }).click(); await p.waitForTimeout(200); ok('停止会先问，才标已取消', said.length === 1 && /M-001 · 已取消/.test(await card.innerText()), said);
-    await p.getByRole('navigation', { name: '部门' }).getByRole('button', { name: /审核部/ }).click(); await p.waitForTimeout(300); ok('换审核部：审核部的 AI', await node('Judge').count() === 1 && await node('Aria').count() === 0); ok('没有错误', !p.errs.length, p.errs);
-    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); ok('手机不会左右滑', await p.evaluate(() => document.documentElement.scrollWidth) <= 390);
+    ok('没写字不能送', await send.isDisabled()); await box.fill('假工作：第一行\n第二行'); await node('Judge').click(); ok('换人：不会看到别人的字', await box.inputValue() === ''); await box.fill('给 Judge 的'); await node('Forge').click(); ok('换回来：字还在', await box.inputValue() === '假工作：第一行\n第二行');
+    deny = 'POSTmissions'; await send.click(); await p.waitForTimeout(400); ok('派任务被拒：字还在，没有多一件', await box.inputValue() === '假工作：第一行\n第二行' && !/M-006/.test(await text())); deny = '';
+    slow = 700; await send.click(); await node('Judge').click(); await p.waitForTimeout(1100); slow = 0; ok('还在送就换人：不会清掉别人的字', await box.inputValue() === '给 Judge 的'); await node('Forge').click();
+    const got = posted('POST', 'missions')[1][2]; ok('交代 = 派任务，指定由 Forge 负责', got.title === '假工作：第一行' && /第二行[\s\S]*老板指定：由 Forge 负责/.test(got.brief) && eq(got.assignees, ['dev-22']) && eq(got.teams, ['tech']) && got.kind === 'code' && got.scope === 'company', got);
+    ok('交代好：写几分钟后开工，输入框清空', /M-006 · 你派任务 · \d+ 分钟后开工/.test(await text()) && await box.inputValue() === '', await text());
+    await node('小回').click(); ok('客服部的 AI：提醒国内客服看得到', /国内客服看得到这个任务/.test(await text()));
+    await node('Aria').click(); const say = card.getByLabel('对 M-003 补充一句'), go = job('M-003').getByRole('button', { name: '送出' }); await say.fill('假回答'); deny = 'POSTmission_events'; await go.click(); await p.waitForTimeout(400); ok('留言没存到：字还在、写明没送到、还是等你', await say.inputValue() === '假回答' && /没有送到/.test(await text()) && /等你回话/.test(await text()));
+    deny = ''; await go.click(); await p.waitForTimeout(400); ok('留言存到：清空，不再等你', await say.inputValue() === '' && !/等你回话/.test(await text()), await text());
+    await node('Forge').click(); const halt = job('M-001').getByRole('button', { name: '停止这个任务' }); deny = '0missions'; await halt.click(); await p.waitForTimeout(400); ok('停止没写到（云端回 0 笔）：不标已取消，写明没停到', said.length === 1 && !/已取消/.test(await text()) && /没有停到/.test(await text()), await text());
+    deny = ''; await halt.click(); await p.waitForTimeout(400); ok('停止：会先问，停到了才标已取消', said.length === 2 && /M-001 · 已取消/.test(await text()), said);
+    const nav = p.getByRole('navigation', { name: '部门' }); await nav.getByRole('button', { name: /审核部/ }).click(); await p.waitForTimeout(300); ok('换审核部：审核部的 AI', await node('Judge').count() === 1 && await node('Aria').count() === 0);
+    await nav.locator('select').selectOption({ label: '软件开发部' }); await p.waitForTimeout(200); ok('没有 AI 的部门：不会留着上一位的工作台', await card.count() === 0 && await p.getByText('要交代工作，请回「核心循环」找 Aria').isVisible()); await nav.getByRole('button', { name: '核心循环' }).click();
+    await p.locator('header button[aria-label="选单"]').click(); await p.getByRole('button', { name: /派任务给 AI 团队/ }).first().click(); await p.waitForTimeout(500); const b = await pic(); await p.waitForTimeout(400); ok('打开别的页面：底下的动画停住', b === await pic());
+    ok('没有错误', !p.errs.length, p.errs);
+    await p.setViewportSize({ width: 390, height: 844 }); await p.reload(); await p.locator('.hub-node').first().waitFor(); await p.waitForTimeout(400); ok('手机不会左右滑', await p.evaluate(() => document.documentElement.scrollWidth) <= 390);
+    await node('Forge').click(); await p.waitForTimeout(1200); ok('手机点 AI：移到他的工作台', (await card.boundingBox()).y < 300, await card.boundingBox());
   });
   const CS = ['cs/', 'name/', 'tech/', 'pack/', 'wuxing/', 'manual/', 'repair/', 'overdue/', 'guide/', 'numera/', 'docs/dongfang/'], OS = ['handbook/', 'handbook/mail/'];
   for (const [id, list] of [['dongfangcs', CS], ['shuyics', OS], ['martin', ['command/', 'cs/', 'handbook/']]]) test('每一页都有：' + id, async () => {

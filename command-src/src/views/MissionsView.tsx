@@ -163,7 +163,7 @@ function MissionDetail({ m }: { m: Mission }) {
   const evs = events.filter((e) => e.mission === m.id);
   const k = stepIndex(m.status);
   const crew = [...new Set(m.assignees)].map(person).filter(Boolean);
-  const send = () => { const v = text.trim(); if (!v) return; live.commentMission(m.id, v, 'ceo-01'); setText(''); };
+  const send = async () => { const v = text.trim(); if (v && await live.commentMission(m.id, v, 'ceo-01')) setText((x) => (x.trim() === v ? '' : x)); };
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-[#2A303C] bg-surface p-5">
@@ -197,8 +197,8 @@ function MissionDetail({ m }: { m: Mission }) {
 
       {m.plan && <Block title="AI CEO 的计划" tone="border-l-[#9334E6]">{m.plan}</Block>}
       {m.result && <Block title="成果" tone="border-l-[#1E8E3E]">{m.result}</Block>}
-      {m.links.length > 0 && (
-        <div className="flex flex-wrap gap-2">{m.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-full border border-[#2A303C] bg-surface px-3 py-1.5 text-xs text-[#8AB4F8] hover:bg-[#1A73E8]/20"><ExternalLink className="size-3.5" />{l.label}</a>)}</div>
+      {m.links.some((l) => /^https:\/\//.test(l.url)) && (
+        <div className="flex flex-wrap gap-2">{m.links.filter((l) => /^https:\/\//.test(l.url)).map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-full border border-[#2A303C] bg-surface px-3 py-1.5 text-xs text-[#8AB4F8] hover:bg-[#1A73E8]/20"><ExternalLink className="size-3.5" />{l.label}</a>)}</div>
       )}
 
       <div className="rounded-2xl border border-[#2A303C] bg-surface">

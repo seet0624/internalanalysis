@@ -1,6 +1,6 @@
 // 老板首页「AI 中枢」：上面 Logo + 部门分页 + 数字；中间 AI 成员围着核心转；左边 AI 之间说了什么；
 // 右边是点到的那位 AI 的工作台（交代工作、看成果）；下面是过去 24 小时。其他功能在左上角的选单。
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardCheck, FileSpreadsheet, Package, Menu } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useAgo, useLang } from '../lib/i18n';
@@ -9,7 +9,7 @@ import { CORE_DEPTS } from '../lib/company';
 import { avatarUrl } from '../lib/look';
 import { short, sortedDepts } from './OfficeHUD';
 import { Hub, Timeline, colorOf, type HubLine } from './Hub';
-import { AgentCard, isOpen, nextRound, waitsBoss } from './AgentCard';
+import { AgentCard, isOpen, nextRound, stateOf, waitsBoss } from './AgentCard';
 import { cn } from '../lib/cn';
 
 
@@ -131,7 +131,8 @@ const STAGES: { label: string; keys: Mission['status'][] }[] = [{ label: '规划
 export function Home() {
   const s = useStore();
   const { tr } = useLang();
-  const { missions, events, chat, reports, mode } = useLive();
+  const { missions, events, chat, reports, mode, stale } = useLive();
+  const desk = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState('ceo-02');
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 15000); return () => window.clearInterval(id); }, []);
@@ -140,7 +141,7 @@ export function Home() {
   const key = ids.join();
   const people = useMemo(() => key.split(',').map((id) => s.model.people.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (people.length && !people.some((p) => p.id === picked)) setPicked(people[0].id); }, [people]); // eslint-disable-line react-hooks/exhaustive-deps
-  const open = missions.filter(isOpen), wait = open.filter((m) => waitsBoss(m, events)), busy = useMemo(() => new Set(missions.filter((m) => isOpen(m) && m.status !== 'new').flatMap((m) => ['ceo-02', ...m.assignees])), [missions]);
+  const open = missions.filter(isOpen), wait = open.filter((m) => waitsBoss(m, events)), states = useMemo(() => Object.fromEntries(people.map((p) => [p.id, stateOf(missions, p.id)])), [missions, people]);
   const doneToday = missions.filter((m) => m.status === 'done' && new Date(m.updatedAt).toDateString() === new Date(now).toDateString()).length;
   const no = (id?: string) => missions.find((m) => m.id === id)?.no ?? '';
   const lines = useMemo<HubLine[]>(() => [
@@ -148,25 +149,27 @@ export function Home() {
     ...chat.filter((m) => m.ch === 'mission' || m.ch === 'team').map((m) => ({ id: 'c' + m.id, who: m.from, text: m.text, t: m.t, tag: m.smallTalk ? '闲聊' : no(m.mission) || '对话' }))
   ].filter((x) => x.who !== 'ceo-01' && Date.now() - x.t < 864e5).sort((a, b) => b.t - a.t).slice(0, 40), [events, chat, missions]); // eslint-disable-line react-hooks/exhaustive-deps
   const marks = useMemo(() => events.map((e) => ({ id: e.id, t: e.t, label: `${no(e.mission)} ${KIND[e.kind]?.verb ?? ''}` })), [events, missions]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cur = s.model.people.find((p) => p.id === picked);
+  const cur = people.length ? s.model.people.find((p) => p.id === picked) : undefined;
   const pick = (id: string) => { const p = s.model.people.find((x) => x.id === id); if (!p || p.type !== 'ai') return; if (!ids.includes(id)) { if (LOOP.includes(id)) s.setHub(true); else s.setRoom(p.dept); } setPicked(id); };
+  // 手机：工作台在画面下面，点了 AI 就移过去
+  const tap = (id: string) => { setPicked(id); if (window.innerWidth < 1024) desk.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
   const stat = (label: string, v: string | number, hot = false) => <div className="shrink-0"><dt className="text-xs text-[#8FA3C8]">{label}</dt><dd className={cn('num text-xl font-extrabold leading-tight', hot ? 'text-[#FF8E72]' : 'text-[#F8E3B0]')}>{v}</dd></div>;
   return (
     <div className="flex h-full flex-col overflow-y-auto bg-[#050812] lg:overflow-hidden">
       <dl className="flex shrink-0 items-center gap-x-7 gap-y-2 overflow-x-auto border-b border-[#1B2A4A] px-4 py-2.5 md:px-6">
-        <div className="flex shrink-0 items-center gap-2 rounded-md border border-[#234079] px-3 py-1.5 text-xs"><i className={cn('size-2 rounded-full', mode === 'cloud' ? 'animate-pulseDot bg-[#4F8DFF]' : 'bg-[#F5C451]')} />{mode === 'cloud' ? '云端连线中' : mode === 'local' ? '本机模式：请重新登入' : '连接中…'}</div>
+        <div className="flex shrink-0 items-center gap-2 rounded-md border border-[#234079] px-3 py-1.5 text-xs"><i className={cn('size-2 rounded-full', mode === 'cloud' && !stale ? 'animate-pulseDot bg-[#4F8DFF]' : 'bg-[#F5C451]')} />{mode === 'cloud' ? (stale ? '即时更新断了，正在重连' : '云端连线中') : mode === 'local' ? '本机模式：请重新登入' : '连接中…'}</div>
         {stat('AI 成员', s.model.people.filter((p) => p.type === 'ai' && (p.id === 'ceo-02' || CORE_DEPTS.includes(p.dept))).length)}
         {stat('进行中', open.length)}{stat('今天完成', doneToday)}{stat('等你回话', wait.length, wait.length > 0)}{stat('下一轮', nextRound(now) + ' 分钟')}
       </dl>
       <div className="flex shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:shrink lg:flex-row">
         <div className="relative order-3 hidden w-[290px] shrink-0 p-3 xl:order-none xl:flex"><AIFeed onPick={pick} /></div>
         <div className="relative h-[62vh] min-h-[430px] shrink-0 lg:h-auto lg:min-h-0 lg:flex-1">
-          <Hub people={people} picked={picked} onPick={setPicked} busy={busy} lines={lines} />
+          <Hub people={people} picked={picked} onPick={tap} states={states} paused={s.section !== 'overview'} lines={lines} />
           <h1 className="pointer-events-none absolute left-4 top-3 text-2xl font-black tracking-wide text-[#F8E3B0] md:left-6">AI <span className="text-[#4F8DFF]">中枢</span><small className="mt-0.5 block text-[13px] font-normal tracking-normal text-[#A9BADB]">{s.hub ? '核心循环' : short(tr(s.model.departments.find((d) => d.id === s.room)!.name))} · {people.length} 位 AI</small></h1>
           {!people.length && <p className="absolute inset-0 grid place-items-center text-sm text-[#A9BADB]">这个部门没有 AI 成员</p>}
           <ol aria-label="任务走到哪一步" className="pointer-events-none absolute inset-x-4 bottom-2 mx-auto flex max-w-xl gap-1.5">{STAGES.map((x) => { const c = open.filter((m) => x.keys.includes(m.status)).length; return <li key={x.label} className={cn('flex-1 border-t-2 pt-1 text-center text-[13px]', c ? 'border-[#4F8DFF] font-bold text-white' : 'border-[#22345C] text-[#8FA3C8]')}>{x.label}{c > 0 && <span className="num ml-1 text-[#F5C451]">{c}</span>}</li>; })}</ol>
         </div>
-        <div className="min-h-0 p-3 lg:flex lg:w-[390px] lg:shrink-0 lg:flex-col [&>section]:lg:flex-1">{cur && <AgentCard p={cur} color={colorOf(Math.max(0, ids.indexOf(cur.id)))} missions={missions} events={events} reports={reports} now={now} />}</div>
+        <div ref={desk} className="min-h-0 p-3 lg:flex lg:w-[390px] lg:shrink-0 lg:flex-col [&>section]:lg:flex-1">{cur && <AgentCard p={cur} color={colorOf(Math.max(0, ids.indexOf(cur.id)))} missions={missions} events={events} reports={reports} now={now} />}{!people.length && <p className="rounded-xl border border-dashed border-[#263757] px-3 py-8 text-center text-[13px] text-[#8FA3C8]">这个部门没有 AI 成员。<br />要交代工作，请回「核心循环」找 Aria。</p>}</div>
       </div>
       <Timeline marks={marks} talk={chat.filter((m) => m.from !== 'ceo-01').map((m) => m.t)} />
     </div>

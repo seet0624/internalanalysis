@@ -17,7 +17,7 @@ export const colorOf = (i: number) => COLORS[i % COLORS.length];
 
 export type HubLine = { id: string; who: string; text: string; t: number; tag: string };
 
-export function Hub({ people, picked, onPick, busy, lines }: { people: Person[]; picked: string; onPick: (id: string) => void; busy: Set<string>; lines: HubLine[] }) {
+export function Hub({ people, picked, onPick, states, paused, lines }: { people: Person[]; picked: string; onPick: (id: string) => void; states: Record<string, string>; paused: boolean; lines: HubLine[] }) {
   const { tr } = useLang();
   const ago = useAgo();
   const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), nodes = useRef<(HTMLButtonElement | null)[]>([]), bubble = useRef<HTMLDivElement>(null);
@@ -26,8 +26,8 @@ export function Hub({ people, picked, onPick, busy, lines }: { people: Person[];
   const said = useMemo(() => lines.filter((x) => people.some((p) => p.id === x.who)).slice(0, 12), [lines, people]);
   useEffect(() => { const id = window.setInterval(() => setN((x) => x + 1), 7000); return () => window.clearInterval(id); }, []);
   const now = said.length ? said[n % said.length] : null;
-  const st = useRef({ busy, say: -1, pick: -1, hold: 0, hover: false });
-  st.current.busy = busy;
+  const st = useRef({ states, paused, say: -1, pick: -1, hold: 0, hover: false });
+  st.current.states = states; st.current.paused = paused;
   st.current.say = now ? people.findIndex((p) => p.id === now.who) : -1;
   st.current.pick = people.findIndex((p) => p.id === picked);
 
@@ -54,7 +54,7 @@ export function Hub({ people, picked, onPick, busy, lines }: { people: Person[];
       g.lineWidth = 1; g.strokeStyle = 'rgba(96,150,255,.26)'; g.beginPath(); g.ellipse(cx, cy, Rx, Ry, 0, 0, 7); g.stroke();
       const at = (i: number) => { const a = i / m * Math.PI * 2 + rot; return { x: cx + Math.cos(a) * Rx, y: cy + Math.sin(a) * Ry, z: Math.sin(a), a }; };
       const link = (i: number) => {
-        const p = at(i), on = S.busy.has(people[i].id), hot = S.say === i;
+        const p = at(i), on = S.states[people[i].id] === '工作中', hot = S.say === i;
         g.strokeStyle = hot ? 'rgba(255,214,160,.8)' : on ? 'rgba(130,180,255,.6)' : 'rgba(130,160,220,.22)'; g.lineWidth = hot ? 1.6 : 1; g.setLineDash([2, 5]); g.lineDashOffset = -T * (on || hot ? 26 : 5); g.beginPath(); g.moveTo(cx, cy); g.lineTo(p.x, p.y); g.stroke(); g.setLineDash([]);
         if (on || hot) { const f = (T * .4 + i * .3) % 1; put(hot ? warm : blue, p.x + (cx - p.x) * f, p.y + (cy - p.y) * f, 15); }
       };
@@ -71,7 +71,7 @@ export function Hub({ people, picked, onPick, busy, lines }: { people: Person[];
       const b = bubble.current; if (b && S.say >= 0) { const p = at(S.say), w = b.offsetWidth, h = b.offsetHeight, x = Math.max(8, Math.min(W - w - 8, p.x + (p.x < cx ? 34 : -w - 34))), y = Math.max(8, Math.min(H - h - 8, p.y - h - 26)); b.style.transform = `translate(${x}px,${y}px)`; }
     }
     function size() { const r = Math.min(2, devicePixelRatio || 1); W = c.clientWidth; H = c.clientHeight; c.width = W * r; c.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); if (still.matches && W) frame(0); }
-    function loop(t: number) { if (dead) return; raf = requestAnimationFrame(loop); if (t - last < 30 || !W) return; const dt = Math.min(.05, (t - last) / 1000); last = t; if (still.matches) { if (performance.now() < st.current.hold || st.current.say >= 0) frame(0); return; } frame(dt); }
+    function loop(t: number) { if (dead) return; raf = requestAnimationFrame(loop); if (t - last < 30 || !W || st.current.paused) return; const dt = Math.min(.05, (t - last) / 1000); last = t; if (still.matches) { if (performance.now() < st.current.hold || st.current.say >= 0) frame(0); return; } frame(dt); }
     const ro = new ResizeObserver(size); ro.observe(c); size(); raf = requestAnimationFrame(loop);
     return () => { dead = true; cancelAnimationFrame(raf); ro.disconnect(); };
   }, [people]);
@@ -81,14 +81,14 @@ export function Hub({ people, picked, onPick, busy, lines }: { people: Person[];
     <div ref={box} className="hub absolute inset-0 overflow-hidden" onPointerLeave={() => { st.current.hover = false; }}>
       <canvas ref={cv} aria-hidden className="absolute inset-0 size-full" />
       {people.map((p, i) => {
-        const I = iconOf(p), on = p.id === picked, work = busy.has(p.id);
+        const I = iconOf(p), on = p.id === picked, st8 = states[p.id] ?? '待命', work = st8 === '工作中';
         return (
-          <button key={p.id} ref={(e) => { nodes.current[i] = e; }} type="button" aria-pressed={on} aria-label={`${tr(p.name)}，${tr(p.title)}，${work ? '工作中' : '待命'}`}
-            onPointerEnter={() => { st.current.hover = true; }} onPointerLeave={() => { st.current.hover = false; }} onFocus={() => { st.current.hover = true; }} onBlur={() => { st.current.hover = false; }}
+          <button key={p.id} ref={(e) => { nodes.current[i] = e; }} type="button" aria-pressed={on} aria-label={`${tr(p.name)}，${tr(p.title)}，${st8}`}
+            onPointerEnter={(e) => { if (e.pointerType === 'mouse') st.current.hover = true; }} onPointerLeave={() => { st.current.hover = false; }} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) st.current.hover = true; }} onBlur={() => { st.current.hover = false; }}
             onClick={() => { st.current.hold = performance.now() + 12000; onPick(p.id); }}
             style={{ '--c': colorOf(i) } as CSSProperties} className={cn('hub-node', on && 'on', work && 'work')}>
             <span className="hub-ring"><I className="size-6" /></span>
-            <b>{tr(p.name)}</b><small>{work ? '工作中' : '待命'}</small>
+            <b>{tr(p.name)}</b><small>{st8}</small>
           </button>
         );
       })}
@@ -106,7 +106,7 @@ export function Hub({ people, picked, onPick, busy, lines }: { people: Person[];
 export function Timeline({ marks, talk }: { marks: { id: string; t: number; label: string }[]; talk: number[] }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 60000); return () => window.clearInterval(id); }, []);
-  const from = now - 864e5, seen = marks.filter((x) => x.t >= from && x.t <= now).slice(-12);
+  const from = now - 864e5, seen = marks.filter((x) => x.t >= from && x.t <= now);
   const bin = new Array(48).fill(0); [...talk, ...seen.map((x) => x.t)].forEach((t) => { const i = Math.floor((t - from) / 18e5); if (i >= 0 && i < 48) bin[i]++; });
   const top = Math.max(3, ...bin), pts = bin.map((v, i) => [i / 47 * 1000, 44 - v / top * 30]);
   const d = pts.map((p, i) => (i ? `C${pts[i - 1][0] + 10},${pts[i - 1][1]} ${p[0] - 10},${p[1]} ${p[0]},${p[1]}` : `M${p[0]},${p[1]}`)).join('');
@@ -114,7 +114,7 @@ export function Timeline({ marks, talk }: { marks: { id: string; t: number; labe
   return (
     <section aria-label="过去 24 小时" className="relative h-[92px] shrink-0 border-t border-[#1B2A4A] bg-[#070B16]/90 px-4 pt-1 md:px-6">
       <svg viewBox="0 0 1000 50" preserveAspectRatio="none" className="h-[52px] w-full overflow-visible" aria-hidden><path d={d + 'L1000,50L0,50Z'} fill="rgba(40,110,255,.16)" /><path d={d} fill="none" stroke="#3B82F6" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>
-      <div className="absolute inset-x-4 top-1 h-[52px] md:inset-x-6">{seen.map((x) => <span key={x.id} title={`${hour(x.t)} ${x.label}`} className="absolute top-0 h-full border-l border-[#F5C451]/60" style={{ left: `${(x.t - from) / 864e5 * 100}%` }}><i className="absolute -left-[4.5px] top-0 size-2 rotate-45 bg-[#F5C451]" /></span>)}</div>
+      <div className="absolute inset-x-4 top-1 h-[52px] md:inset-x-6">{seen.slice(-12).map((x) => <span key={x.id} title={`${hour(x.t)} ${x.label}`} className="absolute top-0 h-full border-l border-[#F5C451]/60" style={{ left: `${(x.t - from) / 864e5 * 100}%` }}><i className="absolute -left-[4.5px] top-0 size-2 rotate-45 bg-[#F5C451]" /></span>)}</div>
       <div className="num flex justify-between text-xs text-[#8FA3C8]"><span>{hour(from)}</span><span className="hidden sm:inline">过去 24 小时 · {talk.filter((t) => t >= from && t <= now).length} 句对话 · {seen.length} 个任务动作</span><span>现在</span></div>
     </section>
   );
