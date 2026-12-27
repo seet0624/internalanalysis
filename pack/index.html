@@ -241,8 +241,8 @@ p{margin:0}
   async function add0(fl) {
     if (document.readyState !== 'complete') await new Promise(function (r) { addEventListener('load', r, { once: true }); });   // 组件是 defer：load 才保证都载完
     if (!window.ExcelJS || !window.JSZip) { toast('读 Excel 的组件没载入，请重新整理页面'); return; }
-    var skip = [], dup = []; fl = Array.prototype.slice.call(fl || []); MG.error = '';   // 先抄下来：选择框会马上被清空
-    var up = gUp(fl, '正在读取'), many = fl.length > 1 ? fl.length + 1 : 0, put = function (n, b) { if (!push(n, b)) dup.push(n); };
+    var skip = [], dup = [], swap = [], turn = ++addTurn; fl = Array.prototype.slice.call(fl || []); MG.error = '';   // 先抄下来：选择框会马上被清空
+    var up = gUp(fl, '正在读取'), many = fl.length > 1 ? fl.length + 1 : 0, put = function (n, b) { var r = push(n, b, turn); if (r === 'new') swap.push(n); if (r === 'both') dup.push(n); };
     try {
       for (var i = 0; i < fl.length; i++) {
         await up.step(i, many, '正在读第 ' + (i + 1) + ' / ' + fl.length + ' 个文件');
@@ -256,20 +256,24 @@ p{margin:0}
         else skip.push(f.name);
       }
     } catch (e) { MG.error = '读不出来：' + (e && e.message || e); }
-    var why = [skip.length && '这些不是 Excel，没有加进来：' + skip.join('、'), dup.length && '这些已经有同名的，没有换成新的：' + dup.join('、')].filter(Boolean).join('。'); if (why) toast(why);
+    var why = [skip.length && '这些不是 Excel，没有加进来：' + skip.join('、'), swap.length && '同名的已经换成新的：' + swap.join('、'), dup.length && '这次放进来的有两份同名、内容不同，只留第一份：' + dup.join('、') + '。两份都要的话，改个文件名再放'].filter(Boolean).join('。'); if (why) toast(why);
     MG.files = TechMerge.order(MG.files); MG.names = {};
     if (!MG.error) await up.step(fl.length, many, '正在分类、合并');
     var gen = MG.gen + 1; await refresh();
     if (!fl.length || gen !== MG.gen) return up.end();   // 没加到东西、或已经有更新的一轮：不回报
     var fail = MG.groups.filter(function (g) { return g.error; }).length;
-    if (MG.error || !MG.files.length || skip.length === fl.length) up.end(); else up.ok('一共 ' + MG.files.length + ' 个文件', [skip.length && skip.length + ' 个不是 Excel，没加', dup.length && dup.length + ' 个已经有同名的，没有换成新的', fail && fail + ' 天合并不了'].filter(Boolean).join('，'));
+    if (MG.error || !MG.files.length || skip.length === fl.length) up.end(); else up.ok('一共 ' + MG.files.length + ' 个文件' + (swap.length ? '，' + swap.length + ' 个换成新的' : ''), [skip.length && skip.length + ' 个不是 Excel，没加', dup.length && dup.length + ' 个跟这次放的另一份同名，没加', fail && fail + ' 天合并不了'].filter(Boolean).join('，'));
     var people = MG.groups.reduce(function (n, g) { return n + ((g.result && g.result.count) || 0); }, 0);
     window.HQBus && HQBus.emit({ tool: 'pack', kind: 'processed', files: MG.files.length, items: people, problem: MG.groups.filter(function (g) { return g.error; }).length });
   }
-  // 同名的不加（留着原本那份）。内容一样就当作已经有了；不一样要讲
-  function push(name, buffer) {
-    var old = MG.files.filter(function (x) { return x.name === name; })[0]; if (!old) return MG.files.push({ name: name, buffer: buffer });
-    var a = new Uint8Array(old.buffer), b = new Uint8Array(buffer); return a.length === b.length && a.every(function (v, i) { return v === b[i]; });
+  // 同名：内容一样当作已经有了；之前放的换成新的；同一次放进来的两份（例如 zip 里国内、海外各一份）分不出新旧，不换、要讲
+  var addTurn = 0;
+  function push(name, buffer, turn) {
+    var old = MG.files.filter(function (x) { return x.name === name; })[0]; if (!old) { MG.files.push({ name: name, buffer: buffer, turn: turn }); return; }
+    var a = new Uint8Array(old.buffer), b = new Uint8Array(buffer); if (a.length === b.length && a.every(function (v, i) { return v === b[i]; })) { old.turn = Math.max(old.turn, turn); return; }
+    if (old.turn === turn) return 'both';
+    if (old.turn > turn) return;   // 先放的那批读得慢：后放的已经在了，不要盖回去
+    MG.files[MG.files.indexOf(old)] = { name: name, buffer: buffer, turn: turn }; return 'new';
   }
   async function refresh() {
     var gen = ++MG.gen;   // 合并中又改了顺序 / 分类：旧的那一轮结果不要
