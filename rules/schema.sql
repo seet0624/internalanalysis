@@ -72,7 +72,7 @@ declare r text := coalesce((select public.hq_role()), 'none'); o public.hq_rules
 begin
   if p_side is null or p_side not in ('os', 'cs') or not (r = 'boss' or r = p_side) then raise exception '没有权限改这边的规则' using errcode = '42501'; end if;
   if p_action is null or p_action not in ('add', 'edit', 'off', 'on') then raise exception '不认识这个动作' using errcode = '22023'; end if;
-  if r = 'boss' then who := '老板'; elsif who = '' then raise exception '请写你的名字' using errcode = '22023'; elsif who !~ '^[A-Za-z0-9㐀-䶿一-鿿 ·.]+$' or regexp_replace(who, '[ ·.]', '', 'g') ~* '老[板闆]|martin|boss' then raise exception '名字请写你自己的，只用中文、英文、数字' using errcode = '22023'; elsif regexp_replace(n, blank, '', 'g') = '' then raise exception '请写为什么要改' using errcode = '22023'; end if;
+  if r = 'boss' then who := '老板'; elsif who = '' then raise exception '请写你的名字' using errcode = '22023'; elsif who !~ '^[A-Za-z0-9㐀-䶿一-鿿 ·.''-]+$' or regexp_replace(who, '[ ·.''-]', '', 'g') ~* '老[板闆]|martin|boss' then raise exception '名字请写你自己的，只用中文、英文、数字' using errcode = '22023'; elsif regexp_replace(n, blank, '', 'g') = '' then raise exception '请写为什么要改' using errcode = '22023'; end if;
   -- 同一个窗重送（上一次没收到回覆）：已经存到就回那一笔；内容又改过就说清楚，不能当成存好了
   if p_key is null then raise exception '页面太旧，请重新整理再试' using errcode = '22023'; end if;
   perform pg_advisory_xact_lock(hashtextextended(p_key::text, 0));

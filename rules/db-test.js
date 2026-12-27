@@ -29,8 +29,8 @@ x=await P('cs','cs',c1,'off',null,1); await D(x.id,true); ok('停用',!(await R(
 x=await P('cs','cs',null,'add',d('国内新'),null); ok('同事新增：批准前没有这条',(await q(`select 1 from hq_rules where title='国内新'`)).length===0); await D(x.id,true); ok('批准后才有，记录连到规则',(await R((await C(x.id)).rule_id)).title==='国内新');
 const first=await one(`select * from hq_rule_changes where rule_id=$1 and action='edit' order by id limit 1`,[o1]); await P('boss','os',o1,'edit',first.before,(await R(o1)).version,'还原'); ok('还原到以前的版本',(await R(o1)).title==='海外一');
 ok('后台也不能删改记录',/不能删除/.test(await err(()=>q('delete from hq_rule_changes')))&&/不能更改/.test(await err(()=>q(`update hq_rule_changes set note='改掉'`)))); x=await P('os','os',o1,'edit',d('等'),(await R(o1)).version); ok('等批准的也不能偷换内容',/不能更改/.test(await err(()=>q(`update hq_rule_changes set after='{}',status='approved' where id=$1`,[x.id]))));
-for(const n of ['老 板','老\u200b板','老闆','\uff2dartin','M\u0430rtin','\u200b','\u202e甲','BOSS','m.artin']) ok('冒充或看不见的名字挡住：'+JSON.stringify(n),/你自己|你的名字/.test(await err(()=>P('os','os',null,'add',d('冒'),null,'因为',n))));
-ok('平常的名字可以',(await P('os','os',null,'add',d('平常'),null,'因为','Ａnn 陈小明')).status==='pending');
+for(const n of ['老 板','老\u200b板','老闆','\uff2dartin','M\u0430rtin','\u200b','\u202e甲','BOSS','m.artin','mar-tin','老-板']) ok('冒充或看不见的名字挡住：'+JSON.stringify(n),/你自己|你的名字/.test(await err(()=>P('os','os',null,'add',d('冒'),null,'因为',n))));
+ok('平常的名字可以',(await P('os','os',null,'add',d('平常'),null,'因为','Ａnn-Marie O\'Neil 陈小明')).status==='pending');
 const key=randomUUID(), n0=(await q('select 1 from hq_rules')).length, k1=await P('boss','os',null,'add',d('只要一条'),null,'','',key), k2=await P('boss','os',null,'add',d('只要一条'),null,'','',key); ok('同一个编号重送：还是同一笔，不会变两条',k1.id===k2.id&&(await q('select 1 from hq_rules')).length===n0+1);
 ok('同一个编号、内容改了：说清楚，不当成存好',/上一次其实已经存到/.test(await err(()=>P('boss','os',null,'add',d('改过'),null,'','',key))));
 const ek=randomUUID(), rid=(await C(k1.id)).rule_id; await P('boss','os',rid,'edit',d('改一次'),1,'','',ek); ok('修改重送：版本已经加一，也回同一笔，不会报错',(await P('boss','os',rid,'edit',d('改一次'),1,'','',ek)).status==='approved'&&(await R(rid)).version===2);

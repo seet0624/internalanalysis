@@ -117,6 +117,7 @@ dialog.ed::backdrop{background:rgba(10,14,24,.6)}
     var ask = HQAuth.cloudRest(path, o).then(function (r) {
       if (!r) throw no('云端登入过期了，请退出再登入一次', true);
       return r.json().catch(function () { return null; }).then(function (j) {
+        if (r.status === 401) throw no('云端登入过期了，请退出再登入一次', true);
         if (r.status === 404) throw no('规则中心还没开通，请告诉老板', true);
         if (!r.ok) throw r.status < 500 ? no(j && j.message || '云端不接受（' + r.status + '）', true) : no('云端没有回应');
         if (!good(j)) throw no('云端回的资料不对'); return j;
@@ -126,11 +127,13 @@ dialog.ed::backdrop{background:rgba(10,14,24,.6)}
   }
   // 云端一次最多给 1000 行：一页一页拿到完，不会静静地少掉
   function all(path) { var out = []; return (function next() { return call(path + '&limit=1000&offset=' + out.length, null, Array.isArray).then(function (x) { out = out.concat(x); return x.length === 1000 ? next() : out; }); })(); }
+  // 回传有没有真的读到最新的
   function load() {
     var me = ++turn;   // 只认最后一次读的，慢到的旧资料不能盖掉新的
-    return Promise.all([all('hq_rules?select=*&order=category,id'), all('hq_rule_changes?select=*&order=id.desc')]).then(function (x) { if (me !== turn) return; rules = x[0]; changes = x[1]; if (!loaded && boss) { var c = changes.find(function (x) { return x.status === 'pending'; }); if (c) { /* 有等批准的：一进来就看那一边 */ tab = 'wait'; side = c.side; } } loaded = true; $('add').disabled = busy; $('msg').hidden = true; draw(); }, function (e) {
-      if (me !== turn) return;
+    return Promise.all([all('hq_rules?select=*&order=category,id'), all('hq_rule_changes?select=*&order=id.desc')]).then(function (x) { if (me !== turn) return true; rules = x[0]; changes = x[1]; if (!loaded && boss) { var c = changes.find(function (x) { return x.status === 'pending'; }); if (c) { /* 有等批准的：一进来就看那一边 */ tab = 'wait'; side = c.side; } } loaded = true; $('add').disabled = busy; $('msg').hidden = true; draw(); return true; }, function (e) {
+      if (me !== turn) return false;
       $('msg').textContent = (loaded ? '没有更新到最新：' : '读不到规则：') + e.message + (loaded ? '。请重新整理再看一次。' : ''); $('msg').hidden = false; if (!loaded) { $('list').textContent = ''; $('list').appendChild(btn('再试一次', load)); }
+      return false;
     });
   }
 
@@ -155,7 +158,7 @@ dialog.ed::backdrop{background:rgba(10,14,24,.6)}
   function act(fn, done) {
     if (busy) return toast('上一个还在处理，请等一下'); work(true);
     fn().then(function () { work(false); toast(done); load(); }, function (e) {
-      return load().then(function () { work(false); return HQAuth.ask(e.sure ? e.message : e.message + '，不确定有没有办好。已经重新读过一次，请先看它现在的状态。', { title: e.sure ? '没有完成' : '不确定有没有完成', ok: '知道了', cancel: '关闭' }); });
+      return load().then(function (fresh) { work(false); return HQAuth.ask((e.sure ? e.message : e.message + '，不确定有没有办好。') + (fresh ? (e.sure ? '' : '已经重新读过一次，请先看它现在的状态。') : '现在也读不到最新的状态，画面可能是旧的。等网络好了，请重新整理再看。'), { title: e.sure ? '没有完成' : '不确定有没有完成', ok: '知道了', cancel: '关闭' }); });
     });
   }
   function decide(c, yes) {
@@ -221,22 +224,27 @@ dialog.ed::backdrop{background:rgba(10,14,24,.6)}
   function newKey() { return crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, function (x) { return (+x ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +x / 4).toString(16); }); }
   function typed() { return ['fC', 'fT', 'fB', 'fR'].map(function (k) { return $(k).value; }).join('\n\n'); }
   function dirty() { return $('ed').open && editing && typed() !== editing.was; }
-  function say(t) { $('edE').textContent = t; $('edE').hidden = false; }
+  function next(x) { return !/已经存到/.test(x.message) ? '' : (boss ? '。请先把字复制起来，关掉这个窗，再打开那条规则修改。' : '。请先把字复制起来，关掉这个窗，到「等老板批准」收回那一个，再重新提。'); }
+  function say(t) { $('edE').textContent = t; $('edE').hidden = false; if (!$('ed').open) $('ed').showModal(); }   // 浏览器挡不住第二次 Esc：窗被关了就再打开，字和说明都还在
   $('edF').onsubmit = function (e) {
     e.preventDefault(); if (busy) return; work(true); $('edE').hidden = true; var label = $('edOk').textContent; $('edOk').textContent = '处理中…'; try { if (!boss) localStorage.setItem('rules-name', $('fN').value.trim()); } catch (x) {}
     call('rpc/hq_rule_propose', { p_side: editing.side, p_rule: editing.rule, p_action: editing.action, p_data: { category: $('fC').value, title: $('fT').value, body: $('fB').value }, p_version: editing.version, p_note: $('fR').value, p_name: $('fN').value, p_key: editing.key }, function (j) { return j && j.id && /^(pending|approved|rejected|withdrawn)$/.test(j.status); })
-      .then(function () { $('ed').close(); toast(boss ? '已经生效，也留了记录' : '已送给老板，批准后生效'); load(); }, function (x) {
+      .then(function (j) {   // 重送时回的是那一笔现在的状态，照实说
+        if (j.status === 'rejected' || j.status === 'withdrawn') { editing.tried = true; editing.key = newKey(); load(); return say(j.status === 'rejected' ? '上一次其实已经送到了，老板看过，没有批准。你写的字还在，要改了再送也可以。' : '上一次其实已经送到了，后来收回了。你写的字还在，要再送也可以。'); }
+        $('ed').close(); toast(j.status === 'approved' ? '已经生效，也留了记录' : '已送给老板，批准后生效'); load();
+      }, function (x) {
+        if (!x.sure || /已经存到/.test(x.message)) editing.tried = true;   // 可能已经存到：关窗时要重新读一次、提醒他看
         if (!x.sure) return say(x.message + '，不确定有没有存到。请再按一次「' + label + '」：已经存到的话不会变两条。');
-        var e2 = editing; if (!e2.rule) return say(x.message + (/已经存到/.test(x.message) ? '。请先把字复制起来，关掉这个窗，再打开那条规则修改。' : ''));
-        return load().then(function () {   // 被拒：可能是别人先改了。拿新的内容给他看过，再用新的版本送；不能静静盖掉别人的
-          var r = rules.find(function (y) { return y.id === e2.rule; }); if (!r || r.version === e2.version) return say(x.message);
+        var e2 = editing; if (!e2.rule) return say(x.message + next(x));
+        return load().then(function (fresh) {   // 被拒：可能是别人先改了。拿新的内容给他看过，再用新的版本送；不能静静盖掉别人的
+          var r = rules.find(function (y) { return y.id === e2.rule; }); if (!fresh) return say(x.message + '。现在读不到最新的内容，请等一下再按一次。'); if (!r || r.version === e2.version) return say(x.message + next(x));
           e2.version = r.version; e2.key = newKey(); $('edNow').textContent = '现在是第 ' + r.version + ' 版' + (r.active ? '' : '（已停用）') + '：\n【' + r.category + '】' + r.title + '\n' + r.body; $('edNow').hidden = false;
           say('这条规则刚刚被改过了，你写的字还在。请先看下面现在的内容；没问题再按「' + label + '」，会换成你写的。');
         });
       })   // 失败：窗不关，写好的字还在
       .then(function () { $('edOk').textContent = label; work(false); });
   };
-  function shut() { if (busy) return toast('正在送出，请等一下'); if (!dirty()) return $('ed').close(); HQAuth.ask('写好的内容不会留着。', { title: '不改了？', ok: '不改了', cancel: '继续写' }).then(function (y) { if (y) $('ed').close(); }); }
+  function shut() { if (busy) return toast('正在送出，请等一下'); var tried = editing && editing.tried; if (!dirty() && !tried) return $('ed').close(); HQAuth.ask(tried ? '上一次可能已经存到了。关掉以后请先看「' + (boss ? '修改记录' : '等老板批准') + '」有没有，没有再重新写，才不会变两条。' : '写好的内容不会留着。', { title: tried ? '关掉这个窗？' : '不改了？', ok: tried ? '关掉' : '不改了', cancel: '继续写' }).then(function (y) { if (!y) return; $('ed').close(); if (tried) { tab = boss ? 'log' : 'wait'; $('find').value = ''; draw(); load(); } }); }
   addEventListener('beforeunload', function (e) { if (dirty() || busy) { e.preventDefault(); e.returnValue = ''; } });
   $('edX').onclick = shut; $('ed').addEventListener('cancel', function (e) { e.preventDefault(); shut(); });
   $('add').onclick = function () { edit(); }; $('find').oninput = draw;
