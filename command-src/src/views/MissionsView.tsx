@@ -151,7 +151,7 @@ function NewMission({ onDone, onCancel }: { onDone: (id?: string) => void; onCan
             className={cn('rounded-full border px-2.5 py-1 text-xs', teams.includes(d.id) ? 'border-brand bg-[#1A73E8]/20 text-[#8AB4F8]' : 'border-[#2A303C] text-muted hover:text-fg')}>{d.floor} · {tr(d.name)}</button>)}
         </div>
       </details>
-      <button type="button" disabled={!title.trim() || busy} onClick={submit} className="mt-5 flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40"><Send className="size-4" />{busy ? '派出中…' : '派给 AI CEO'}</button>
+      <button type="button" disabled={!title.trim() || busy} onClick={submit} className="mt-5 flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40"><Send className="size-4" />{busy ? <><i className="g-w g-w9" aria-hidden />派出中…</> : '派给 AI CEO'}</button>
       {err && <p role="alert" className="mt-2 text-sm text-[#F28B82]">{err}</p>}
     </div>
   );

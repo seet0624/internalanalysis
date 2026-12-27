@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>规则中心 · 数易</title>
-<script src="../hq/auth.js?v=20261227a" data-nobadge></script>
+<script src="../hq/auth.js?v=20261227d" data-nobadge></script>
 <script src="../hq/festive.js?v=20261227c" defer></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <style>
@@ -69,7 +69,7 @@ dialog.ed::backdrop{background:rgba(10,14,24,.6)}
 .ed .acts{justify-content:flex-end}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:90;padding:11px 20px;border-radius:999px;background:#202124;color:#fff;max-width:calc(100vw - 30px)}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261227a">
+<link rel="stylesheet" href="../hq/gold.css?v=20261227d">
 </head>
 <body class="g-pat">
 <header class="top g-topbg"><div class="top-in">
@@ -80,9 +80,9 @@ dialog.ed::backdrop{background:rgba(10,14,24,.6)}
 <main class="page">
   <div class="bar"><div class="seg" role="group" aria-label="哪一边" id="sides"></div><div class="seg" role="group" aria-label="看什么" id="tabs"></div><span class="sp"></span><button type="button" class="btn primary" id="add" disabled>＋ 新增规则</button></div>
   <div class="bar"><input class="in find" id="find" type="search" placeholder="搜寻规则、名字、原因" aria-label="搜寻"></div>
-  <div class="toast" id="work" role="status" hidden>处理中…</div>
+  <div class="toast" id="work" role="status" hidden><i class="g-w g-w9" aria-hidden="true"></i>处理中…</div>
   <div class="msg" id="msg" role="alert" hidden></div>
-  <div id="list" aria-live="polite"><p class="empty">载入中…</p></div>
+  <div id="list" aria-live="polite"><p class="empty"><i class="g-w g-w1 big" aria-hidden="true"></i>载入中…</p></div>
 </main>
 <dialog class="ed" id="ed" aria-labelledby="edT"><form method="dialog" id="edF">
   <h2 id="edT"></h2><p class="sub" id="edS" style="font-size:14px;color:var(--muted)"></p>
@@ -232,7 +232,7 @@ dialog.ed::backdrop{background:rgba(10,14,24,.6)}
   $('ed').addEventListener('close', function () { if (!editing || $('ed').open || !(busy || editing.tried || typed() !== editing.was)) return;
     document.querySelectorAll('dialog.g-notice[open]').forEach(function (n) { n.close('close'); }); $('ed').showModal(); });   // 还开着的「不改了？」先收掉（等于继续写），不然会被压在下面、按不到
   $('edF').onsubmit = function (e) {
-    e.preventDefault(); if (busy) return; work(true); $('edE').hidden = true; var label = $('edOk').textContent; $('edOk').textContent = '处理中…'; try { if (!boss) localStorage.setItem('rules-name', $('fN').value.trim()); } catch (x) {}
+    e.preventDefault(); if (busy) return; work(true); $('edE').hidden = true; var label = $('edOk').textContent; gWait($('edOk'), 9, '处理中…'); try { if (!boss) localStorage.setItem('rules-name', $('fN').value.trim()); } catch (x) {}
     call('rpc/hq_rule_propose', { p_side: editing.side, p_rule: editing.rule, p_action: editing.action, p_data: { category: $('fC').value, title: $('fT').value, body: $('fB').value }, p_version: editing.version, p_note: $('fR').value, p_name: $('fN').value, p_key: editing.key }, function (j) { return j && j.id && /^(pending|approved|rejected|withdrawn)$/.test(j.status); })
       .then(function (j) {   // 重送时回的是那一笔现在的状态，照实说
         if (j.status === 'rejected' || j.status === 'withdrawn') { editing.tried = true; editing.key = newKey(); load(); return say(j.status === 'rejected' ? '上一次其实已经送到了，老板看过，没有批准。你写的字还在，要改了再送也可以。' : '上一次其实已经送到了，后来收回了。你写的字还在，要再送也可以。'); }

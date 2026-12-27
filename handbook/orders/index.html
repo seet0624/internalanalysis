@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>订购单提醒 · 提醒服务中心</title>
-<script src="../../hq/auth.js?v=20261227a" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261227d" data-nobadge></script>
 <script src="../../hq/update.js?v=20261225a"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script>
@@ -13,7 +13,7 @@ if (window.top === window) { if (HQAuth.session()) location.replace('../#orders'
 else { document.documentElement.setAttribute('data-in', ''); window.addEventListener('storage', function (e) { if (e.key === 'hq-theme') document.documentElement.setAttribute('data-theme', HQAuth.theme()); }); }
 </script>
 <link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
-<link rel="stylesheet" href="../../hq/gold.css?v=20261227a">
+<link rel="stylesheet" href="../../hq/gold.css?v=20261227d">
 <style>:root{--g-kai:"Noto Serif SC Web","Songti SC","SimSun",serif;--g-brush:var(--g-kai)}
 /* 两页同一套：标题宋体，内文和按钮黑体（跟门户、邮件工单一样） */
 .in-hero h1{font-family:var(--g-kai)}:root :is(.btn.primary,.btn.pri,.g-btn3d,.gn-acts button){font-family:var(--sans);font-weight:600}</style>
@@ -184,7 +184,8 @@ h2{margin:0;font-size:20px;line-height:1.35}
   function read(f) {
     if (!f) return;
     if (!/\.xlsx?$/i.test(f.name)) { HQAuth.say('请选 .xls 或 .xlsx 文件（后台导出的「学员订购单列表」）。', { tone: 'warn' }); return; }
-    new Response(f).arrayBuffer().then(function (buf) {   // Response：旧 Safari 没有 f.arrayBuffer
+    var up = gUp([f], '正在读取');
+    up.step(0, 1, '正在读取、照服务中心分好').then(function () { return new Response(f).arrayBuffer(); }).then(function (buf) {   // Response：旧 Safari 没有 f.arrayBuffer
       var wb = XLSX.read(buf, { type: 'array', cellNF: true })   // cellNF：才知道哪些数字格是日期;
       var ws = Orders.pickSheet(wb, XLSX);
       if (!ws) throw new Error('找不到「服务中心（团）」这一栏。请确认上传的是后台导出的「学员订购单列表」。');
@@ -192,8 +193,9 @@ h2{margin:0;font-size:20px;line-height:1.35}
       var date = today(), g = Orders.group(XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }), date);
       g.date = date;
       if (!g.centers.length) throw new Error(g.added ? '这份文件的学员都已经新增了（「是否新增工具」都是「是」），没有要提醒的。' : '文件里没有学员资料。');
-      data = g; show(f.name); $('drop').classList.add('has'); $('upT').textContent = f.name;
+      data = g; show(f.name); $('drop').classList.add('has'); $('upT').textContent = f.name; up.ok('分好了：' + g.centers.length + ' 个服务中心、' + g.total + ' 位学员');
     }).catch(function (e) {
+      up.end();
       data = null; $('result').hidden = true; $('drop').classList.remove('has'); $('upT').textContent = '把「学员订购单列表」放进来'; [].forEach.call($('steps').children, function (li, i) { li.classList.toggle('on', !i); });
       HQAuth.say((e && e.message) || '文件读不懂，请确认是后台导出的 Excel。', { title: '文件读不懂', tone: 'warn' });
     });

@@ -455,6 +455,15 @@ html[data-in] .in-crumb b{font-weight:400}
 .pk-steps li{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .pk-steps li+li::before{content:"";position:absolute;top:13px;right:calc(50% + 20px);width:calc(100% - 40px);height:1px;background:linear-gradient(90deg,transparent,var(--pk-line),transparent)}
 .pk-steps b{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:var(--accent-ink);border:1px solid var(--pk-line);background:var(--pk-paper)}
+/* 拖文件过来：虚线绕着走、图示浮起来、写「放开就放进来」（三种上传区共用） */
+:is(.pk-drop,.g-up,.od):is(.over,.on)::after{content:"放开就放进来";position:absolute;z-index:3;left:50%;top:50%;padding:12px 28px;border-radius:99px;white-space:nowrap;background:linear-gradient(180deg,#2A211A,#120E0B);box-shadow:inset 0 0 0 1px #C9A668,0 14px 30px -14px rgba(60,40,10,.8);color:#F3D9A4;font-size:17px;font-weight:600;transform:translate(-50%,-50%);pointer-events:none;animation:upIn .28s cubic-bezier(.3,1.5,.5,1) both}
+:is(.pk-drop,.g-up):is(.over,.on){border-color:transparent;background-origin:border-box;outline:0}
+:is(.pk-drop,.g-up,.od):is(.over,.on){--u:var(--accent);background-color:color-mix(in srgb,var(--accent) 9%,var(--surface));background-image:linear-gradient(90deg,var(--u) 60%,transparent 0),linear-gradient(90deg,var(--u) 60%,transparent 0),linear-gradient(var(--u) 60%,transparent 0),linear-gradient(var(--u) 60%,transparent 0);background-size:18px 2px,18px 2px,2px 18px,2px 18px;background-repeat:repeat-x,repeat-x,repeat-y,repeat-y;background-position:0 0,0 100%,0 0,100% 0}
+.pk-seal svg{transition:transform .3s cubic-bezier(.3,1.5,.5,1)}.pk-drop.over .pk-seal svg{transform:translateY(-4px) scale(1.15)}
+@keyframes upIn{from{opacity:0;transform:translate(-50%,-20%) scale(.9)}}
+@media (prefers-reduced-motion:no-preference){:is(.pk-drop,.g-up,.od):is(.over,.on){animation:upAnts .7s linear infinite}.pk-seal{animation:upFloat 3.6s ease-in-out infinite}
+  @keyframes upAnts{to{background-position:18px 0,-18px 100%,0 -18px,100% 18px}}@keyframes upFloat{50%{transform:translateY(-5px)}}}
+@media (prefers-reduced-motion:reduce){:is(.pk-drop,.g-up,.od)::after{animation:none!important}.pk-seal svg{transition:none}}
 /* 有文件以后：上传框缩成一条 */
 .pk-drop.mini{display:flex;align-items:center;gap:16px;text-align:left;padding:16px 20px;border-radius:18px}
 .pk-drop.mini::before,.pk-drop.mini .pk-steps,.pk-drop.mini .pk-cap{display:none}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>国内客服系统</title>
-<script src="../hq/auth.js?v=20261227a" data-nobadge></script>
+<script src="../hq/auth.js?v=20261227d" data-nobadge></script>
 <script src="../hq/festive.js?v=20261227c" data-side=".g-side" defer></script>
 <script src="../hq/side.js?v=20261225c" data-min="1000"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
@@ -102,7 +102,7 @@ p{margin:0}
 :root[data-theme="dark"] .hm-search input{background:rgba(22,26,33,.9)}
 :root[data-theme="dark"] .hm-card .ic{color:#E2BE7A;background:linear-gradient(145deg,#2B2416,#1E1A12);box-shadow:inset 0 1px 0 rgba(255,236,190,.12)}
 /* 超期报告：云端 cs_overdue，只有数字 */
-.od.over{outline:2px dashed var(--accent);outline-offset:8px;border-radius:14px}
+.od{position:relative}.od.over{border-radius:14px}
 .od-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:-2px 0 12px}
 .od-tabs{display:inline-flex;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
 .od-tabs button{min-height:38px;padding:0 20px;border:0;border-radius:999px;background:none;color:var(--muted);font:inherit;font-weight:500;cursor:pointer}
@@ -141,7 +141,7 @@ p{margin:0}
 @media (prefers-reduced-motion:reduce){.hm-card,.hm-card .meta .go{transition:none}.hm-card:hover{transform:none}}
 @media (max-width:640px){.hm-hero{padding:24px 20px;background-image:none}.hm-hero::before{display:none}.hm-count b{font-size:52px}.hm-stats{grid-template-columns:1fr 1fr 1fr;gap:8px}.hm-stat{padding:12px}.hm-stat b{font-size:24px}}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261227a">
+<link rel="stylesheet" href="../hq/gold.css?v=20261227d">
 </head>
 <body class="g-pat">
 <div class="shell">
@@ -186,7 +186,7 @@ p{margin:0}
           <button type="button" class="btn small" id="odPick"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>上传超期文件</button></span>
           <input type="file" id="odFile" accept=".xls,.xlsx" multiple hidden>
         </div>
-        <div id="odBody" aria-live="polite"><p class="hm-empty">载入中…</p></div>
+        <div id="odBody" aria-live="polite"><p class="hm-empty"><i class="g-w g-w6 big" aria-hidden="true"></i>载入中…</p></div>
       </section>
       <div id="hmGroups"></div>
       <section class="hm-group" aria-labelledby="hmFeedT"><h3 id="hmFeedT">最近动态</h3><div class="hm-feed" id="hmFeed"></div></section>
@@ -388,13 +388,14 @@ p{margin:0}
     files = Array.prototype.filter.call(files || [], function (f) { return /\.xlsx?$/i.test(f.name); });
     if (!files.length) { HQAuth.say('请选青色系统导出的超期文件（.xls 或 .xlsx）。'); return; }
     var btn = $('odPick'); btn.disabled = true;
+    var up = gUp(files, '正在读取'), done = 0;
     var cloud = [];   // 上传前再读一次云端：页面上的 data 可能没载入成功、还在载入、或别人刚传过
     xlsx().then(function () { return Overdue.fetchAll(HQAuth.cloudRest, 'period,region,supplier'); }).then(function (now) {
       if (!now) throw new Error('云端没登入（可能登入时连不上）。请退出再登入一次，再上传。');
       cloud = now;
       return Promise.all(files.map(function (f) {
         return f.arrayBuffer().then(function (b) {
-          try { return Overdue.parse(f.name, new Uint8Array(b), window.XLSX, f.lastModified); } catch (e) { return { file: f.name, error: e.message }; }
+          return up.step(done++, files.length + 1, '正在读第 ' + done + ' / ' + files.length + ' 个文件').then(function () { try { return Overdue.parse(f.name, new Uint8Array(b), window.XLSX, f.lastModified); } catch (e) { return { file: f.name, error: e.message }; } });
         }, function () { return { file: f.name, error: '文件打不开' }; });
       }));
     }).then(function (rs) {
@@ -419,6 +420,7 @@ p{margin:0}
           risky.forEach(function (g) { bad.push({ file: g.file, error: '没有日期、会取代 ' + short(g.period) + ' 那周的数字，你选了不存' }); });
         }
         var badText = bad.map(function (b) { return '「' + b.file + '」' + b.error; }).join('；');
+        if (!good.length) up.end(); else up.step(files.length, files.length + 1, '正在存到云端');
         if (!good.length) return HQAuth.say('没有存任何东西。' + badText, { title: yes ? '文件读不懂' : '没有存' });
         var who = (HQAuth.session() || {}).id || '', now = new Date().toISOString();
         var replaced = good.filter(has).length;
@@ -433,13 +435,14 @@ p{margin:0}
           var warn = [].concat.apply([], good.map(function (x) { return x.warn.map(function (w) { return x.supplier + '：' + w; }); }));
           var undated = good.filter(function (x) { return !x.dated; });   // 文件名没日期：用文件存下来的日期，要让人看一眼周对不对
           if (undated.length) warn.push('文件名没有日期，按文件存下来的日期记在 ' + undated.map(function (x) { return x.supplier + ' → ' + short(x.period) + ' 那周'; }).join('、') + '。周不对的话：先在那周那一行按「删除」，再在文件名加上日期重新上传');
+          up.ok('存好了：' + good.length + ' 个供应商');
           return load().then(function () {
             return HQAuth.say('存好了：' + good.length + ' 个供应商、共 ' + items + ' 笔' + (replaced ? '（' + replaced + ' 个取代之前上传的）' : '') + '。' +
               (warn.length ? '请看一下：' + warn.join('；') + '。' : '') + (bad.length ? '这些没存：' + badText + '。' : ''), { title: '超期报告', tone: warn.length || bad.length ? '' : 'info' });
           });
         });
       });
-    }).catch(function (e) { HQAuth.say(e.message || '上传失败，请再试一次。', { title: '没有存' }); })
+    }).catch(function (e) { up.end(); HQAuth.say(e.message || '上传失败，请再试一次。', { title: '没有存' }); })
       .then(function () { btn.disabled = false; $('odFile').value = ''; });
   }
 

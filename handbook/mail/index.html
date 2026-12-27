@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>邮件工单 · 海外门户</title>
-<script src="../../hq/auth.js?v=20261227a" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261227d" data-nobadge></script>
 <script src="../../hq/festive.js?v=20261227c" data-side="#nav.nav" data-chat="#msgs" defer></script>
 <script src="../../hq/update.js?v=20261225a"></script>
 <script src="../../hq/side.js?v=20261225c" data-min="901"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
-<link rel="stylesheet" href="../../hq/gold.css?v=20261227a">
+<link rel="stylesheet" href="../../hq/gold.css?v=20261227d">
 <link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
 <style>
 /* 邮件工单（客服工单系统）：寄到 Gmail（csshuyi5796）的信变成工单，在这里分派、回信、写内部备注、看报表。
@@ -671,7 +671,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   <p class="nav-h">管理</p>
   <a class="it" href="#settings/mail" data-r="settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>设定</a>
   <div class="nav-sys">
-    <span class="chip" id="bridge">正在连线…</span>
+    <span class="chip" id="bridge"><i class="g-w g-w2" aria-hidden="true"></i>正在连线…</span>
     <button type="button" class="chip" id="queue" hidden></button>
   </div>
 </nav>
@@ -1526,7 +1526,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     $('tlH').textContent = (sc === 'mine' ? who + ' 的工单' : SCOPES[sc][0]) + ' ' + (state.loaded ? rows.length : '');
     $('tlSort').value = state.f.sort || 'updated'; fillAsg($('tlAsg')); $('tlAsgL').hidden = sc === 'mine';   // 某个人的工单：不用再选负责人
     clear(ul);
-    if (!rows.length) ul.appendChild(el('li', 'empty', state.loaded ? '没有符合的工单' : '载入中…'));
+    if (!rows.length) ul.appendChild(state.loaded ? el('li', 'empty', '没有符合的工单') : gWait(el('li', 'empty'), 1, '载入中…', true));
     rows.slice(0, 200).forEach(function (t) {
       var li = el('li'), a = el('a'), h = el('span', 't'), dr = state.drafts[t.id] || ntDirty(t.id);
       a.href = '#t/' + t.id; if (t.id === state.r.id) a.setAttribute('aria-current', 'page');
@@ -1560,7 +1560,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       // 每分钟重新整理：工单和它排队中的回信都没变就不重抓
       var sig = t.updated_at + '|' + t.last_at + '|' + JSON.stringify(linksOf(id).map(function (l) { return l.id + l.kind; })) + '|' + JSON.stringify(state.queue.filter(function (o) { return o.ticket_id === id; }).map(function (o) { return o.id + o.status; }));
       if (isQuiet && sig === state.sig) return;
-      if (state.convFor !== id) { state.convFor = id; clear($('msgs')).appendChild(el('p', 'empty', '载入中…')); }
+      if (state.convFor !== id) { state.convFor = id; clear($('msgs')).appendChild(gWait(el('p', 'empty'), 5, '载入中…', true)); }
       return loadConv(t).then(function () { if (state.open && state.open.id === id && state.sig !== 'retry') state.sig = sig; else state.sig = ''; }, function (e) {
         state.sig = '';
         if (state.open && state.open.id === id && !(state.notes && state.notes.id === id)) { state.notes = { id: id, bad: true }; renderNotes(); }
@@ -1855,7 +1855,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if ($('ntNew').value !== x.add) $('ntNew').value = x.add;
     $('ntAdd').disabled = !x.add.trim() || !!x.busy;
     clear(ul);
-    if (!v || v.bad) return ul.appendChild(el('li', 'meta', v ? '备注读不到，一分钟后会自动再试。' : '载入中…'));
+    if (!v || v.bad) return ul.appendChild(v ? el('li', 'meta', '备注读不到，一分钟后会自动再试。') : gWait(el('li', 'meta'), 6, '载入中…'));
     if (v.gap) ul.appendChild(el('li', 'meta', '之前或重复工单的备注读不到，一分钟后会自动再试。')); else if (!v.list.length) ul.appendChild(el('li', 'meta', '还没有备注。'));
     v.list.forEach(function (r) {
       var n = r.n, e = x.ed[n.id];
@@ -2322,7 +2322,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   function renderBlocked() {
     renderTkBlock(); if (state.r.view === 'ticket') renderSideList();
     var tb = clear($('blList'));
-    if (!state.blocked.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.blockedOk ? '还没有封锁任何寄件人。' : state.blockedErr ? '封锁名单读不到，请重新整理。' : '读取中…'); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0); }
+    if (!state.blocked.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.blockedOk ? '还没有封锁任何寄件人。' : state.blockedErr ? '封锁名单读不到，请重新整理。' : ''); if (!td0.textContent) gWait(td0, 1, '读取中…'); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0); }
     state.blocked.forEach(function (b) {
       var tr = el('tr');
       tr.appendChild(el('td', null, b.pattern)); tr.appendChild(el('td', 'meta', b.note || '—')); tr.appendChild(el('td', null, b.agent || '—')); tr.appendChild(el('td', 'meta', when(b.created_at)));
@@ -2424,7 +2424,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   function peopleRows(tb, list, withBar) {
     clear(tb);
     var max = 1; list.forEach(function (p) { max = Math.max(max, p.open + p.solved); });
-    if (!list.length) { var tr0 = el('tr'), td0 = el('td', 'meta', state.loaded ? '还没有工单。' : '载入中…'); td0.colSpan = withBar ? 4 : 3; tr0.appendChild(td0); tb.appendChild(tr0); }
+    if (!list.length) { var tr0 = el('tr'), td0 = state.loaded ? el('td', 'meta', '还没有工单。') : gWait(el('td', 'meta'), 1, '载入中…'); td0.colSpan = withBar ? 4 : 3; tr0.appendChild(td0); tb.appendChild(tr0); }
     list.forEach(function (p) {
       var tr = el('tr');
       tr.appendChild(el('td', null, p.name + (p.name === me ? '（我）' : '')));

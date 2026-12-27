@@ -1448,6 +1448,7 @@
     var fileDups = findDups(files, opts.families.scanned);
     out.repeatBuys = findRepeatBuys(files, opts.families.scanned);
     for (var i = 0; i < files.length; i++) {
+      if (opts.onStep) await opts.onStep(i, files.length);   // 告诉页面做到第几个
       // each file is reviewed on its own: only its own family groups and names
       try { out.push(await processFile(files[i], Object.assign({}, opts, { fileFamily: opts.families.byFile[i], fileDups: fileDups[i] }))); }
       catch (e) { out.push({ name: files[i].name, tool: toolName(files[i].name), orders: [], outputs: [], error: String(e && e.message || e) }); }
@@ -1528,9 +1529,10 @@
   //   errors   — against the rules: red text, rows, content, file name, footer, handed in twice
   //   confirms — 有问题 / 加急 differ from what the rules would do: the staff member may have asked someone
   async function checkFiles(files, options) {
-    var opts = Object.assign({}, DEFAULTS, options || {});
+    var opts = Object.assign({}, DEFAULTS, options || {}), step = opts.onStep; opts.onStep = null;   // 里面还会叫 processFiles，不要重复报
     var scan = await scanFamilies(files), dups = findDups(files, scan.scanned), out = [];
     for (var i = 0; i < files.length; i++) {
+      if (step) await step(i, files.length);
       var f = files[i], rep = { name: f.name, errors: [], red: [], pending: [], confirms: [], expected: [], orders: 0 };
       out.push(rep);
       try {

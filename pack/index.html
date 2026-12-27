@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>文件整理</title>
-<script src="../hq/auth.js?v=20261227a" data-nobadge></script>
+<script src="../hq/auth.js?v=20261227d" data-nobadge></script>
 <script src="../hq/festive.js?v=20261227c" data-side=".g-side" defer></script>
 <script src="../hq/side.js?v=20261225c" data-min="1000"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
@@ -106,9 +106,7 @@ p{margin:0}
 .pk-field input{border:0;border-bottom:1.5px solid var(--pk-line);background:transparent;padding:8px 2px;font-size:15px;color:var(--ink);border-radius:0}
 .pk-field input:focus{outline:none;border-bottom-color:var(--pk-gold)}
 .pk-busy{display:flex;align-items:center;gap:10px;color:var(--accent-ink);font-size:14px}
-.pk-spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--accent-soft);border-top-color:var(--accent);animation:pkspin .8s linear infinite}
-@keyframes pkspin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.pk-spin{animation:none}.pk-btn{transition:none}}
+@media (prefers-reduced-motion:reduce){.pk-btn{transition:none}}
 .error{background:var(--crit-bg);color:var(--crit);border-radius:12px;padding:12px 16px}
 @media (max-width:860px){.pk-grid{grid-template-columns:1fr}}
 @media (max-width:640px){.pk-allbar{flex-wrap:wrap}.pk-allbar .pk-btn{margin-left:0}.pk-dossier{padding:18px 16px}}
@@ -149,7 +147,7 @@ p{margin:0}
 .tp .fn{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 .tp .acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 </style>
-<link rel="stylesheet" href="../hq/gold.css?v=20261227a">
+<link rel="stylesheet" href="../hq/gold.css?v=20261227d">
 </head>
 <body class="g-pat">
 <div class="shell">
@@ -244,8 +242,10 @@ p{margin:0}
     if (document.readyState !== 'complete') await new Promise(function (r) { addEventListener('load', r, { once: true }); });   // 组件是 defer：load 才保证都载完
     if (!window.ExcelJS || !window.JSZip) { toast('读 Excel 的组件没载入，请重新整理页面'); return; }
     var skip = []; fl = Array.prototype.slice.call(fl || []); MG.error = '';   // 先抄下来：选择框会马上被清空
+    var up = gUp(fl, '正在读取');
     try {
       for (var i = 0; i < fl.length; i++) {
+        await up.step(i, fl.length + 1, '正在读第 ' + (i + 1) + ' / ' + fl.length + ' 个文件');
         var f = fl[i], buf = await f.arrayBuffer();
         if (/\.zip$/i.test(f.name)) {
           var zip = await JSZip.loadAsync(buf, { decodeFileName: decodeZipEntryName });
@@ -258,8 +258,10 @@ p{margin:0}
     } catch (e) { MG.error = '读不出来：' + (e && e.message || e); }
     if (skip.length) toast('这些不是 Excel，没有加进来：' + skip.join('、'));
     MG.files = TechMerge.order(MG.files); MG.names = {};
+    if (!MG.error) await up.step(fl.length, fl.length + 1, '正在分类、合并');
     var gen = MG.gen + 1; await refresh();
-    if (!fl.length || gen !== MG.gen) return;   // 没加到东西、或已经有更新的一轮：不回报
+    if (gen !== MG.gen) return up.end();   // 已经有更新的一轮：不回报
+    if (MG.error || skip.length === fl.length || MG.groups.some(function (g) { return g.error; })) up.end(); else up.ok('放好了：一共 ' + MG.files.length + ' 个文件');
     var people = MG.groups.reduce(function (n, g) { return n + ((g.result && g.result.count) || 0); }, 0);
     window.HQBus && HQBus.emit({ tool: 'pack', kind: 'processed', files: MG.files.length, items: people, problem: MG.groups.filter(function (g) { return g.error; }).length });
   }
@@ -337,7 +339,7 @@ p{margin:0}
       (kinds.length > 1 ? '<button type="button" class="pk-btn" data-all' + (MG.busy ? ' disabled' : '') + '>' + IC.dl + '全部下载</button>' : '') + '</div>';
     if (c.rename.length) {
       h += '<section class="pk-dossier"><div class="pk-dh"><span class="pk-dic">' + IC.stack + '</span><div><h3 class="pk-brush">二次命名 · （总）表</h3><p>' + c.rename.length + ' 份，同一天的合成一份，再全部放进一个 zip</p></div></div><hr class="pk-rule"><ul class="pk-docs">';
-      if (MG.busy) h += '<li class="pk-busy"><span class="pk-spin" aria-hidden="true"></span>正在合并……</li>';
+      if (MG.busy) h += '<li class="pk-busy"><i class="g-w g-w7" aria-hidden="true"></i>正在合并……</li>';
       MG.groups.forEach(function (g, i) {
         var r = g.result;
         if (g.error) { h += '<li class="pk-doc err">' + esc((g.date || '没写日期') + '：' + g.error) + '</li>'; return; }
@@ -436,7 +438,8 @@ p{margin:0}
 
   async function load(file) {
     if(document.readyState!=='complete') await new Promise(function(r){ addEventListener('load',r,{once:true}); });   // 读 Excel 的组件是 defer：太早拖文件进来就先等它们载完（load 才保证 defer 都跑完）
-    $('out').innerHTML = '<div class="status" role="status">正在读「' + esc(file.name) + '」……</div>';
+    $('out').innerHTML = '<div class="status" role="status"><i class="g-w g-w4" aria-hidden="true"></i>正在读「' + esc(file.name) + '」……</div>';
+    var up = gUp([file], '正在读取'); await up.step(0, 0, '正在读取、分店铺');
     try {
       if (!window.XLSX || !window.ExcelJS || !window.SHOP_DATA) throw new Error('组件或店铺表没载入，请重新整理页面');
       var wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
@@ -448,10 +451,10 @@ p{margin:0}
       if (!p.rows.length) throw new Error('第一个工作表「' + sheet + '」没有资料');
       var g = BJP.group(p.rows, window.SHOP_DATA);
       state = { file: file.name, sheet: sheet, month: BJP.monthOf(sheet, file.name), rows: p.rows, groups: g.groups, problems: g.problems, warnings: g.warnings, optional: p.optional };
-      render();
+      render(); up.ok('读好了：' + p.rows.length + ' 笔、' + g.groups.length + ' 组');
       window.HQBus && HQBus.emit({ tool: 'bjp', kind: 'processed', files: 1, items: p.rows.length, groups: g.groups.length, problem: g.problems.length });
     } catch (e) {
-      state = null;
+      up.end(); state = null;
       $('out').innerHTML = '<div class="error" role="alert">读不出来：' + esc(e.message || e) + '</div>';
     }
   }
@@ -530,7 +533,7 @@ p{margin:0}
     var me = ++run, day = dayOf();
     if (!day) { $('out').innerHTML = '<div class="error" role="alert">请先选制单日期</div>'; return; }
     if (document.readyState !== 'complete') await new Promise(function (r) { addEventListener('load', r, { once: true }); });   // 组件是 defer：load 才保证都载完
-    $('out').innerHTML = '<div class="status" role="status">正在整理 ' + files.length + ' 个文件……</div>';
+    $('out').innerHTML = '<div class="status" role="status"><i class="g-w g-w7" aria-hidden="true"></i>正在整理 ' + files.length + ' 个文件……</div>';
     var outputs = [], problems = [], orders = 0;
     for (var i = 0; i < files.length; i++) {
       var f = files[i];

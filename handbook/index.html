@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html><head>
-<script src="../hq/auth.js?v=20261227a" data-nobadge data-ready="os-ready"></script>
+<script src="../hq/auth.js?v=20261227d" data-nobadge data-ready="os-ready"></script>
 <script src="../hq/festive.js?v=20261227c" data-side=".os-side" defer></script>
 <script src="../hq/update.js?v=20261225a"></script>
 <script src="../hq/side.js?v=20261225c"></script>
@@ -132,7 +132,7 @@ window.CS = {};
 <helmet>
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="../hq/fonts/sc.css?v=20261223b"><!-- 思源黑体、Inter：跟邮件工单同一套 -->
-<link rel="stylesheet" href="../hq/gold.css?v=20261227a"><!-- 跟国内同一套：提醒框、右上角个人选单 -->
+<link rel="stylesheet" href="../hq/gold.css?v=20261227d"><!-- 跟国内同一套：提醒框、右上角个人选单 -->
 <style>
 :root{--surface:var(--card);   /* gold.css 的个人选单用 --surface（头像外圈）；这页叫 --card */
   --gold:#B8873A; --gold-mid:#C99A3B; --gold-lt:#F6ECD9; --gold-deep:#8A5E1A;
@@ -592,7 +592,7 @@ input::placeholder{color:var(--ink-faint);}
                   <a class="hd-stat" href="mail/" title="{{ t.tip }}"><span class="{{ t.iconCls }}">{{ t.el }}</span><span><span class="hd-stat-l">{{ t.l }}</span><b class="{{ t.numCls }}">{{ t.n }}</b></span></a>
                 </sc-for>
               </div>
-              <sc-if value="{{ hasTkNote }}" hint-placeholder-val="{{ false }}"><p class="hd-note" role="status">{{ tkNote }}</p></sc-if>
+              <sc-if value="{{ hasTkNote }}" hint-placeholder-val="{{ false }}"><p class="hd-note" role="status"><sc-if value="{{ tkWait }}" hint-placeholder-val="{{ false }}"><i class="g-w g-w6" aria-hidden="true"></i></sc-if>{{ tkNote }}</p></sc-if>
             </section>
 
             <section class="hd-sec rise" style="animation-delay:.1s;" aria-labelledby="hd-fn-h">
@@ -767,7 +767,7 @@ input::placeholder{color:var(--ink-faint);}
                   <li><a class="hd-todo" href="{{ t.href }}" sc-camel-on-click="{{ t.onGo }}"><span>{{ t.t }}</span><span class="{{ t.pCls }}">{{ t.p }}</span></a></li>
                 </sc-for>
               </ul>
-              <sc-if value="{{ noTkAlerts }}" hint-placeholder-val="{{ false }}"><p class="hd-empty">{{ tkAlertEmpty }}</p></sc-if>
+              <sc-if value="{{ noTkAlerts }}" hint-placeholder-val="{{ false }}"><p class="hd-empty"><sc-if value="{{ tkWait }}" hint-placeholder-val="{{ false }}"><i class="g-w g-w6" aria-hidden="true"></i></sc-if>{{ tkAlertEmpty }}</p></sc-if>
             </section>
             <section id="os-ann" class="hd-card" aria-label="公告">
               <div class="hd-card-h"><span>{{ megaIcon }}</span><h2>公告（{{ annCount }}）</h2></div>
@@ -1436,7 +1436,7 @@ input::placeholder{color:var(--ink-faint);}
 
         <sc-if value="{{ chatBusy }}" hint-placeholder-val="{{ false }}">
           <div class="msg" aria-label="正在查手册" style="align-self:flex-start;display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:16px 16px 16px 4px;background:var(--card);border:1px solid var(--line);">
-            <span style="display:flex;gap:4px;"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span>
+            <i class="g-w g-w5" style="width:26px;height:26px;margin:0" aria-hidden="true"></i>
             <span style="font-size:13px;color:var(--ink-faint);">正在查手册……</span>
           </div>
         </sc-if>
@@ -2353,7 +2353,7 @@ class Component extends DCLogic {
     const dark=(typeof document!=='undefined')&&document.documentElement.getAttribute('data-theme')==='dark';
 
     return Object.assign(this.homeVals(S, goId), this.chatVals(S, flat), {
-      funcs, fnHits, hasFnHits:fnHits.length>0, flows, stats, tkNote, hasTkNote:!!tkNote, todos, todoCount:tc?String(todos.length):'—', noTodo:!!tc&&!tkErr&&todos.length===0, todoNote:tkNote, hasTodoNote:!!tkNote, quick,
+      funcs, fnHits, hasFnHits:fnHits.length>0, flows, stats, tkNote, tkWait:!tkErr&&!tc, hasTkNote:!!tkNote, todos, todoCount:tc?String(todos.length):'—', noTodo:!!tc&&!tkErr&&todos.length===0, todoNote:tkNote, hasTodoNote:!!tkNote, quick,
       tkAlerts, noTkAlerts:tkAlerts.length===0, tkAlertEmpty:tkErr||(!tc?'正在读取工单…':'没有逾期或等回复的工单。'),
       bellDot:bellN>0, bellAria:bellN>0?('通知：'+(tc.fresh?tc.fresh+' 张新工单':'')+(tc.fresh&&tc.waiting?'，':'')+(tc.waiting?tc.waiting+' 封学员来信等回复':'')):'通知与公告',
       kbCats, recentViews, noRecentViews:recentViews.length===0, annTop:annList.slice(0,3), annAllList:annList, annCount:String(annList.length),

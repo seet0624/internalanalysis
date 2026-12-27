@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>未提交订单提醒 · 提醒服务中心</title>
-<script src="../../hq/auth.js?v=20261227a" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261227d" data-nobadge></script>
 <script src="../../hq/update.js?v=20261225a"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script>
@@ -13,7 +13,7 @@ if (window.top === window) { if (HQAuth.session()) location.replace('../#notice'
 else { document.documentElement.setAttribute('data-in', ''); window.addEventListener('storage', function (e) { if (e.key === 'hq-theme') document.documentElement.setAttribute('data-theme', HQAuth.theme()); }); }
 </script>
 <link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
-<link rel="stylesheet" href="../../hq/gold.css?v=20261227a">
+<link rel="stylesheet" href="../../hq/gold.css?v=20261227d">
 <style>:root{--g-kai:"Noto Serif SC Web","Songti SC","SimSun",serif;--g-brush:var(--g-kai)}
 /* 两页同一套：标题宋体，内文和按钮黑体（跟门户、邮件工单一样） */
 :is(.in-hero h1,.set h2){font-family:var(--g-kai)}:root :is(.btn.primary,.btn.pri,.g-btn3d,.gn-acts button){font-family:var(--sans);font-weight:600}</style>
@@ -159,7 +159,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     <p class="in-crumb"><b>业务功能</b> / 提醒服务中心</p>
     <h1>提醒服务中心</h1>
     <p class="lead">照服务中心分好还没处理的订单，提醒他们尽快完成。</p>
-    <div class="in-foot"><span class="chip" id="bridge">正在连线…</span><span>一天最多寄 100 个收件人（回信也算），超过的明天自动接着寄。对方回信会进「邮件工单」</span></div>
+    <div class="in-foot"><span class="chip" id="bridge"><i class="g-w g-w2" aria-hidden="true"></i>正在连线…</span><span>一天最多寄 100 个收件人（回信也算），超过的明天自动接着寄。对方回信会进「邮件工单」</span></div>
   </section>
 
   <!-- 两个分页各自是一个网页（orders/、notice/），由门户切换；放好的文件、写好的字都会留着 -->
@@ -437,8 +437,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     if (!f) return;
     if (!/\.xlsx?$/i.test(f.name)) return fail('请选 .xls 或 .xlsx 文件（后台导出的「订单列表」）。');
     if (!window.XLSX) return fail('读 Excel 的程序还没载入，请等几秒再试。');
-    var turn = state.turn = (state.turn || 0) + 1, rows;
-    f.arrayBuffer().then(function (buf) {
+    var turn = state.turn = (state.turn || 0) + 1, rows, up = gUp([f], '正在读取');
+    up.step(0, 1, '正在读取、找出超期的单').then(function () { return f.arrayBuffer(); }).then(function (buf) {
       var b = new Uint8Array(buf), sheets, bad = '文件坏了，或不是真的 Excel。请重新从后台导出「订单列表」。';
       if (!(b[0] === 0xd0 && b[1] === 0xcf) && !(b[0] === 0x50 && b[1] === 0x4b)) throw new Error(bad);   // 网页改名的假 .xls 会把长订单号读错
       try {
@@ -446,13 +446,14 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
         sheets = wb.SheetNames.map(function (n) { var ws = Orders.fixNumbers(wb.Sheets[n], XLSX), as = function (raw) { return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', blankrows: true, raw: raw }); }; return { name: n, text: as(false), raw: as(true) }; });
       } catch (e) { throw new Error(bad); }
       rows = Overdue.slim(sheets);   // 不对的文件在这里就挡下来，不动画面
+      if (dirty()) up.end();
       return dirty() ? HQAuth.ask('下面正在写的内容、勾好的中心会换成这个文件的超期提醒。', { title: '换成超期提醒？', ok: '换掉', cancel: '先不要' }) : true;
     }).then(function (yes) {
-      if (!yes || turn !== state.turn) return;
-      if (state.busy) return fail('正在寄出，等寄完再放文件。');
+      if (!yes || turn !== state.turn) return up.end();
+      if (state.busy) { up.end(); return fail('正在寄出，等寄完再放文件。'); }
       state.rows = rows; state.copied = {}; state.hand = {}; state.values = {}; state.files = []; $('grace').value = Overdue.GRACE; $('odName').textContent = f.name; $('odPick').textContent = '换一个文件'; $('odPick').classList.remove('primary'); $('odDrop').classList.add('has'); $('odClear').hidden = false;
-      useFile(true); renderFiles();
-    }).catch(function (e) { fail('这个文件读不了：' + e.message); });
+      useFile(true); renderFiles(); up.ok('读好了：' + state.od.centers.length + ' 个服务中心有超期的单');
+    }).catch(function (e) { up.end(); fail('这个文件读不了：' + e.message); });
   }
   function useFile(fresh) {
     var n = $('grace').value;
@@ -575,7 +576,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     var ok = 0; lock();
     jobs.reduce(function (p, x) {
       return p.then(function () {
-        $('odMail').textContent = '正在寄 ' + (ok + 1) + '／' + jobs.length + '…';
+        gWait($('odMail'), 9, '正在寄 ' + (ok + 1) + '／' + jobs.length + '…');
         return post('超期订单提醒（照订单列表，1 个中心）', x.items, x.files).then(function (nid) { ok++; sentOne(x.center.id, x.orders.map(function (o) { return o.no; }), nid); });
       });
     }, Promise.resolve()).then(function () { return ''; }, function (e) { return e; }).then(function (e) {
@@ -662,7 +663,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     if (!byFile()) return send();
     // 照文件寄：先重读寄出纪录，同事刚寄过的不要再寄一次
     var before = Object.keys(state.picked).join();
-    $('send').textContent = '正在核对寄出纪录…'; var letter = $('subj').value + '\n' + $('body').value, od = state.od;
+    gWait($('send'), 9, '正在核对寄出纪录…'); var letter = $('subj').value + '\n' + $('body').value, od = state.od;
     checkSent(pickedList()).then(function () {
       renderDraft();
       if (Object.keys(state.picked).join() !== before) return fail('勾选变了（有中心刚刚寄过，或你自己改了）。请再看一次，再按寄出。');
@@ -697,7 +698,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     HQAuth.ask(one ? '会由 Gmail 寄给 ' + names[0] + '。\n主旨：' + d.items[0].subject + '\n订单：' + went[one.center.id].slice(0, 6).join('、') + (one.orders.length > 6 ? ' 等 ' + one.orders.length + ' 单' : '') + '\n附件：' + atts.map(function (f) { return f.name; }).join('、') + '\n\n寄出后收不回来。'
       : '会由 Gmail 寄给这 ' + names.length + ' 个服务中心，每个中心一封' + (atts.length ? '，每个中心都会收到这些文件：' + atts.map(function (f) { return f.name; }).join('、') : '') + '：\n' + names.join('、') + '\n\n寄出后收不回来。', { title: one ? '寄邮件给这个中心？' : '确定寄出通知？', ok: '寄出' }).then(function (yes) {
       if (!yes || state.busy) return;
-      lock(); $('send').textContent = '正在上传…';
+      lock(); gWait($('send'), 9, '正在上传…');
       return post(file ? '超期订单提醒（照订单列表，' + d.items.length + ' 个中心）' : $('subj').value.trim(), d.items, atts).then(function (nid) {
         done();
         if (file) Object.keys(went).forEach(function (id) { sentOne(id, went[id], nid); });

@@ -458,6 +458,23 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     await p.context().route(/rpc\/mail_notice_queue/, async r => { if (r.request().method() === 'POST') { await p.evaluate(() => localStorage.removeItem('sb-xmtljgxdzhrptsazklls-auth-token')); } return r.fallback(); });
     await f.locator('#odFile').setInputFiles({ name: '订单列表.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from(X.write(wb, { type: 'buffer', bookType: 'biff8' })) }); await f.locator('#od').waitFor(); await all.click(); await dlg.locator('.gn-ok').click(); await f.locator('dialog[open]', { hasText: '停下来' }).waitFor({ timeout: 8000 }).catch(() => {}); const ex = await dlg.innerText().catch(() => ''); ok('寄到一半登入过期：讲寄了几封、剩哪些', /排好了 1 封/.test(ex) && /重新登入/.test(ex) && /A300002、A300003/.test(ex), ex);
   });
+  test('等待和上传的动画：真的做到第几个、没成功不说好了', async () => {
+    const p = await open('tech/', 'dongfangcs'), card = p.locator('.g-upc'), txt = () => card.locator('small').innerText(), pct = () => card.locator('em').innerText();
+    for (let n = 1; n <= 9; n++) { ok('第 ' + n + ' 款转圈：图档在、会跟「减少动态」停', /prefers-reduced-motion/.test(await p.evaluate(u => fetch(u).then(r => r.ok ? r.text() : ''), '../hq/ld/' + n + '.svg'))); }
+    await p.evaluate(() => { const f = (n, k) => new File([new Uint8Array(k)], n); window.J = gUp([f('<b>假.xlsx', 2048), f('b.xlsx', 1024)], '正在审核'); });
+    ok('文件名只当文字、写大小、还不知道进度就不写百分比', /<b>假\.xlsx 等 2 个文件/.test(await card.locator('.m > b').innerText()) && /3 KB · 正在审核/.test(await txt()) && await pct() === '');
+    await p.evaluate(() => J.step(1, 2, '第 2 / 2 个')); ok('做完一个：50%', await pct() === '50%' && /第 2 \/ 2 个/.test(await txt()), await pct()); await p.evaluate(() => J.step(0, 1, '只有一个')); ok('只有一个文件：不写 0%', await pct() === '');
+    ok('不挡按钮', await card.evaluate(e => getComputedStyle(e).pointerEvents) === 'none'); await p.evaluate(() => J.end()); ok('没成功：直接收掉', await card.count() === 0); ok('没有文件：不跳', await p.evaluate(() => { gUp([], 'x').ok('x'); return !document.querySelector('.g-upc'); }));
+    const wb = new (require('../vendor/exceljs.min.js').Workbook)(), bad = Buffer.from('不是 Excel'), up = () => p.locator('#pick'); wb.addWorksheet('Sheet1').addRows([['序号', '订单编号', '会员姓名', '使用人姓名', '商品标题', '备注'], [1, 'F1', '假甲', '假甲', '假商品', ''], [2, 'F2', '假乙', '假乙', '假商品', '']]);
+    const good = Buffer.from(await wb.xlsx.writeBuffer()), X = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; await p.evaluate(() => { window.seen = []; new MutationObserver(() => { const e = document.querySelector('.g-upc em'), t = document.querySelector('.g-upc small'); if (t) seen.push((e.textContent || '-') + ' ' + t.textContent); }).observe(document.body, { subtree: true, childList: true, characterData: true }); });
+    await up().setInputFiles([1, 2, 3, 4].map(i => ({ name: '假技术单 ' + i + '.12.2026.xlsx', mimeType: X, buffer: good }))); await p.locator('.g-upc.ok').waitFor({ timeout: 20000 }); const seen = await p.evaluate(() => seen);
+    ok('技术单：照真的第几个算', ['0%', '25%', '50%', '75%'].every((x, i) => seen.some(t => t.startsWith(x) && t.includes('正在审核第 ' + (i + 1) + ' / 4 个'))), [...new Set(seen)]); ok('技术单：最后说几张里几张没问题', /审核完成：\d+ 张里 \d+ 张没问题（\d+%）/.test(await txt()), await txt());
+    await p.locator('.g-upc').waitFor({ state: 'detached', timeout: 8000 }); ok('过几秒自己收掉', true);
+    const o = await open('handbook/#orders'), f = o.frameLocator('iframe[src*="orders"]'), c2 = f.locator('.g-upc'), dlg = f.locator('dialog.g-notice[open]'), bad2 = () => f.locator('#file').setInputFiles({ name: '假.xlsx', mimeType: X, buffer: bad });
+    await bad2(); await dlg.waitFor(); ok('读不懂的文件：收掉、只讲原因，不会打勾', await c2.count() === 0);
+    await o.keyboard.press('Escape'); await dlg.waitFor({ state: 'detached' }); await f.locator('body').evaluate(() => { HTMLElement.prototype.showPopover = () => { throw new Error('假的坏掉'); }; }); await bad2(); await dlg.waitFor(); ok('动画坏掉：文件照样读，也不会留一张卡在画面上', /读不懂|找不到/.test(await dlg.innerText()) && await c2.count() === 0);
+  });
+
   test('未提交订单提醒：订单列表，人手勾的不被盖掉、不漏不重寄', async () => {
     const X = require('../vendor/xlsx.full.min.js'), ago = n => { const d = new Date(Date.now() - n * 864e5), z = v => ('0' + v).slice(-2); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' 09:00:00'; };
     const HD = ['订单编号', '会员姓名', '服务中心编号', '服务中心名称', '商品标题', '财务审核时间'], code = i => 'A2000' + ('0' + i).slice(-2);
