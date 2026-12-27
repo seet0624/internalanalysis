@@ -212,6 +212,7 @@ dialog.ed::backdrop{background:rgba(10,14,24,.6)}
 
   // 新增、修改、停用、启用、还原都用这一个窗
   function edit(r, data, note, action) {
+    if (busy) return toast('上一个还在处理，请等一下');   // 换分页会画出新的按钮，这里再挡一次
     action = action || (r ? 'edit' : 'add'); var d = data || r || { category: '', title: '', body: '' }, flip = action === 'off' || action === 'on';
     editing = { action: action, side: side, rule: r ? r.id : null, version: r ? r.version : null, key: newKey() };
     $('edNow').hidden = true;
@@ -225,13 +226,17 @@ dialog.ed::backdrop{background:rgba(10,14,24,.6)}
   function typed() { return ['fC', 'fT', 'fB', 'fR'].map(function (k) { return $(k).value; }).join('\n\n'); }
   function dirty() { return $('ed').open && editing && typed() !== editing.was; }
   function next(x) { return !/已经存到/.test(x.message) ? '' : (boss ? '。请先把字复制起来，关掉这个窗，再打开那条规则修改。' : '。请先把字复制起来，关掉这个窗，到「等老板批准」收回那一个，再重新提。'); }
-  function say(t) { $('edE').textContent = t; $('edE').hidden = false; if (!$('ed').open) $('ed').showModal(); }   // 浏览器挡不住第二次 Esc：窗被关了就再打开，字和说明都还在
+  function say(t) { $('edE').textContent = t; $('edE').hidden = false; }
+  function bye() { editing = null; $('ed').close(); }
+  // 浏览器挡不住连按 Esc：不是我们自己关的（bye），又在送出中、有写字、或可能已经存到，就再打开
+  $('ed').addEventListener('close', function () { if (!editing || $('ed').open || !(busy || editing.tried || typed() !== editing.was)) return;
+    document.querySelectorAll('dialog.g-notice[open]').forEach(function (n) { n.close('close'); }); $('ed').showModal(); });   // 还开着的「不改了？」先收掉（等于继续写），不然会被压在下面、按不到
   $('edF').onsubmit = function (e) {
     e.preventDefault(); if (busy) return; work(true); $('edE').hidden = true; var label = $('edOk').textContent; $('edOk').textContent = '处理中…'; try { if (!boss) localStorage.setItem('rules-name', $('fN').value.trim()); } catch (x) {}
     call('rpc/hq_rule_propose', { p_side: editing.side, p_rule: editing.rule, p_action: editing.action, p_data: { category: $('fC').value, title: $('fT').value, body: $('fB').value }, p_version: editing.version, p_note: $('fR').value, p_name: $('fN').value, p_key: editing.key }, function (j) { return j && j.id && /^(pending|approved|rejected|withdrawn)$/.test(j.status); })
       .then(function (j) {   // 重送时回的是那一笔现在的状态，照实说
         if (j.status === 'rejected' || j.status === 'withdrawn') { editing.tried = true; editing.key = newKey(); load(); return say(j.status === 'rejected' ? '上一次其实已经送到了，老板看过，没有批准。你写的字还在，要改了再送也可以。' : '上一次其实已经送到了，后来收回了。你写的字还在，要再送也可以。'); }
-        $('ed').close(); toast(j.status === 'approved' ? '已经生效，也留了记录' : '已送给老板，批准后生效'); load();
+        bye(); toast(j.status === 'approved' ? '已经生效，也留了记录' : '已送给老板，批准后生效'); load();
       }, function (x) {
         if (!x.sure || /已经存到/.test(x.message)) editing.tried = true;   // 可能已经存到：关窗时要重新读一次、提醒他看
         if (!x.sure) return say(x.message + '，不确定有没有存到。请再按一次「' + label + '」：已经存到的话不会变两条。');
@@ -244,7 +249,7 @@ dialog.ed::backdrop{background:rgba(10,14,24,.6)}
       })   // 失败：窗不关，写好的字还在
       .then(function () { $('edOk').textContent = label; work(false); });
   };
-  function shut() { if (busy) return toast('正在送出，请等一下'); var tried = editing && editing.tried; if (!dirty() && !tried) return $('ed').close(); HQAuth.ask(tried ? '上一次可能已经存到了。关掉以后请先看「' + (boss ? '修改记录' : '等老板批准') + '」有没有，没有再重新写，才不会变两条。' : '写好的内容不会留着。', { title: tried ? '关掉这个窗？' : '不改了？', ok: tried ? '关掉' : '不改了', cancel: '继续写' }).then(function (y) { if (!y) return; $('ed').close(); if (tried) { tab = boss ? 'log' : 'wait'; $('find').value = ''; draw(); load(); } }); }
+  function shut() { if (busy) return toast('正在送出，请等一下'); var tried = editing && editing.tried; if (!dirty() && !tried) return bye(); HQAuth.ask(tried ? '上一次可能已经存到了。关掉以后请先看「修改记录」有没有，没有再重新写，才不会变两条。' : '写好的内容不会留着。', { title: tried ? '关掉这个窗？' : '不改了？', ok: tried ? '关掉' : '不改了', cancel: '继续写' }).then(function (y) { if (!y) return; bye(); if (tried) { tab = 'log'; $('find').value = ''; draw(); load(); } }); }
   addEventListener('beforeunload', function (e) { if (dirty() || busy) { e.preventDefault(); e.returnValue = ''; } });
   $('edX').onclick = shut; $('ed').addEventListener('cancel', function (e) { e.preventDefault(); shut(); });
   $('add').onclick = function () { edit(); }; $('find').oninput = draw;
