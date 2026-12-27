@@ -271,6 +271,7 @@ p{margin:0}
     MG.files = TechMerge.order(MG.files); MG.names = {};
     await up.step(fl.length, many, '正在分类、合并');
     var gen = MG.gen + 1; await refresh();
+    if (age !== MG.age) return up.end();   // 合并时按了「全部清空」
     if (swap.length) toast('同名的已经换成新的：' + swap.join('、'));
     if (!fl.length) return up.end();
     var fail = MG.groups.filter(function (g) { return g.error; }).length;
@@ -300,8 +301,9 @@ p{margin:0}
     MG.cls = TechMerge.classify(MG.files, MG.kinds);
     // 已经合成好的（总）表照原样放进 zip，不再合一次；其他二次命名同一天的合成一份
     var totals = MG.cls.rename.filter(function (f) { return TechMerge.isTotal(f.name); });
+    // 先抄下当时的内容：合到一半换新的，不会一半新一半旧
     MG.groups = TechMerge.groupByDate(MG.cls.rename.filter(function (f) { return !TechMerge.isTotal(f.name); }))
-      .map(function (g) { return { date: TechMerge.iso(g.date), files: g.files, result: null, error: '' }; })
+      .map(function (g) { return { date: TechMerge.iso(g.date), files: g.files.map(function (f) { return { name: f.name, buffer: f.buffer }; }), result: null, error: '' }; })
       .concat(totals.map(function (f) { return { date: TechMerge.iso(TechMerge.fileDate(f.name)), files: [f], total: true, error: '', result: { name: f.name, buffer: f.buffer, count: TechMerge.totalCount(f.name), notes: [] } }; }))
       .sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : 1; });   // 日期先后
     var totalDays = totals.map(function (f) { return TechMerge.iso(TechMerge.fileDate(f.name)); });
