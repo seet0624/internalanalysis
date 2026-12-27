@@ -286,13 +286,13 @@ export const live = {
   removeTask: ready((id: string) => { if (isCloud()) push('tasks', 'delete', {}, id); commit({ ...all, tasks: all.tasks.filter((x) => x.id !== id) }); }),
 
   // ---------- 老板派任务 ----------
-  createMission: async (m: { title: string; brief: string; kind: MissionKind; priority: Ticket['priority']; teams: string[]; scope: Scope }, by: string): Promise<Mission | null> => {
+  createMission: async (m: { title: string; brief: string; kind: MissionKind; priority: Ticket['priority']; teams: string[]; assignees?: string[]; scope: Scope }, by: string): Promise<Mission | null> => {
     if (all.mode === 'connecting') await new Promise<void>((res) => queue.push(res));
     const id = newId(), now = Date.now();
-    let mission: Mission = { id, no: 'M-' + String(all.missions.length + 1).padStart(3, '0'), ...m, status: 'new', assignees: [], links: [], reviewRound: 0, createdBy: by, createdAt: now, updatedAt: now };
+    let mission: Mission = { id, no: 'M-' + String(all.missions.length + 1).padStart(3, '0'), ...m, status: 'new', assignees: m.assignees ?? [], links: [], reviewRound: 0, createdBy: by, createdAt: now, updatedAt: now };
     if (isCloud()) {
       const { data, error } = await cloud().from('missions')
-        .insert({ id, title: m.title, brief: m.brief, kind: m.kind, priority: m.priority, teams: m.teams, scope: m.scope, created_by: by })
+        .insert({ id, title: m.title, brief: m.brief, kind: m.kind, priority: m.priority, teams: m.teams, assignees: m.assignees ?? [], scope: m.scope, created_by: by })
         .select().single();
       if (error || !data) { window.dispatchEvent(new CustomEvent('live-error', { detail: error?.message ?? '派任务失败' })); return null; }
       mission = mapMission(data as Row);

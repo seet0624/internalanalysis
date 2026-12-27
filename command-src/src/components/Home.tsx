@@ -1,19 +1,17 @@
-// 老板首页（简化版，照 mockup）：上面 Logo + 部门分页；最显眼的是「交给 AI 团队一个任务」；
-// 下面左边是这个部门的 3D 办公室，右边是正在做的任务（6 步走到哪、计时、谁在做、停止）。
-// 其他功能（功能、任务管理、知识库……）收进左上角的选单。
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ClipboardCheck, FileSpreadsheet, Package, Menu, Square } from 'lucide-react';
+// 老板首页「AI 中枢」：上面 Logo + 部门分页 + 数字；中间 AI 成员围着核心转；左边 AI 之间说了什么；
+// 右边是点到的那位 AI 的工作台（交代工作、看成果）；下面是过去 24 小时。其他功能在左上角的选单。
+import { useEffect, useMemo, useState } from 'react';
+import { ClipboardCheck, FileSpreadsheet, Package, Menu } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useAgo, useLang } from '../lib/i18n';
-import { live, useLive, MISSION_STEPS, type Mission, type MissionEventKind } from '../lib/live';
+import { useLive, type Mission, type MissionEventKind } from '../lib/live';
 import { CORE_DEPTS } from '../lib/company';
 import { avatarUrl } from '../lib/look';
-import { STATUS_COLOR } from '../scene/status';
-import { Scene } from '../scene/Scene';
-import { ACTIVE, CAPTION, elapsed, short, sortedDepts } from './OfficeHUD';
+import { short, sortedDepts } from './OfficeHUD';
+import { Hub, Timeline, colorOf, type HubLine } from './Hub';
+import { AgentCard, isOpen, nextRound, waitsBoss } from './AgentCard';
 import { cn } from '../lib/cn';
 
-const TARGETS = ['review', 'cs', 'uiux', 'tech', 'techsup'];   // 「交给」可以选的部门（不选 = AI CEO 决定）
 
 export function HomeHeader({ onMenu }: { onMenu: () => void }) {
   const s = useStore();
@@ -29,17 +27,18 @@ export function HomeHeader({ onMenu }: { onMenu: () => void }) {
         <img src="../hq/brand/shuyi-logo-64.png" alt="" width={28} height={28} className="size-7" />数易 · AI 指挥中心
       </div>
       <nav aria-label="部门" className="order-last flex w-full min-w-0 items-center gap-1 overflow-x-auto md:order-none md:w-auto md:flex-1 md:flex-wrap">
+        <button type="button" aria-pressed={s.hub} onClick={() => { s.setHub(true); s.setSection('overview'); }} className={cn('h-9 shrink-0 rounded-lg px-3.5 text-sm transition-colors', s.hub ? 'bg-[#2A303C] font-bold text-white' : 'text-[#9AA7BD] hover:text-white')}>核心循环</button>
         {core.map((d) => {
-          const on = d.id === s.room;
+          const on = !s.hub && d.id === s.room;
           return (
             <button key={d.id} type="button" aria-pressed={on} onClick={() => go(d.id)}
               className={cn('h-9 shrink-0 rounded-lg px-3.5 text-sm transition-colors', on ? 'bg-[#2A303C] font-bold text-white' : 'text-[#9AA7BD] hover:text-white')}>
-              {short(tr(d.name))}<span className="num ml-1.5 text-xs text-[#9AA7BD]">{s.model.people.filter((p) => p.dept === d.id).length}</span>
+              {short(tr(d.name))}<span className="num ml-1.5 text-xs text-[#9AA7BD]">{s.model.people.filter((p) => p.dept === d.id && p.type === 'ai').length}</span>
             </button>
           );
         })}
         {rest.length > 0 && (
-          <select aria-label="其他部门" value={core.some((d) => d.id === s.room) ? '' : s.room} onChange={(e) => e.target.value && go(e.target.value)}
+          <select aria-label="其他部门" value={s.hub || core.some((d) => d.id === s.room) ? '' : s.room} onChange={(e) => e.target.value && go(e.target.value)}
             className="h-9 shrink-0 rounded-lg border border-[#343B49] bg-transparent px-2 text-sm text-[#9AA7BD]">
             <option value="">其他部门…</option>
             {rest.map((d) => <option key={d.id} value={d.id}>{tr(d.name)}</option>)}
@@ -56,104 +55,6 @@ export function HomeHeader({ onMenu }: { onMenu: () => void }) {
   );
 }
 
-function TaskBox() {
-  const s = useStore();
-  const { tr } = useLang();
-  const [text, setText] = useState('');
-  const [to, setTo] = useState('');
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const title = text.trim();
-    if (!title || busy) return;
-    setBusy(true);
-    const teams = to ? [to] : [];
-    const m = await live.createMission({ title, brief: title, kind: 'general', priority: 'medium', teams, scope: s.model.departments.find((d) => d.id === to)?.floor === '2F' ? '2F' : 'company' }, 'ceo-01');
-    setBusy(false);
-    if (m) { setText(''); s.flash(`已派出 ${m.no}，AI 团队每小时 :35 接手`); }
-  };
-  const chip = (on: boolean) => cn('h-8 rounded-full border px-3 text-[13px] transition-colors', on ? 'border-[#1A73E8] bg-[#1A73E8]/20 text-white' : 'border-[#343B49] text-[#C8D0DC] hover:border-[#5F6B80]');
-  return (
-    <form onSubmit={submit} aria-label="派任务" className="flex flex-col gap-3 rounded-2xl border border-[#2A303C] bg-[#161A21]/90 p-4 backdrop-blur md:p-5">
-      <label htmlFor="home-task" className="text-sm text-[#9AA7BD]">交给 AI 团队一个任务</label>
-      <div className="flex flex-wrap gap-3">
-        <input id="home-task" value={text} onChange={(e) => setText(e.target.value)} placeholder="例如：把客服话术改得更亲切，审核部看过再上线"
-          className="h-[52px] min-w-0 flex-[999_1_420px] rounded-xl border border-[#343B49] bg-[#0F1217] px-4 text-base text-[#E8EAED] placeholder:text-[#6B7385] focus:border-[#1A73E8] focus:outline-none" />
-        <button type="submit" disabled={!text.trim() || busy} className="h-[52px] flex-[1_1_140px] rounded-xl bg-[#1A73E8] text-base font-bold text-white disabled:opacity-50">{busy ? '派出中…' : '派出去'}</button>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#9AA7BD]">
-        交给：
-        <button type="button" aria-pressed={!to} onClick={() => setTo('')} className={chip(!to)}>AI CEO 决定</button>
-        {TARGETS.map((id) => {
-          const d = s.model.departments.find((x) => x.id === id);
-          return d && <button key={id} type="button" aria-pressed={to === id} onClick={() => setTo(id)} className={chip(to === id)}>{short(tr(d.name))}</button>;
-        })}
-      </div>
-    </form>
-  );
-}
-
-// 6 步：做完 / 正在做 / 还没到（退回修改 = 回到「团队执行」）
-const ORDER = MISSION_STEPS.map((x) => x.key);
-function ActiveTask({ mission }: { mission?: Mission }) {
-  const s = useStore();
-  const { tr, t } = useLang();
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id); }, []);
-  if (!mission) {
-    return (
-      <section aria-label="进行中的任务" className="flex flex-col gap-2 rounded-2xl border border-[#2A303C] bg-[#161A21]/90 p-5 text-center backdrop-blur">
-        <p className="text-base font-semibold">目前没有进行中的任务</p>
-        <p className="text-sm text-[#9AA7BD]">在上面写一个任务交给 AI 团队，这里会显示它走到哪一步、谁在做。</p>
-      </section>
-    );
-  }
-  const cur = ORDER.indexOf(mission.status === 'rework' ? 'executing' : mission.status);
-  const crew = mission.assignees.map((id) => s.model.people.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p);
-  const stop = () => {
-    if (!confirm(`停止任务 ${mission.no}「${mission.title}」？\n任务会标成「已取消」。`)) return;
-    live.setMissionStatus(mission.id, 'cancelled', 'ceo-01', '老板在首页按了「停止」。');
-    s.flash(`已停止 ${mission.no}`);
-  };
-  return (
-    <section aria-label="进行中的任务" className="flex flex-col gap-4 rounded-2xl border border-[#2A303C] bg-[#161A21]/90 p-5 backdrop-blur">
-      <div className="flex items-start justify-between gap-2 pr-8">
-        <div className="min-w-0">
-          <div className="text-xs text-[#9AA7BD]">进行中 · {mission.no}</div>
-          <div className="mt-0.5 truncate text-base font-bold">{mission.title}</div>
-        </div>
-        <span className="num font-mono text-sm text-[#C8D0DC]" title="从派任务到现在">{elapsed(now - mission.createdAt)}</span>
-      </div>
-      <ol className="flex flex-col gap-2.5">
-        {MISSION_STEPS.map((st, i) => {
-          const done = i < cur || mission.status === 'done', on = i === cur && mission.status !== 'done';
-          return (
-            <li key={st.key} className="flex items-center gap-2.5 text-sm" aria-current={on ? 'step' : undefined}>
-              <span className={cn('size-3 shrink-0 rounded-full', done ? 'bg-[#81C995]' : on ? 'bg-[#1A73E8] shadow-[0_0_0_4px_rgba(26,115,232,.3)]' : 'border-2 border-[#3C4352]')} />
-              <span className={cn('flex-1', !done && !on && 'text-[#6B7385]')}>{st.label}{on && mission.status === 'rework' && '（退回修改）'}</span>
-              <span className="text-xs text-[#9AA7BD]">{st.who}</span>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="flex flex-col gap-2.5 border-t border-[#2A303C] pt-3.5">
-        <div className="text-xs text-[#9AA7BD]">谁在做</div>
-        {crew.length === 0 && <p className="text-sm text-[#9AA7BD]">等 AI CEO 分工</p>}
-        {crew.slice(0, 6).map((p) => (
-          <button key={p.id} type="button" onClick={() => s.selectPerson(p.id)} className="flex items-center gap-2.5 rounded-lg text-left text-sm hover:bg-white/5">
-            <img src={avatarUrl(p, 56)} alt="" className="size-7 rounded-lg" />
-            <span className="min-w-0 flex-1 truncate">{tr(p.name)}{p.type === 'ai' && <span className="ml-1.5 text-[11px] text-[#7CF0FF]">AI</span>}</span>
-            <span className="text-xs" style={{ color: STATUS_COLOR[p.status] }}>{t(`st_${p.status}`)}</span>
-          </button>
-        ))}
-        {crew.length > 6 && <p className="text-xs text-[#9AA7BD]">还有 {crew.length - 6} 位</p>}
-      </div>
-      <button type="button" onClick={stop} className="h-10 rounded-xl border border-[#5C2B29] text-sm text-[#F28B82] hover:bg-[#5C2B29]/30"><Square className="mr-1.5 inline size-3 fill-current" />停止这个任务</button>
-    </section>
-  );
-}
-
-// 首页：整个画面就是办公室（全屏 3D）；派任务框浮在上面、进行中的任务浮在右边（手机可以收起来）
 // AI 互动：AI 员工之间真的交换的讯息（任务流程每一步 + 任务讨论），谁 → 谁、说了什么，即时更新
 const KIND: Partial<Record<MissionEventKind, { verb: string; to?: string }>> = {
   created: { verb: '派了任务', to: 'AI CEO' }, plan: { verb: '交计划', to: '审核部' }, assign: { verb: '分工', to: '团队' },
@@ -161,12 +62,12 @@ const KIND: Partial<Record<MissionEventKind, { verb: string; to?: string }>> = {
   progress: { verb: '回报进度', to: 'Aria' }, result: { verb: '交成果', to: '审核部' }, accept: { verb: '验收通过', to: '老板' },
   reject: { verb: '退回重做', to: '团队' }, comment: { verb: '留言' }, status: { verb: '改状态' }
 };
-function AIFeed() {
+function AIFeed({ onPick }: { onPick: (id: string) => void }) {
   const s = useStore();
   const { tr } = useLang();
   const ago = useAgo();
   const { events, chat, missions, mode } = useLive();
-  const [open, setOpen] = useState(() => window.innerWidth >= 1024);
+  const [open, setOpen] = useState(true);
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(id); }, []);
   const items = useMemo(() => {
@@ -189,7 +90,7 @@ function AIFeed() {
     return <button type="button" onClick={() => setOpen(true)} className="pointer-events-auto self-start rounded-full border border-[#2A303C] bg-[#161A21]/90 px-4 py-2 text-sm backdrop-blur">AI 互动 ▸</button>;
   }
   return (
-    <section aria-label="AI 互动" className="pointer-events-auto flex max-h-full w-full max-w-[340px] flex-col rounded-2xl border border-[#2A303C] bg-[#161A21]/90 backdrop-blur">
+    <section aria-label="AI 互动" className="pointer-events-auto flex max-h-full w-full flex-col rounded-2xl border border-[#1E2C4C] bg-[#0A101F]/90">
       <div className="flex items-center justify-between px-4 pb-2 pt-3">
         <strong className="text-sm">AI 互动</strong>
         <button type="button" onClick={() => setOpen(false)} aria-label="收起 AI 互动" className="grid size-8 place-items-center rounded-lg text-[#9AA7BD] hover:bg-white/10">×</button>
@@ -201,7 +102,7 @@ function AIFeed() {
             const p = s.model.people.find((q) => q.id === x.from);
             return (
               <li key={x.id}>
-                <button type="button" disabled={!p} onClick={() => p && s.selectPerson(p.id)} className="flex w-full gap-2.5 rounded-lg p-1.5 text-left enabled:hover:bg-white/5">
+                <button type="button" disabled={p?.type !== 'ai'} onClick={() => p && onPick(p.id)} className="flex w-full gap-2.5 rounded-lg p-1.5 text-left enabled:hover:bg-white/5">
                   {p ? <img src={avatarUrl(p, 56)} alt="" className="size-7 shrink-0 rounded-lg" /> : <span className="size-7 shrink-0 rounded-lg bg-[#2A303C]" />}
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-baseline gap-x-1.5 text-[13px]">
@@ -223,43 +124,51 @@ function AIFeed() {
   );
 }
 
+// 核心循环：派任务 → 规划 → 看计划 → 执行 → 审核 → 验收，再回到规划（跟每小时那一轮的流程一样）
+const LOOP = ['ceo-02', 'review-06', 'dev-22', 'uiux-70', 'claude-r0', 'techsup-r0', 'review-02', 'review-07'];
+const STAGES: { label: string; keys: Mission['status'][] }[] = [{ label: '规划', keys: ['new', 'planning'] }, { label: '看计划', keys: ['plan_review'] }, { label: '执行', keys: ['executing', 'rework'] }, { label: '验收', keys: ['result_review'] }];
+
 export function Home() {
   const s = useStore();
   const { tr } = useLang();
-  const { missions } = useLive();
-  const [panel, setPanel] = useState(() => window.innerWidth >= 768);
-  const dept = s.model.departments.find((d) => d.id === s.room);
-  // 右边显示：这个部门在做的任务；这个部门没有，就显示最新一个进行中的（刚派、还没分工的任务也看得到）
-  const mission = useMemo(() => {
-    const ids = new Set(s.model.people.filter((p) => p.dept === s.room).map((p) => p.id));
-    const open = missions.filter((x) => ACTIVE.includes(x.status)).sort((a, b) => b.updatedAt - a.updatedAt);
-    return open.find((x) => x.teams.includes(s.room) || x.assignees.some((a) => ids.has(a))) ?? open[0];
-  }, [missions, s.model.people, s.room]);
-  const mine = mission && (mission.teams.includes(s.room) || mission.assignees.some((a) => s.model.people.find((p) => p.id === a)?.dept === s.room));
+  const { missions, events, chat, reports, mode } = useLive();
+  const [picked, setPicked] = useState('ceo-02');
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 15000); return () => window.clearInterval(id); }, []);
+  // model 每分钟会重算一次；名单没变就沿用同一份，动画才不会每分钟跳一下
+  const ids = s.hub ? LOOP.filter((id) => s.model.people.some((p) => p.id === id)) : s.model.people.filter((p) => p.dept === s.room && p.type === 'ai').map((p) => p.id);
+  const key = ids.join();
+  const people = useMemo(() => key.split(',').map((id) => s.model.people.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (people.length && !people.some((p) => p.id === picked)) setPicked(people[0].id); }, [people]); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = missions.filter(isOpen), wait = open.filter((m) => waitsBoss(m, events)), busy = useMemo(() => new Set(missions.filter((m) => isOpen(m) && m.status !== 'new').flatMap((m) => ['ceo-02', ...m.assignees])), [missions]);
+  const doneToday = missions.filter((m) => m.status === 'done' && new Date(m.updatedAt).toDateString() === new Date(now).toDateString()).length;
+  const no = (id?: string) => missions.find((m) => m.id === id)?.no ?? '';
+  const lines = useMemo<HubLine[]>(() => [
+    ...events.map((e) => ({ id: 'e' + e.id, who: e.actor, text: e.text, t: e.t, tag: no(e.mission) || '任务' })),
+    ...chat.filter((m) => m.ch === 'mission' || m.ch === 'team').map((m) => ({ id: 'c' + m.id, who: m.from, text: m.text, t: m.t, tag: m.smallTalk ? '闲聊' : no(m.mission) || '对话' }))
+  ].filter((x) => x.who !== 'ceo-01' && Date.now() - x.t < 864e5).sort((a, b) => b.t - a.t).slice(0, 40), [events, chat, missions]); // eslint-disable-line react-hooks/exhaustive-deps
+  const marks = useMemo(() => events.map((e) => ({ id: e.id, t: e.t, label: `${no(e.mission)} ${KIND[e.kind]?.verb ?? ''}` })), [events, missions]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cur = s.model.people.find((p) => p.id === picked);
+  const pick = (id: string) => { const p = s.model.people.find((x) => x.id === id); if (!p || p.type !== 'ai') return; if (!ids.includes(id)) { if (LOOP.includes(id)) s.setHub(true); else s.setRoom(p.dept); } setPicked(id); };
+  const stat = (label: string, v: string | number, hot = false) => <div className="shrink-0"><dt className="text-xs text-[#8FA3C8]">{label}</dt><dd className={cn('num text-xl font-extrabold leading-tight', hot ? 'text-[#FF8E72]' : 'text-[#F8E3B0]')}>{v}</dd></div>;
   return (
-    <div className="relative h-full">
-      <div className="absolute inset-0"><Scene /></div>
-      <div className="pointer-events-none absolute inset-0 flex flex-col gap-3 p-3 md:p-5">
-        <div className="pointer-events-auto mx-auto w-full max-w-3xl"><TaskBox /></div>
-        <div className="flex min-h-0 flex-1 items-start justify-between gap-3">
-          <div className="flex h-full min-h-0 w-full min-w-0 max-w-[340px] flex-col justify-end"><AIFeed /></div>
-          {panel ? (
-            <div className="pointer-events-auto relative max-h-full w-full max-w-[340px] overflow-y-auto">
-              <button type="button" onClick={() => setPanel(false)} aria-label="收起任务面板" className="absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-lg text-[#9AA7BD] hover:bg-white/10">×</button>
-              <ActiveTask mission={mission} />
-            </div>
-          ) : (
-            <button type="button" onClick={() => setPanel(true)} className="pointer-events-auto rounded-full border border-[#2A303C] bg-[#161A21]/90 px-4 py-2 text-sm backdrop-blur">
-              {mission ? `进行中 · ${mission.no}` : '没有进行中的任务'} ▸
-            </button>
-          )}
+    <div className="flex h-full flex-col overflow-y-auto bg-[#050812] lg:overflow-hidden">
+      <dl className="flex shrink-0 items-center gap-x-7 gap-y-2 overflow-x-auto border-b border-[#1B2A4A] px-4 py-2.5 md:px-6">
+        <div className="flex shrink-0 items-center gap-2 rounded-md border border-[#234079] px-3 py-1.5 text-xs"><i className={cn('size-2 rounded-full', mode === 'cloud' ? 'animate-pulseDot bg-[#4F8DFF]' : 'bg-[#F5C451]')} />{mode === 'cloud' ? '云端连线中' : mode === 'local' ? '本机模式：请重新登入' : '连接中…'}</div>
+        {stat('AI 成员', s.model.people.filter((p) => p.type === 'ai' && (p.id === 'ceo-02' || CORE_DEPTS.includes(p.dept))).length)}
+        {stat('进行中', open.length)}{stat('今天完成', doneToday)}{stat('等你回话', wait.length, wait.length > 0)}{stat('下一轮', nextRound(now) + ' 分钟')}
+      </dl>
+      <div className="flex shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:shrink lg:flex-row">
+        <div className="relative order-3 hidden w-[290px] shrink-0 p-3 xl:order-none xl:flex"><AIFeed onPick={pick} /></div>
+        <div className="relative h-[62vh] min-h-[430px] shrink-0 lg:h-auto lg:min-h-0 lg:flex-1">
+          <Hub people={people} picked={picked} onPick={setPicked} busy={busy} lines={lines} />
+          <h1 className="pointer-events-none absolute left-4 top-3 text-2xl font-black tracking-wide text-[#F8E3B0] md:left-6">AI <span className="text-[#4F8DFF]">中枢</span><small className="mt-0.5 block text-[13px] font-normal tracking-normal text-[#A9BADB]">{s.hub ? '核心循环' : short(tr(s.model.departments.find((d) => d.id === s.room)!.name))} · {people.length} 位 AI</small></h1>
+          {!people.length && <p className="absolute inset-0 grid place-items-center text-sm text-[#A9BADB]">这个部门没有 AI 成员</p>}
+          <ol aria-label="任务走到哪一步" className="pointer-events-none absolute inset-x-4 bottom-2 mx-auto flex max-w-xl gap-1.5">{STAGES.map((x) => { const c = open.filter((m) => x.keys.includes(m.status)).length; return <li key={x.label} className={cn('flex-1 border-t-2 pt-1 text-center text-[13px]', c ? 'border-[#4F8DFF] font-bold text-white' : 'border-[#22345C] text-[#8FA3C8]')}>{x.label}{c > 0 && <span className="num ml-1 text-[#F5C451]">{c}</span>}</li>; })}</ol>
         </div>
-        <p className="mx-auto flex items-center gap-2 rounded-full bg-[#12151B]/85 px-4 py-1.5 text-xs backdrop-blur sm:text-sm">
-          <span className={cn('size-2 rounded-full', mine ? 'animate-pulseDot bg-[#81C995]' : 'bg-[#5F6368]')} />
-          <b className="font-semibold">{dept ? short(tr(dept.name)) : ''}</b>
-          <span className="text-[#C8D0DC]">{CAPTION[mine && mission ? mission.status : 'idle']}</span>
-        </p>
+        <div className="min-h-0 p-3 lg:flex lg:w-[390px] lg:shrink-0 lg:flex-col [&>section]:lg:flex-1">{cur && <AgentCard p={cur} color={colorOf(Math.max(0, ids.indexOf(cur.id)))} missions={missions} events={events} reports={reports} now={now} />}</div>
       </div>
+      <Timeline marks={marks} talk={chat.filter((m) => m.from !== 'ceo-01').map((m) => m.t)} />
     </div>
   );
 }
