@@ -313,6 +313,43 @@
       end: gone
     };
   }
+  // 数据动画：一整块裂成一格一格（gData 的 box 是那排格子），格子里的数字往上跳、图自己长出来（gDraw）。
+  // 只是画面：真的数字一直在网页里，动画播不了就直接看到结果
+  var still = function () { return document.hidden || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
+  window.gDraw = function (box) {
+    if (!box || still()) return;
+    try {
+      var each = function (q, fn) { Array.prototype.forEach.call(box.querySelectorAll(q), fn); }, ease = 'cubic-bezier(.2,.8,.2,1)';
+      each('b', function (b) {
+        var v = b.children.length ? '' : b.textContent.trim(), c = getComputedStyle(b);
+        if (!/^[1-9]\d{0,5}$/.test(v) || b.classList.contains('g-roll') || /, 0\)$/.test(c.color)) return;
+        b.style.setProperty('--gc', c.color); b.style.setProperty('--gv', v); b.classList.add('g-roll'); setTimeout(function () { b.classList.remove('g-roll'); }, 1000);
+      });
+      each('.track .fill', function (f, i) { f.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 750, delay: i * 45, easing: ease, fill: 'backwards' }).effect.target.style.transformOrigin = '0 50%'; });
+      each('svg.chart rect', function (r, i) { r.style.transformBox = 'fill-box'; r.style.transformOrigin = '50% 100%'; r.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1.08)', offset: .75 }, { transform: 'none' }], { duration: 700, delay: Math.min(i * 14, 700), easing: ease, fill: 'backwards' }); });
+      each('svg.g-ring .seg', function (s, i) { s.animate([{ strokeDasharray: '0 100' }, { strokeDasharray: s.getAttribute('stroke-dasharray') }], { duration: 800, delay: i * 120, easing: ease, fill: 'backwards' }); });
+    } catch (e) { console.warn('数据动画没播', e); }
+  };
+  window.gData = function (box) {
+    if (!box || !box.offsetWidth || still() || box.classList.contains('g-split')) return;
+    var ov = null, done = function () { box.classList.remove('g-split'); if (ov) { ov.classList.add('bye'); setTimeout(function () { ov.remove(); }, 260); } };
+    try {
+      var R = box.getBoundingClientRect(), tiles = Array.prototype.filter.call(box.children, function (x) { return x.offsetWidth; });
+      if (tiles.length < 2) return gDraw(box);
+      if (!document.getElementById('gGoo')) document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="gGoo"><feGaussianBlur in="SourceGraphic" stdDeviation="7"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -9"/></filter></svg>');
+      if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+      ov = document.createElement('div'); ov.className = 'g-blob'; ov.setAttribute('aria-hidden', 'true');
+      var goo = ov.appendChild(document.createElement('div'));
+      tiles.forEach(function (t, i) {
+        var r = t.getBoundingClientRect(), d = document.createElement('i'), x = R.width / 2 - (r.left - R.left + r.width / 2), y = R.height / 2 - (r.top - R.top + r.height / 2), S = 60;
+        d.style.cssText = 'left:' + (r.left - R.left - box.clientLeft) + 'px;top:' + (r.top - R.top - box.clientTop) + 'px;width:' + r.width + 'px;height:' + r.height + 'px'; goo.appendChild(d);
+        var at = function (w, h, turn) { return 'translate(' + x + 'px,' + y + 'px) rotate(' + turn + 'deg) scale(' + w / r.width + ',' + h / r.height + ')'; };
+        d.animate([{ transform: at(S, S, 8), easing: 'cubic-bezier(.4,0,.2,1)' }, { transform: at(Math.min(R.width * .45, 320), Math.min(R.height, 110), 0), offset: .38, easing: 'cubic-bezier(.3,1.25,.45,1)' }, { transform: 'none' }], { duration: 950, delay: Math.abs(i - (tiles.length - 1) / 2) * 22, fill: 'both' });
+      });
+      box.appendChild(ov); box.classList.add('g-split');
+      setTimeout(function () { done(); gDraw(box); }, 960);
+    } catch (e) { console.warn('数据动画没播', e); done(); }
+  };
   (function () {
     var LD = ROOT + 'hq/ld/', st = document.createElement('style'); st.id = 'gLdCss';
     st.textContent = '.g-w{display:inline-block;flex:none;width:1.45em;height:1.45em;margin-right:.5em;vertical-align:-.36em;background:center/contain no-repeat}.g-w.big{display:block;width:46px;height:46px;margin:0 auto 12px}' +
@@ -325,6 +362,9 @@
       '.g-upc .l{position:relative;display:block;height:5px;margin-top:5px;border-radius:9px;background:rgba(231,196,124,.18);overflow:hidden}.g-upc .l i{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#B9822F,#F3D59A);transform-origin:left;transform:scaleX(var(--p,0));transition:transform .3s ease-out}' +
       '.g-upc.ind .l i{transform:none;width:38%;animation:guGo 1.15s ease-in-out infinite}.g-upc .s{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}' +
       '.g-upc.ok .f{background:linear-gradient(160deg,#45B783,#23744F)}.g-upc.ok .f>b{opacity:0}.g-upc.ok .f svg{opacity:1}.g-upc.ok .f path{stroke-dasharray:1;animation:guTick .35s .1s ease-out both}.g-upc.ok .f::after{border-color:#6FD9A8;animation:guRing2 .9s ease-out both}.g-upc.part .f{background:linear-gradient(160deg,#FFC857,#C77800)}.g-upc.part .f>b{font-size:26px}.g-upc.part small{color:#FFD68A}.g-upc.bye{opacity:0;transform:translateY(-14px);transition:.3s}' +
+      '@property --gn{syntax:"<integer>";initial-value:0;inherits:false}' +
+      '.g-roll{position:relative;color:transparent!important}.g-roll::after{position:absolute;inset:0;color:var(--gc);--gn:var(--gv);counter-reset:gn var(--gn);content:counter(gn);animation:gdRoll .85s cubic-bezier(.15,.8,.3,1) both}@keyframes gdRoll{from{--gn:0}}' +
+      '.g-split>:not(.g-blob){opacity:0!important}.g-blob{position:absolute;inset:0;pointer-events:none;transition:opacity .24s;filter:drop-shadow(0 8px 14px rgba(110,75,18,.22))}.g-blob.bye{opacity:0}.g-blob>div{position:absolute;inset:0;filter:url(#gGoo)}.g-blob i{position:absolute;border-radius:16px;background:var(--surface,#FFFDF7)}' +
       '@keyframes guIn{from{opacity:0;transform:translateY(-22px) scale(.96)}}@keyframes guDrop{from{opacity:0;transform:translateY(-26px) rotate(-14deg)}}@keyframes guRing{from{opacity:.9;transform:none}to{opacity:0;transform:scale(1.9)}}@keyframes guRing2{from{opacity:.9;transform:none}to{opacity:0;transform:scale(2)}}@keyframes guGo{from{left:-40%}to{left:102%}}@keyframes guTick{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}' +
       '@media (prefers-reduced-motion:reduce){.g-upc,.g-upc *,.g-upc .f::after{animation:none!important;transition:none!important}.g-upc .f::after{opacity:0}.g-upc.ind .l i{width:100%;opacity:.4}}@media print{.g-upc{display:none!important}}';
     document.head.appendChild(st);

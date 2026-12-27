@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>邮件工单 · 海外门户</title>
-<script src="../../hq/auth.js?v=20261227d" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261227e" data-nobadge></script>
 <script src="../../hq/festive.js?v=20261227c" data-side="#nav.nav" data-chat="#msgs" defer></script>
 <script src="../../hq/update.js?v=20261225a"></script>
 <script src="../../hq/side.js?v=20261225c" data-min="901"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
-<link rel="stylesheet" href="../../hq/gold.css?v=20261227d">
+<link rel="stylesheet" href="../../hq/gold.css?v=20261227e">
 <link rel="stylesheet" href="../../hq/fonts/sc.css?v=20261223b">
 <style>
 /* 邮件工单（客服工单系统）：寄到 Gmail（csshuyi5796）的信变成工单，在这里分派、回信、写内部备注、看报表。
@@ -283,6 +283,27 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:2px 0}
 .chart .b1{fill:var(--accent)}.chart .b2{fill:var(--info)}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-bottom:6px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+/* AI 帮你看：摘要、要不要回、草稿。分析时一层会流动的薄雾 */
+.ai{position:relative;flex:0 1 auto;min-height:44px;display:flex;flex-direction:column;margin:12px 14px 0;border:1px solid color-mix(in srgb,var(--accent) 34%,transparent);border-radius:16px;background:var(--surface);overflow:hidden;font-size:13.5px;line-height:1.6}
+.ai[hidden]{display:none}
+.ai::before{content:"";position:absolute;inset:-60%;pointer-events:none;background:radial-gradient(38% 34% at 28% 36%,rgba(236,196,116,.55),transparent 70%),radial-gradient(34% 32% at 70% 40%,rgba(120,178,176,.42),transparent 70%),radial-gradient(36% 34% at 50% 70%,rgba(214,150,120,.36),transparent 70%);filter:blur(26px);opacity:.34;animation:aiMist 14s ease-in-out infinite alternate}
+.ai.busy::before{opacity:.95;animation-duration:3.4s}
+@keyframes aiMist{0%{transform:translate(-9%,-5%) rotate(0)}50%{transform:translate(8%,6%) rotate(24deg) scale(1.12)}100%{transform:translate(-4%,8%) rotate(-16deg)}}
+.ai>*{position:relative}
+.ai .ah{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:9px 12px 9px 14px}
+.ai .ah svg{flex:none;color:var(--accent-ink,var(--accent))}.ai .ah>b{font-size:14px}
+.ai .nd{padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}.ai .nd.reply{background:var(--warn-bg);color:var(--warn)}.ai .nd.check{background:var(--info-bg);color:var(--info)}.ai .nd.none{background:var(--ok-bg);color:var(--ok)}
+.ai .why{flex:1;min-width:140px;color:var(--muted)}
+.ai .ah{flex:none}.ai .ab{min-height:0;max-height:min(38vh,340px);overflow-y:auto;scrollbar-width:thin;padding:0 14px 12px;display:flex;flex-direction:column;gap:10px}
+.ai .more{display:flex;flex-direction:column;gap:10px}.ai .more[hidden]{display:none}.ai .redo{margin-top:8px}.ai .ab p{margin:0}.ai .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px}
+.ai h4{margin:0 0 3px;font-size:12.5px;font-weight:600;color:var(--muted)}.ai ul,.ai ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px}
+.ai li{padding-left:20px;position:relative}.ai li::before{position:absolute;left:0;top:0;font-weight:700}.ai .got li::before{content:"✓";color:var(--ok)}.ai .miss li::before{content:"○";color:var(--warn)}.ai ol{counter-reset:s}.ai ol li::before{counter-increment:s;content:counter(s) ".";color:var(--accent)}
+.ai .dr{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--surface) 78%,transparent);border:1px dashed var(--field);white-space:pre-line;overflow-wrap:anywhere}
+.ai .sk{height:11px;border-radius:9px;background:linear-gradient(90deg,transparent,rgba(180,130,50,.26),transparent) 0 0/220% 100%,rgba(180,130,50,.1);animation:aiSk 1.3s linear infinite}@keyframes aiSk{from{background-position:120% 0}to{background-position:-100% 0}}
+.ai .in{animation:aiIn .5s both;animation-delay:calc(var(--i)*70ms)}@keyframes aiIn{from{opacity:0;transform:translateY(6px);filter:blur(5px)}}
+.blocked .ai{display:none}
+@media (prefers-reduced-motion:reduce){.ai::before,.ai .sk,.ai .in{animation:none}}
+.ring{display:flex;align-items:center;gap:16px;margin:0 0 14px}.ring svg{flex:none;width:104px;height:104px;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:4.6;stroke:var(--sunk)}.ring b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}.ring span{font-size:13px;color:var(--muted)}
 .bars{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .bars li{display:grid;grid-template-columns:96px minmax(0,1fr) 40px;align-items:center;gap:10px;font-size:13px}
 .bars .track{height:10px;border-radius:999px;background:var(--sunk);overflow:hidden}
@@ -571,7 +592,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   .tk-main{min-height:0;gap:12px}
   .tk-grid{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) 264px;grid-template-rows:minmax(0,1fr);gap:14px;align-items:stretch}
   .conv{padding:0;gap:0;overflow:hidden;position:relative;isolation:isolate}
-  .conv .msgs{flex:1;min-height:0;overflow-y:auto;padding:16px 18px;scrollbar-width:thin;isolation:auto}
+  .conv .msgs{flex:1;min-height:min(110px,18vh);overflow-y:auto;padding:16px 18px;scrollbar-width:thin;isolation:auto}
   .msgs::before{display:none}
   .conv::before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:url(chat-bg.webp) center bottom/100% auto no-repeat;opacity:.12}
   :root[data-theme="dark"] .conv::before{filter:invert(1) hue-rotate(180deg);opacity:.1}
@@ -781,6 +802,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       <p class="empty card" id="tkMissing" hidden>找不到这张工单（可能已经删掉，或编号不对）。</p>
       <div class="tk-grid" id="tkBody" style="margin-top:16px">
         <section class="card conv" aria-label="往来信件">
+          <section class="ai" id="ai" aria-label="AI 帮你看" hidden></section>
           <div class="msgs" id="msgs" aria-live="polite"></div>
           <button type="button" class="btn sm primary" id="newMail" hidden>有新邮件 ↓</button>
           <form id="replyForm" class="composer" aria-label="回复学员">
@@ -843,7 +865,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
         <svg class="chart" id="chart" role="img" aria-label="每天新建与解决的工单数"></svg></section>
       <div class="grid2" style="margin-top:18px">
         <section class="card panel"><h2>服务类型（期间新建）</h2><ul class="bars" id="rCat"></ul></section>
-        <section class="card panel"><h2>优先级与状态（期间新建）</h2><ul class="bars" id="rPri"></ul><hr class="sep" style="margin:14px 0"><ul class="bars" id="rSt"></ul></section>
+        <section class="card panel"><h2>优先级与状态（期间新建）</h2><div class="ring"><svg class="g-ring" id="rRing" viewBox="0 0 42 42" role="img"></svg><div><b id="rRate">—</b><span>已解决／关闭</span></div></div><ul class="bars" id="rPri"></ul><hr class="sep" style="margin:14px 0"><ul class="bars" id="rSt"></ul></section>
       </div>
     </section>
 
@@ -979,7 +1001,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 <div class="toast" id="toast" role="status" hidden></div>
 <div role="status"><div class="sync-pop" id="syncPop" hidden><img src="sync-done.webp" width="720" height="372" alt=""><button type="button" id="syncPopX" aria-label="关掉">×</button><b>同步好了</b><p id="syncPopT"></p><small id="syncPopS"></small><i></i></div></div>
 
-<script src="mail.js?v=20261226l"></script>
+<script src="mail.js?v=20261227m"></script>
 <script src="rich.js?v=20261226a"></script>
 <script>
 (function () {
@@ -1228,6 +1250,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (r.view !== 'ticket') { state.open = null; state.sig = ''; state.convAnim = null; $('msgs').classList.remove('fresh'); }
     state.r = r;
     Object.keys(VIEWS).forEach(function (v) { $(VIEWS[v]).hidden = v !== r.view; });
+    if (prev.view !== r.view) state.anim = '';
     if (!first && prev.view !== r.view) { HQAuth.viewIn($(VIEWS[r.view])); }
     document.body.classList.remove('nav-open');
     $('back2').href = state.lastList;
@@ -1258,6 +1281,11 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     else if (v === 'reports') renderReports();
     else if (v === 'efficiency') renderEff();
     else if (v === 'settings') renderSettings();
+    if (state.loaded && state.anim !== v) {   // 进来、资料到了：播一次；之后每分钟更新不重播
+      state.anim = v;
+      if (v === 'list') gData($('kpis'));
+      if (v === 'reports' || v === 'efficiency') { var sec = $(VIEWS[v]); gData(sec.querySelector('.kpis')); Array.prototype.forEach.call(sec.querySelectorAll('.panel,.tblwrap'), gDraw); }
+    }
   }
 
   // 侧边栏「客服」：每位客服一个连结，数字＝他还没结的工单
@@ -1846,6 +1874,72 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (m.files) c[1].appendChild(files === undefined ? el('p', 'meta', '有 ' + m.files + ' 个附件，请打开那张工单看') : fileList(m, files && files.filter(function (f) { return f.message_id === m.id; })));
     return c[0];
   }
+  // ── AI 帮你看：只看、只写草稿，寄不寄都是客服决定。电邮、电话、编号先遮掉才送出去；结果只留在这个分页 ──
+  var AI_URL = 'https://shuyi-assistant.netlify.app/api/ticket', NEED = { reply: '要回', check: '先查清楚再回', none: '不用回' };
+  state.ai = {};
+  function aiMsgs(t) { return state.convMsgs && state.convMsgs.id === t.id ? state.convMsgs.list : []; }
+  function aiKey(t) { var l = aiMsgs(t); return l.length ? t.id + ':' + l.length + ':' + l[l.length - 1].id : ''; }   // 有新的信就要重看
+  function aiAsk(t, files) {
+    var k = aiKey(t); if (!k || (state.ai[k] || {}).busy) return;
+    state.ai[k] = { busy: true, files: files }; renderAi();
+    var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, 60000);
+    var body = { subject: Mail.mask(t.subject), category: t.category || '', messages: aiMsgs(t).slice(-12).map(function (m) {
+      return { who: m.direction === 'out' ? 'us' : 'student', at: full(m.sent_at), text: Mail.mask(m.body).slice(0, 4000), files: m.files ? (files || []).filter(function (f) { return f.message_id === m.id; }).map(function (f) { return Mail.mask(f.name); }).concat(files ? [] : ['有 ' + m.files + ' 个附件']) : [] };
+    }) };
+    Promise.resolve(HQAuth.cloudAccess()).then(function (tok) {
+      if (!tok) throw new Error('要用云端账号登入');
+      return fetch(AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(body), signal: ac.signal });
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !NEED[j.need]) throw new Error(j.error || '服务回了错误 ' + r.status); return j; }); })
+      .then(function (j) { state.ai[k] = { r: j, fresh: true, files: files }; }, function (e) { console.warn('AI 没看成', e); state.ai[k] = { err: e.name === 'AbortError' ? '等了一分钟还没回应' : e instanceof TypeError ? '连不上 AI' : e.message, files: files }; })
+      .then(function () { clearTimeout(tm); renderAi(); });
+  }
+  // 学员在等我们（最后一封是来信、还没解决）才自动看；其他的按了才看
+  function aiAuto(t, files) {
+    var l = aiMsgs(t), k = aiKey(t); clearTimeout(state.aiT);
+    if (k && !state.ai[k] && l[l.length - 1].direction === 'in' && !isDone(t) && !state.noReply && !tkBlockedBy()) state.aiT = setTimeout(function () { if (state.open && state.open.id === t.id && aiKey(t) === k) aiAsk(t, files); }, 900);   // 快速翻过去的不看
+    state.aiFiles = files; renderAi();
+  }
+  function renderAi() {   // 卡片变高变矮，本来停在最新一封的还是停在最新一封
+    var ms = $('msgs'), low = ms.scrollHeight - ms.scrollTop - ms.clientHeight < 60; drawAi(); if (low) ms.scrollTop = ms.scrollHeight;
+  }
+  function drawAi() {
+    var box = $('ai'), t = state.open, k = t && aiKey(t), a = k && state.ai[k], r = a && a.r;
+    box.hidden = !k || state.noReply && !r; if (box.hidden) return;
+    if (box.dataset.k === k && a && a === box._a) return;   // 每分钟更新：没变就不重画
+    box.dataset.k = k; box._a = a; clear(box); box.classList.toggle('busy', !!(a && a.busy));
+    var h = el('div', 'ah'), sp = svg('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' }); sp.appendChild(svg('path', { d: 'M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2zM19 16l.9 2.6 2.6.9-2.6.9L19 23l-.9-2.6-2.6-.9 2.6-.9z' }));
+    h.appendChild(sp); h.appendChild(el('b', null, 'AI 帮你看')); box.appendChild(h);
+    var btn = function (text, cls, fn) { var b = el('button', 'btn sm ' + cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
+    var again = function () { aiAsk(t, a ? a.files : state.aiFiles); };
+    if (!a) { h.appendChild(el('span', 'why', '摘要、要不要回、回信草稿')); h.appendChild(btn('看一下这张', 'soft', again)); return; }
+    if (a.busy) { h.appendChild(el('span', 'why', '正在看信、对照手册…')); var sk = el('div', 'ab'); ['92%', '78%', '60%'].forEach(function (w) { var s = el('span', 'sk'); s.style.width = w; sk.appendChild(s); }); box.setAttribute('aria-busy', 'true'); box.appendChild(sk); return; }
+    box.removeAttribute('aria-busy');
+    if (a.err) { h.appendChild(el('span', 'why', '这次没看成：' + a.err + '。照常自己看、自己回就可以。')); h.appendChild(btn('再试一次', 'soft', again)); return; }
+    h.appendChild(el('span', 'nd ' + r.need, NEED[r.need])); h.appendChild(el('span', 'why', r.why));
+    var body = el('div', 'ab'), n = 0, put = function (e) { if (a.fresh) { e.classList.add('in'); e.style.setProperty('--i', n++); } body.appendChild(e); }, sec = function (cls, title, l, tag) { var d = el('div', cls); d.appendChild(el('h4', null, title)); var u = el(tag || 'ul'); l.forEach(function (x) { u.appendChild(el('li', null, x)); }); d.appendChild(u); return d; };
+    // 先只露一句摘要，学员的信才不会被挤下去；要看细节再展开
+    var more = el('div', 'more'), top = body, tg = btn('', '', function () { a.open = !a.open; flip(); }), flip = function () { more.hidden = !a.open; tg.textContent = a.open ? '收起细节' : '看细节和草稿'; tg.setAttribute('aria-expanded', String(!!a.open)); };
+    put(el('p', null, r.summary)); var row = el('span', 'row'); put(row); body = more;
+    if (r.draft && !state.noReply && !isDone(t)) row.appendChild(btn('把草稿放进回信框', 'primary', function () { aiUse(t, r.draft); }));
+    row.appendChild(tg); flip();
+    if (r.found.length || r.missing.length) { var two = el('div', 'two'); if (r.found.length) two.appendChild(sec('got', '信里有了', r.found)); if (r.missing.length) two.appendChild(sec('miss', '还缺／要核对', r.missing)); put(two); }
+    if (r.steps.length) put(sec('', '下一步', r.steps, 'ol'));
+    if (r.draft) {
+      var d = el('div'); d.appendChild(el('h4', null, '回信草稿（称呼会自动加）')); d.appendChild(el('div', 'dr', r.draft)); put(d);
+      more.lastChild.appendChild(btn('重写一份', 'soft redo', again));
+    }
+    put(el('p', 'meta', 'AI 写的，可能会错：看过、改好再寄。' + (r.sources.length ? '依据手册：' + r.sources.map(function (s) { return s.title; }).join('、') + '。' : '') + '附件内容它看不到。'));
+    top.appendChild(more); box.appendChild(top); a.fresh = false;
+  }
+  function aiUse(t, text) {
+    var cur = $('reply').value.trim();
+    (cur && cur !== state.tplText ? HQAuth.ask('回信框里已经写了内容，换成 AI 草稿会盖掉。', { title: '要换成 AI 草稿吗？', ok: '换成草稿' }) : Promise.resolve(true)).then(function (yes) {
+      if (!yes || !state.open || state.open.id !== t.id) return;
+      $('reply').value = text; state.tplBody = text; state.tplText = text.trim(); rHello();   // [ ] 没填好寄不出去，跟模版一样
+      var left = Mail.tplLeft(text, text);
+      toast(left.length ? '放好了，请把 [' + left.join('] [') + '] 换成真的内容' : '放好了，看过、改好再按「寄出回信」'); $('reply').focus();
+    }).catch(function (e) { fail('草稿没放上：' + e.message); });
+  }
   // ── 内部备注：放在工单资料，谁都可以改，写明是谁改的。写到一半的跟着工单留着 ──
   function ntOf(id) { return state.nt[id] = state.nt[id] || { add: '', ed: {} }; }
   function ntDirty(id) { var x = state.nt[id]; return !!x && (!!x.add.trim() || Object.keys(x.ed).some(function (k) { return x.ed[k].text !== x.ed[k].was; })); }
@@ -1937,6 +2031,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       state.notes = { id: id, gap: prev.bad, list: nts.sort(function (a, b) { return Date.parse(b.n.created_at) - Date.parse(a.n.created_at); }) }; renderNotes();   // 新的在上面；接着的工单也看得到之前的
       state.prev = prev; state.prevFor = id; if ((r[4] || [])[0]) state.next[id] = r[4][0]; renderDone();
       renderReply();   // 「回信给…」换成真正的收件人
+      setTimeout(function () { if (state.open && state.open.id === id) aiAuto(state.open, r[0][1]); }, 0);
       var items = [], files = r[0][1], ours = state.convMsgs.list.filter(function (m) { return m.direction === 'out'; }), whose = r[3] ? Mail.whoSentAll(ours.map(function (m) { return m.sent_at; }), r[3]) : null;
       var by = function (m) { return whose ? whose[ours.indexOf(m)] || '' : null; };
       (r[0][0] || []).forEach(function (m) { items.push([m.sent_at, msgRow(m, by(m), files)]); });
@@ -2406,6 +2501,18 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var tc = 0, ts = 0; days.forEach(function (d) { tc += d.created; ts += d.solved; });
     g.setAttribute('aria-label', '最近 ' + n + ' 天新建 ' + tc + ' 张、解决 ' + ts + ' 张');
   }
+  // 状态圆环：每一段是一种状态，中间写解决了几成
+  function ring(by, total) {
+    var g = clear($('rRing')), at = 0, fin = (by.done || 0) + (by.closed || 0), C = { new: 'warn', doing: 'info', waiting: 'wait', done: 'ok', closed: 'done' };
+    g.appendChild(svg('circle', { cx: 21, cy: 21, r: 15.9, 'class': 'bg' }));
+    Object.keys(Mail.STATUS).forEach(function (k) {
+      var p = total ? (by[k] || 0) / total * 100 : 0; if (!p) return;
+      var c = svg('circle', { cx: 21, cy: 21, r: 15.9, pathLength: 100, 'class': 'seg', 'stroke-dasharray': Math.max(.5, p - (p < 100 ? 1.2 : 0)).toFixed(2) + ' 100', 'stroke-dashoffset': (-at).toFixed(2), style: 'stroke:var(--' + C[k] + ')' });
+      var tt = svg('title', {}); tt.textContent = Mail.STATUS[k] + ' ' + by[k] + ' 张'; c.appendChild(tt); g.appendChild(c); at += p;
+    });
+    $('rRate').textContent = total ? Math.round(fin / total * 100) + '%' : '—';
+    g.setAttribute('aria-label', total ? '期间新建 ' + total + ' 张，已解决或关闭 ' + fin + ' 张' : '这段期间没有工单');
+  }
   function renderReports() {
     Array.prototype.forEach.call($('rRange').children, function (b) { b.setAttribute('aria-pressed', String(Number(b.dataset.d) === state.rDays)); });
     if (!state.loaded) return;
@@ -2416,10 +2523,11 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     drawChart(all.days);
     bars($('rCat'), s.byCategory, inRange.length);
     bars($('rPri'), Object.keys(Mail.PRIORITY).map(function (p) { return [Mail.PRIORITY[p] + '优先', s.byPriority[p]]; }), inRange.length, 'var(--info)');
+    ring(s.byStatus, inRange.length);
     bars($('rSt'), Object.keys(Mail.STATUS).map(function (p) { return [Mail.STATUS[p], s.byStatus[p]]; }), inRange.length, 'var(--ok)');
   }
   var rsz; window.addEventListener('resize', function () { clearTimeout(rsz); rsz = setTimeout(function () { if (state.r.view === 'reports') renderReports(); }, 150); });
-  $('rRange').addEventListener('click', function (e) { var b = e.target.closest('button[data-d]'); if (b) { state.rDays = Number(b.dataset.d); renderReports(); } });
+  $('rRange').addEventListener('click', function (e) { var b = e.target.closest('button[data-d]'); if (b) { state.rDays = Number(b.dataset.d); renderReports(); gDraw($('vReports')); } });
 
   function peopleRows(tb, list, withBar) {
     clear(tb);

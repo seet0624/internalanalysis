@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html><head>
-<script src="../hq/auth.js?v=20261227d" data-nobadge data-ready="os-ready"></script>
+<script src="../hq/auth.js?v=20261227e" data-nobadge data-ready="os-ready"></script>
 <script src="../hq/festive.js?v=20261227c" data-side=".os-side" defer></script>
 <script src="../hq/update.js?v=20261225a"></script>
 <script src="../hq/side.js?v=20261225c"></script>
@@ -132,7 +132,7 @@ window.CS = {};
 <helmet>
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="../hq/fonts/sc.css?v=20261223b"><!-- 思源黑体、Inter：跟邮件工单同一套 -->
-<link rel="stylesheet" href="../hq/gold.css?v=20261227d"><!-- 跟国内同一套：提醒框、右上角个人选单 -->
+<link rel="stylesheet" href="../hq/gold.css?v=20261227e"><!-- 跟国内同一套：提醒框、右上角个人选单 -->
 <style>
 :root{--surface:var(--card);   /* gold.css 的个人选单用 --surface（头像外圈）；这页叫 --card */
   --gold:#B8873A; --gold-mid:#C99A3B; --gold-lt:#F6ECD9; --gold-deep:#8A5E1A;
@@ -1406,12 +1406,20 @@ input::placeholder{color:var(--ink-faint);}
             <div class="msg" style="align-self:flex-start;max-width:92%;display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:16px 16px 16px 4px;background:var(--card);border:1px solid var(--line);">
               <span style="font-size:14.5px;line-height:1.75;white-space:pre-line;color:var(--ink);">{{ m.text }}</span>
               <sc-if value="{{ m.hasAsk }}" hint-placeholder-val="{{ false }}">
-                <span style="display:flex;gap:8px;align-items:flex-start;padding:9px 12px;border-radius:12px;border:1px dashed var(--gold-lt);background:var(--paper);font-size:13.5px;line-height:1.65;color:var(--ink);"><span style="flex:0 0 auto;font-weight:700;color:var(--gold-deep);">想再确认</span><span>{{ m.askBack }}</span></span>
+                <span style="font-size:15px;font-weight:700;line-height:1.6;color:var(--ink);">{{ m.askBack }}</span>
               </sc-if>
+
               <sc-if value="{{ m.hasReply }}" hint-placeholder-val="{{ false }}">
                 <span style="display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:12px;background:var(--card-2);">
                   <span style="font-size:12px;font-weight:500;color:var(--gold-deep);">可以这样回复学员</span>
                   <span style="font-size:14px;line-height:1.7;color:var(--ink);white-space:pre-line;">{{ m.reply }}</span>
+                </span>
+              </sc-if>
+              <sc-if value="{{ m.hasOpts }}" hint-placeholder-val="{{ false }}">
+                <span class="chat-opts" role="group" aria-label="可以直接按" style="display:flex;flex-wrap:wrap;gap:8px;">
+                  <sc-for list="{{ m.options }}" as="o" hint-placeholder-count="3">
+                    <button class="chip" sc-camel-on-click="{{ o.pick }}" style="min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--gold-lt);background:var(--paper);color:var(--gold-deep);font-size:14px;font-weight:500;text-align:left;cursor:pointer;">{{ o.t }}</button>
+                  </sc-for>
                 </span>
               </sc-if>
               <sc-if value="{{ m.hasFoot }}" hint-placeholder-val="{{ false }}">
@@ -1437,7 +1445,7 @@ input::placeholder{color:var(--ink-faint);}
         <sc-if value="{{ chatBusy }}" hint-placeholder-val="{{ false }}">
           <div class="msg" aria-label="正在查手册" style="align-self:flex-start;display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:16px 16px 16px 4px;background:var(--card);border:1px solid var(--line);">
             <i class="g-w g-w5" style="width:26px;height:26px;margin:0" aria-hidden="true"></i>
-            <span style="font-size:13px;color:var(--ink-faint);">正在查手册……</span>
+            <span style="font-size:13px;color:var(--ink-faint);">想一下……</span>
           </div>
         </sc-if>
 
@@ -1453,7 +1461,7 @@ input::placeholder{color:var(--ink-faint);}
 
       <div style="display:flex;flex-direction:column;gap:8px;padding:12px 14px 14px;border-top:1px solid var(--line);background:var(--card);">
         <div style="display:flex;align-items:center;gap:8px;">
-          <input id="chat-input" value="{{ chatInput }}" sc-camel-on-change="{{ onChatInput }}" sc-camel-on-key-down="{{ onChatKey }}" aria-label="输入问题" maxlength="500" placeholder="直接打字，或贴上学员的原话……" style="flex:1;min-width:0;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font-family:var(--sans);font-size:15px;color:var(--ink);outline:none;">
+          <input id="chat-input" value="{{ chatInput }}" sc-camel-on-change="{{ onChatInput }}" sc-camel-on-key-down="{{ onChatKey }}" aria-label="输入问题" maxlength="500" placeholder="按上面的答案，或直接打字……" style="flex:1;min-width:0;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font-family:var(--sans);font-size:15px;color:var(--ink);outline:none;">
           <button sc-camel-on-click="{{ sendChat }}" aria-label="发送" style="flex:0 0 auto;width:44px;height:44px;border:0;border-radius:12px;background:var(--gold-deep);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;">{{ sendIcon }}</button>
         </div>
         <span style="font-size:11.5px;color:var(--ink-faint);">回答整理自客服手册。涉及收费、制度的问题，以主管确认为准。</span>
@@ -1678,12 +1686,12 @@ class Component extends DCLogic {
       ac=this._abort=new AbortController();
       const timer=setTimeout(()=>ac.abort(), 45000);
       try{
-        const history=prior.filter(m=>!m.local).slice(-8).map(m=>({ role:m.role==='user'?'user':'assistant', content:m.text }));
+        const history=prior.filter(m=>!m.local).slice(-12).map(m=>({ role:m.role==='user'?'user':'assistant', content:[m.text, m.askBack, m.reply && '（给了可以回学员的话）'+m.reply].filter(Boolean).join('\n') }));   // 反问也要带上，不然同事答「有」它不知道在答什么
         const tok=(window.HQAuth && HQAuth.cloudAccess) ? await HQAuth.cloudAccess() : null;   // 助手只回答海外账号和老板：带上云端登入凭证给后端核对
         const res=await fetch(endpoint,{ method:'POST', headers:Object.assign({ 'Content-Type':'application/json' }, tok ? { Authorization:'Bearer '+tok } : {}), body:JSON.stringify({ question:text, history }), signal:ac.signal });
         const data=await res.json().catch(()=>({}));
         if(res.ok && data && typeof data.answer==='string'){
-          msg={ role:'bot', text:data.answer, askBack:typeof data.askBack==='string'?data.askBack:'', reply:typeof data.reply==='string'?data.reply:'', sources:Array.isArray(data.sources)?data.sources:[] };
+          msg={ role:'bot', text:data.answer, askBack:typeof data.askBack==='string'?data.askBack:'', options:(Array.isArray(data.options)?data.options:[]).filter(o=>typeof o==='string'&&o.trim()).slice(0,4), reply:typeof data.reply==='string'?data.reply:'', sources:Array.isArray(data.sources)?data.sources:[] };
         } else {
           msg=this.aiFailed(text, (data && data.error) ? String(data.error).slice(0,80) : '服务回了错误 '+res.status);
         }
@@ -1704,16 +1712,17 @@ class Component extends DCLogic {
   chatVals(S, flat){
     const endpoint=(typeof window!=='undefined' && window.ASSISTANT_ENDPOINT) || '';
     const byId={}; flat.forEach(x=>{ byId[x.s.id]=x.s; });
-    const welcome={ role:'bot', text:'嗨，我是数易助手 👋\n学员或服务中心问了什么，直接打字或把原话贴给我就好，口语、简称都没关系。我会帮你查手册、告诉你怎么判断，再给你一段可以直接回学员的话。' };
+    const welcome={ role:'bot', text:'嗨，今天在处理什么？\n直接说就好，或把学员的原话贴给我。要看情况的，我会一个一个问你，按一下就能答，最后帮你写好回学员的话。' };
     const list=[welcome, ...(S.chatMsgs||[])];
     const chatMsgs=list.map((m,i)=>{
       const sources=(m.sources||[]).filter(id=>byId[id]).slice(0,4).map(id=>({
         label:(byId[id].num?byId[id].num+' ':'')+byId[id].title, icon:this.ic('book-open',13,2),
         onGo:()=>{ this.go(id); if(S.isMobile) this.setState({ chatOpen:false }); } }));
-      const canCopy=m.role==='bot' && i>0 && !m.local && !!(m.reply||m.text);
+      const canCopy=m.role==='bot' && i>0 && !m.local && !!(m.reply||(m.text&&!m.askBack));
       const canRetry=!!m.retry && i===list.length-1 && !S.chatBusy;
       return { isUser:m.role==='user', isBot:m.role!=='user',
         text:(m.note?m.note+'\n':'')+m.text, hasReply:!!m.reply, reply:m.reply||'', hasAsk:!!m.askBack, askBack:m.askBack||'',
+        options:(m.options||[]).map(t=>({ t, pick:()=>this.askAssistant(t) })), hasOpts:!!(m.options||[]).length && i===list.length-1 && !S.chatBusy,   // 只有最后一句可以按，按了就收起来
         sources, hasSources:sources.length>0, srcLabel:m.local?'可能相关':'出处', canCopy, canRetry, hasFoot:sources.length>0||canCopy||canRetry,
         onRetry:()=>{ if(this.state.chatBusy) return; const ms=(this.state.chatMsgs||[]).slice(0,-2); this.setState({ chatMsgs:ms }, ()=>this.askAssistant(m.retry)); },
         copyLabel:S.chatCopied===i?'已复制':(m.reply?'复制回复学员':'复制'),
@@ -1726,7 +1735,7 @@ class Component extends DCLogic {
       chatModeNote:endpoint?'根据客服手册回答，每条都附出处':'离线模式 · 按关键词查手册',
       chatMsgs, chatBusy:!!S.chatBusy,
       showSuggest:!(S.chatMsgs||[]).length && !S.chatBusy,
-      suggest:['学员想换 upline，要钱吗？业绩还在吗？','名正言顺几时可以拿到？','学员 12 点后才说要改资料，怎么办？','学员说后台登不进去','寄西马邮费多少？'].map(t=>({ t, ask:()=>this.askAssistant(t) })),
+      suggest:['学员想转团队，怎么办？','学员说要改单','工具几时可以拿到？','学员说后台登不进去','寄西马邮费多少？'].map(t=>({ t, ask:()=>this.askAssistant(t) })),
       chatInput:S.chatInput||'',
       onChatInput:(e)=>this.setState({ chatInput:e.target.value }),
       onChatKey:(e)=>{ if(e.key==='Enter' && !e.shiftKey && !e.isComposing && e.keyCode!==229){ if(e.preventDefault) e.preventDefault(); send(); } },
