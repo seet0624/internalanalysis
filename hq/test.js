@@ -893,6 +893,26 @@ const rd = async d => { const wb = X.read(fs.readFileSync(await d.path())); retu
     ok('logo 换页：没有幕布', v.length === 0, v);
     ok('没有错误', !p.errs.length, p.errs);
   });
+  test('老板首页 AI 中枢', async () => {
+    const p = await open('command/', 'martin', { dark: true }), node = n => p.locator('.hub-node', { hasText: n }), card = p.locator('.hub-card'), said = [];
+    p.on('dialog', d => { said.push(d.message()); d.accept(); });
+    const now = Date.now(), m = (id, no, title, status, assignees, x) => Object.assign({ id, no, title, brief: title, kind: 'general', priority: 'medium', status, scope: 'company', teams: [], assignees, links: [], reviewRound: 0, createdBy: 'ceo-01', createdAt: now - 36e5, updatedAt: now - 6e5 }, x);
+    await p.evaluate(s => localStorage.setItem('cmd-live-v1:martin', JSON.stringify(s)), { seeded: true, chat: [], tickets: [], tasks: [], missions: [m('a', 'M-001', '假任务甲', 'executing', ['dev-22']), m('b', 'M-002', '假任务乙', 'done', ['dev-22'], { result: '假成果乙', links: [{ label: '好连结', url: 'https://example.com/' }, { label: '坏连结', url: 'javascript:alert(1)' }] }), m('c', 'M-003', '假任务丙', 'planning', ['uiux-70'])], events: [{ id: 'e1', mission: 'c', actor: 'ceo-02', kind: 'comment', text: '假问题？', t: now - 3e5 }] });
+    await p.reload(); await p.locator('.hub-node').first().waitFor(); await p.waitForTimeout(500);
+    ok('核心循环 8 位、不再有 3D 办公室', await p.locator('.hub-node').count() === 8 && await p.locator('.hub canvas').count() === 1 && await p.locator('#scene canvas').count() === 1);
+    ok('一进来是 Aria，看得到全公司的任务；她问的那件标「等你回话」', /全公司的任务和成果\s*3/.test(await card.innerText()) && /M-003 · 等你回话/.test(await card.innerText()), await card.innerText());
+    const pic = () => p.locator('.hub canvas').evaluate(c => c.toDataURL().length + c.toDataURL().slice(-400)); const a = await pic(); await p.waitForTimeout(300); ok('中间的光一直在动', a !== await pic());
+    await node('Forge').click(); ok('点 Forge：换成他的工作台，只有他的任务', /M-001/.test(await card.innerText()) && /M-002/.test(await card.innerText()) && !/M-003/.test(await card.innerText()));
+    await card.getByRole('button', { name: /假任务乙/ }).click(); ok('看得到成果；只有 https 连结能点', await card.getByText('假成果乙').isVisible() && await card.getByText('好连结').isVisible() && !(await card.getByText('坏连结').count()));
+    const send = card.getByRole('button', { name: '交代下去' }); ok('没写字不能送', await send.isDisabled());
+    await card.locator('#agent-in').fill('假工作：第一行\n第二行'); await send.click(); await p.waitForFunction(() => JSON.parse(localStorage.getItem('cmd-live-v1:martin')).missions.length === 4);
+    const got = await p.evaluate(() => JSON.parse(localStorage.getItem('cmd-live-v1:martin')).missions.find(x => x.no === 'M-004')); ok('交代 = 派任务，指定由 Forge 负责', got.title === '假工作：第一行' && /第二行/.test(got.brief) && eq(got.assignees, ['dev-22']) && eq(got.teams, ['tech']) && got.kind === 'code', got);
+    ok('刚交代：写几分钟后开工，输入框清空', /M-004 · 你派任务 · \d+ 分钟后开工/.test(await card.innerText()) && await card.locator('#agent-in').inputValue() === '');
+    await node('Aria').click(); await card.getByLabel('对 M-003 补充一句').fill('假回答'); await card.locator('li', { hasText: 'M-003' }).getByRole('button', { name: '送出' }).click(); await p.waitForTimeout(300); ok('回答以后，不再等你', !/等你回话/.test(await card.innerText()));
+    await node('Forge').click(); await card.locator('li', { hasText: 'M-001' }).getByRole('button', { name: '停止这个任务' }).click(); await p.waitForTimeout(200); ok('停止会先问，才标已取消', said.length === 1 && /M-001 · 已取消/.test(await card.innerText()), said);
+    await p.getByRole('navigation', { name: '部门' }).getByRole('button', { name: /审核部/ }).click(); await p.waitForTimeout(300); ok('换审核部：审核部的 AI', await node('Judge').count() === 1 && await node('Aria').count() === 0); ok('没有错误', !p.errs.length, p.errs);
+    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); ok('手机不会左右滑', await p.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  });
   const CS = ['cs/', 'name/', 'tech/', 'pack/', 'wuxing/', 'manual/', 'repair/', 'overdue/', 'guide/', 'numera/', 'docs/dongfang/'], OS = ['handbook/', 'handbook/mail/'];
   for (const [id, list] of [['dongfangcs', CS], ['shuyics', OS], ['martin', ['command/', 'cs/', 'handbook/']]]) test('每一页都有：' + id, async () => {
     const p = await open(list[0], id, { dark: id === 'martin' });
