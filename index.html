@@ -275,6 +275,7 @@ html.lg-day.hq-anon body{background:#EAF0F2 url("hq/brand/login-day.webp") left 
 /* ---------- 登入卡片：软浮雕（凸＝外面一亮一暗两道影，凹＝翻到里面）＋ 立体锁 ---------- */
 .login{--nb:#1C2538;--nl:#2B3750;--nd:#0C111D;--ni:#F7F1E3;--nm:#B9B09D;--ng:#E9C27A;--nr:#FF8F85;--nk:#5BD39A}
 html.lg-day .login{--nb:#F1EADB;--nl:#FFFFFF;--nd:#CFC3AB;--ni:#2B2620;--nm:#766B58;--ng:#8A5E1A;--nr:#B3261E;--nk:#1E7F52}
+.login{align-items:safe center}   /* 很矮的窗口：上面滚得到，不切掉 */
 .login form,html.lg-day .login form{flex-basis:520px;width:min(520px,100%);padding:clamp(20px,3vw,34px) clamp(20px,4vw,56px);gap:16px;background:var(--nb);-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid color-mix(in srgb,var(--ng) 30%,transparent);border-radius:34px;
   box-shadow:inset 2px 2px 3px color-mix(in srgb,var(--nl) 80%,transparent),inset -3px -3px 6px color-mix(in srgb,var(--nd) 55%,transparent),0 34px 70px -22px rgba(0,0,0,.6)}
 .login h2,html.lg-day .login h2{margin:0;text-align:center;font-size:clamp(26px,2.3vw,34px);color:var(--ni);text-shadow:1px 1px 0 var(--nl),2px 3px 5px var(--nd)}
@@ -347,7 +348,7 @@ html.lg-day .lg-brand h1{filter:drop-shadow(0 1px 0 #FFF6E0) drop-shadow(0 2px 0
 .lg-note{display:flex;align-items:flex-start;gap:8px;font-size:14px;color:#D9D0BD;line-height:1.6}
 .lg-note svg{flex:none;width:16px;height:16px;margin-top:3px;color:#E9C27A}
 @media (max-width:860px){
-  .login{flex-direction:column;justify-content:flex-start;gap:20px;background-position:22% center}
+  .login{align-items:center;flex-direction:column;justify-content:flex-start;gap:20px;background-position:22% center}
   .lg-brand{align-self:center;margin-top:2vh;flex:none}
   .login form{flex:none}
 }
@@ -507,9 +508,9 @@ try { var _s = HQAuth.session(); if (_s && (_s.role !== 'boss' || !/[?&]classic/
     <h2 id="loginTitle">用户登录</h2>
     <p class="vh" id="loginMsg" aria-live="polite">用公司给你的账号登录。</p>
     <div class="lg-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
-      <input id="loginId" name="username" autocomplete="username" placeholder="请输入账号" aria-label="账号" required></div>
+      <input id="loginId" name="username" autocomplete="username" placeholder="请输入账号" aria-label="账号" aria-describedby="loginErr" required></div>
     <div class="lg-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
-      <input id="loginPass" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" aria-label="密码" required>
+      <input id="loginPass" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" aria-label="密码" aria-describedby="loginErr" required>
       <button type="button" class="lg-eye" id="loginEye" aria-label="显示密码" aria-pressed="false"></button></div>
     <div class="lg-row"><label class="lg-check"><input type="checkbox" id="loginRemember" checked>记住账号</label><button type="button" class="lg-forgot" id="loginForgot">忘记密码?</button></div>
     <div class="err" id="loginErr" role="alert"></div>
@@ -633,7 +634,7 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
     if (busy) return;
     const sess = HQAuth.login($('loginId').value, $('loginPass').value);
     if (!sess) { $('loginErr').textContent = '账号或密码不对，请再试一次'; lock('no'); $('loginPass').select(); return; }
-    $('loginErr').textContent = ''; lock('ok');
+    $('loginErr').textContent = ''; $('loginPass').type = 'password'; lock('ok');   // 按过「眼睛」的，密码变回圆点
     try {
       if ($('loginRemember').checked) { localStorage.setItem('hq-remember-id', $('loginId').value.trim()); localStorage.removeItem('hq-remember-off'); }
       else { localStorage.removeItem('hq-remember-id'); localStorage.setItem('hq-remember-off', '1'); }
