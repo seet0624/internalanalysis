@@ -1527,3 +1527,57 @@ create policy mail_settings_read on public.mail_settings for select to authentic
 create policy mail_settings_edit on public.mail_settings for update to authenticated using ((select public.hq_role()) in ('boss', 'os')) with check ((select public.hq_role()) in ('boss', 'os'));
 create function public.mail_settings_touch() returns trigger language plpgsql set search_path = '' as $$ begin new.updated_at := now(); return new; end $$;
 create trigger mail_settings_touch before update on public.mail_settings for each row execute function public.mail_settings_touch();
+
+-- 转交工单（migration mail_ticket_transfer）：换负责人，留记录，接手的人会收到提醒；seen_at＝他看到了
+create table public.mail_transfers (
+  id bigint generated always as identity primary key,
+  ticket_id bigint not null references public.mail_tickets(id) on delete cascade,
+  from_agent text check (from_agent is null or length(from_agent) <= 60),        -- 原本的负责人，没有人就空的
+  to_agent text not null references public.mail_agents (name) on update cascade,
+  by_agent text references public.mail_agents (name) on update cascade,          -- 谁按的；空的＝老板
+  note text not null default '' check (length(note) <= 500),
+  created_at timestamptz not null default now(),
+  seen_at timestamptz
+);
+create index mail_transfers_ticket on public.mail_transfers (ticket_id, id desc);
+create index mail_transfers_to on public.mail_transfers (to_agent);
+create index mail_transfers_by on public.mail_transfers (by_agent);
+alter table public.mail_transfers enable row level security;
+revoke all on public.mail_transfers from public, anon, authenticated;
+revoke all on sequence public.mail_transfers_id_seq from public, anon, authenticated;
+grant select on public.mail_transfers to authenticated;
+create policy mail_transfers_read on public.mail_transfers for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+
+-- p_was：画面上看到的负责人。刚被别人换掉就不转，免得盖掉
+create function public.mail_ticket_transfer(p_ticket bigint, p_to text, p_agent text, p_note text, p_was text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare t public.mail_tickets; v_by text; v bigint; v_role text := coalesce((select public.hq_role()), '');
+begin
+  if v_role not in ('boss', 'os') then raise exception '没有权限转交工单' using errcode = '42501'; end if;
+  select a.name into v_by from public.mail_agents a where a.name = p_agent and a.active;
+  if v_by is null and v_role <> 'boss' then raise exception '请先在右上角「我是」选你是哪位客服，同事才知道是谁转的' using errcode = '22023'; end if;
+  if not exists (select 1 from public.mail_agents a where a.name = p_to and a.active) then raise exception '这位客服不在名单上，或已经停用' using errcode = '22023'; end if;
+  if length(coalesce(p_note, '')) > 500 then raise exception '交代的话太长，最多 500 个字' using errcode = '22023'; end if;
+  select * into t from public.mail_tickets where id = p_ticket for update;
+  if t.id is null then raise exception '找不到这张工单' using errcode = '22023'; end if;
+  if t.status in ('done', 'closed') then raise exception '这张工单已经结束了，不用转交。要继续处理请先重新开单' using errcode = '22023'; end if;
+  if t.assignee = p_to then raise exception '这张已经是 % 负责了', p_to using errcode = '22023'; end if;
+  if t.assignee is distinct from nullif(p_was, '') then raise exception '负责人刚刚换成了 %，请看过再决定要不要转', coalesce(t.assignee, '未指派') using errcode = '22023'; end if;
+  update public.mail_tickets set assignee = p_to where id = t.id;
+  insert into public.mail_transfers (ticket_id, from_agent, to_agent, by_agent, note) values (t.id, t.assignee, p_to, v_by, btrim(coalesce(p_note, ''))) returning id into v;
+  return v;
+end $$;
+revoke execute on function public.mail_ticket_transfer(bigint, text, text, text, text) from public, anon;
+grant execute on function public.mail_ticket_transfer(bigint, text, text, text, text) to authenticated;
+
+-- 接手的人看到了：只有转给他的才记
+create function public.mail_transfer_seen(p_ids bigint[], p_agent text) returns int
+language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限' using errcode = '42501'; end if;
+  update public.mail_transfers set seen_at = now() where id = any (p_ids) and to_agent = p_agent and seen_at is null;
+  get diagnostics n = row_count; return n;
+end $$;
+revoke execute on function public.mail_transfer_seen(bigint[], text) from public, anon;
+grant execute on function public.mail_transfer_seen(bigint[], text) to authenticated;

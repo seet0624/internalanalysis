@@ -423,6 +423,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .props .who .av{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-family:var(--g-kai);font-weight:700;font-size:18px;color:#FFFBEF;background:linear-gradient(180deg,#C99A48,#8C6B24);box-shadow:0 4px 10px -4px rgb(110 75 18/.5)}
 .props .who>div{min-width:0;font-size:13px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
 .props .who>div::first-line{font-weight:700;font-size:14px;color:var(--ink)}
+.ps-row{display:flex;align-items:center;gap:8px}.ps-row .own,.ps-row select{flex:1;min-width:0}
+.ps-log{display:block;font-size:12px;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}.ps-log:empty{display:none}.ps-log q{display:block;color:var(--ink);quotes:none;white-space:pre-line}.ps-log i{font-style:normal;color:var(--ok)}.ps-log i.wait{color:var(--warn)}
+#psDlg textarea{min-height:84px;resize:vertical}#inUl a{grid-template-columns:1fr}#inUl q{quotes:none;display:block;margin-top:4px;padding:8px 10px;border-radius:10px;background:var(--accent-soft);white-space:pre-line;overflow-wrap:anywhere;font-size:13px}
+.who .nw{color:var(--bad);font-weight:700}
 .prop select{border-left-width:4px}
 .prop select[data-st="new"]{border-left-color:var(--warn)}.prop select[data-st="doing"]{border-left-color:var(--info)}.prop select[data-st="waiting"]{border-left-color:var(--wait)}
 .prop select[data-st="done"]{border-left-color:var(--ok)}.prop select[data-st="closed"]{border-left-color:var(--done)}
@@ -798,7 +802,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
         <div class="tkm" id="tkM">
           <button type="button" class="btn" id="tkMore" aria-haspopup="menu" aria-expanded="false" aria-controls="tkMenu"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>处理工单</button>
           <div class="tkmenu" id="tkMenu" role="menu" aria-label="处理工单" hidden>
-            <div><button type="button" role="menuitem" id="solve" class="ok" hidden>标成已解决<small>学员的问题处理好了</small></button><button type="button" role="menuitem" id="mUndo">改回处理中</button><button type="button" role="menuitem" id="mReopen">重新开单<small>开一张接着的新工单</small></button><button type="button" role="menuitem" id="mine">我来处理</button></div>
+            <div><button type="button" role="menuitem" id="solve" class="ok" hidden>标成已解决<small>学员的问题处理好了</small></button><button type="button" role="menuitem" id="mUndo">改回处理中</button><button type="button" role="menuitem" id="mReopen">重新开单<small>开一张接着的新工单</small></button><button type="button" role="menuitem" id="mine">我来处理</button><button type="button" role="menuitem" id="mPass">转交给同事…<small>他会收到提醒</small></button></div>
             <div><button type="button" role="menuitem" id="mDup">标成重复…<small>同一个学员、同一件事</small></button><button type="button" role="menuitem" id="mUndup">取消重复</button><button type="button" role="menuitem" id="mRel">连接相关工单…<small>例如不同的人问同一个订单</small></button></div>
             <div><button type="button" role="menuitem" class="bad" id="tkBlock" hidden>不认识这个人<small>广告、无关的信：封锁寄件人</small></button><button type="button" role="menuitem" id="mUnblock" data-tkunblock>解封寄件人</button></div>
           </div>
@@ -840,7 +844,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
           <label class="prop">状态<select id="tkStatus"></select></label>
           <label class="prop">优先级<select id="tkPri"></select></label>
           <label class="prop">服务类型<select id="tkCat"></select></label>
-          <div class="prop"><label for="tkAsg">负责</label><select id="tkAsg" hidden></select><p class="own" id="tkOwn" tabindex="-1"></p><small class="meta" id="tkOwnH"></small></div>
+          <div class="prop"><label for="tkAsg">负责</label><div class="ps-row"><select id="tkAsg" hidden></select><p class="own" id="tkOwn" tabindex="-1"></p><button type="button" class="btn sm" id="tkPass">转交</button></div><small class="meta" id="tkOwnH"></small><span class="ps-log" id="tkPs"></span></div>
           <hr class="sep">
           <dl class="kv">
             <dt>来源</dt><dd id="pSrc"></dd>
@@ -991,6 +995,23 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   </form>
 </dialog>
 
+<dialog id="psDlg" aria-labelledby="psH">
+  <form class="dlg" id="psForm" method="dialog">
+    <h2 id="psH">转交给同事</h2><p class="meta" id="psP" style="margin:0;white-space:pre-line"></p>
+    <label>转给<select id="psTo" required></select></label>
+    <label>交代一句（可以不写，只有同事看得到）<textarea id="psNote" maxlength="500" placeholder="例如：学员等着补资料，请今天跟进"></textarea></label>
+    <div class="acts"><button type="button" class="btn" id="psNo">取消</button><button type="submit" class="btn primary" id="psGo">转交</button></div>
+  </form>
+</dialog>
+
+<dialog id="inDlg" aria-labelledby="inH">
+  <div class="dlg">
+    <h2 id="inH"></h2><p class="meta" id="inP" style="margin:0"></p>
+    <ul class="stale-list" id="inUl"></ul>
+    <div class="acts"><button type="button" class="btn primary" id="inOk" autofocus>知道了</button></div>
+  </div>
+</dialog>
+
 <dialog id="staleDlg" aria-labelledby="staleH">
   <div class="dlg">
     <h2 id="staleH">这些工单超过 3 天没跟进</h2>
@@ -1033,7 +1054,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   var pp = 20;
   try { pp = Number(localStorage.getItem('shuyi-mail-pp')) || 20; } catch (e) {}
   if ([20, 50, 100].indexOf(pp) < 0) pp = 20;
-  var state = { tickets: [], cats: [], agents: [], tpls: [], tplBody: '', tplText: '', queue: [], nt: {}, notes: null, loaded: false, r: {}, lastList: '#overview', f: blankF(), q: '', pg: 1, pp: pp, sel: {},
+  var state = { passes: [], inHid: {}, tickets: [], cats: [], agents: [], tpls: [], tplBody: '', tplText: '', queue: [], nt: {}, notes: null, loaded: false, r: {}, lastList: '#overview', f: blankF(), q: '', pg: 1, pp: pp, sel: {},
     open: null, next: {}, links: [], far: {}, prev: [], prevFor: null, sig: '', composeFor: null, files: [], drafts: {}, last: { scope: 'overview' }, tlQ: '', nFiles: [], nMode: 'mail', blocked: [], blobs: {}, viewing: null, rDays: 30, webUrl: '', lastSeen: 0, busy: false };
   function blankF() { return { tab: 'all', category: '', priority: '', assignee: '', since: 0, stale: 0, today: 0, sort: 'updated', asc: false }; }
 
@@ -1139,13 +1160,16 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     return Promise.all([
       pages('mail_tickets?select=' + COLS + '&status=in.(new,doing,waiting)&order=id.asc'),
       pages('mail_tickets?select=' + COLS + '&status=in.(done,closed)&updated_at=gte.' + encodeURIComponent(since) + '&order=id.asc'),
-      pages('mail_links?select=id,ticket_id,to_id,kind,was,agent,created_at&order=id.asc').catch(function (e) { if (e.message === 'no-cloud') throw e; console.warn('相关工单读不到', e); return null; })   // 工单照样看得到
+      pages('mail_links?select=id,ticket_id,to_id,kind,was,agent,created_at&order=id.asc').catch(function (e) { if (e.message === 'no-cloud') throw e; console.warn('相关工单读不到', e); return null; }),   // 工单照样看得到
+      api('mail_transfers?select=id,ticket_id,from_agent,to_agent,by_agent,note,created_at,seen_at&order=id.desc&limit=1000').catch(function (e) { if (e.message === 'no-cloud') throw e; console.warn('转交纪录读不到', e); return null; })   // shortcut: 只看最近 1000 次转交，更早的不会还没看
     ]).then(function (r) {
+      if (r[3]) state.passes = r[3];
       state.linksErr = !r[2]; if (r[2]) state.links = r[2];
       // 两次查询之间刚结案的工单可能两边都有，用编号去重
       var seen = {}; state.tickets = r[0].concat(r[1]).filter(function (t) { return seen[t.id] ? false : (seen[t.id] = 1); });
       state.capped = r[0].length >= 10000 || r[1].length >= 10000; state.loaded = true; render();
-      if (!state.staleShown) setTimeout(function () { if (!state.staleShown) state.staleShown = showStale(); }, 400);
+      setTimeout(function () { if (!showIn() && !state.staleShown) state.staleShown = showStale(); }, 400);   // 有人转工单给我：先讲这个
+      if (state.open) renderPass();
     });
   }
   function loadAgents() {
@@ -1349,8 +1373,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (Mail.inScope(t, 'team', me)) c.team++;
     });
     Array.prototype.forEach.call(document.querySelectorAll('.nav [data-c]'), function (n) { n.textContent = state.loaded ? badge(c[n.dataset.c]) : ''; });
-    $('bellN').textContent = badge(c.todo); $('bellN').hidden = !c.todo;
-    $('bell').setAttribute('aria-label', '待我处理' + (c.todo ? '（' + c.todo + ' 张）' : ''));
+    var inn = me ? newIn() : [], n = c.todo + inn.filter(function (x) { return !Mail.inScope(findT(x.ticket_id), 'todo', me); }).length;   // 转给我、还没看的也算；本来就在「待我处理」的不重复算
+    $('bellN').textContent = badge(n); $('bellN').hidden = !n;
+    $('bell').setAttribute('aria-label', '待我处理' + (n ? '（' + n + ' 张' + (inn.length ? '，' + inn.length + ' 张是刚转给你的' : '') + '）' : ''));
   }
 
   // ── 列表 ──
@@ -1595,7 +1620,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       a.appendChild(el('span', 'm', t.subject || '（没有主旨）'));
       var no = el('span', dr ? 'no draft' : 'no', Mail.ticketNo(t) + (dr ? ' · 有草稿' : '')); a.appendChild(no);
       if (t.source === 'email' && Mail.blockedBy(state.blocked, t.counterpart)) no.appendChild(el('span', 'blk', ' · 已封锁'));
-      var as = el('span', 'who' + (!t.assignee ? ' none' : t.assignee === me ? ' me' : ''), t.assignee ? t.assignee + (t.assignee === me ? '（我）' : '') : '未指派'); as.title = '负责人：' + (t.assignee || '未指派'); a.appendChild(as);
+      var as = el('span', 'who' + (!t.assignee ? ' none' : t.assignee === me ? ' me' : ''), t.assignee ? t.assignee + (t.assignee === me ? '（我）' : '') : '未指派'); as.title = '负责人：' + (t.assignee || '未指派'); if (me && isNew(t)) as.appendChild(el('span', 'nw', ' · 刚转来')); a.appendChild(as);
       a.appendChild(el('span', 'st ' + t.status, Mail.STATUS[t.status] || t.status));
       li.appendChild(a); ul.appendChild(li);
     });
@@ -1620,7 +1645,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       var sig = t.updated_at + '|' + t.last_at + '|' + JSON.stringify(linksOf(id).map(function (l) { return l.id + l.kind; })) + '|' + JSON.stringify(state.queue.filter(function (o) { return o.ticket_id === id; }).map(function (o) { return o.id + o.status; }));
       if (isQuiet && sig === state.sig) return;
       if (state.convFor !== id) { state.convFor = id; clear($('msgs')).appendChild(gWait(el('p', 'empty'), 5, '载入中…', true)); }
-      return loadConv(t).then(function () { if (state.open && state.open.id === id && state.sig !== 'retry') state.sig = sig; else state.sig = ''; }, function (e) {
+      return loadConv(t).then(function () { if (!isQuiet && isNew(t)) seen([lastPass(id)]); if (state.open && state.open.id === id && state.sig !== 'retry') state.sig = sig; else state.sig = ''; }, function (e) {
         state.sig = '';
         if (state.open && state.open.id === id && !(state.notes && state.notes.id === id)) { state.notes = { id: id, bad: true }; renderNotes(); }
         if (e.message !== 'no-cloud' && state.open && state.open.id === id) clear($('msgs')).appendChild(el('p', 'msg warn', '这张工单的信件读不到（' + e.message + '），一分钟后会自动再试，也可以重新整理网页。'));
@@ -1649,6 +1674,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     // 负责跟着「我是」走，客服不能随意改成别人；只有老板能直接指派
     $('tkAsg').hidden = !boss; $('tkOwn').hidden = boss; $('tkOwn').textContent = t.assignee ? t.assignee + (t.assignee === me ? '（我）' : '') : '未指派';
     $('tkOwnH').textContent = t.source !== 'email' || isDone(t) || !me || t.assignee === me ? '' : '你回信后，就会换成 ' + me + ' 负责。';
+    renderPass();
     $('mine').textContent = me ? '我来处理（' + me + '）' : '我来处理';
     $('pWho').textContent = (t.counterpart_name ? t.counterpart_name + '\n' : '') + (t.counterpart || '（没有邮箱）');
     $('pAv').textContent = initial(t.counterpart_name || t.counterpart || '?');
@@ -1690,7 +1716,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var box = clear($('tkLinks')), pv = t.prev_id && (findT(t.prev_id) || (state.prev.length && state.prevFor === t.id ? (state.prev.filter(function (p) { return p.t.id === t.prev_id; })[0] || {}).t : null));
     if (pv) box.appendChild(tkLink(pv, '接着'));
     var follow = nextOf(t); if (follow) box.appendChild(tkLink(follow, '新工单'));   // 重复那张有别人来信，会另开一张
-    $('mUndo').hidden = !done || b || lock; $('mReopen').hidden = !done || b || !!nx || !!dp; $('mine').hidden = done || b || (!!me && t.assignee === me);
+    $('mUndo').hidden = !done || b || lock; $('mReopen').hidden = !done || b || !!nx || !!dp; $('mine').hidden = done || b || (!!me && t.assignee === me); $('mPass').hidden = $('tkPass').hidden = done || b;
     $('mDup').hidden = done || b; $('mUndup').hidden = !dp; $('mUnblock').hidden = !b; renderLinks();
     renderNeed();
   }
@@ -1709,9 +1735,73 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (to != null) { e.preventDefault(); l[(to + l.length) % l.length].focus(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); menu(false, true); } else if (e.key === 'Tab') menu(false);
   });
   document.addEventListener('pointerdown', function (e) { if (!$('tkM').contains(e.target)) menu(false); });
-  window.addEventListener('hashchange', function () { menu(false); if ($('lkDlg').open) $('lkDlg').close(); });
+  window.addEventListener('hashchange', function () { menu(false); ['lkDlg', 'psDlg'].forEach(function (d) { if ($(d).open) $(d).close(); }); });
   $('mUndo').addEventListener('click', function () { $('undo').click(); });
   $('mReopen').addEventListener('click', function () { $('reopen').click(); });
+
+  // ── 转交：换负责人，接手的人会收到提醒 ──
+  function lastPass(id) { return state.passes.filter(function (x) { return x.ticket_id === id; })[0] || null; }   // 新的在前
+  function isNew(t) { var x = lastPass(t.id); return !!x && !x.seen_at && x.by_agent !== me && x.to_agent === t.assignee && x.to_agent === me && !isDone(t); }
+  // 还没看到的转交；还没选「我是」：全部人的都列。之后又换人、已经解决的不算
+  function newIn() {
+    var did = {};
+    return state.passes.filter(function (x) { if (did[x.ticket_id]) return false; did[x.ticket_id] = 1; var t = findT(x.ticket_id); return !x.seen_at && !(me && x.by_agent === me) && t && !isDone(t) && t.assignee === x.to_agent && (!me || x.to_agent === me); });
+  }
+  function renderPass() {
+    var t = state.open, x = t && lastPass(t.id), box = clear($('tkPs')); if (!x || x.to_agent !== t.assignee) return;
+    box.appendChild(document.createTextNode((x.by_agent || '老板') + ' ' + when(x.created_at) + ' ' + (x.from_agent && x.from_agent !== x.by_agent ? '从 ' + x.from_agent + ' ' : '') + '转给 ' + x.to_agent + ' · '));
+    box.appendChild(el('i', x.seen_at ? '' : 'wait', x.seen_at ? '他看到了' : '他还没看到'));
+    if (x.note) box.appendChild(el('q', null, x.note));
+  }
+  function seen(list) {
+    list = list.filter(function (x) { return me && x.to_agent === me && !x.seen_at; }); if (!list.length) return;
+    list.forEach(function (x) { x.seen_at = new Date().toISOString(); }); renderNav(); renderSideList(); renderPass();
+    rpc('mail_transfer_seen', { p_ids: list.map(function (x) { return x.id; }), p_agent: me }).catch(function (e) { list.forEach(function (x) { x.seen_at = null; state.inHid[x.id] = 1; }); renderNav(); console.warn('记不到「看到了」，下次再试', e); });
+  }
+  function pass(t, to, note) {
+    return rpc('mail_ticket_transfer', { p_ticket: t.id, p_to: to, p_agent: me || null, p_note: note, p_was: t.assignee || '' }).then(function () {
+      toast('转给 ' + to + ' 了，他打开邮件工单就会看到提醒'); state.sig = '';
+      loadTickets().then(function () { if (state.open && state.open.id === t.id) return openTicket(t.id, true); }).catch(report); return true;
+    }, function (e) {
+      state.sig = ''; loadTickets().then(function () { if (state.open && state.open.id === t.id) return openTicket(t.id, true); }).catch(report);   // 断线、刚被换人：以云端为准
+      if (e.message !== 'no-cloud') fail(e instanceof TypeError ? '刚才断线了，不确定有没有转成。网络恢复后请看一下「负责」是谁。' : '没转成：' + e.message); return false;
+    });
+  }
+  function askPass() {
+    var t = state.open; if (!t) return;
+    if (!me && !boss) { fail('先在右上角「我是」选你是哪位客服，同事才知道是谁转的。'); $('meSel').focus(); return; }
+    var l = agentNames().filter(function (n) { return n !== t.assignee && n !== me; });   // 转给自己用「我来处理」
+    if (!l.length) return fail(state.agentsOk ? '名单上没有其他客服可以转。' : '客服名单还没读到，请等一下再按。');
+    $('psDlg')._id = t.id; $('psP').textContent = Mail.ticketNo(t) + ' · ' + (t.subject || '（没有主旨）') + '\n现在由 ' + (t.assignee || '（未指派）') + ' 负责。转了以后，他打开邮件工单就会看到提醒。';
+    fillSel($('psTo'), [['', '选同事…']].concat(l.map(function (n) { return [n, n]; })), ''); $('psNote').value = ''; $('psGo').disabled = false;
+    $('psDlg').showModal(); $('psTo').focus();
+  }
+  $('mPass').addEventListener('click', askPass); $('tkPass').addEventListener('click', askPass);
+  $('psNo').addEventListener('click', function () { $('psDlg').close(); });
+  $('psForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var t = state.open; if (!t || t.id !== $('psDlg')._id || $('psGo').disabled) return;
+    $('psGo').disabled = true; pass(t, $('psTo').value, $('psNote').value.trim()).then(function (ok) { $('psGo').disabled = false; if (ok) $('psDlg').close(); });
+  });
+  // 有工单转给我：跳出来。正在打字就先用小提示，不抢走焦点；关掉没按「知道了」，铃铛还是留着数字
+  function showIn(byHand) {
+    var list = newIn().filter(function (x) { return byHand || !state.inHid[x.id]; }), dlg = $('inDlg'), f = document.activeElement; if (!list.length) return false;
+    if (document.querySelector('dialog[open]')) return true;
+    if (!byHand && f && (f.isContentEditable || /^(TEXTAREA|INPUT)$/.test(f.tagName))) { if (me && !state.inTold) { state.inTold = 1; toast('有 ' + list.length + ' 张工单转给你，写好再看'); } return true; }
+    $('inH').textContent = me ? '有 ' + list.length + ' 张工单转给你' : '有 ' + list.length + ' 张工单转给了同事';
+    $('inP').textContent = me ? '现在由你（' + me + '）负责，请跟进。' : '在右上角「我是」选你的名字，才知道哪些是给你的。';
+    var ul = clear($('inUl'));
+    list.forEach(function (x) {
+      var t = findT(x.ticket_id), li = el('li'), a = el('a'); a.href = '#t/' + t.id;
+      a.appendChild(el('b', null, t.subject || '（没有主旨）'));
+      a.appendChild(el('small', null, Mail.ticketNo(t) + ' · ' + (t.counterpart_name || t.counterpart || '') + ' · ' + (Mail.STATUS[t.status] || t.status)));
+      a.appendChild(el('small', null, (x.by_agent || '老板') + ' ' + when(x.created_at) + ' 转给 ' + x.to_agent));
+      if (x.note) a.appendChild(el('q', null, x.note));
+      a.addEventListener('click', function () { dlg.close(); }); li.appendChild(a); ul.appendChild(li);   // 打开那张就算看到
+    });
+    list.forEach(function (x) { state.inHid[x.id] = 1; }); dlg._l = list; dlg.showModal(); return true;
+  }
+  $('inOk').addEventListener('click', function () { var l = $('inDlg')._l || []; $('inDlg').close(); seen(l); });
+  $('bell').addEventListener('click', function (e) { if (me && newIn().length && showIn(true)) e.preventDefault(); });
 
   // ── 重复、相关的工单 ──
   function linksOf(id) { return state.links.filter(function (l) { return l.ticket_id === id || l.to_id === id; }); }
@@ -2128,10 +2218,11 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   window.addEventListener('storage', function (e) { if (e.key === 'shuyi-mail-me') { me = e.newValue || ''; render(); } });   // 别的分页改了「我是」
   $('meSel').addEventListener('change', function () {
     if (me && this.value !== me && ($('reply').value.trim() || state.files.length || Object.keys(state.drafts).length || Object.keys(state.nt).some(ntDirty))) HQAuth.say('还有 ' + me + ' 没寄出的回信或没存的备注，寄出、存之前请先看过。', { tone: 'warn' });
-    setMe(this.value); render();
+    setMe(this.value); state.inHid = {}; state.inTold = 0; render(); setTimeout(showIn, 400);
     toast(me ? '这台电脑现在是 ' + me + '（会记住）' : '已清掉「我是」');
   });
-  $('tkAsg').addEventListener('change', function () { setTicket({ assignee: this.value || null }, this.value ? '指派给 ' + this.value : '已取消指派'); });
+  $('tkAsg').addEventListener('change', function () { if (this.value && !isDone(state.open) && agentNames().indexOf(this.value) >= 0) return pass(state.open, this.value, '');   // 老板直接指派：那位同事也会收到提醒
+    setTicket({ assignee: this.value || null }, this.value ? '指派给 ' + this.value : '已取消指派'); });
   $('mine').addEventListener('click', function () {
     if (!me) { toast('先在右上角「我是」选你是哪位客服'); $('meSel').focus(); return; }
     var t = state.open; if (!t) return;
