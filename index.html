@@ -272,6 +272,67 @@ html.lg-day .lg-scene{background:rgba(255,252,245,.7);color:#5E3E0E;border-color
 html.lg-day .lg-lines{opacity:.45}
 html.lg-day.hq-anon body{background:#EAF0F2 url("hq/brand/login-day.webp") left center/cover no-repeat!important}
 @media (prefers-reduced-motion:reduce){.lg-fx *{animation:none!important}.lg-leaves,.lg-flies,.lg-vid{display:none}}
+/* ---------- 登入卡片：软浮雕（凸＝外面一亮一暗两道影，凹＝翻到里面）＋ 立体锁 ---------- */
+.login{--nb:#1C2538;--nl:#2B3750;--nd:#0C111D;--ni:#F7F1E3;--nm:#B9B09D;--ng:#E9C27A;--nr:#FF8F85;--nk:#5BD39A}
+html.lg-day .login{--nb:#F1EADB;--nl:#FFFFFF;--nd:#CFC3AB;--ni:#2B2620;--nm:#766B58;--ng:#8A5E1A;--nr:#B3261E;--nk:#1E7F52}
+.login{align-items:safe center}   /* 很矮的窗口：上面滚得到，不切掉 */
+.login form,html.lg-day .login form{flex-basis:520px;width:min(520px,100%);padding:clamp(20px,3vw,34px) clamp(20px,4vw,56px);gap:16px;background:var(--nb);-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid color-mix(in srgb,var(--ng) 30%,transparent);border-radius:34px;
+  box-shadow:inset 2px 2px 3px color-mix(in srgb,var(--nl) 80%,transparent),inset -3px -3px 6px color-mix(in srgb,var(--nd) 55%,transparent),0 34px 70px -22px rgba(0,0,0,.6)}
+.login h2,html.lg-day .login h2{margin:0;text-align:center;font-size:clamp(26px,2.3vw,34px);color:var(--ni);text-shadow:1px 1px 0 var(--nl),2px 3px 5px var(--nd)}
+.lg-brand h1{filter:drop-shadow(0 1px 0 #8A5F24) drop-shadow(0 2px 0 #5E3E14) drop-shadow(0 8px 12px rgba(0,0,0,.45));text-shadow:none}
+html.lg-day .lg-brand h1{filter:drop-shadow(0 1px 0 #FFF6E0) drop-shadow(0 2px 0 #CDAE78) drop-shadow(0 8px 12px rgba(94,62,14,.28))}
+.login input:not([type=checkbox]),html.lg-day .login input:not([type=checkbox]){--in:inset 5px 5px 10px var(--nd),inset -4px -4px 9px var(--nl);min-height:56px;border:1px solid color-mix(in srgb,var(--nm) 45%,transparent);border-radius:18px;background:var(--nb);color:var(--ni);font-weight:600;letter-spacing:.02em;box-shadow:var(--in);transition:box-shadow .2s,border-color .2s}
+.login input:not([type=checkbox])::placeholder{color:var(--nm);font-weight:400}
+.login input:not([type=checkbox]):-webkit-autofill,html.lg-day .login input:not([type=checkbox]):-webkit-autofill{-webkit-box-shadow:var(--in),0 0 0 60px var(--nb) inset;-webkit-text-fill-color:var(--ni);caret-color:var(--ni)}
+.lg-field>svg,html.lg-day .lg-field>svg{z-index:1;color:var(--ng)}
+.lg-eye,html.lg-day .lg-eye{border-radius:14px;color:var(--ni);background:var(--nb);box-shadow:2px 2px 5px var(--nd),-2px -2px 5px var(--nl)}
+.lg-eye:active,.lg-eye[aria-pressed=true]{box-shadow:inset 2px 2px 5px var(--nd),inset -2px -2px 5px var(--nl)}
+.lg-check input{appearance:none;-webkit-appearance:none;flex:none;margin:0;width:26px;height:26px;padding:0;border:1px solid color-mix(in srgb,var(--nm) 60%,transparent);border-radius:9px;background:var(--nb);box-shadow:inset 2px 2px 5px var(--nd),inset -2px -2px 5px var(--nl);display:grid;place-items:center}
+.lg-check input::after{content:"";width:12px;height:6px;margin-top:-4px;border:solid var(--ng);border-width:0 0 3px 3px;border-radius:1px;transform:rotate(-45deg) scale(0);transition:transform .22s cubic-bezier(.3,1.6,.5,1)}
+.lg-check input:checked::after{transform:rotate(-45deg)}
+.lg-go{min-height:62px;color:#2A1C05;text-shadow:0 1px 0 rgba(255,255,255,.45);background:linear-gradient(180deg,#F8E2AA,#DDB466 55%,#C99A4C);
+  box-shadow:0 5px 0 #96692A,7px 14px 20px var(--nd),-5px -5px 12px var(--nl),inset 0 2px 1px rgba(255,255,255,.65);transition:transform .12s,box-shadow .12s,filter .2s}
+.lg-go:active,.lg-go:disabled{transform:translateY(5px);box-shadow:0 0 0 #96692A,2px 3px 6px var(--nd),inset 0 4px 9px rgba(90,56,10,.5)}
+.lg-go:disabled{opacity:1}
+.login .err,html.lg-day .login .err{margin:-4px 0;text-align:center;font-weight:600;color:var(--nr)}
+/* 锁：平常金灯慢慢呼吸；密码错＝钥匙转不动、摇头变红、钥匙掉下；对＝打开、打勾 */
+.lk{position:relative;align-self:center;flex:none;width:150px;height:150px;margin:-2px 0 -6px;--led:#E9B44C;--key:0}
+.lk i{position:absolute;display:block}
+.lk .rg{inset:0;border-radius:50%;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--led) 40%,transparent),inset 7px 7px 16px var(--nd),inset -7px -7px 16px var(--nl);transition:box-shadow .3s}
+.lk .in{inset:0}
+.lk .sh{left:49px;top:20px;width:52px;height:56px;background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA1MiA1Nic+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnJyBncmFkaWVudFVuaXRzPSd1c2VyU3BhY2VPblVzZScgeDE9JzAnIHkxPScwJyB4Mj0nNTInIHkyPScwJz48c3RvcCBzdG9wLWNvbG9yPScjZmZmJy8+PHN0b3Agb2Zmc2V0PScuNDUnIHN0b3AtY29sb3I9JyNEM0Q4RTEnLz48c3RvcCBvZmZzZXQ9JzEnIHN0b3AtY29sb3I9JyM4Rjk3QTgnLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cGF0aCBkPSdNNiA1NlYyNmEyMCAyMCAwIDAgMSA0MCAwVjU2JyBmaWxsPSdub25lJyBzdHJva2U9J3VybCgjZyknIHN0cm9rZS13aWR0aD0nMTEnLz48L3N2Zz4=);filter:drop-shadow(3px 4px 4px rgba(30,24,10,.32));transform-origin:46px 50px}
+.lk .bd{left:36px;top:62px;width:78px;height:62px;border-radius:17px;background:linear-gradient(150deg,#FBE9BC,#DDB262 52%,#B07F34);box-shadow:inset 2px 2px 3px rgba(255,255,255,.75),inset -3px -4px 7px rgba(96,60,12,.45),6px 12px 18px rgba(30,20,4,.42);transition:background .25s}
+.lk .hl{left:57px;top:75px;width:36px;height:36px;border-radius:50%;background:#D2A456;box-shadow:inset 3px 3px 6px rgba(92,56,8,.65),inset -2px -2px 5px rgba(255,244,214,.75)}
+.lk .hl::after{content:"";position:absolute;left:13px;top:9px;width:10px;height:18px;border-radius:5px;background:#2A1C08}
+.lk .led{left:98px;top:69px;width:8px;height:8px;border-radius:50%;background:var(--led);box-shadow:0 0 8px 2px var(--led)}
+.lk .ky{left:60px;top:84px;width:30px;height:60px;opacity:0;transform-origin:15px 9px;background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAzMCA2MCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnJyBncmFkaWVudFVuaXRzPSd1c2VyU3BhY2VPblVzZScgeDE9JzAnIHkxPScwJyB4Mj0nMzAnIHkyPScwJz48c3RvcCBzdG9wLWNvbG9yPScjZmZmJy8+PHN0b3Agb2Zmc2V0PScuNDUnIHN0b3AtY29sb3I9JyNEM0Q4RTEnLz48c3RvcCBvZmZzZXQ9JzEnIHN0b3AtY29sb3I9JyM4Rjk3QTgnLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB4PScxMC41JyB5PScyJyB3aWR0aD0nOScgaGVpZ2h0PSczMycgcng9JzQuNScgZmlsbD0ndXJsKCNnKScvPjxjaXJjbGUgY3g9JzE1JyBjeT0nNDUnIHI9JzEwLjUnIGZpbGw9J25vbmUnIHN0cm9rZT0ndXJsKCNnKScgc3Ryb2tlLXdpZHRoPSc4Jy8+PC9zdmc+);filter:drop-shadow(2px 4px 3px rgba(20,14,4,.45))}
+.lk .ck{inset:25px;border-radius:50%;background:var(--nb);opacity:0;transform:scale(.6);box-shadow:6px 6px 14px var(--nd),-6px -6px 14px var(--nl),inset 3px 3px 6px var(--nl),inset -3px -3px 7px var(--nd);display:grid;place-items:center}
+.lk .ck svg{width:46px;height:46px;color:var(--nk)}.lk .ck path{stroke-dasharray:24;stroke-dashoffset:24}
+.login form.no .lk{--led:#E5483B}.login form.ok .lk{--led:#2FB277}
+.login form.no .bd{background:linear-gradient(150deg,#FFD3C9,#DE6B58 52%,#A73325)}.login form.no .hl{background:#CB5341}
+.login form.no .lg-field input,html.lg-day .login form.no .lg-field input{border-color:var(--nr)}
+.login form.no .lg-field>svg{color:var(--nr)}.login form.no .lg-field input:focus,html.lg-day .login form.no .lg-field input:focus{outline-color:var(--nr)}
+.login form.ok .in{opacity:0;transform:scale(.7);transition:.2s .3s}.login form.ok .ck{opacity:1;transform:none;transition:opacity .15s .34s,transform .3s .34s cubic-bezier(.3,1.6,.5,1)}.login form.ok .ck path{stroke-dashoffset:0;transition:stroke-dashoffset .22s .44s}
+@media (prefers-reduced-motion:no-preference){
+.lk .led{animation:lkLed 2.4s ease-in-out infinite}
+.login form.no .in{animation:lkNo .5s .42s ease both}
+.login form.no .bd,.login form.no .hl{animation:lkGold .42s step-end backwards}
+.login form.no .ky{animation:lkKey 1.25s ease both}
+.login form.no .rg{animation:lkRing .7s .42s ease-out}
+.login form.no .lg-field{animation:lkShake .42s .46s ease both}.login form.no .lg-field+.lg-field{animation-delay:.52s}
+.login form.no .err{animation:lkPop .35s .5s cubic-bezier(.3,1.6,.5,1) both}
+.login form.ok .ky{animation:lkTurn .3s ease both}.login form.ok .sh{animation:lkOpen .25s .14s cubic-bezier(.3,1.5,.5,1) both}
+}
+@keyframes lkLed{50%{opacity:.45}}
+@keyframes lkGold{0%{background:linear-gradient(150deg,#FBE9BC,#DDB262 52%,#B07F34)}}
+@keyframes lkKey{0%{opacity:0;transform:translateY(30px)}12%{opacity:1;transform:none}20%{transform:rotate(-24deg)}26%{transform:rotate(-17deg)}32%{transform:rotate(-26deg)}40%{transform:none}72%{opacity:1;transform:none}100%{opacity:0;transform:translate(16px,62px) rotate(70deg)}}
+@keyframes lkNo{0%,100%{transform:none}15%{transform:translateX(-9px) rotate(-7deg)}35%{transform:translateX(9px) rotate(7deg)}55%{transform:translateX(-6px) rotate(-4deg)}75%{transform:translateX(5px) rotate(3deg)}}
+@keyframes lkRing{0%{outline:3px solid #E5483B;outline-offset:0}100%{outline:3px solid transparent;outline-offset:26px}}
+@keyframes lkShake{0%,100%{transform:none}20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+@keyframes lkPop{from{opacity:0;transform:translateY(-6px) scale(.94)}}
+@keyframes lkTurn{0%{opacity:0;transform:translateY(24px)}40%{opacity:1;transform:none}100%{opacity:1;transform:rotate(-80deg)}}
+@keyframes lkOpen{to{transform:translateY(-10px) rotate(16deg)}}
+@media (max-height:740px),(max-width:860px){.lk{zoom:.66;margin:-6px 0 -8px}.login form,html.lg-day .login form{gap:12px;padding-block:18px}.login input:not([type=checkbox]),html.lg-day .login input:not([type=checkbox]){min-height:50px}.lg-go{min-height:54px}}
 /* 登入中 / 退出后的过场（Krea 做的「推向亭子、金光充满画面」，退出时倒着播） */
 .login>.lg-cine{position:fixed;inset:0;z-index:20;background:#EAF0F2 url("hq/brand/login-day.webp") left center/cover no-repeat;cursor:pointer;transition:opacity .45s ease}
 .login>.lg-cine[hidden]{display:none}
@@ -287,7 +348,7 @@ html.lg-day.hq-anon body{background:#EAF0F2 url("hq/brand/login-day.webp") left 
 .lg-note{display:flex;align-items:flex-start;gap:8px;font-size:14px;color:#D9D0BD;line-height:1.6}
 .lg-note svg{flex:none;width:16px;height:16px;margin-top:3px;color:#E9C27A}
 @media (max-width:860px){
-  .login{flex-direction:column;justify-content:flex-start;gap:20px;background-position:22% center}
+  .login{align-items:center;flex-direction:column;justify-content:flex-start;gap:20px;background-position:22% center}
   .lg-brand{align-self:center;margin-top:2vh;flex:none}
   .login form{flex:none}
 }
@@ -443,12 +504,13 @@ try { var _s = HQAuth.session(); if (_s && (_s.role !== 'boss' || !/[?&]classic/
     <p>客服知行 · 内外同心</p>
   </div>
   <form id="loginForm" autocomplete="on" aria-labelledby="loginTitle">
+    <div class="lk" aria-hidden="true"><i class="rg"></i><i class="in"><i class="sh"></i><i class="bd"></i><i class="hl"></i><i class="led"></i><i class="ky"></i></i><i class="ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.6 4.6L19 7.5"/></svg></i></div>
     <h2 id="loginTitle">用户登录</h2>
     <p class="vh" id="loginMsg" aria-live="polite">用公司给你的账号登录。</p>
     <div class="lg-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
-      <input id="loginId" name="username" autocomplete="username" placeholder="请输入账号" aria-label="账号" required></div>
+      <input id="loginId" name="username" autocomplete="username" placeholder="请输入账号" aria-label="账号" aria-describedby="loginErr" required></div>
     <div class="lg-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
-      <input id="loginPass" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" aria-label="密码" required>
+      <input id="loginPass" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" aria-label="密码" aria-describedby="loginErr" required>
       <button type="button" class="lg-eye" id="loginEye" aria-label="显示密码" aria-pressed="false"></button></div>
     <div class="lg-row"><label class="lg-check"><input type="checkbox" id="loginRemember" checked>记住账号</label><button type="button" class="lg-forgot" id="loginForgot">忘记密码?</button></div>
     <div class="err" id="loginErr" role="alert"></div>
@@ -564,11 +626,15 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
   // 上次取消了「记住账号」，这次也不勾
   try { $('loginRemember').checked = localStorage.getItem('hq-remember-off') !== '1'; } catch (e) {}
   let busy = false;
+  // 锁的样子：no＝密码错，ok＝打开。先拿掉再加，连错两次动画也会重播
+  const lock = (k) => { const f = $('loginForm'); f.classList.remove('no', 'ok'); ['loginId', 'loginPass'].forEach((i) => k === 'no' ? $(i).setAttribute('aria-invalid', 'true') : $(i).removeAttribute('aria-invalid')); if (k) { void f.offsetWidth; f.classList.add(k); } };
+  $('loginForm').addEventListener('input', (e) => { if (e.target.type !== 'checkbox' && e.currentTarget.classList.contains('no')) { lock(''); $('loginErr').textContent = ''; } });   // 一改字就恢复金色
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;
     const sess = HQAuth.login($('loginId').value, $('loginPass').value);
-    if (!sess) { $('loginErr').textContent = '账号或密码不对，请再试一次'; $('loginPass').select(); return; }
+    if (!sess) { $('loginErr').textContent = '账号或密码不对，请再试一次'; lock('no'); $('loginPass').select(); return; }
+    $('loginErr').textContent = ''; $('loginPass').type = 'password'; lock('ok');   // 按过「眼睛」的，密码变回圆点
     try {
       if ($('loginRemember').checked) { localStorage.setItem('hq-remember-id', $('loginId').value.trim()); localStorage.removeItem('hq-remember-off'); }
       else { localStorage.removeItem('hq-remember-id'); localStorage.setItem('hq-remember-off', '1'); }
@@ -577,6 +643,7 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
     const btn = $('loginForm').querySelector('button[type=submit]');
     if (btn) { btn.disabled = true; btn.textContent = '连接公司云端…'; }
     const cloud = HQAuth.cloudLogin($('loginId').value, $('loginPass').value);   // 连不上也照样进去（本机模式）
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await new Promise((r) => setTimeout(r, 700));   // 看得到锁打开；云端已经同时在连
     if (nextUrl(sess)) {   // 要转页：离开动画和连云端同时进行，两样都好了就走（不再先等云端、再等动画）
       const cine = window.lgEnter && lgEnter();   // 推向亭子、金光（约 1.6 秒，可以点一下跳过）
       if (cine) await Promise.all([cloud, cine]);
