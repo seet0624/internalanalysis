@@ -325,7 +325,7 @@ html.lg-day .lg-brand h1{filter:drop-shadow(0 1px 0 #FFF6E0) drop-shadow(0 2px 0
 .login form.no .led,.login form.no .lg-field>svg{transition:color .2s 1.1s,background-color .2s 1.1s,box-shadow .2s 1.1s}
 .login form.no .lg-field input,html.lg-day .login form.no .lg-field input{transition:border-color .2s 1.1s,outline-color .2s 1.1s}
 .login form.no .lg-field{animation:lkShake .6s 1.14s ease both}.login form.no .lg-field+.lg-field{animation-delay:1.22s}
-.login form.no .err{animation:lkPop .4s 1.1s cubic-bezier(.3,1.6,.5,1) both}
+.login form.no .err{animation:lkPop .4s .25s cubic-bezier(.3,1.6,.5,1) both}
 /* 密码对：0–0.45 秒插钥匙，0.45–0.85 转开，0.85 锁环弹起，1.3 变绿勾 */
 .login form.ok .ky{animation:lkTurn .85s ease both}.login form.ok .sh{animation:lkOpen .4s .85s cubic-bezier(.3,1.5,.5,1) both}
 }
@@ -647,7 +647,7 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
     } catch (e) {}
     busy = true;
     const btn = $('loginForm').querySelector('button[type=submit]');
-    if (btn) { btn.disabled = true; btn.textContent = '连接公司云端…'; }
+    $('loginEye').disabled = true; if (btn) { btn.disabled = true; btn.textContent = '连接公司云端…'; }
     const cloud = HQAuth.cloudLogin($('loginId').value, $('loginPass').value);   // 连不上也照样进去（本机模式）
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await new Promise((r) => setTimeout(r, 2050));   // 看得到锁打开；云端已经同时在连
     if (nextUrl(sess)) {   // 要转页：离开动画和连云端同时进行，两样都好了就走（不再先等云端、再等动画）
