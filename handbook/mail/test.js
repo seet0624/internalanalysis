@@ -250,8 +250,8 @@ function filesGas(msgs, needed, rpc, props) {
 function only(g, name) { return g.calls.filter(function (c) { return c[0] === name; }).map(function (c) { return c[1]; }); }
 function pdf(name) { return fakeFile(name || 'a.pdf', 5, 'application/pdf'); }
 
-t('桥附件：小的传内容、太大的只记档名，处理完跟云端说好了；云端已经收到的不重传', function () {
-  var big = 6 * 1024 * 1024;
+t('桥附件：小的传内容、超过 25 MB 的只记档名，处理完跟云端说好了；云端已经收到的不重传', function () {
+  var big = 26 * 1024 * 1024;
   var g = filesGas({ m1: gmailMsg('m1', 'a@x.test', [fakeFile('报名表.pdf', 5, 'application/pdf'), fakeFile('影片.mp4', big, 'video/mp4')]),
     m2: gmailMsg('m2', 'b@x.test', [pdf('x.pdf'), pdf('y.pdf')]) }, ['m1', { id: 'm2', have: [0] }]);
   g.ctx.syncFiles('KEY', Date.now() + 60000);
@@ -259,9 +259,22 @@ t('桥附件：小的传内容、太大的只记档名，处理完跟云端说�
   assert.strictEqual(att.length, 3);
   assert.deepStrictEqual([att[0].p_idx, att[0].p_name, att[0].p_mime, att[0].p_size, att[0].p_note], [0, '报名表.pdf', 'application/pdf', 5, null]);
   assert.strictEqual(Buffer.from(att[0].p_data, 'base64').toString(), 'xxxxx');
-  assert.deepStrictEqual([att[1].p_idx, att[1].p_data, att[1].p_note], [1, null, '太大（6.0 MB），请到 Gmail 下载']);
+  assert.deepStrictEqual([att[1].p_idx, att[1].p_data, att[1].p_note], [1, null, '太大（26.0 MB），只能到 Gmail 看']);
   assert.deepStrictEqual([att[2].p_gmail_id, att[2].p_idx, att[2].p_name], ['m2', 1, 'y.pdf']);
   assert.deepStrictEqual(only(g, 'mail_bridge_files_done').map(function (a) { return a.p_gmail_id; }), ['m1', 'm2']);
+});
+
+t('桥附件：5–25 MB 的分段传，接起来一个字不差；传到一半云端断线就停下，不说好了', function () {
+  var len = 9 * 1024 * 1024 + 5, raw = Buffer.alloc(len); for (var i = 0; i < len; i += 1000) raw[i] = i % 251;
+  var f = Object.assign(fakeFile('照片.jpg', len, 'image/jpeg'), { getBytes: function () { return Array.prototype.slice.call(raw); } });
+  var g = filesGas({ m1: gmailMsg('m1', 'a@x.test', [f]) }, ['m1']); g.ctx.syncFiles('KEY', Date.now() + 60000);
+  var ps = only(g, 'mail_bridge_part'); assert.deepStrictEqual(ps.map(function (a) { return [a.p_part, a.p_parts, a.p_size]; }), [[0, 3, len], [1, 3, len], [2, 3, len]]);
+  assert.ok(Buffer.concat(ps.map(function (a) { return Buffer.from(a.p_data, 'base64'); })).equals(raw)); assert.ok(ps.every(function (a) { return a.p_data.length <= 7000000; }));
+  assert.strictEqual(only(g, 'mail_bridge_attach').length, 0); assert.strictEqual(only(g, 'mail_bridge_files_done').length, 1);
+  var g2 = filesGas({ m1: gmailMsg('m1', 'a@x.test', [f]) }, ['m1'], function (n, a) { return n === 'mail_bridge_part' && a.p_part === 1 ? { code: 503, body: {} } : { body: true }; });
+  assert.throws(function () { g2.ctx.syncFiles('KEY', Date.now() + 60000); }, /503/); assert.strictEqual(only(g2, 'mail_bridge_files_done').length, 0); assert.strictEqual(only(g2, 'mail_bridge_attach').length, 0);
+  var g3 = filesGas({ m1: gmailMsg('m1', 'a@x.test', [f]) }, ['m1'], function (n) { return n === 'mail_bridge_part' ? { code: 400, body: {} } : { body: true }; }); g3.ctx.syncFiles('KEY', Date.now() + 60000);
+  assert.strictEqual(only(g3, 'mail_bridge_attach')[0].p_note, '传不上来（400）');
 });
 
 t('桥附件：Gmail 读不到信不马上放弃，连续 3 次才说好了；中间读到了就重算', function () {
@@ -287,7 +300,7 @@ t('桥附件：传不上去（400）改记档名；连档名都记不了这封�
   });
   g.ctx.syncFiles('KEY', Date.now() + 60000);
   var att = only(g, 'mail_bridge_attach');
-  assert.strictEqual(n, 1); assert.strictEqual(att[1].p_data, null); assert.strictEqual(att[1].p_note, '传不上来（413），请到 Gmail 下载');
+  assert.strictEqual(n, 1); assert.strictEqual(att[1].p_data, null); assert.strictEqual(att[1].p_note, '传不上来（413）');
   assert.strictEqual(only(g, 'mail_bridge_files_done').length, 1);
   var g1 = filesGas({ m1: gmailMsg('m1', 'a@x.test', [pdf()]) }, ['m1'], function (name) {
     return name === 'mail_bridge_attach' ? { code: 400, body: {} } : { body: true };
@@ -312,7 +325,7 @@ t('桥附件：读不到附件内容只记档名；时间到了不开始新的�
   var g = filesGas({ m1: gmailMsg('m1', 'a@x.test', [broken]) }, ['m1']);
   g.ctx.syncFiles('KEY', Date.now() + 60000);
   var att = only(g, 'mail_bridge_attach');
-  assert.deepStrictEqual([att[0].p_name, att[0].p_data, att[0].p_note], ['坏.pdf', null, '读不到，请到 Gmail 下载']);
+  assert.deepStrictEqual([att[0].p_name, att[0].p_data, att[0].p_note], ['坏.pdf', null, '读不到，请再试一次']);
   var g3 = filesGas({ m1: gmailMsg('m1', 'a@x.test', [pdf()]) }, ['m1']);
   g3.ctx.syncFiles('KEY', Date.now() - 1);
   assert.ok(!g3.calls.some(function (c) { return c[0] === 'mail_bridge_attach' || c[0] === 'mail_bridge_files_done'; }));

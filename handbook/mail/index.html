@@ -228,6 +228,7 @@ button.kpi[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .att .th{height:96px;display:flex;align-items:center;justify-content:center;background:var(--sunk);border-bottom:1px solid var(--line);overflow:hidden}
 .att .th img{width:100%;height:100%;object-fit:cover}
 .att .ext{padding:4px 8px;border-radius:4px;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;letter-spacing:.04em}
+.att.far .th{background:repeating-linear-gradient(135deg,var(--sunk) 0 10px,var(--surface) 10px 20px);flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}.att.far .th b{color:var(--accent-ink,var(--ink));font-weight:600}
 .att .cap{display:flex;flex-direction:column;padding:6px 10px;min-width:0}
 .att .nm{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .att .sz{font-size:11px;color:var(--muted)}
@@ -1054,7 +1055,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   var pp = 20;
   try { pp = Number(localStorage.getItem('shuyi-mail-pp')) || 20; } catch (e) {}
   if ([20, 50, 100].indexOf(pp) < 0) pp = 20;
-  var state = { passes: [], inHid: {}, tickets: [], cats: [], agents: [], tpls: [], tplBody: '', tplText: '', queue: [], nt: {}, notes: null, loaded: false, r: {}, lastList: '#overview', f: blankF(), q: '', pg: 1, pp: pp, sel: {},
+  var state = { want: {}, passes: [], inHid: {}, tickets: [], cats: [], agents: [], tpls: [], tplBody: '', tplText: '', queue: [], nt: {}, notes: null, loaded: false, r: {}, lastList: '#overview', f: blankF(), q: '', pg: 1, pp: pp, sel: {},
     open: null, next: {}, links: [], far: {}, prev: [], prevFor: null, sig: '', composeFor: null, files: [], drafts: {}, last: { scope: 'overview' }, tlQ: '', nFiles: [], nMode: 'mail', blocked: [], blobs: {}, viewing: null, rDays: 30, webUrl: '', lastSeen: 0, busy: false };
   function blankF() { return { tab: 'all', category: '', priority: '', assignee: '', since: 0, stale: 0, today: 0, sort: 'updated', asc: false }; }
 
@@ -1536,17 +1537,17 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   // ── 附件：图片直接显示缩图，图片和 PDF 按了在网页里看；其他档案按了下载。太大的只写原因；还没传完的说一声 ──
   function fileList(m, fs) {
     var box = el('div', 'files');
-    if (!fs) { box.appendChild(iconChip('chip warn', 'clip', '附件清单读不到，请重新整理，或到 Gmail 看')); return box; }
+    if (!fs) { box.appendChild(iconChip('chip warn', 'clip', '附件清单读不到，请重新整理')); return box; }
     fs.forEach(function (f) {
       var name = Mail.safeName(f.name);
-      if (f.note) { box.appendChild(iconChip('chip warn', 'clip', name + ' · ' + f.note)); return; }
+      if (f.note || f.wanted_at) { box.appendChild(farFile(f, name)); return; }   // 内容不在云端：按一下从 Gmail 拿
       var risky = Mail.risky(name), img = !risky && Mail.looksImage(name);
       var b = el('button', 'att' + (img ? ' pic' : '')), th = el('span', 'th'), cap = el('span', 'cap');
       b.type = 'button'; b.title = name;
       th.appendChild(el('span', 'ext', (name.split('.').pop() || '档').slice(0, 4).toUpperCase()));
       cap.appendChild(el('span', 'nm', name)); cap.appendChild(el('span', 'sz', Mail.size(f.size)));
       b.appendChild(th); b.appendChild(cap);
-      if (img) getFile(f).then(function (x) {
+      if (img && !f.parts) getFile(f).then(function (x) {
         if (!x.type || x.type.indexOf('image/') !== 0) return;
         var i = el('img'); i.alt = ''; i.src = x.url; clear(th); th.appendChild(i);
       }, function () {});   // 缩图抓不到没关系，按了会再试一次并告诉客服
@@ -1556,29 +1557,57 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     });
     if (fs.length < m.files && !m.files_closed) {
       var late = Date.now() - new Date(m.sent_at).getTime() > 3600000;
-      box.appendChild(el('span', 'chip', '还有 ' + (m.files - fs.length) + ' 个附件' + (late ? '还没传上来，急的话请到 Gmail 看' : '在传，等一下重新整理')));
+      box.appendChild(el('span', 'chip', '还有 ' + (m.files - fs.length) + ' 个附件' + (late ? '还没传上来，按上面的「立即同步」可以催' : '在传，等一下重新整理')));
     }
     return box;
   }
+  // 云端没有内容的附件（太大、收起来了、寄件人一天寄太多）：按一下叫 Gmail 那边传过来，到了自动打开
+  function farFile(f, name) {
+    var b = el('button', 'att far'), th = el('span', 'th'), cap = el('span', 'cap'), busy = state.want[f.id]; b.type = 'button'; b.title = name;
+    b.appendChild(th); cap.appendChild(el('span', 'nm', name)); cap.appendChild(el('span', 'sz', f.size ? Mail.size(f.size) : '')); b.appendChild(cap);
+    if (busy || f.wanted_at) { th.appendChild(el('b', null, '从 Gmail 拿过来…')); th.appendChild(document.createTextNode('通常一分钟内')); } else { th.appendChild(el('b', null, '按一下打开')); th.appendChild(document.createTextNode('会从 Gmail 拿过来')); }
+    b.disabled = !!busy; if (f.wanted_at) state.sig = 'retry';   // 还在传：每分钟重看一次
+    b.addEventListener('click', function () { wantFile(f, b, th); });
+    return b;
+  }
+  function wantFile(f, b, th) {
+    if (state.want[f.id]) return; state.want[f.id] = 1; b.disabled = true; clear(th).appendChild(el('b', null, '从 Gmail 拿过来…')); th.appendChild(document.createTextNode('通常一分钟内'));
+    var at = state.open && state.open.id, until = Date.now() + 90000, end = function () { delete state.want[f.id]; state.sig = ''; if (state.open && state.open.id === at) openTicket(at, true).catch(report); };
+    function look() {
+      return api('mail_files?select=id,message_id,idx,name,size,note,parts,wanted_at&id=eq.' + f.id).then(function (r) {
+        var x = r && r[0]; if (!x) throw new Error('找不到这个附件');
+        if (!x.wanted_at) { if (x.note) throw new Error(/^太大/.test(x.note) ? '这个档案有 ' + Mail.size(x.size) + '，Gmail 那边的程序要更新一次才传得过来，请告诉老板' : x.note); return x; }
+        if (Date.now() > until) return null;
+        return new Promise(function (ok) { setTimeout(ok, 4000); }).then(look);
+      });
+    }
+    return rpc('mail_file_want', { p_id: f.id }).then(function (ready) {
+      if (!ready && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(state.webUrl)) fetch(state.webUrl, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(function () {});   // 叫它马上跑；叫不动也没关系，定时那次会传
+      return look();
+    }).then(function (x) {
+      end(); if (!x) { toast('还在传，到了会自己出现在这里'); return; }
+      if (state.open && state.open.id === at && !document.querySelector('dialog[open]')) { if (Mail.risky(Mail.safeName(x.name))) toast('附件拿到了'); else view(x, el('button')); } else toast('附件拿到了：' + Mail.safeName(x.name));
+    }, function (e) { end(); if (e.message !== 'no-cloud') fail('这个附件拿不过来：' + e.message); });
+  }
   // 抓附件一次就记住（每分钟重新整理不会重抓）。类型由档案开头认，认不出就当下载档，不让浏览器自己猜
-  // shortcut: 抓过的附件留在记忆体到关掉网页为止（每个最多 5 MB），客服一次看上百个附件才需要改成用完就丢
+  // shortcut: 抓过的附件留在记忆体到关掉网页为止（每个最多 25 MB），客服一次看上百个附件才需要改成用完就丢
   function getFile(f) {
     if (state.blobs[f.id]) return state.blobs[f.id];
-    var p = rpc('mail_file_get', { p_id: f.id }).then(function (r) {
-      if (!r || !r.data) throw new Error('找不到这个附件');
-      var bin = atob(r.data), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var type = Mail.viewable(bytes);
-      return { name: Mail.safeName(r.name || f.name), type: type, url: URL.createObjectURL(new Blob([bytes], { type: type || 'application/octet-stream' })) };
+    var raw = function (b64) { if (!b64) throw new Error('内容刚被收起来，请再按一次'); var bin = atob(b64), bytes = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return bytes; };
+    var all = function (n, got) { return n >= f.parts ? got : rpc('mail_file_part', { p_id: f.id, p_n: n }).then(function (d) { return all(n + 1, got.concat(raw(d))); }); };   // 大档一段一段拿
+    var p = (f.parts ? all(0, []) : rpc('mail_file_get', { p_id: f.id }).then(function (r) { return [raw(r && r.data)]; })).then(function (bits) {
+      var type = Mail.viewable(bits[0]);
+      rpc('mail_file_used', { p_id: f.id }).catch(function () {});   // 记不到没关系，只影响先清哪一个
+      return { name: Mail.safeName(f.name), type: type, url: URL.createObjectURL(new Blob(bits, { type: type || 'application/octet-stream' })) };
     });
     state.blobs[f.id] = p;
-    p.catch(function () { delete state.blobs[f.id]; });   // 失败的下次重抓
+    p.catch(function (e) { delete state.blobs[f.id]; if (/刚被收起来/.test(e.message) && state.open) { state.sig = ''; openTicket(state.open.id, true).catch(report); } });   // 失败的下次重抓
     return p;
   }
   function save(x) { var a = el('a'); a.href = x.url; a.download = x.name; document.body.appendChild(a); a.click(); a.remove(); }
   function download(f, btn) {
     btn.disabled = true; var end = gFx('load', btn);
-    getFile(f).then(function (x) { save(x); end(true); }).catch(function (e) { end(false); if (e.message !== 'no-cloud') fail('附件下载不了（' + e.message + '），请到 Gmail 下载'); })
+    getFile(f).then(function (x) { save(x); end(true); }).catch(function (e) { end(false); if (e.message !== 'no-cloud') fail('附件下载不了（' + e.message + '），请重新整理再试'); })
       .then(function () { btn.disabled = false; });
   }
   function view(f, btn) {
@@ -1595,7 +1624,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       $('vName').textContent = x.name; $('vSize').textContent = Mail.size(f.size);
       $('vOpen').href = x.url; state.viewing = x;
       $('viewer').showModal();
-    }).catch(function (e) { end(false); if (e.message !== 'no-cloud') fail('附件打不开（' + e.message + '），请到 Gmail 看'); })
+    }).catch(function (e) { end(false); if (e.message !== 'no-cloud') fail('附件打不开（' + e.message + '），请重新整理再试'); })
       .then(function () { btn.disabled = false; });
   }
   $('vSave').addEventListener('click', function () { if (state.viewing) { save(state.viewing); gFx('load', this)(true); } });
@@ -2139,7 +2168,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       api('mail_messages?select=' + MCOLS + '&ticket_id=eq.' + id + '&order=sent_at.asc').then(function (ms) {
         var ids = (ms || []).filter(function (m) { return m.files > 0; }).map(function (m) { return m.id; });
         if (!ids.length) return [ms, []];
-        return api('mail_files?select=id,message_id,idx,name,size,note&message_id=in.(' + ids.join(',') + ')&order=idx.asc').then(function (fs) { return [ms, fs || []]; },
+        return api('mail_files?select=id,message_id,idx,name,size,note,parts,wanted_at&message_id=in.(' + ids.join(',') + ')&order=idx.asc').then(function (fs) { return [ms, fs || []]; },
           function (e) { if (e.message === 'no-cloud') throw e; return [ms, null]; });   // 附件清单读不到，工单照样打开
       }),
       api('mail_outbox?select=id,kind,body,status,error,agent,created_by,created_at,notice_id&ticket_id=eq.' + id + '&or=(status.in.(queued,sending,failed),and(kind.eq.compose,status.in.(sent,cancelled)))&order=id.asc'),
