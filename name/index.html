@@ -722,6 +722,7 @@ function stripRel(t){ if(REL_FULL[t])return ''; var arr=Array.from(t);
 var REL_WORDS={}; '爱人 配偶 伴侣 前任 现任 前夫 前妻 丈夫 妻子 老公 老婆 先生 太太 对象 公公 婆婆 岳父 岳母 继父 继母 继子 继女 姥姥 姥爷 孩子 健在 未婚 原配 调整名 数易名 第一任 第二任 第三任 曾用名 原名 现用名'.split(' ').forEach(function(w){REL_WORDS[w]=1;});
 // 「不详 / 不清楚 / 不知道」这类是说不知道名字，不是人名
 var NO_NAME_RE=/不详|不祥|不清楚|不知道|不晓得|未知|不记得|记不得|忘记|忘了|暂无|没有|保密|待定|未定|未取|没取|不明|路上|没下来|未下来|还没|唐氏|未出生|尚未|暂未|未育|未有|无儿女|无子女|冇|独生/;
+function toSimp(ch){ return (norm(ch)!==ch&&!inGB(ch))?norm(ch):ch; } // 只改真的繁体字；乾、於、後这类简体也这样写，不改
 function noName(c){ return NO_NAME_RE.test(c)||NO_NAME_RE.test(Array.from(String(c)).map(norm).join('')); } // 繁体「沒有」「暫無」「不詳」也算没写名字
 // 括号里的名字：「名正言顺：蒋小朋，蒋小苇」后面写几个都认；「李小花（李小冬）」「张小雪（曾用名：张小雨，张小月）」这种另一个名字也拿来比
 var BR_KEY=/(名正言[顺順]|新名字?|改名[为為]?|更名[为為]?|改[为為成]|换成|曾用名|原名|现用名|现在用|现任|前任|原)\s*[\uff1a:\u4e2d为]?/g;
@@ -982,6 +983,9 @@ function auditParsed(pf, orderDB, fname){ var blockOk=(String(fname||'').match(/
       if(rareCh.length){ var rm='新名（'+neu+'）的「'+rareCh.join('、')+'」不在常用字表（GB2312）'; warns.push(rareAsk?'⚠ 客户要求不要生僻字 / 要能上户口：'+rm+'，请确认能上户口':'✓ 参考：'+rm+'，有的地方报户口要多跑一趟'); }
       // 乾、於、甯这类在简体常用字表里，不算繁体
       if(cols.disp>=0&&!String(data[ri][cols.disp]==null?'':data[ri][cols.disp]).trim()){ var trCh=given.filter(function(ch){ return norm(ch)!==ch&&!inGB(ch); }); if(trCh.length)warns.push('⚠ 国内单（名册展示空白）新名（'+neu+'）有繁体字「'+trCh.join('、')+'」，国内上户口一般要简体，请确认'); }
+      // 学员选了简体（名册展示写简体、没写繁）：新名连姓有繁体字就是专家写错，必须改，写出哪个字要改成什么
+      var dispS=cols.disp>=0?String(data[ri][cols.disp]==null?'':data[ri][cols.disp]):''; if(/[简簡]/.test(dispS)&&dispS.indexOf('繁')<0){ var tw=[]; na.forEach(function(ch,i){ if(toSimp(ch)===ch)return; var tx='「'+ch+'」要写「'+toSimp(ch)+'」'; if(tw.indexOf(tx)<0)tw.push(tx); hits.push({kind:'简体',ni:0,pos:i,fc:ch,fname:'',full:'',member:'',soft:false,note:'学员选了简体，这个名字要写成「'+na.map(toSimp).join('')+'」'}); });
+        if(tw.length)msgs.push('学员选了简体，新下来的名字（'+neu+'）却有繁体字：'+tw.join('、')); }
       if(RULES.checkTaboo){ given.forEach(function(ch,idx){ if(tb.single[norm(ch)]){msgs.push('新名（'+neu+'）用了禁忌/不想用的字（'+ch+'）'); addHit('禁忌',idx+1,ch,null);} }); if(tb.combos.indexOf(given.join(''))>=0)msgs.push('新名（'+neu+'）是禁忌名（'+given.join('')+'）'); }
       if(RULES.checkTabooHomo&&pyOk){ var fsyl={}; for(var fc0 in tb.single){ charSyllables(fc0).forEach(function(s){ if(!fsyl[s])fsyl[s]=fc0; }); } given.forEach(function(ch,idx){ var si=syl[idx]; if(!si)return;   if((tb.avoidSyl||{})[si])return;   if(tb.single[norm(ch)])return; if(fsyl[si]&&norm(ch)!==norm(fsyl[si])){ warns.push('⚠ 新名「'+ch+'」('+si+') 和禁忌字「'+fsyl[si]+'」同音——客户可能不要这个读音，请确认'); addHit('禁音',idx+1,ch,null); } }); }
       var tradTo='';
@@ -1326,6 +1330,7 @@ function issuesOf(r){ var list=[], seen={};
       if(/订单状态备注/.test(m)){ var body=c.replace(/^有订单状态备注/,'').replace(/[，,]?\s*请人工检查这单状态再决定\s*$/,'');
         add('check','m|'+m,'<b>订单状态备注</b>　'+hlText(esc(body)),'这单会卡住不能上传，人工看过再决定',rw.neu,'状态备注'); }
       else if(m.indexOf('🚫 这个不能上')===0&&rw.block)add(t,'m|'+m,'<b class="blockT">🚫 不能上</b>　'+(rw.block.why?esc(rw.block.why)+'　':'')+'不能上清单登记了'+esc(rw.block.what),'普通技术单不能上；单独发、加急、二次命名、新生儿的文件可以上',rw.neu,'不能上');
+      else if(m.indexOf('学员选了简体，')===0)add(t,'m|'+m,'<b>选了简体，却有繁体字</b>　'+esc(m.replace(/^.*繁体字：/,'')),'学员要简体，整个名字要写成「'+esc(Array.from(rw.neu).map(toSimp).join(''))+'」',rw.neu,'繁体字 '+rw.neu);
       else add(t,'m|'+m,hlText(esc(c)),'',rw.neu,c.slice(0,20)); });
     rw.warns.forEach(function(w){ var t=warnTier(w), c=cleanMsg(w); var om=/^\s*\uD83D\uDD0D/.test(w)&&c.match(/订单「([^」]+)」/);
       if(om){ add('check','w|'+w,'<b>要查订单 '+hlText(esc(om[1]))+'</b>　名字下来了就在右边「关联编号」填进去比对','还没下来先不填，不算问题',rw.neu,'要查订单 '+om[1]); return; }
@@ -2101,6 +2106,9 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-29', title:'学员选了简体，新名却有繁体字：判必须改', items:[
+    '名册展示写「简体」的学员，新下来的名字（连姓）有繁体字就算「必须改」，原因写出哪个字错、要改成哪个简体字（例：「吳」要写「吴」、「凱」要写「凯」），名字卡上那几个字标红',
+    '名册展示空白的国内单照旧只提醒；写了「繁体」或「简体和繁体」的照旧自动转繁体']},
   {date:'2026-12-23', title:'双胞胎、兄弟姐妹全名一样要标撞名', items:[
     '同辈（哥姐弟妹、堂表、双胞胎）还是只免查一个字、一个音一样；新名跟他们的名字一模一样，会标红字「撞名：跟家人的名字一模一样」'
   ]},
