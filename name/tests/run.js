@@ -274,6 +274,26 @@ const CASES = require('./naming-cases.json');
     // 老板规则：同辈只免查「一个字、一个音一样」；全名一模一样还是要标撞名
     ok(tw === '0:true:撞名 0:true:撞名 0:true:撞名 0:false:无 0:true:无/撞名 0:true:撞名', '双胞胎、兄弟姐妹全名一样要标撞名（不算历史重名）；只有一个字一样还是免查；几个候选名只标一样的那个；兄弟姐妹只写名也要认得，实际 ' + tw); }
 
+  // 学员选简体，专家却给了繁体字：必须改，写清楚哪个字错、要改成什么（名册展示空白的国内单还是只提醒）
+  { const jt = await p.evaluate(async () => {
+      const H = ['序号','订单编号','新名字姓氏','使用人姓名','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+      ws.addRow(['1', 'T0000000000105', '吴', '吴甲', '无', '无', '无', '无', '无', '吳宥凱', 'yòu kǎi', '简体']); // 姓和名都有繁体
+      ws.addRow(['1', 'T0000000000105', '吴', '吴甲', '无', '无', '无', '无', '无', '吴建凯', 'jiàn kǎi', '简体']); // 第二个候选名是简体
+      ws.addRow(['2', 'T0000000000106', '吴', '吴乙', '无', '无', '无', '无', '无', '吴宥凯', 'yòu kǎi', '简体']);
+      ws.addRow(['3', 'T0000000000107', '吴', '吴丙', '无', '无', '无', '无', '无', '吴宥凱', 'yòu kǎi', '']); // 国内单：照旧只提醒
+      ws.addRow(['4', 'T0000000000108', '吴', '吴丁', '无', '无', '无', '无', '无', '吴宥凱', 'yòu kǎi', '繁体']); // 要繁体：自动转，不算错
+      ws.addRow(['5', 'T0000000000109', '吴', '吴戊', '无', '无', '无', '无', '无', '吴乾宇', 'qián yǔ', '简體']); // 乾 简体也这样写
+      ws.addRow(['6', 'T0000000000110', '吴', '吴己', '无', '无', '无', '无', '无', '吴宥凱', 'yòu kǎi', '简体和繁体']); // 两种都要：照繁体处理
+      ws.addRow(['7', 'T0000000000111', '吴', '吴庚', '无', '无', '无', '无', '无', '吳乾凱', 'qián kǎi', '簡體']); // 繁体写法的「簡體」也认；乾 不能改成 干
+      const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+      await loadWithBuffers([{ name: '选简体给繁体 2026-12-15.xlsx', arrayBuffer: async () => buf }]);
+      const rs = parsedFiles[0].audit.results; selectSid(rs[0].sid);
+      const red = Array.from(document.querySelectorAll('#main .han.clash .hz')).map(e => e.textContent).join('');
+      const must = Array.from(document.querySelectorAll('#main .iss')).map(e => e.textContent.replace(/\s+/g, ' ').trim()).filter(t => /繁体/.test(t)).join('');
+      return rs.map(r => (r.problem ? '有问题' : '通过')).join(' ') + ' | ' + outReason(rs[0]) + ' | 红字:' + red + ' | ' + must + ' | ' + rs[2].rows[0].msgs.length + ' | ' + outReason(rs[6]) + ' | ' + rs[6].rows[0].hits.map(h => h.note).filter((v, i, a) => a.indexOf(v) === i).join(''); });
+    ok(jt === '有问题 通过 通过 通过 通过 通过 有问题 | 学员选了简体，新下来的名字（吳宥凱）却有繁体字：「吳」要写「吴」、「凱」要写「凯」 | 红字:吳凱 | 必须改吳宥凱选了简体，却有繁体字 「吳」要写「吴」、「凱」要写「凯」学员要简体，整个名字要写成「吴宥凯」 下载不放 | 0 | 学员选了简体，新下来的名字（吳乾凱）却有繁体字：「吳」要写「吴」、「凱」要写「凯」 | 学员选了简体，这个名字要写成「吴乾凯」', '选简体给了繁体要判必须改、写出哪个字错；国内单照旧只提醒；要繁体的照旧自动转，实际 ' + jt); }
+
   // 不能上清单只管普通技术单；单独发、加急、二次命名、新生儿的文件可以上（参考资料写一句）；普通的要写清楚登记的是订单还是名字
   { const bk = await p.evaluate(async () => {
       const H = ['序号','订单编号','新名字姓氏','使用人姓名','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
