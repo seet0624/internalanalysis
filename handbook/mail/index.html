@@ -1565,6 +1565,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   function farFile(f, name) {
     var b = el('button', 'att far'), th = el('span', 'th'), cap = el('span', 'cap'), busy = state.want[f.id]; b.type = 'button'; b.title = name;
     b.appendChild(th); cap.appendChild(el('span', 'nm', name)); cap.appendChild(el('span', 'sz', f.size ? Mail.size(f.size) : '')); b.appendChild(cap);
+    if (f.size > 25 * 1048576) { th.appendChild(el('b', null, '超过 25 MB')); th.appendChild(document.createTextNode('只能到 Gmail 看')); b.disabled = true; return b; }
     if (busy || f.wanted_at) { th.appendChild(el('b', null, '从 Gmail 拿过来…')); th.appendChild(document.createTextNode('通常一分钟内')); } else { th.appendChild(el('b', null, '按一下打开')); th.appendChild(document.createTextNode('会从 Gmail 拿过来')); }
     b.disabled = !!busy; if (f.wanted_at) state.sig = 'retry';   // 还在传：每分钟重看一次
     b.addEventListener('click', function () { wantFile(f, b, th); });
@@ -1813,6 +1814,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   });
   // 有工单转给我：跳出来。正在打字就先用小提示，不抢走焦点；关掉没按「知道了」，铃铛还是留着数字
   function showIn(byHand) {
+    if (boss && !me && !byHand) return false;   // 老板没选「我是」：工单不是转给他的（常常是他自己转的），不跳
     var list = newIn().filter(function (x) { return byHand || !state.inHid[x.id]; }), dlg = $('inDlg'), f = document.activeElement; if (!list.length) return false;
     if (document.querySelector('dialog[open]')) return true;
     if (!byHand && f && (f.isContentEditable || /^(TEXTAREA|INPUT)$/.test(f.tagName))) { if (me && !state.inTold) { state.inTold = 1; toast('有 ' + list.length + ' 张工单转给你，写好再看'); } return true; }

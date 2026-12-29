@@ -1645,6 +1645,14 @@ $$;
 revoke execute on function public.mail_file_want(bigint), public.mail_file_part(bigint, int), public.mail_file_used(bigint) from public, anon;
 grant execute on function public.mail_file_want(bigint), public.mail_file_part(bigint, int), public.mail_file_used(bigint) to authenticated;
 
+-- 同一个寄件人一天传太多（可能是乱寄的）：不自动传，要看时按一下再拿
+create function public.mail_files_many(p_who text, p_size bigint) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(sum(f.size), 0) + p_size > 150 * 1048576 from public.mail_files f join public.mail_messages m on m.id = f.message_id
+    where public.mail_addr(m.from_addr) = p_who and f.created_at > now() - interval '1 day' and (f.data is not null or f.parts > 0)
+$$;
+revoke execute on function public.mail_files_many(text, bigint) from public, anon, authenticated;
+
 create or replace function public.mail_bridge_files_needed(p_key text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -1652,7 +1660,7 @@ begin
   delete from public.mail_file_parts p using public.mail_files f where f.id = p.file_id and f.wanted_at is null and coalesce(f.used_at, f.created_at) < now() - interval '90 days';
   update public.mail_files set data = null, parts = 0, note = '超过 90 天没人看，内容先收起来了'
     where (data is not null or parts > 0) and wanted_at is null and coalesce(used_at, created_at) < now() - interval '90 days';
-  return coalesce((select jsonb_agg(jsonb_build_object('id', x.gmail_id,
+  return coalesce((select jsonb_agg(jsonb_build_object('id', x.gmail_id, 'want', x.w,
       'have', coalesce((select jsonb_agg(f.idx order by f.idx) from public.mail_files f where f.message_id = x.id and f.wanted_at is null), '[]'::jsonb)) order by x.w desc, x.id)
     from (select m.id, m.gmail_id, exists (select 1 from public.mail_files f where f.message_id = m.id and f.wanted_at is not null) w from public.mail_messages m
           where m.files > 0 and not m.files_closed
@@ -1672,9 +1680,7 @@ begin
   delete from public.mail_file_parts where file_id = old.id;   -- 分段传到一半改成只记原因
   if p_data is not null then
     if length(p_data) > 7000000 then raise exception 'attachment too big' using errcode = '22023'; end if;
-    -- 同一个寄件人一天传太多（可能是乱寄的）：不自动传，要看时按一下再拿
-    if old.id is null and (select coalesce(sum(f.size), 0) from public.mail_files f join public.mail_messages m on m.id = f.message_id
-           where public.mail_addr(m.from_addr) = who and f.created_at > now() - interval '1 day' and (f.data is not null or f.parts > 0)) + length(p_data) * 3 / 4 > 150 * 1048576 then
+    if old.id is null and public.mail_files_many(who, length(p_data) * 3 / 4) then
       v_note := '这个寄件人今天的附件很多，要看时再拿';
     else
       bin := decode(p_data, 'base64');
@@ -1694,18 +1700,20 @@ end $$;
 -- 桥一段一段传大档（每段最多 5 MB）。没传完的一直是「在等」，断了下次从第 0 段重来
 create function public.mail_bridge_part(p_key text, p_gmail_id text, p_idx int, p_name text, p_mime text, p_size int, p_part int, p_parts int, p_data text)
 returns boolean language plpgsql security definer set search_path = '' as $$
-declare mid bigint; nf int; f public.mail_files; bin bytea;
+declare mid bigint; nf int; who text; many boolean; f public.mail_files; bin bytea;
 begin
   if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
-  select id, files into mid, nf from public.mail_messages where gmail_id = p_gmail_id;
+  select id, files, public.mail_addr(from_addr) into mid, nf, who from public.mail_messages where gmail_id = p_gmail_id;
   if mid is null or p_idx is null or p_idx < 0 or p_idx >= nf or p_parts is null or p_parts not between 1 and 20 or p_part is null or p_part not between 0 and p_parts - 1
      or p_data is null or length(p_data) > 7000000 or coalesce(p_size, 0) not between 1 and 26214400 then raise exception 'bad attachment' using errcode = '22023'; end if;
   select * into f from public.mail_files where message_id = mid and idx = p_idx for update;
   if f.id is not null and f.wanted_at is null then return false; end if;   -- 收过了
   if p_part = 0 then
     if f.id is null then
+      many := public.mail_files_many(who, p_size);
       insert into public.mail_files (message_id, idx, name, mime, size, note, wanted_at) values (mid, p_idx, coalesce(public.mail_file_name(p_name), '附件' || (p_idx + 1)),
-        case when lower(coalesce(p_mime, '')) ~ '^[a-z0-9.+-]{1,40}/[a-z0-9.+-]{1,60}$' then lower(p_mime) else 'application/octet-stream' end, p_size, '还在传', now()) returning * into f;
+        case when lower(coalesce(p_mime, '')) ~ '^[a-z0-9.+-]{1,40}/[a-z0-9.+-]{1,60}$' then lower(p_mime) else 'application/octet-stream' end, p_size, case when many then '这个寄件人今天的附件很多，要看时再拿' else '还在传' end, case when many then null else now() end) returning * into f;
+      if many then return false; end if;   -- 只记档名，桥就不传后面几段
     else
       delete from public.mail_file_parts where file_id = f.id;
       update public.mail_files set name = coalesce(public.mail_file_name(p_name), name), size = p_size where id = f.id;

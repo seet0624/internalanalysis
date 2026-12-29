@@ -434,6 +434,19 @@ t('桥「立即同步」：按了马上跑，15 秒内再按不重跑', function
   assert.strictEqual(only(g2, 'mail_bridge_pull').length, 0);
 });
 
+t('桥附件：有人在页面上等就马上拿——15 秒内再按、定时的正在跑、信暂时读不到，都是下一分钟，不用等 10 分钟', function () {
+  var asked = 0, hook = null, mk = function (messages) {
+    return fakeGas({ props: { BRIDGE_KEY: 'K', LAST_BEAT: String(Date.now()), LAST_FILES: String(Date.now()) }, inbox: [], messages: messages, rpc: function (n) {
+      if (n === 'mail_bridge_pull') return { body: [] };
+      if (n === 'mail_bridge_files_needed') { asked++; if (hook) { var h = hook; hook = null; h(); } return { body: messages ? [{ id: 'm1', have: [], want: true }] : [] }; }
+      return { body: true }; } });
+  };
+  var g = mk(); g.ctx.run(); assert.strictEqual(asked, 0, '没人等、也还没到时间：不问'); g.ctx.doGet(); assert.strictEqual(asked, 1);
+  assert.strictEqual(JSON.parse(g.ctx.doGet().text).wait, true); assert.strictEqual(asked, 1); g.ctx.run(); assert.strictEqual(asked, 2, '15 秒内按第二个：下一分钟就拿'); g.ctx.run(); assert.strictEqual(asked, 2, '拿过就不再一直问');
+  hook = function () { g.props.WANT = '1'; }; g.props.WANT = '1'; g.ctx.run(); assert.strictEqual(asked, 3); g.ctx.run(); assert.strictEqual(asked, 4, '跑到一半有人按：下一次接手');
+  asked = 0; var g2 = mk({}); g2.props.WANT = '1'; g2.ctx.run(); g2.ctx.run(); g2.ctx.run(); g2.ctx.run(); assert.strictEqual(asked, 3, '信已经删掉：三分钟内就讲拿不到'); assert.strictEqual(only(g2, 'mail_bridge_files_done').length, 1);
+});
+
 t('桥收信：读不到附件清单当 0 个，信照样送', function () {
   var sent, m = gmailMsg('m1', 'a@x.test'); m.getAttachments = function () { throw new Error('boom'); };
   var g = fakeGas({ inbox: [fakeThread('G', [m])], rpc: function (n, a) { sent = a.p_threads; return { body: 1 }; } });

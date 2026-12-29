@@ -76,15 +76,16 @@ function sync(waitMs, timed) {
     var me = Session.getEffectiveUser().getEmail().toLowerCase(), sendErr = null;
     try { sendOutbox(key, me); } catch (e) { sendErr = e; }   // 寄信出错也要照常收信
     var newFiles = syncInbox(key, me);
-    var fileErr = null, props = PropertiesService.getScriptProperties();
+    var fileErr = null, props = PropertiesService.getScriptProperties(), want = props.getProperty('WANT');
+    if (want) props.deleteProperty('WANT');   // 问云端之前就清：跑到一半又有人按，记号会留给下一次
     try {
-      if (newFiles || started - Number(props.getProperty('LAST_FILES') || 0) >= FILES_MINUTES * 60000) {
+      if (want || newFiles || started - Number(props.getProperty('LAST_FILES') || 0) >= FILES_MINUTES * 60000) {
         // 今天快用完额度时只传 30 秒。时间到还没传完就清掉时间，下一次一定接着传
         var secs = timed && usedToday(props, started) >= BUDGET_MINUTES * 60000 ? 30 : RUN_SECONDS;
         if (syncFiles(key, started + secs * 1000)) props.setProperty('LAST_FILES', String(started));
         else props.deleteProperty('LAST_FILES');
       }
-    } catch (e) { fileErr = e; }
+    } catch (e) { fileErr = e; if (want) props.setProperty('WANT', '1'); }
     // 只在网页应用程式自己跑（按「立即同步」）时交网址：定时跑拿到的常是 Google 给错的旧网址（Google 已知问题 235862472）
     if (!timed) try { hello(key); } catch (e) { console.error('「立即同步」的网址交不出去：' + e.message); }
     if (sendErr) throw sendErr;               // 让执行纪录看得到（寄信的错比附件的错要紧）
@@ -228,6 +229,7 @@ function syncFiles(key, deadline) {
     if (late) return false;
     if (ok) props.deleteProperty('MISS_' + id);
     if (ok || giveUp(props, id)) rpc('mail_bridge_files_done', { p_key: key, p_gmail_id: id });
+    else if (todo[n].want) props.setProperty('WANT', '1');   // 有人在等：下一分钟就再试，不等 FILES_MINUTES
   }
   return n >= todo.length;   // false：时间到了还没处理完
 }
@@ -268,13 +270,13 @@ function hello(key) {
 // 页面按「立即同步」：马上跑一次（定时的正在跑就等它跑完，最多 30 秒）。15 秒内只跑一次、一天最多 MANUAL_PER_DAY 次
 function doGet() {
   var cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties(), out = { ok: true };
+  props.setProperty('WANT', '1');   // 有人在页面上等附件：一定问云端要传哪些。15 秒内再按、或定时的正在跑，也由下一次接手
   var day = today(Date.now());
   var count = props.getProperty('MANUAL_DAY') === day ? Number(props.getProperty('MANUAL_N') || 0) : 0;
   if (cache.get('MANUAL') || count >= MANUAL_PER_DAY) out = { ok: false, wait: true };
   else {
     cache.put('MANUAL', '1', 15);
     props.setProperty('MANUAL_DAY', day); props.setProperty('MANUAL_N', String(count + 1));
-    props.deleteProperty('LAST_FILES');   // 有人在页面上等附件：马上问云端要传哪些
     props.deleteProperty('LAST_BEAT');   // 一定报一次平安，页面才知道同步跑完了
     try { if (!sync(30000, false)) out = { ok: false, busy: true }; } catch (e) { console.error('立即同步出错：' + e.message); out = { ok: false }; }
   }
