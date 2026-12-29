@@ -229,7 +229,7 @@ function syncFiles(key, deadline) {
     if (late) return false;
     if (ok) props.deleteProperty('MISS_' + id);
     if (ok || giveUp(props, id)) rpc('mail_bridge_files_done', { p_key: key, p_gmail_id: id });
-    else if (todo[n].want) props.setProperty('WANT', '1');   // 有人在等：下一分钟就再试，不等 FILES_MINUTES
+    if (!ok && todo[n].want) props.setProperty('WANT', '1');   // 有人在等：下一分钟就再试，不等 FILES_MINUTES
   }
   return n >= todo.length;   // false：时间到了还没处理完
 }
@@ -288,19 +288,19 @@ function retryable(e) { return !(e.status >= 400 && e.status < 500) || e.status 
 
 // 传成功（或至少记下档名）回 true；连档名都记不了回 false，这封先不算处理完，下次再试
 function upload(key, id, i, a) {
-  var args = { p_key: key, p_gmail_id: id, p_idx: i, p_name: '', p_mime: '', p_size: 0, p_data: null, p_note: null };
+  var args = { p_key: key, p_gmail_id: id, p_idx: i, p_name: '', p_mime: '', p_size: 0, p_data: null, p_note: null }, bytes = null;
   try {
     var size = a.getSize();
     args.p_name = clean(a.getName() || '', 200); args.p_mime = a.getContentType() || ''; args.p_size = size;
     if (size > MAX_FILE) args.p_note = '太大（' + mb(size) + '），只能到 Gmail 看';
-    else if (size > 5 * 1024 * 1024) return uploadParts(args, a.getBytes());
+    else if (size > 5 * 1024 * 1024) bytes = a.getBytes();
     else args.p_data = Utilities.base64Encode(a.getBytes());
   } catch (e) {
-    if (e.status && retryable(e)) throw e;   // 分段传到一半云端暂时不行：整次停下，下次从头传
     Logger.log('读不到附件 ' + id + ' #' + i + '：' + e.message);
-    args.p_data = null; args.p_note = e.status ? '传不上来（' + e.status + '）' : '读不到，请再试一次';
+    args.p_data = null; args.p_note = '读不到，请再试一次';
   }
   try {
+    if (bytes) return uploadParts(args, bytes);   // 传到一半断线：整次停下，下次从头传
     rpc('mail_bridge_attach', args);
     return true;
   } catch (e) {

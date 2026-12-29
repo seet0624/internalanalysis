@@ -1600,12 +1600,12 @@ alter table public.mail_file_parts enable row level security;   -- 没有规则�
 revoke all on public.mail_file_parts from public, anon, authenticated;
 grant select (parts, wanted_at) on public.mail_files to authenticated;
 
--- 空出 p_need 这么多位置：全部内容合计最多 250 MB（免费方案整个资料库 500 MB，超过会不能写）。p_keep 正在传的那个不清
+-- 空出 p_need 这么多位置：全部内容合计最多 200 MB（免费方案整个资料库 500 MB，超过会不能写；清掉的内容要等资料库自己回收才真的空出来，所以留一半）。p_keep 正在传的那个不清
 create function public.mail_files_room(p_need bigint, p_keep bigint) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v bigint; f record;
 begin
-  select coalesce((select sum(octet_length(data)) from public.mail_files), 0) + coalesce((select sum(octet_length(data)) from public.mail_file_parts), 0) + p_need - 250 * 1048576 into v;
+  select coalesce((select sum(octet_length(data)) from public.mail_files), 0) + coalesce((select sum(octet_length(data)) from public.mail_file_parts), 0) + p_need - 200 * 1048576 into v;
   if v <= 0 then return; end if;
   for f in select x.id, coalesce(octet_length(x.data), 0) + coalesce((select sum(octet_length(p.data)) from public.mail_file_parts p where p.file_id = x.id), 0) sz
            from public.mail_files x where x.id is distinct from p_keep and (x.data is not null or x.parts > 0) order by coalesce(x.used_at, x.created_at), x.id loop
@@ -1645,11 +1645,13 @@ $$;
 revoke execute on function public.mail_file_want(bigint), public.mail_file_part(bigint, int), public.mail_file_used(bigint) from public, anon;
 grant execute on function public.mail_file_want(bigint), public.mail_file_part(bigint, int), public.mail_file_used(bigint) to authenticated;
 
--- 同一个寄件人一天传太多（可能是乱寄的）：不自动传，要看时按一下再拿
+-- 自动传的一天上限：同一个寄件人 80 MB、全部人合计 120 MB（换很多地址乱寄也挤不掉别人的）。超过就只记档名，要看时按一下再拿。
+-- 被收起来的也照算，不然上限会自己归零；客服按了才拿的不算
 create function public.mail_files_many(p_who text, p_size bigint) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select coalesce(sum(f.size), 0) + p_size > 150 * 1048576 from public.mail_files f join public.mail_messages m on m.id = f.message_id
-    where public.mail_addr(m.from_addr) = p_who and f.created_at > now() - interval '1 day' and (f.data is not null or f.parts > 0)
+  select coalesce(sum(f.size) filter (where public.mail_addr(m.from_addr) = p_who), 0) + p_size > 80 * 1048576 or coalesce(sum(f.size), 0) + p_size > 120 * 1048576
+    from public.mail_files f join public.mail_messages m on m.id = f.message_id
+    where f.created_at > now() - interval '1 day' and f.note is distinct from '今天的附件很多，要看时再拿' and f.size <= 26214400
 $$;
 revoke execute on function public.mail_files_many(text, bigint) from public, anon, authenticated;
 
@@ -1681,7 +1683,7 @@ begin
   if p_data is not null then
     if length(p_data) > 7000000 then raise exception 'attachment too big' using errcode = '22023'; end if;
     if old.id is null and public.mail_files_many(who, length(p_data) * 3 / 4) then
-      v_note := '这个寄件人今天的附件很多，要看时再拿';
+      v_note := '今天的附件很多，要看时再拿';
     else
       bin := decode(p_data, 'base64');
       perform public.mail_files_room(octet_length(bin), old.id);
@@ -1712,7 +1714,7 @@ begin
     if f.id is null then
       many := public.mail_files_many(who, p_size);
       insert into public.mail_files (message_id, idx, name, mime, size, note, wanted_at) values (mid, p_idx, coalesce(public.mail_file_name(p_name), '附件' || (p_idx + 1)),
-        case when lower(coalesce(p_mime, '')) ~ '^[a-z0-9.+-]{1,40}/[a-z0-9.+-]{1,60}$' then lower(p_mime) else 'application/octet-stream' end, p_size, case when many then '这个寄件人今天的附件很多，要看时再拿' else '还在传' end, case when many then null else now() end) returning * into f;
+        case when lower(coalesce(p_mime, '')) ~ '^[a-z0-9.+-]{1,40}/[a-z0-9.+-]{1,60}$' then lower(p_mime) else 'application/octet-stream' end, p_size, case when many then '今天的附件很多，要看时再拿' else '还在传' end, case when many then null else now() end) returning * into f;
       if many then return false; end if;   -- 只记档名，桥就不传后面几段
     else
       delete from public.mail_file_parts where file_id = f.id;
@@ -1725,7 +1727,7 @@ begin
   if p_part = p_parts - 1 then
     if (select count(*) from public.mail_file_parts where file_id = f.id) <> p_parts or (select sum(octet_length(data)) from public.mail_file_parts where file_id = f.id) <> p_size then
       raise exception 'attachment incomplete' using errcode = '22023'; end if;
-    update public.mail_files set data = null, parts = p_parts, note = null, wanted_at = null, used_at = now() where id = f.id;
+    update public.mail_files set data = null, parts = p_parts, note = null, wanted_at = null, used_at = case when note is distinct from '还在传' then now() end where id = f.id;
   end if;
   return true;
 end $$;
@@ -1745,6 +1747,6 @@ begin
   if exists (select 1 from public.mail_files f join public.mail_messages m on m.id = f.message_id where m.gmail_id = p_gmail_id and f.wanted_at > now() - interval '5 minutes') then return; end if;
   -- 有人在等、桥却说处理完了：Gmail 里拿不到（信可能删了）
   delete from public.mail_file_parts p using public.mail_files f, public.mail_messages m where p.file_id = f.id and m.id = f.message_id and m.gmail_id = p_gmail_id and f.wanted_at is not null;
-  update public.mail_files f set wanted_at = null, note = 'Gmail 里拿不到这个附件，信可能已经删掉' from public.mail_messages m where m.id = f.message_id and m.gmail_id = p_gmail_id and f.wanted_at is not null;
+  update public.mail_files f set wanted_at = null, note = '现在拿不到：信可能已经删掉，或 Gmail 一时出错' from public.mail_messages m where m.id = f.message_id and m.gmail_id = p_gmail_id and f.wanted_at is not null;
   update public.mail_messages set files_closed = true where gmail_id = p_gmail_id;
 end $$;

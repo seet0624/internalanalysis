@@ -273,6 +273,8 @@ t('桥附件：5–25 MB 的分段传，接起来一个字不差；传到一半�
   assert.strictEqual(only(g, 'mail_bridge_attach').length, 0); assert.strictEqual(only(g, 'mail_bridge_files_done').length, 1);
   var g2 = filesGas({ m1: gmailMsg('m1', 'a@x.test', [f]) }, ['m1'], function (n, a) { return n === 'mail_bridge_part' && a.p_part === 1 ? { code: 503, body: {} } : { body: true }; });
   assert.throws(function () { g2.ctx.syncFiles('KEY', Date.now() + 60000); }, /503/); assert.strictEqual(only(g2, 'mail_bridge_files_done').length, 0); assert.strictEqual(only(g2, 'mail_bridge_attach').length, 0);
+  var g4 = filesGas({ m1: gmailMsg('m1', 'a@x.test', [f]) }, ['m1'], function (n) { if (n === 'mail_bridge_part') throw new Error('Address unavailable'); return { body: true }; });
+  assert.throws(function () { g4.ctx.syncFiles('KEY', Date.now() + 60000); }, /Address unavailable/); assert.strictEqual(only(g4, 'mail_bridge_attach').length, 0, '断网不能记成读不到');
   var g3 = filesGas({ m1: gmailMsg('m1', 'a@x.test', [f]) }, ['m1'], function (n) { return n === 'mail_bridge_part' ? { code: 400, body: {} } : { body: true }; }); g3.ctx.syncFiles('KEY', Date.now() + 60000);
   assert.strictEqual(only(g3, 'mail_bridge_attach')[0].p_note, '传不上来（400）');
 });
@@ -444,7 +446,7 @@ t('桥附件：有人在页面上等就马上拿——15 秒内再按、定时�
   var g = mk(); g.ctx.run(); assert.strictEqual(asked, 0, '没人等、也还没到时间：不问'); g.ctx.doGet(); assert.strictEqual(asked, 1);
   assert.strictEqual(JSON.parse(g.ctx.doGet().text).wait, true); assert.strictEqual(asked, 1); g.ctx.run(); assert.strictEqual(asked, 2, '15 秒内按第二个：下一分钟就拿'); g.ctx.run(); assert.strictEqual(asked, 2, '拿过就不再一直问');
   hook = function () { g.props.WANT = '1'; }; g.props.WANT = '1'; g.ctx.run(); assert.strictEqual(asked, 3); g.ctx.run(); assert.strictEqual(asked, 4, '跑到一半有人按：下一次接手');
-  asked = 0; var g2 = mk({}); g2.props.WANT = '1'; g2.ctx.run(); g2.ctx.run(); g2.ctx.run(); g2.ctx.run(); assert.strictEqual(asked, 3, '信已经删掉：三分钟内就讲拿不到'); assert.strictEqual(only(g2, 'mail_bridge_files_done').length, 1);
+  asked = 0; var g2 = mk({}); g2.props.WANT = '1'; g2.ctx.run(); g2.ctx.run(); g2.ctx.run(); assert.strictEqual(asked, 3, '信已经删掉：每分钟试，三次就放弃'); assert.strictEqual(g2.props.WANT, '1', '刚按不久云端先不关，下一分钟再问'); assert.strictEqual(only(g2, 'mail_bridge_files_done').length, 1);
 });
 
 t('桥收信：读不到附件清单当 0 个，信照样送', function () {
