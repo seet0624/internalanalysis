@@ -2039,7 +2039,9 @@ function importSession(){ var inp=document.createElement('input'); inp.type='fil
       var str=function(v){ return typeof v==='string'; }; inc.g=inc.g.filter(str); inc.a=Array.isArray(inc.a)?inc.a.filter(str):[]; ['s','m','c'].forEach(function(k){ if(!str(inc[k]))inc[k]=''; });
       if(!str(inc.d)||!/^\d{4}-\d{2}-\d{2}$/.test(inc.d)||inc.d>dateStr())inc.d=''; if(inc.f!=null&&!Array.isArray(inc.f))delete inc.f; if(inc.f)inc.f=inc.f.filter(function(fm){ return Array.isArray(fm)&&str(fm[0])&&str(fm[1]); });
       if(cur&&String(cur.d||'')>String(inc.d||'')){ if(!cur.f&&inc.f)cur.f=inc.f; return; } if(cur&&cur.f&&!inc.f)inc.f=cur.f; PEOPLE[pk]=inc; }); savePeople(); }
-    if(s.recheckOk&&typeof s.recheckOk==='object'){ var live={}; recheckPeople().forEach(function(o){ live[o.sig]=1; }); for(var rk in s.recheckOk){ if(s.recheckOk[rk]===1&&live[rk])RECHECK_OK[rk]=1; } store('mzys_recheck_ok',RECHECK_OK); } // 只收这台电脑现在真的有的那一对 if(s.rules){ if(s.rules.POLY)RULES.POLY=s.rules.POLY; if(s.rules._extraTaboo)RULES._extraTaboo=s.rules._extraTaboo; }
+    if(s.recheckOk&&typeof s.recheckOk==='object'){ var live={}; recheckPeople().forEach(function(o){ live[o.sig]=1; }); for(var rk in s.recheckOk){ if(s.recheckOk[rk]===1&&live[rk])RECHECK_OK[rk]=1; } store('mzys_recheck_ok',RECHECK_OK); } // 只收这台电脑现在真的有的那一对
+    if(s.rules&&s.rules.POLY&&typeof s.rules.POLY==='object'&&!Array.isArray(s.rules.POLY)){ var np2=Object.assign({},RULES.POLY); Object.keys(s.rules.POLY).forEach(function(k){ var v=s.rules.POLY[k]; if(k!=='__proto__'&&Array.isArray(v)&&v.length&&v.every(function(x){ return typeof x==='string'&&x.trim(); }))np2[k]=v.map(function(x){ return x.trim().toLowerCase(); }); }); RULES.POLY=np2; } // 存档的多音字加进来，程序后来新加的不会被旧存档盖掉
+    if(s.rules&&Array.isArray(s.rules._extraTaboo))RULES._extraTaboo=s.rules._extraTaboo.filter(function(x){ return typeof x==='string'; });
     if(s.rules&&typeof s.rules.BLOCK==='string')mergeBlock(s.rules.BLOCK);
   HQAuth.say('存档已还原（订单库＋判定＋规则＋督导资料）。文件请重新拖入，判定会自动套回。',{title:'完成',tone:'info'}); rebuild(); }catch(e){ HQAuth.say('读存档失败：'+e.message); } }; inp.click(); }
 
@@ -2096,17 +2098,22 @@ function openQuality(){ if(!parsedFiles.length){ HQAuth.say('先载入文件'); 
 /*==== settings ====*/
 function buildSettings(){ var t=document.getElementById('toggles'); var defs=[['checkClash','撞字'],['checkHomo','撞谐音'],['checkPoly','多音字提醒'],['checkTaboo','禁忌字'],['checkTrad','名册繁体自动转'],['checkOrder','订单号检查'],['checkSameFamily','同批重名'],['checkBadHomo','不雅谐音'],['checkZodiac','生肖部首'],['checkFour','尾字4笔'],['checkTabooHomo','禁忌字谐音'],['checkYue','粤语谐音'],['checkReuse','历史重名'],['checkOrderFuzzy','订单号去空格容错'],['checkPyMatch','拼音写错检查']];
   t.innerHTML=defs.map(function(d){ return '<label><input type="checkbox" data-k="'+d[0]+'" '+(RULES[d[0]]?'checked':'')+'> '+d[1]+'</label>'; }).join('');
-  var lines=[]; for(var k in RULES.POLY){ if(typeof S2T!=='undefined'&&S2T[k]&&S2T[k]!==k)continue; lines.push(k+':'+RULES.POLY[k].join(',')); } document.getElementById('polyEdit').value=lines.join('\n'); document.getElementById('fourSur').value=RULES.FOUR_SUR; document.getElementById('fourOk').value=RULES.FOUR_OK; document.getElementById('blockEdit').value=RULES.BLOCK; var yl=[]; for(var yk in (RULES.YUE_BAD||{})){ yl.push(yk+':'+(RULES.YUE_BAD[yk]||'')); } var ye=document.getElementById('yueEdit'); if(ye)ye.value=yl.join('\n'); }
+  var lines=[]; for(var k in RULES.POLY){ if(T2S[k]&&T2S[k]!==k&&RULES.POLY[T2S[k]])continue; lines.push(k+':'+RULES.POLY[k].join(',')); } document.getElementById('polyEdit').value=lines.join('\n'); document.getElementById('extraTaboo').value=(RULES._extraTaboo||[]).join(' '); document.getElementById('fourSur').value=RULES.FOUR_SUR; document.getElementById('fourOk').value=RULES.FOUR_OK; document.getElementById('blockEdit').value=RULES.BLOCK; var yl=[]; for(var yk in (RULES.YUE_BAD||{})){ yl.push(yk+':'+(RULES.YUE_BAD[yk]||'')); } var ye=document.getElementById('yueEdit'); if(ye)ye.value=yl.join('\n'); }
 function applySettings(){ document.querySelectorAll('#toggles input').forEach(function(c){ RULES[c.getAttribute('data-k')]=c.checked; });
   var cjk=function(id){ return (document.getElementById(id).value.match(/[\u3400-\u9fff\uf900-\ufaff]/g)||[]).join(''); }; RULES.FOUR_SUR=cjk('fourSur'); RULES.FOUR_OK=cjk('fourOk'); if(RULES.FOUR_SUR+'|'+RULES.FOUR_OK===RULES.FOUR_DEF)localStorage.removeItem('mzys_four'); else store('mzys_four',{sur:RULES.FOUR_SUR,ok:RULES.FOUR_OK}); // 真的改过才记在这台电脑，免得以后程序加的姓 / 字被旧的盖掉
   RULES.BLOCK=document.getElementById('blockEdit').value.trim(); if(RULES.BLOCK)store('mzys_block',RULES.BLOCK); else localStorage.removeItem('mzys_block');
   RULES._extraTaboo=document.getElementById('extraTaboo').value.split(/[\s,，、]+/).filter(Boolean);
   var np={}; document.getElementById('polyEdit').value.split(/\r?\n/).forEach(function(line){ var p=line.split(':'); if(p.length<2)return; var ch=p[0].trim(); var rs=p[1].split(/[,，]/).map(function(s){return s.trim().toLowerCase();}).filter(Boolean); if(ch&&rs.length){ np[ch]=rs; if(typeof S2T!=='undefined'&&S2T[ch])np[S2T[ch]]=rs; } });
+  Object.keys(RULES.POLY).forEach(function(k){ if(!np[k]&&T2S[k]&&np[T2S[k]])np[k]=np[T2S[k]]; }); // 列表上没显示的繁体（長、係…）跟着简体存回去
   if(Object.keys(np).length)RULES.POLY=np; var yb={}; var ye=document.getElementById('yueEdit'); if(ye)ye.value.split(/\r?\n/).forEach(function(line){ var i=line.indexOf(':'); if(i<0){ if(line.trim())yb[line.trim()]=''; return;} var k=line.slice(0,i).trim(); var v=line.slice(i+1).trim(); if(k)yb[k]=v; }); RULES.YUE_BAD=yb; rebuild(); }
 
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-30', title:'规则设定储存、读存档不再弄丢多音字', items:[
+    '规则设定按「储存」以前会弄丢长、乐、强、还、区、单、盖、种、数、给、冯、员、缪这 13 个多音字（家人名字里这些字本来只提醒，会变成直接判撞音），现在不会',
+    '读同事的存档以前不会还原多音字和另加的禁忌字，现在会；存档坏掉的不会盖掉现有设定',
+    '规则设定里看得到已经加的禁忌字，按「储存」不会把它们清掉']},
   {date:'2026-12-29', title:'乾（qián）不再当成干；繁体字认得简体的读音', items:[
     '名字里的「乾」读 qián（乾坤），不再当成「干」的繁体：新名「乾」跟家人「干」不算撞字，跟「钱」还是撞音；「乾」也可能读 gān，跟「干」「甘」会提醒请确认（「麽」mó 跟「么」也一样分开）',
     '繁体字照它简体的读音来比撞音、核对拼音（例：「綉」就是「绣」xiù，家人叫「綉英」，新名有「秀」就算撞音）；查过整个字表和拼音，七十几个繁体字原本只认得字典里另一个读音（蔘只读 shēn、縴只读 qiàn，不跟参、纤）']},

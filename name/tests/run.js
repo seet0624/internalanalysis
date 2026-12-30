@@ -308,6 +308,25 @@ const CASES = require('./naming-cases.json');
       return rs.map(r => (r.problem ? '有问题' : '通过') + ':' + r.rows[0].hits.map(h => h.kind + h.fc).join(',') + ':' + r.rows[0].warns.filter(w => /拼音写错/.test(w)).length).join(' ') + ' | ' + simpOf('乾') + norm('乾') + norm('麽') + ' ' + readingsOf('乾').sort().join(',') + ' ' + charSyllables('綉')[0]; });
     ok(qg === '通过::0 有问题:撞音乾:0 有问题:撞音綉:0 通过::0 | 乾乾麽 gan,qian xiu', '乾（qián）不能当成干；乾跟钱还是撞音；繁体字认得简体读音（綉＝绣 xiù），实际 ' + qg); }
 
+  // 规则设定按「储存」不能弄丢多音字（长、乐…简体有繁体的那些）；读存档要真的还原多音字和另加的禁忌字
+  { const rs = await p.evaluate(async () => {
+      const orig = JSON.parse(JSON.stringify(RULES.POLY)), origT = (RULES._extraTaboo || []).slice();
+      buildSettings(); applySettings(); document.getElementById('setModal').style.display = 'none';
+      const lost = Object.keys(orig).filter(k => !RULES.POLY[k] || RULES.POLY[k].join() !== orig[k].join()).join('');
+      const one = async (data) => { const realCreate = document.createElement.bind(document); let fakeInp = null;
+        document.createElement = (tag) => { const el = realCreate(tag); if (tag === 'input') { fakeInp = el; el.click = () => {}; } return el; };
+        importSession(); document.createElement = realCreate;
+        Object.defineProperty(fakeInp, 'files', { value: [{ text: async () => JSON.stringify(data) }] }); await fakeInp.onchange();
+        document.querySelectorAll('dialog.g-notice').forEach(d => d.remove()); };
+      await one({ rules: { POLY: { '甲': ['jia', 'ya'] }, _extraTaboo: ['丙'] } });
+      const got = (RULES.POLY['甲'] || []).join() + '/' + (RULES.POLY['长'] ? '长在' : '长没了') + '/' + RULES._extraTaboo.join();
+      buildSettings(); applySettings(); document.getElementById('setModal').style.display = 'none'; const kept = RULES._extraTaboo.join(); // 读完存档再按储存，禁忌字不能被清掉
+      await one({ rules: { POLY: 'x', _extraTaboo: 'y' } }); // 坏掉的存档不能盖掉
+      const bad = (RULES.POLY['甲'] || []).join() + '/' + RULES._extraTaboo.join();
+      RULES.POLY = orig; RULES._extraTaboo = origT; localStorage.removeItem('mzys_verdicts'); rebuild();
+      return '丢了:' + lost + ' | ' + got + ' | ' + bad + ' | 储存后:' + kept; });
+    ok(rs === '丢了: | jia,ya/长在/丙 | jia,ya/丙 | 储存后:丙', '储存规则不能弄丢多音字；读存档要还原多音字和禁忌字，坏的存档不盖掉，实际 ' + rs); }
+
   // 不能上清单只管普通技术单；单独发、加急、二次命名、新生儿的文件可以上（参考资料写一句）；普通的要写清楚登记的是订单还是名字
   { const bk = await p.evaluate(async () => {
       const H = ['序号','订单编号','新名字姓氏','使用人姓名','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
