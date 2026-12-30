@@ -327,6 +327,20 @@ const CASES = require('./naming-cases.json');
       return '丢了:' + lost + ' | ' + got + ' | ' + bad + ' | 储存后:' + kept; });
     ok(rs === '丢了: | jia,ya/长在/丙 | jia,ya/丙 | 储存后:丙', '储存规则不能弄丢多音字；读存档要还原多音字和禁忌字，坏的存档不盖掉，实际 ' + rs); }
 
+  // 炔 有两个读音：guì（姓）、què（乙炔）；拼 què 不算拼音写错，家人有「炔」跟新名「雀」要算撞音
+  { const qq = await p.evaluate(async () => {
+      const H = ['序号','订单编号','新名字姓氏','使用人姓名','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+      ws.addRow(['1', 'T0000000000116', '王', '王甲', '无', '无', '无', '无', '无', '王炔宇', 'què yǔ', '']);
+      ws.addRow(['2', 'T0000000000117', '王', '王乙', '王炔明', '无', '无', '无', '无', '王雀宇', 'què yǔ', '']);
+      ws.addRow(['3', 'T0000000000118', '王', '王丙', '无', '无', '无', '无', '无', '王长宇', 'cháng yǔ', '']); // 多音字清单的读音也不算拼音写错
+      ws.addRow(['4', 'T0000000000119', '王', '王丁', '王常明', '无', '无', '无', '无', '王长宇', 'cháng yǔ', '']); // 声调照技术单写的：cháng 是第二声，跟 常 完全同音同调
+      const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+      await loadWithBuffers([{ name: '炔两个读音 2026-12-15.xlsx', arrayBuffer: async () => buf }]);
+      const rs = parsedFiles[0].audit.results;
+      return readingsOf('炔').sort().join(',') + ' | ' + rs[0].rows[0].warns.filter(w => /拼音/.test(w)).length + '/' + rs[2].rows[0].warns.filter(w => /拼音/.test(w)).length + ' | ' + (rs[1].rows[0].warns.concat(rs[1].rows[0].msgs).some(m => /炔/.test(m)) ? '有提到炔' : '没提到') + ' | ' + rs[3].rows[0].msgs.filter(m => /撞谐音/.test(m)).map(m => m.replace(/^.*撞谐音/, '')).join(''); });
+    ok(qq === 'gui,que | 0/0 | 有提到炔 | 〔完全同音同调〕（长(chang2) ~ 常(chang2)）', '炔要认得 què 的读音，实际 ' + qq); }
+
   // 不能上清单只管普通技术单；单独发、加急、二次命名、新生儿的文件可以上（参考资料写一句）；普通的要写清楚登记的是订单还是名字
   { const bk = await p.evaluate(async () => {
       const H = ['序号','订单编号','新名字姓氏','使用人姓名','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
