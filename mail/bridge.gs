@@ -1,6 +1,6 @@
 /**
  * 数易 · 邮件工单桥 —— 放在 csshuyi5796@gmail.com 的 Apps Script 里跑。
- * 每 1 分钟：① 把知行堂「邮件工单」排队的信（回信、「通知服务中心」的通知，连同附件）寄出去 ② 把 Gmail 收件匣的新邮件送进知行堂变成工单 ③ 把信里的附件传上去（每个最多 5 MB）。
+ * 每 1 分钟：① 把知行堂「邮件工单」排队的信（回信、「通知服务中心」的通知，连同附件）寄出去 ② 把 Gmail 收件匣的新邮件送进知行堂变成工单 ③ 把信里的附件传上去（每个最多 25 MB，大的分段传）。
  * 页面上按「立即同步」也会马上跑一次（要先做下面第 6 步）。
  * 更新这个文件：整个贴上盖掉旧的 → 存档 → 函数选「start」执行一次 → 部署 › 管理部署作业 › 编辑（铅笔）› 版本选「新版本」› 部署。
  *   （不发布新版本的话，定时跑的是新程序，「立即同步」跑的还是旧程序）
@@ -31,7 +31,8 @@ var MANUAL_PER_DAY = 300;           // 「立即同步」一天最多跑几次�
 var MIN_INLINE = 5 * 1024;          // 放在内文里的图片小于这个大小当成签名档小图示，不收（名片、压缩过的照片常常只有 10–30 KB，要收）
 var MAX_THREADS = 300;              // 每次最多送几个有新信的邮件串（多的下次接着送）
 var MAX_BODY = 8000;                // 每封信最多存几个字
-var MAX_FILE = 5 * 1024 * 1024;     // 附件超过这个大小只记档名，请人到 Gmail 下载
+var MAX_FILE = 25 * 1024 * 1024;    // 附件超过这个大小只记档名（Gmail 自己一封信最多也差不多这么大）
+var PART = 4 * 1024 * 1024;         // 超过 5 MB 的切成一段一段传，每段这么大
 var RUN_SECONDS = 240;              // 从这次开始跑算起，过了这么多秒就不再开始传新附件，没传完的下次接着传
 var MISS_LIMIT = 3;                 // 同一封信的附件连续几次都处理不了才放弃（Gmail 找不到信和暂时出错都是丢错误，分不出来）
 
@@ -75,15 +76,16 @@ function sync(waitMs, timed) {
     var me = Session.getEffectiveUser().getEmail().toLowerCase(), sendErr = null;
     try { sendOutbox(key, me); } catch (e) { sendErr = e; }   // 寄信出错也要照常收信
     var newFiles = syncInbox(key, me);
-    var fileErr = null, props = PropertiesService.getScriptProperties();
+    var fileErr = null, props = PropertiesService.getScriptProperties(), want = props.getProperty('WANT');
+    if (want) props.deleteProperty('WANT');   // 问云端之前就清：跑到一半又有人按，记号会留给下一次
     try {
-      if (newFiles || started - Number(props.getProperty('LAST_FILES') || 0) >= FILES_MINUTES * 60000) {
+      if (want || newFiles || started - Number(props.getProperty('LAST_FILES') || 0) >= FILES_MINUTES * 60000) {
         // 今天快用完额度时只传 30 秒。时间到还没传完就清掉时间，下一次一定接着传
         var secs = timed && usedToday(props, started) >= BUDGET_MINUTES * 60000 ? 30 : RUN_SECONDS;
         if (syncFiles(key, started + secs * 1000)) props.setProperty('LAST_FILES', String(started));
         else props.deleteProperty('LAST_FILES');
       }
-    } catch (e) { fileErr = e; }
+    } catch (e) { fileErr = e; if (want) props.setProperty('WANT', '1'); }
     // 只在网页应用程式自己跑（按「立即同步」）时交网址：定时跑拿到的常是 Google 给错的旧网址（Google 已知问题 235862472）
     if (!timed) try { hello(key); } catch (e) { console.error('「立即同步」的网址交不出去：' + e.message); }
     if (sendErr) throw sendErr;               // 让执行纪录看得到（寄信的错比附件的错要紧）
@@ -227,12 +229,13 @@ function syncFiles(key, deadline) {
     if (late) return false;
     if (ok) props.deleteProperty('MISS_' + id);
     if (ok || giveUp(props, id)) rpc('mail_bridge_files_done', { p_key: key, p_gmail_id: id });
+    if (!ok && todo[n].want) props.setProperty('WANT', '1');   // 有人在等：下一分钟就再试，不等 FILES_MINUTES
   }
   return n >= todo.length;   // false：时间到了还没处理完
 }
 
 // 同一封连续几次都处理不了（信被删了、Gmail 一直出错、云端一直不收或逾时）才放弃，不然它会一直卡在最前面。
-// 放弃时云端会把没收到的附件记成「没传上来，请到 Gmail 下载」
+// 放弃时云端会把没收到的附件记成「没传上来」
 function giveUp(props, id) {
   var miss = Number(props.getProperty('MISS_' + id) || 0) + 1;
   if (miss < MISS_LIMIT) { props.setProperty('MISS_' + id, String(miss)); return false; }
@@ -267,6 +270,7 @@ function hello(key) {
 // 页面按「立即同步」：马上跑一次（定时的正在跑就等它跑完，最多 30 秒）。15 秒内只跑一次、一天最多 MANUAL_PER_DAY 次
 function doGet() {
   var cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties(), out = { ok: true };
+  props.setProperty('WANT', '1');   // 有人在页面上等附件：一定问云端要传哪些。15 秒内再按、或定时的正在跑，也由下一次接手
   var day = today(Date.now());
   var count = props.getProperty('MANUAL_DAY') === day ? Number(props.getProperty('MANUAL_N') || 0) : 0;
   if (cache.get('MANUAL') || count >= MANUAL_PER_DAY) out = { ok: false, wait: true };
@@ -284,29 +288,41 @@ function retryable(e) { return !(e.status >= 400 && e.status < 500) || e.status 
 
 // 传成功（或至少记下档名）回 true；连档名都记不了回 false，这封先不算处理完，下次再试
 function upload(key, id, i, a) {
-  var args = { p_key: key, p_gmail_id: id, p_idx: i, p_name: '', p_mime: '', p_size: 0, p_data: null, p_note: null };
+  var args = { p_key: key, p_gmail_id: id, p_idx: i, p_name: '', p_mime: '', p_size: 0, p_data: null, p_note: null }, bytes = null;
   try {
     var size = a.getSize();
     args.p_name = clean(a.getName() || '', 200); args.p_mime = a.getContentType() || ''; args.p_size = size;
-    if (size > MAX_FILE) args.p_note = '太大（' + mb(size) + '），请到 Gmail 下载';
+    if (size > MAX_FILE) args.p_note = '太大（' + mb(size) + '），只能到 Gmail 看';
+    else if (size > 5 * 1024 * 1024) bytes = a.getBytes();
     else args.p_data = Utilities.base64Encode(a.getBytes());
   } catch (e) {
     Logger.log('读不到附件 ' + id + ' #' + i + '：' + e.message);
-    args.p_data = null; args.p_note = '读不到，请到 Gmail 下载';
+    args.p_data = null; args.p_note = '读不到，请再试一次';
   }
   try {
+    if (bytes) return uploadParts(args, bytes);   // 传到一半断线：整次停下，下次从头传
     rpc('mail_bridge_attach', args);
     return true;
   } catch (e) {
     if (retryable(e)) throw e;
     Logger.log('附件传不上去 ' + id + ' #' + i + '：' + e.message);
-    args.p_data = null; args.p_note = '传不上来（' + e.status + '），请到 Gmail 下载';
+    args.p_data = null; args.p_note = '传不上来（' + e.status + '）';
   }
   try { rpc('mail_bridge_attach', args); return true; } catch (e2) {
     if (retryable(e2)) throw e2;
     Logger.log('附件连档名都记不了 ' + id + ' #' + i + '：' + e2.message);
     return false;
   }
+}
+
+// 大档分段传；最后一段云端会核对段数和大小。云端说收过了（false）就不用再传
+function uploadParts(args, bytes) {
+  var n = Math.ceil(bytes.length / PART);
+  for (var k = 0; k < n; k++) {
+    if (rpc('mail_bridge_part', { p_key: args.p_key, p_gmail_id: args.p_gmail_id, p_idx: args.p_idx, p_name: args.p_name, p_mime: args.p_mime, p_size: bytes.length,
+      p_part: k, p_parts: n, p_data: Utilities.base64Encode(bytes.slice(k * PART, (k + 1) * PART)) }) === false) return true;
+  }
+  return true;
 }
 
 function mb(n) { return (n / 1048576).toFixed(1) + ' MB'; }

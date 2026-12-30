@@ -1527,3 +1527,226 @@ create policy mail_settings_read on public.mail_settings for select to authentic
 create policy mail_settings_edit on public.mail_settings for update to authenticated using ((select public.hq_role()) in ('boss', 'os')) with check ((select public.hq_role()) in ('boss', 'os'));
 create function public.mail_settings_touch() returns trigger language plpgsql set search_path = '' as $$ begin new.updated_at := now(); return new; end $$;
 create trigger mail_settings_touch before update on public.mail_settings for each row execute function public.mail_settings_touch();
+
+-- 转交工单（migration mail_ticket_transfer）：换负责人，留记录，接手的人会收到提醒；seen_at＝他看到了
+create table public.mail_transfers (
+  id bigint generated always as identity primary key,
+  ticket_id bigint not null references public.mail_tickets(id) on delete cascade,
+  from_agent text check (from_agent is null or length(from_agent) <= 60),        -- 原本的负责人，没有人就空的
+  to_agent text not null references public.mail_agents (name) on update cascade,
+  by_agent text references public.mail_agents (name) on update cascade,          -- 谁按的；空的＝老板
+  note text not null default '' check (length(note) <= 500),
+  created_at timestamptz not null default now(),
+  seen_at timestamptz
+);
+create index mail_transfers_ticket on public.mail_transfers (ticket_id, id desc);
+create index mail_transfers_to on public.mail_transfers (to_agent);
+create index mail_transfers_by on public.mail_transfers (by_agent);
+alter table public.mail_transfers enable row level security;
+revoke all on public.mail_transfers from public, anon, authenticated;
+revoke all on sequence public.mail_transfers_id_seq from public, anon, authenticated;
+grant select on public.mail_transfers to authenticated;
+create policy mail_transfers_read on public.mail_transfers for select to authenticated using ((select public.hq_role()) in ('boss', 'os'));
+
+-- p_was：画面上看到的负责人。刚被别人换掉就不转，免得盖掉
+create function public.mail_ticket_transfer(p_ticket bigint, p_to text, p_agent text, p_note text, p_was text) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare t public.mail_tickets; v_by text; v bigint; v_role text := coalesce((select public.hq_role()), '');
+begin
+  if v_role not in ('boss', 'os') then raise exception '没有权限转交工单' using errcode = '42501'; end if;
+  select a.name into v_by from public.mail_agents a where a.name = p_agent and a.active;
+  if v_by is null and v_role <> 'boss' then raise exception '请先在右上角「我是」选你是哪位客服，同事才知道是谁转的' using errcode = '22023'; end if;
+  if not exists (select 1 from public.mail_agents a where a.name = p_to and a.active) then raise exception '这位客服不在名单上，或已经停用' using errcode = '22023'; end if;
+  if length(coalesce(p_note, '')) > 500 then raise exception '交代的话太长，最多 500 个字' using errcode = '22023'; end if;
+  select * into t from public.mail_tickets where id = p_ticket for update;
+  if t.id is null then raise exception '找不到这张工单' using errcode = '22023'; end if;
+  if t.status in ('done', 'closed') then raise exception '这张工单已经结束了，不用转交。要继续处理请先重新开单' using errcode = '22023'; end if;
+  if t.assignee = p_to then raise exception '这张已经是 % 负责了', p_to using errcode = '22023'; end if;
+  if t.assignee is distinct from nullif(p_was, '') then raise exception '负责人刚刚换成了 %，请看过再决定要不要转', coalesce(t.assignee, '未指派') using errcode = '22023'; end if;
+  update public.mail_tickets set assignee = p_to where id = t.id;
+  insert into public.mail_transfers (ticket_id, from_agent, to_agent, by_agent, note) values (t.id, t.assignee, p_to, v_by, btrim(coalesce(p_note, ''))) returning id into v;
+  return v;
+end $$;
+revoke execute on function public.mail_ticket_transfer(bigint, text, text, text, text) from public, anon;
+grant execute on function public.mail_ticket_transfer(bigint, text, text, text, text) to authenticated;
+
+-- 接手的人看到了：只有转给他的才记
+create function public.mail_transfer_seen(p_ids bigint[], p_agent text) returns int
+language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限' using errcode = '42501'; end if;
+  update public.mail_transfers set seen_at = now() where id = any (p_ids) and to_agent = p_agent and seen_at is null;
+  get diagnostics n = row_count; return n;
+end $$;
+revoke execute on function public.mail_transfer_seen(bigint[], text) from public, anon;
+grant execute on function public.mail_transfer_seen(bigint[], text) to authenticated;
+
+-- 附件都在页面里看得到（migration mail_files_on_demand）：Gmail 是仓库，云端只是暂存。
+-- 满了先清最久没人看的内容，不再挡新的；没有内容的，页面按一下就叫桥再传一次。超过 5 MB 的分段传（最多 25 MB）
+alter table public.mail_files add column parts smallint not null default 0 check (parts between 0 and 20);   -- 0＝内容在 data；其他＝分几段放在 mail_file_parts
+alter table public.mail_files add column wanted_at timestamptz;   -- 有值＝在等桥传（还没传完的分段也算）
+alter table public.mail_files add column used_at timestamptz;     -- 最后一次有人看；清空间时先清最久没看的
+alter table public.mail_files alter column data set storage external;   -- 照片、PDF 压不小，不浪费时间压
+create index mail_files_wanted on public.mail_files (message_id) where wanted_at is not null;
+create table public.mail_file_parts (
+  file_id bigint not null references public.mail_files(id) on delete cascade,
+  n smallint not null check (n between 0 and 19),
+  data bytea not null check (octet_length(data) <= 5242880),
+  primary key (file_id, n)
+);
+alter table public.mail_file_parts alter column data set storage external;
+alter table public.mail_file_parts enable row level security;   -- 没有规则：只有下面的函数读得到
+revoke all on public.mail_file_parts from public, anon, authenticated;
+grant select (parts, wanted_at) on public.mail_files to authenticated;
+
+-- 空出 p_need 这么多位置：全部内容合计最多 200 MB（免费方案整个资料库 500 MB，超过会不能写；清掉的内容要等资料库自己回收才真的空出来，所以留一半）。p_keep 正在传的那个不清
+create function public.mail_files_room(p_need bigint, p_keep bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v bigint; f record;
+begin
+  select coalesce((select sum(octet_length(data)) from public.mail_files), 0) + coalesce((select sum(octet_length(data)) from public.mail_file_parts), 0) + p_need - 200 * 1048576 into v;
+  if v <= 0 then return; end if;
+  for f in select x.id, coalesce(octet_length(x.data), 0) + coalesce((select sum(octet_length(p.data)) from public.mail_file_parts p where p.file_id = x.id), 0) sz
+           from public.mail_files x where x.id is distinct from p_keep and (x.data is not null or x.parts > 0) order by coalesce(x.used_at, x.created_at), x.id loop
+    delete from public.mail_file_parts where file_id = f.id;
+    update public.mail_files set data = null, parts = 0, note = '内容先收起来了' where id = f.id;
+    v := v - f.sz; exit when v <= 0;
+  end loop;
+end $$;
+revoke execute on function public.mail_files_room(bigint, bigint) from public, anon, authenticated;
+
+-- 页面：这个附件没有内容，叫桥再传一次。回 true＝已经有内容，直接看
+create function public.mail_file_want(p_id bigint) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare f public.mail_files;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限看附件' using errcode = '42501'; end if;
+  select * into f from public.mail_files where id = p_id for update;
+  if f.id is null then raise exception '找不到这个附件' using errcode = '22023'; end if;
+  if f.data is not null or f.parts > 0 then return true; end if;
+  if f.wanted_at is null and (select count(*) from public.mail_files where wanted_at is not null) >= 60 then
+    raise exception '等着传的附件太多了，请等前面的传好' using errcode = '54000'; end if;
+  update public.mail_files set wanted_at = now() where id = p_id;
+  update public.mail_messages set files_closed = false where id = f.message_id;
+  return false;
+end $$;
+-- 页面：大档一段一段拿
+create function public.mail_file_part(p_id bigint, p_n int) returns text
+language sql stable security definer set search_path = '' as $$
+  select case when (select public.hq_role()) in ('boss', 'os') then
+    (select translate(encode(p.data, 'base64'), E'\n', '') from public.mail_file_parts p join public.mail_files f on f.id = p.file_id where f.id = p_id and f.parts > 0 and p.n = p_n) end
+$$;
+-- 页面：有人看过，清空间时排后面
+create function public.mail_file_used(p_id bigint) returns void
+language sql security definer set search_path = '' as $$
+  update public.mail_files set used_at = now() where id = p_id and (select public.hq_role()) in ('boss', 'os') and coalesce(used_at, '-infinity') < now() - interval '1 hour'
+$$;
+revoke execute on function public.mail_file_want(bigint), public.mail_file_part(bigint, int), public.mail_file_used(bigint) from public, anon;
+grant execute on function public.mail_file_want(bigint), public.mail_file_part(bigint, int), public.mail_file_used(bigint) to authenticated;
+
+-- 自动传的一天上限：同一个寄件人 80 MB、全部人合计 120 MB（换很多地址乱寄也挤不掉别人的）。超过就只记档名，要看时按一下再拿。
+-- 被收起来的也照算，不然上限会自己归零；客服按了才拿的不算
+create function public.mail_files_many(p_who text, p_size bigint) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(sum(f.size) filter (where public.mail_addr(m.from_addr) = p_who), 0) + p_size > 80 * 1048576 or coalesce(sum(f.size), 0) + p_size > 120 * 1048576
+    from public.mail_files f join public.mail_messages m on m.id = f.message_id
+    where f.created_at > now() - interval '1 day' and f.note is distinct from '今天的附件很多，要看时再拿' and f.size <= 26214400
+$$;
+revoke execute on function public.mail_files_many(text, bigint) from public, anon, authenticated;
+
+create or replace function public.mail_bridge_files_needed(p_key text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  delete from public.mail_file_parts p using public.mail_files f where f.id = p.file_id and f.wanted_at is null and coalesce(f.used_at, f.created_at) < now() - interval '90 days';
+  update public.mail_files set data = null, parts = 0, note = '超过 90 天没人看，内容先收起来了'
+    where (data is not null or parts > 0) and wanted_at is null and coalesce(used_at, created_at) < now() - interval '90 days';
+  return coalesce((select jsonb_agg(jsonb_build_object('id', x.gmail_id, 'want', x.w,
+      'have', coalesce((select jsonb_agg(f.idx order by f.idx) from public.mail_files f where f.message_id = x.id and f.wanted_at is null), '[]'::jsonb)) order by x.w desc, x.id)
+    from (select m.id, m.gmail_id, exists (select 1 from public.mail_files f where f.message_id = m.id and f.wanted_at is not null) w from public.mail_messages m
+          where m.files > 0 and not m.files_closed
+            and m.files > (select count(*) from public.mail_files f where f.message_id = m.id and f.wanted_at is null)
+          order by w desc, m.id limit 10) x), '[]'::jsonb);   -- 有人在等的先传
+end $$;
+
+create or replace function public.mail_bridge_attach(p_key text, p_gmail_id text, p_idx int, p_name text, p_mime text, p_size int, p_data text, p_note text)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare mid bigint; nf int; who text; bin bytea; v_note text := left(p_note, 200); old public.mail_files;
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  select id, files, public.mail_addr(from_addr) into mid, nf, who from public.mail_messages where gmail_id = p_gmail_id;
+  if mid is null or p_idx is null or p_idx < 0 or p_idx >= nf then raise exception 'bad attachment' using errcode = '22023'; end if;
+  select * into old from public.mail_files where message_id = mid and idx = p_idx;
+  if old.id is not null and old.wanted_at is null then return false; end if;   -- 收过了
+  delete from public.mail_file_parts where file_id = old.id;   -- 分段传到一半改成只记原因
+  if p_data is not null then
+    if length(p_data) > 7000000 then raise exception 'attachment too big' using errcode = '22023'; end if;
+    if old.id is null and public.mail_files_many(who, length(p_data) * 3 / 4) then
+      v_note := '今天的附件很多，要看时再拿';
+    else
+      bin := decode(p_data, 'base64');
+      perform public.mail_files_room(octet_length(bin), old.id);
+    end if;
+  end if;
+  insert into public.mail_files (message_id, idx, name, mime, size, data, note)
+    values (mid, p_idx, coalesce(public.mail_file_name(p_name), '附件' || (p_idx + 1)),
+            case when lower(coalesce(p_mime, '')) ~ '^[a-z0-9.+-]{1,40}/[a-z0-9.+-]{1,60}$' then lower(p_mime) else 'application/octet-stream' end,
+            greatest(coalesce(p_size, octet_length(bin), 0), 0), bin, case when bin is null then coalesce(v_note, '没有内容') end)
+    on conflict (message_id, idx) do update set data = excluded.data, note = excluded.note, parts = 0, wanted_at = null, used_at = now(),
+      name = case when excluded.data is null then public.mail_files.name else excluded.name end, mime = excluded.mime, size = greatest(excluded.size, public.mail_files.size)
+      where public.mail_files.wanted_at is not null;
+  return found;
+end $$;
+
+-- 桥一段一段传大档（每段最多 5 MB）。没传完的一直是「在等」，断了下次从第 0 段重来
+create function public.mail_bridge_part(p_key text, p_gmail_id text, p_idx int, p_name text, p_mime text, p_size int, p_part int, p_parts int, p_data text)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare mid bigint; nf int; who text; many boolean; f public.mail_files; bin bytea;
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  select id, files, public.mail_addr(from_addr) into mid, nf, who from public.mail_messages where gmail_id = p_gmail_id;
+  if mid is null or p_idx is null or p_idx < 0 or p_idx >= nf or p_parts is null or p_parts not between 1 and 20 or p_part is null or p_part not between 0 and p_parts - 1
+     or p_data is null or length(p_data) > 7000000 or coalesce(p_size, 0) not between 1 and 26214400 then raise exception 'bad attachment' using errcode = '22023'; end if;
+  select * into f from public.mail_files where message_id = mid and idx = p_idx for update;
+  if f.id is not null and f.wanted_at is null then return false; end if;   -- 收过了
+  if p_part = 0 then
+    if f.id is null then
+      many := public.mail_files_many(who, p_size);
+      insert into public.mail_files (message_id, idx, name, mime, size, note, wanted_at) values (mid, p_idx, coalesce(public.mail_file_name(p_name), '附件' || (p_idx + 1)),
+        case when lower(coalesce(p_mime, '')) ~ '^[a-z0-9.+-]{1,40}/[a-z0-9.+-]{1,60}$' then lower(p_mime) else 'application/octet-stream' end, p_size, case when many then '今天的附件很多，要看时再拿' else '还在传' end, case when many then null else now() end) returning * into f;
+      if many then return false; end if;   -- 只记档名，桥就不传后面几段
+    else
+      delete from public.mail_file_parts where file_id = f.id;
+      update public.mail_files set name = coalesce(public.mail_file_name(p_name), name), size = p_size where id = f.id;
+    end if;
+    perform public.mail_files_room(p_size, f.id);
+  elsif f.id is null then raise exception 'bad attachment' using errcode = '22023'; end if;
+  bin := decode(p_data, 'base64');
+  insert into public.mail_file_parts (file_id, n, data) values (f.id, p_part, bin) on conflict (file_id, n) do update set data = excluded.data;
+  if p_part = p_parts - 1 then
+    if (select count(*) from public.mail_file_parts where file_id = f.id) <> p_parts or (select sum(octet_length(data)) from public.mail_file_parts where file_id = f.id) <> p_size then
+      raise exception 'attachment incomplete' using errcode = '22023'; end if;
+    update public.mail_files set data = null, parts = p_parts, note = null, wanted_at = null, used_at = case when note is distinct from '还在传' then now() end where id = f.id;
+  end if;
+  return true;
+end $$;
+revoke execute on function public.mail_bridge_part(text, text, int, text, text, int, int, int, text) from public, authenticated;
+grant execute on function public.mail_bridge_part(text, text, int, text, text, int, int, int, text) to anon;
+
+create or replace function public.mail_bridge_files_done(p_key text, p_gmail_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
+  insert into public.mail_files (message_id, idx, name, size, note)
+    select m.id, g, '附件' || (g + 1), 0, '没传上来'
+    from public.mail_messages m, generate_series(0, m.files - 1) g
+    where m.gmail_id = p_gmail_id and not m.files_closed
+    on conflict (message_id, idx) do nothing;
+  -- 桥传到一半才有人按「拿过来」：这次还没轮到，先不关，下次再传
+  if exists (select 1 from public.mail_files f join public.mail_messages m on m.id = f.message_id where m.gmail_id = p_gmail_id and f.wanted_at > now() - interval '5 minutes') then return; end if;
+  -- 有人在等、桥却说处理完了：Gmail 里拿不到（信可能删了）
+  delete from public.mail_file_parts p using public.mail_files f, public.mail_messages m where p.file_id = f.id and m.id = f.message_id and m.gmail_id = p_gmail_id and f.wanted_at is not null;
+  update public.mail_files f set wanted_at = null, note = '现在拿不到：信可能已经删掉，或 Gmail 一时出错' from public.mail_messages m where m.id = f.message_id and m.gmail_id = p_gmail_id and f.wanted_at is not null;
+  update public.mail_messages set files_closed = true where gmail_id = p_gmail_id;
+end $$;
