@@ -159,7 +159,9 @@ create table public.mail_bridge (
   last_skipped_from text,
   last_skipped_at timestamptz,
   web_url text check (web_url is null or web_url ~ '^https://script\.google\.com/macros/s/[A-Za-z0-9_-]{20,200}/exec$'),  -- 页面「立即同步」叫的 Apps Script 网址
-  notice_pull_at timestamptz   -- 新版桥（会寄通知）最后来拿信的时间；页面靠它看出桥还是旧版
+  notice_pull_at timestamptz,   -- 新版桥（会寄通知）最后来拿信的时间；页面靠它看出桥还是旧版
+  quick boolean not null default false,   -- 桥会不会「快看一次」（bridge.gs 的 quick）
+  poke_at timestamptz                     -- 页面最后一次叫它快看的时间：全部人合起来约 15 秒才叫一次
 );
 
 alter table public.mail_centers enable row level security;
@@ -277,7 +279,14 @@ begin
   end if;
   if exists (select 1 from public.mail_outbox o where o.status in ('queued', 'sending') and o.kind = new.kind and o.body = new.body
              and o.ticket_id is not distinct from new.ticket_id and o.center_id is not distinct from new.center_id) then
-    raise exception '同一封信已经在排队了' using errcode = '23505';
+    raise exception '一样的内容刚刚已经送出，正在寄，不用再按一次' using errcode = '23505';
+  end if;
+  -- 现在几秒就寄出：断线以为没寄、再按一次，对方会收到两封。10 分钟内寄过同一封就挡（新邮件每次开新工单，照收件人、主旨比）
+  if new.kind in ('reply', 'compose') and exists (select 1 from public.mail_outbox o where o.status in ('queued', 'sending', 'sent') and coalesce(o.sent_at, o.created_at) > now() - interval '10 minutes'
+             and o.kind = new.kind and o.body = new.body and case when new.kind = 'reply' then o.ticket_id = new.ticket_id else o.to_addr = new.to_addr and o.subject = new.subject end
+             and (select coalesce(string_agg(f.name || f.size, '|' order by f.idx), '') from public.mail_notice_files f where f.notice_id = o.notice_id)   -- 字一样、附件不同：是另一封
+               = (select coalesce(string_agg(f.name || f.size, '|' order by f.idx), '') from public.mail_notice_files f where f.notice_id = new.notice_id)) then
+    raise exception '一样的内容刚刚已经寄出了，不用再寄。真的要再寄一次，请改几个字，或等 10 分钟' using errcode = '23505';
   end if;
   return new;
 end $$;
@@ -483,7 +492,7 @@ $$;
 -- 桥回报寄出结果。新信寄成功：开一张工单（已解决；对方回信就会重新打开）
 create function public.mail_bridge_done(p_key text, p_id bigint, p_ok boolean, p_error text, p_thread text) returns void
 language plpgsql security definer set search_path = '' as $$
-declare o public.mail_outbox; c public.mail_centers; tid bigint;
+declare o public.mail_outbox; c public.mail_centers; tid bigint; late boolean;
 begin
   if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
   update public.mail_outbox set status = case when p_ok then 'sent' else 'failed' end,
@@ -499,8 +508,17 @@ begin
       on conflict (thread_id) do update set last_at = now()
       returning id into tid;
     update public.mail_outbox set ticket_id = tid where id = o.id;
+  elsif o.kind = 'compose' then
+    -- 寄出了：补上邮件串编号，学员回信就会进同一张工单
+    update public.mail_tickets set thread_id = case when coalesce(p_thread, '') <> '' and not exists (select 1 from public.mail_tickets x where x.thread_id = left(p_thread, 100))
+          then left(p_thread, 100) else thread_id end,
+        last_at = now(), first_reply_at = coalesce(first_reply_at, now())
+      where id = o.ticket_id;
   elsif o.kind = 'reply' then
-    update public.mail_tickets set status = case when status in ('new', 'waiting') then 'doing' else status end, unread = false, last_at = now(),
+    -- 寄的时候对方刚好又来信（收信、寄信可以同时跑）：还没人看过，不能当成处理中、已读
+    late := exists (select 1 from public.mail_tickets t where t.id = o.ticket_id and t.unread)
+      or exists (select 1 from public.mail_messages m where m.ticket_id = o.ticket_id and m.direction = 'in' and m.sent_at > o.created_at);
+    update public.mail_tickets set status = case when status in ('new', 'waiting') and not late then 'doing' else status end, unread = late and unread, last_at = now(),
         first_reply_at = coalesce(first_reply_at, now())
       where id = o.ticket_id;
   end if;
@@ -510,7 +528,7 @@ end $$;
 create function public.mail_bridge_status() returns jsonb language sql stable security definer set search_path = '' as $$
   select case when (select public.hq_role()) in ('boss', 'os')
     then coalesce((select jsonb_build_object('me', b.me, 'last_seen', b.last_seen, 'skipped', b.skipped,
-                    'last_skipped_from', b.last_skipped_from, 'last_skipped_at', b.last_skipped_at, 'web_url', b.web_url, 'notice_pull_at', b.notice_pull_at)
+                    'last_skipped_from', b.last_skipped_from, 'last_skipped_at', b.last_skipped_at, 'web_url', b.web_url, 'notice_pull_at', b.notice_pull_at, 'quick', b.quick)
                    from public.mail_bridge b where b.id = 1), '{}'::jsonb) end
 $$;
 
@@ -522,7 +540,7 @@ begin
   if p_url is not null and p_url !~ '^https://script\.google\.com/macros/s/[A-Za-z0-9_-]{20,200}/exec$' then
     raise exception 'bad url' using errcode = '22023';
   end if;
-  update public.mail_bridge set web_url = p_url where id = 1;
+  update public.mail_bridge set web_url = p_url, quick = false where id = 1;   -- 旧版桥只会叫这个：退回旧版时就不再叫它快看
 end $$;
 
 revoke execute on function public.mail_addr(text), public.mail_name(text), public.mail_file_name(text), public.mail_is_auto(text), public.mail_is_system(text), public.mail_bridge_ok(text),
@@ -1750,3 +1768,34 @@ begin
   update public.mail_files f set wanted_at = null, note = '现在拿不到：信可能已经删掉，或 Gmail 一时出错' from public.mail_messages m where m.id = f.message_id and m.gmail_id = p_gmail_id and f.wanted_at is not null;
   update public.mail_messages set files_closed = true where gmail_id = p_gmail_id;
 end $$;
+
+-- 快一点（migration mail_quick）：桥交网址时顺便说会不会「快看一次」
+create function public.mail_bridge_hello(p_key text, p_url text, p_quick boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.mail_bridge_hello(p_key, p_url);   -- 钥匙、网址都由它查
+  update public.mail_bridge set quick = coalesce(p_quick, false) where id = 1;
+end $$;
+revoke execute on function public.mail_bridge_hello(text, text, boolean) from public, authenticated;
+grant execute on function public.mail_bridge_hello(text, text, boolean) to anon;
+
+-- 开着页面的人每几秒问一次：sig 变了才要重新整理；poke = 轮到你去叫 Gmail 快看一次。
+-- 有信等着寄：约 4 秒叫一次（最多 10 分钟）；平常约 15 秒一次，而且要有人在用（p_look）
+create function public.mail_pulse(p_look boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare hot boolean; go boolean := false;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限' using errcode = '42501'; end if;
+  hot := exists (select 1 from public.mail_outbox where status = 'queued' and created_at > now() - interval '10 minutes');
+  if hot or p_look then
+    update public.mail_bridge set poke_at = now() where id = 1 and quick and web_url is not null
+      and coalesce(poke_at, '-infinity') < now() - case when hot then interval '4 seconds' else interval '14 seconds' end;
+    go := found;
+  end if;
+  return jsonb_build_object('poke', go, 'sig', md5(concat_ws('|',
+    (select max(updated_at) from public.mail_tickets), (select count(*) from public.mail_tickets), (select max(id) from public.mail_messages),
+    (select max(id) from public.mail_notes), (select max(id) from public.mail_transfers), (select max(sent_at) from public.mail_outbox),
+    (select string_agg(id || status, ',' order by id) from public.mail_outbox where status in ('queued', 'sending', 'failed')))));
+end $$;
+revoke execute on function public.mail_pulse(boolean) from public, anon;
+grant execute on function public.mail_pulse(boolean) to authenticated;

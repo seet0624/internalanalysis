@@ -393,6 +393,13 @@
     });
     return by;
   }
+  // 刚寄出、Gmail 那封还没同步进来的回信：先照样显示，不要寄出后不见几秒。msgs 是工单里我们寄的信
+  function justSent(outs, msgs) {
+    var used = {};
+    return outs.filter(function (o) {
+      return !msgs.some(function (m, i) { if (used[i] || Date.parse(m.sent_at) < Date.parse(o.picked_at) - 30000) return false; used[i] = 1; return true; });
+    });
+  }
   function whoSent(sentAt, outs) { return whoSentAll([sentAt], outs)[0]; }
   // 附件档名：去掉控制字元和会把档名倒过来显示的方向字元（例：「invoice[RLO]fdp.exe」看起来像 .pdf），Windows 不能用的字元换成 _
   // 给 AI 看之前先遮掉电邮、证件／学员编号、电话和户口；日期、金额、PV 留着。
@@ -431,6 +438,6 @@
   // 档名看起来是图片：打开工单时先抓下来当缩图（真的是不是图片，抓下来再用 viewable 认）
   function looksImage(name) { return /\.(jpe?g|png|gif|webp)$/i.test(safeName(name)); }
 
-  return { sameThing: sameThing, lockLeft: lockLeft, needs: needs, whoSent: whoSent, whoSentAll: whoSentAll, tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, greet: greet, greeted: greeted, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, mask: mask, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
+  return { sameThing: sameThing, lockLeft: lockLeft, needs: needs, whoSent: whoSent, whoSentAll: whoSentAll, justSent: justSent, tplParts: tplParts, dayKey: dayKey, dayLabel: dayLabel, stale: stale, staleDays: staleDays, staleList: staleList, isEmail: isEmail, blockPattern: blockPattern, blockedBy: blockedBy, tone: tone, TONE: TONE, parseFrom: parseFrom, replyTo: replyTo, replyFill: replyFill, greet: greet, greeted: greeted, tplLeft: tplLeft, noticeDrafts: noticeDrafts, checkFiles: checkFiles, MAX_CENTERS: MAX_CENTERS, CENTER: CENTER, mask: mask, safeName: safeName, risky: risky, viewable: viewable, looksImage: looksImage, size: size, centerText: centerText, swap: swap, otherCenters: otherCenters, fields: fields, fill: fill, missing: missing, STATUS: STATUS, OUT: OUT, ago: ago,
     PRIORITY: PRIORITY, ticketNo: ticketNo, inScope: inScope, arrived: arrived, kpis: kpis, query: query, page: page, stats: stats, efficiency: efficiency, dur: dur };
 });

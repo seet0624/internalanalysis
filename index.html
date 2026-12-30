@@ -422,7 +422,7 @@ html.lg-day .lg-brand h1{filter:drop-shadow(0 1px 0 #FFF6E0) drop-shadow(0 2px 0
   .hq-room-boss small,.hq-room-main small{display:inline}
 }
 </style>
-<script src="hq/auth.js?v=20261230a" data-page="hq"></script>
+<script src="hq/auth.js?v=20261230b" data-page="hq"></script>
 <script src="hq/festive.js?v=20261227c" defer></script>
 <script>
 // 已经登入、会被转到别页的：先盖住旧办公室，只留金色 logo，免得闪一下
@@ -641,10 +641,10 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
   // 刚登入成功却马上被送回来：浏览器存着旧网页，不认得新户口。讲清楚，不要让人以为密码错
   try { const t = +sessionStorage.getItem('hq-just-in'); sessionStorage.removeItem('hq-just-in'); if (t && Date.now() - t < 30000 && !params.has('bye')) $('loginErr').textContent = '网站刚更新，这台电脑还存着旧的网页。请等几分钟再登入一次'; } catch (e) {}
   // 第一次登入：同一张表单换成设新密码
-  let setNew = null, oldForm = null;
+  let setNew = null, oldForm = null, lostNew = false;   // lostNew：送新密码时断过线，可能其实设好了
   function askNew(fn) {
     oldForm = oldForm || [$('loginTitle').textContent, $('loginMsg').textContent];
-    setNew = fn; lock(''); $('loginErr').textContent = ''; $('loginTitle').textContent = '设你自己的密码'; $('loginId').readOnly = true;
+    setNew = fn; lostNew = false; lock(''); $('loginErr').textContent = ''; $('loginTitle').textContent = '设你自己的密码'; $('loginId').readOnly = true;
     $('loginMsg').textContent = '第一次登入，请换成你自己的密码，最少 6 个字就好。以后按右上角自己的头像，随时可以再改。'; $('loginMsg').classList.remove('vh');
     const p = $('loginPass'); p.value = ''; p.autocomplete = 'new-password'; p.placeholder = '新密码'; p.setAttribute('aria-label', '新密码');
     $('loginAgain').hidden = false; $('loginPass2').required = true; $('loginRow').hidden = true; $('loginBackRow').hidden = false; $('loginForm').querySelector('button[type=submit]').firstChild.textContent = '设好登入'; p.focus();
@@ -654,7 +654,7 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
     const p = $('loginPass'); p.value = $('loginPass2').value = ''; p.autocomplete = 'current-password'; p.placeholder = '请输入密码'; p.setAttribute('aria-label', '密码');
     $('loginAgain').hidden = true; $('loginPass2').required = false; $('loginRow').hidden = false; $('loginBackRow').hidden = true; $('loginForm').querySelector('button[type=submit]').firstChild.textContent = '登入';
   }
-  $('loginBack').addEventListener('click', () => { if (busy) return; askOld(); lock(''); $('loginErr').textContent = ''; $('loginId').focus(); $('loginId').select(); });   // 还没设好就返回：初始密码照旧能用
+  $('loginBack').addEventListener('click', () => { if (busy) return; const cut = lostNew; askOld(); lock(''); $('loginErr').textContent = cut ? '刚才断过线：初始密码进不去的话，请试你刚设的新密码' : ''; $('loginId').focus(); $('loginId').select(); });   // 还没设好就返回：初始密码照旧能用
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;
@@ -668,7 +668,7 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
       busy = false; go.disabled = false; go.innerHTML = goHtml;
       if (r.need) { askNew(r.need); return; }
       if (r.back) { askOld(); bad(r.back); return; }
-      if (r.err) { bad(r.err); return; }
+      if (r.err) { if (setNew && /连不上/.test(r.err)) lostNew = true; bad(r.err); return; }
       sess = r.sess;
     } else sess = HQAuth.login(id, pass);
     if (!sess) { bad('账号或密码不对，请再试一次'); return; }

@@ -2,6 +2,7 @@
  * 数易 · 邮件工单桥 —— 放在 csshuyi5796@gmail.com 的 Apps Script 里跑。
  * 每 1 分钟：① 把知行堂「邮件工单」排队的信（回信、「通知服务中心」的通知，连同附件）寄出去 ② 把 Gmail 收件匣的新邮件送进知行堂变成工单 ③ 把信里的附件传上去（每个最多 25 MB，大的分段传）。
  * 页面上按「立即同步」也会马上跑一次（要先做下面第 6 步）。
+ * 客服按寄出、或有人开着邮件工单页面时，页面会叫它快快看一次（quick）：有信要寄马上寄，有新信才收。
  * 更新这个文件：整个贴上盖掉旧的 → 存档 → 函数选「start」执行一次 → 部署 › 管理部署作业 › 编辑（铅笔）› 版本选「新版本」› 部署。
  *   （不发布新版本的话，定时跑的是新程序，「立即同步」跑的还是旧程序）
  *
@@ -27,6 +28,9 @@ var BEAT_MINUTES = 5;               // 没有新信时，隔几分钟才跟云�
 var FILES_MINUTES = 10;             // 没有新附件时，隔几分钟才问一次云端有没有附件要补传
 var SLOW_MINUTES = 5;               // 今天已经跑了 BUDGET_MINUTES 分钟，就自动改成每 SLOW_MINUTES 分钟跑一次，隔天再改回来
 var BUDGET_MINUTES = 60;            // 免费账号定时执行一天合计最多 90 分钟，留 30 分钟余裕（Google 那边还有启动时间算不到）
+var QUICK_PER_DAY = 3000;           // 页面叫的「快看一次」一天最多几次、合计最多跑几分钟；用完当天就回到每分钟一次（免费账号一天读写设定 5 万次，跟定时那份一起算）
+var QUICK_SEND_MINUTES = 90;        // 看新信的分钟用完后，按寄出还是马上寄，到这个数才停
+var QUICK_MINUTES = 60;             // shortcut: Google 没写网页应用程式一天能跑多久，先抓保守的；不够用再调高
 var MANUAL_PER_DAY = 300;           // 「立即同步」一天最多跑几次（网址外流也不会被按到额度用光）
 var MIN_INLINE = 5 * 1024;          // 放在内文里的图片小于这个大小当成签名档小图示，不收（名片、压缩过的照片常常只有 10–30 KB，要收）
 var MAX_THREADS = 300;              // 每次最多送几个有新信的邮件串（多的下次接着送）
@@ -74,7 +78,7 @@ function sync(waitMs, timed) {
     var key = PropertiesService.getScriptProperties().getProperty('BRIDGE_KEY');
     if (!key) throw new Error('还没执行 setup');
     var me = Session.getEffectiveUser().getEmail().toLowerCase(), sendErr = null;
-    try { sendOutbox(key, me); } catch (e) { sendErr = e; }   // 寄信出错也要照常收信
+    try { sendNow(key, me); } catch (e) { sendErr = e; }   // 寄信出错也要照常收信
     var newFiles = syncInbox(key, me);
     var fileErr = null, props = PropertiesService.getScriptProperties(), want = props.getProperty('WANT');
     if (want) props.deleteProperty('WANT');   // 问云端之前就清：跑到一半又有人按，记号会留给下一次
@@ -112,13 +116,21 @@ function pace(started) {
   }
 }
 
+// 寄信用另一把锁：正在收信、传附件时也能马上寄。拿不到＝已经有人在寄，它会寄到没有为止
+function sendNow(key, me) {
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(1000)) return;
+  try { sendOutbox(key, me); } finally { lock.releaseLock(); }
+}
+
 // ① 寄信：一次拿一封、寄完马上回报。回报失败就停，最多只有这一封状态不明（云端 30 分钟后请人去 Gmail 确认）
 function sendOutbox(key, me) {
-  var label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL), files = {};
+  var label = null, files = {};
   for (var i = 0; i < 10; i++) {
     if (MailApp.getRemainingDailyQuota() <= 0) { Logger.log('今天的寄信额度用完了，明天再寄'); return; }
     var job = (rpc('mail_bridge_pull', { p_key: key, p_limit: 1, p_notices: true }) || [])[0];
     if (!job) return;
+    label = label || GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);   // 有信要寄才查，省 Gmail 额度
     var thread = null, sent = false, err = null, att = null;
     if (job.notice_id) {
       try { att = noticeFiles(key, job.notice_id, files); } catch (e) {
@@ -262,13 +274,38 @@ function fileCount(m) {
 // 网页应用程式的网址交给云端（页面「立即同步」用）；换了才送
 function hello(key) {
   var url = ScriptApp.getService().getUrl(), props = PropertiesService.getScriptProperties();
-  if (!url || !/\/exec$/.test(url) || props.getProperty('WEB_URL') === url) return;
-  rpc('mail_bridge_hello', { p_key: key, p_url: url });
-  props.setProperty('WEB_URL', url);
+  if (!url || !/\/exec$/.test(url) || props.getProperty('WEB_URL') === url + '#q') return;
+  rpc('mail_bridge_hello', { p_key: key, p_url: url, p_quick: true });   // p_quick：告诉云端这一版会「快看一次」
+  props.setProperty('WEB_URL', url + '#q');
+}
+
+// 快看一次：先寄信，再问 Gmail 一句有没有新信，没有就结束。多久叫一次由云端管（mail_pulse）
+function quick() {
+  var props = PropertiesService.getScriptProperties(), started = Date.now(), day = today(started), use = {};
+  try { use = JSON.parse(props.getProperty('QUICK') || '{}'); } catch (e) {}
+  if (use.day !== day) use = { day: day, n: 0, ms: 0 };
+  if (use.n >= QUICK_PER_DAY || use.ms >= QUICK_SEND_MINUTES * 60000) return { ok: false, wait: true };
+  var cache = CacheService.getScriptCache(), out = { ok: true };
+  if (cache.get('QUICK')) return { ok: false, wait: true };   // 2 秒内只跑一次；先记次数再做事，同时进来一堆也用不光额度
+  cache.put('QUICK', '1', 2);
+  use.n++; props.setProperty('QUICK', JSON.stringify(use));
+  try {
+    var key = props.getProperty('BRIDGE_KEY'), last = Number(props.getProperty('LAST_SYNC') || 0);
+    if (!key) return { ok: false };
+    sendNow(key, Session.getEffectiveUser().getEmail().toLowerCase());   // 先寄：后面出错也不挡
+    hello(key);
+    if (use.ms >= QUICK_MINUTES * 60000) out.wait = true;   // 今天看新信的份用完了，交给定时那次
+    // 多往回看 20 秒：Gmail 搜得到新信会慢一点。再漏的，定时那次（往回看 5 分钟）会补
+    else if (!last || GmailApp.search('{in:inbox label:' + LABEL + '} -in:chats -category:promotions -category:social after:' + Math.floor(last / 1000 - 20), 0, 1).length) out.synced = sync(1000, false);
+  } catch (e) { console.error('快看一次出错：' + e.message); out = { ok: false }; }
+  try { use = JSON.parse(props.getProperty('QUICK')) || use; } catch (e) {}   // 做事时可能又有别人记过，重读再加
+  use.ms += Date.now() - started; props.setProperty('QUICK', JSON.stringify(use));
+  return out;
 }
 
 // 页面按「立即同步」：马上跑一次（定时的正在跑就等它跑完，最多 30 秒）。15 秒内只跑一次、一天最多 MANUAL_PER_DAY 次
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.q) return ContentService.createTextOutput(JSON.stringify(quick())).setMimeType(ContentService.MimeType.JSON);
   var cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties(), out = { ok: true };
   props.setProperty('WANT', '1');   // 有人在页面上等附件：一定问云端要传哪些。15 秒内再按、或定时的正在跑，也由下一次接手
   var day = today(Date.now());
