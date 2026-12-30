@@ -225,8 +225,9 @@ create policy mail_agents_boss on public.mail_agents for all to authenticated us
 create function public.mail_tickets_touch() returns trigger language plpgsql set search_path = '' as $$
 begin
   -- 只是打开来看（标成已读）不算更新
-  if row(new.status, new.assignee, new.priority, new.category, new.last_at, new.subject) is distinct from
-     row(old.status, old.assignee, old.priority, old.category, old.last_at, old.subject) then new.updated_at := now(); end if;
+  if coalesce(current_setting('mail.keep_updated', true), '') <> '1'
+     and row(new.status, new.assignee, new.priority, new.category, new.last_at, new.subject) is distinct from
+         row(old.status, old.assignee, old.priority, old.category, old.last_at, old.subject) then new.updated_at := now(); end if;
   if new.status in ('done', 'closed') and old.status not in ('done', 'closed') then new.solved_at := now();
   elsif new.status not in ('done', 'closed') then new.solved_at := null;
   end if;
@@ -752,10 +753,9 @@ $$;
 revoke execute on function public.mail_is_blocked(text) from public, anon, authenticated;
 -- mail_block_add(p_pattern, p_note, p_agent, p_close)：新增封锁（不能封整个 gmail / outlook / qq… 网域），p_close 时把这个寄件人未结的工单关掉，回传关了几张
 
--- ③ 服务类型：海外客服也能新增、改关键字、停用；名称建立后谁都不能改（旧工单用名称对应）
+-- ③ 服务类型：海外客服也能新增、改关键字、停用；名称后来也可以改了（见最后 mail_settings_edit）
 create policy mail_categories_os_add on public.mail_categories for insert to authenticated with check ((select public.hq_role()) = 'os');
 create policy mail_categories_os_edit on public.mail_categories for update to authenticated using ((select public.hq_role()) = 'os') with check ((select public.hq_role()) = 'os');
--- trigger mail_categories_lock：new.name 跟 old.name 不一样就报错
 -- mail_reclassify()：未分类、还没结的工单照现在的关键字再猜一次，回传分了几张
 
 -- ④ 客服名单：海外客服也能管，但只能透过函数（不能删、不能改名，纪录要留着）
@@ -1799,3 +1799,40 @@ begin
 end $$;
 revoke execute on function public.mail_pulse(boolean) from public, anon;
 grant execute on function public.mail_pulse(boolean) to authenticated;
+
+-- 设定可以改的多一点（migration mail_settings_edit）
+-- ① 服务类型可以改名：工单上存的是名称，所以改名时全部工单在同一次一起换（不算「有跟进」，更新时间不动）
+create or replace function public.mail_categories_lock() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.name := btrim(new.name, E' \t\r\n　');
+  if length(new.name) not between 1 and 20 or new.name in ('-', '未分类') then
+    raise exception '名称要 1 到 20 个字，也不能叫「未分类」' using errcode = '22023'; end if;
+  return new;
+end $$;
+drop trigger if exists mail_categories_lock on public.mail_categories;
+create trigger mail_categories_lock before insert or update of name on public.mail_categories for each row execute function public.mail_categories_lock();
+create function public.mail_categories_rename() returns trigger
+language plpgsql security definer set search_path = '' as $$   -- 谁能改名由 mail_categories 的权限管；这里只是把工单跟着换
+begin
+  perform set_config('mail.keep_updated', '1', true);
+  update public.mail_tickets set category = new.name where category = old.name;
+  perform set_config('mail.keep_updated', '', true);
+  return null;
+end $$;
+revoke execute on function public.mail_categories_rename() from public, anon, authenticated;
+create trigger mail_categories_rename after update of name on public.mail_categories for each row when (new.name is distinct from old.name) execute function public.mail_categories_rename();
+-- 同事的网页还开着旧名称：选了旧的就挡下，不然那张工单会挂着一个已经不存在的类型
+create function public.mail_tickets_category() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.category <> '' and not exists (select 1 from public.mail_categories c where c.name = new.category) then
+    raise exception '「%」这个服务类型刚改了名称，请重新整理网页再选', new.category using errcode = '22023'; end if;
+  return new;
+end $$;
+revoke execute on function public.mail_tickets_category() from public, anon, authenticated;
+create trigger mail_tickets_category before update of category on public.mail_tickets for each row when (new.category is distinct from old.category) execute function public.mail_tickets_category();
+
+-- ② 封锁名单的备注可以改（邮箱不能改：封错就解除再封）
+grant update (note) on public.mail_blocked to authenticated;
+create policy mail_blocked_note on public.mail_blocked for update to authenticated using ((select public.hq_role()) in ('boss', 'os')) with check ((select public.hq_role()) in ('boss', 'os'));
