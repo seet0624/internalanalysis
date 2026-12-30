@@ -508,6 +508,12 @@ begin
       on conflict (thread_id) do update set last_at = now()
       returning id into tid;
     update public.mail_outbox set ticket_id = tid where id = o.id;
+  elsif o.kind = 'compose' then
+    -- 寄出了：补上邮件串编号，学员回信就会进同一张工单
+    update public.mail_tickets set thread_id = case when coalesce(p_thread, '') <> '' and not exists (select 1 from public.mail_tickets x where x.thread_id = left(p_thread, 100))
+          then left(p_thread, 100) else thread_id end,
+        last_at = now(), first_reply_at = coalesce(first_reply_at, now())
+      where id = o.ticket_id;
   elsif o.kind = 'reply' then
     -- 寄的时候对方刚好又来信（收信、寄信可以同时跑）：还没人看过，不能当成处理中、已读
     late := exists (select 1 from public.mail_messages m where m.ticket_id = o.ticket_id and m.direction = 'in' and m.sent_at > o.created_at);
