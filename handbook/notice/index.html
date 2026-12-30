@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>未提交订单提醒 · 提醒服务中心</title>
-<script src="../../hq/auth.js?v=20261227e" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261229a" data-nobadge></script>
 <script src="../../hq/update.js?v=20261225a"></script>
 <script>document.documentElement.setAttribute('data-theme', HQAuth.theme())</script>
 <script>
@@ -849,12 +849,15 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:60
     var keys = $('setKeys'); keys.textContent = ''; keys.hidden = !own;
     if (own) [['服务中心名称', 0], ['几张订单', 1], ['订单清单', 2]].forEach(function (k) { var b = el('button', 'btn sm', '插入「' + k[0] + '」'); b.type = 'button'; b.dataset.key = '[' + Overdue.KEYS[k[1]] + ']'; keys.appendChild(b); });
     $('setOrig').hidden = !own;
+    if (state.setNo) { $('setHint').textContent = state.setNo; keys.hidden = true; $('setOrig').hidden = true; }
     edFill(ed); edWas = edText();
   }
   function edLeave() { return edText() === edWas ? Promise.resolve(true) : HQAuth.ask('改过的内容还没存。', { title: '不存就离开？', ok: '不存', cancel: '继续改' }); }
   $('setOpen').addEventListener('click', function () {
-    var b = this; b.disabled = true;   // 每次打开都重读：同事可能刚改过
-    api(TPL_URL + '&active=is.true').then(function (r) {
+    var b = this, s = HQAuth.session() || {}; b.disabled = true;   // 每次打开都重读：同事可能刚改过
+    (s.role === 'boss' ? Promise.resolve([{ name: '' }]) : api('mail_agents?select=name&lead=is.true&active=is.true')).then(function (l) {
+      var ok = s.role === 'boss' || (l || []).some(function (x) { return s.staff && x.name === s.name; }); $('setSave').hidden = $('setOrig').disabled = !ok; Object.keys(F).forEach(function (k) { $(F[k]).readOnly = !ok; });
+      state.setNo = ok ? '' : '这里只能看。要改模版，请找 ' + (l || []).map(function (x) { return x.name; }).concat('老板').join('、') + '。'; return api(TPL_URL + '&active=is.true'); }).then(function (r) {
       if (!r || !r.length) throw new Error('云端还没有模版');
       var clean = !typed(); takeTpls(r); retext(clean); edOpen(state.own.overdue_mail && state.own.overdue_mail.id); $('set').showModal();
     }).catch(function (e) { if (e.message !== 'no-cloud') fail('模版读不到：' + e.message); }).then(function () { b.disabled = false; });

@@ -194,7 +194,7 @@ button{cursor:pointer}
 @font-face{font-family:"ShuyiSerif";src:url(hq/fonts/shuyi-serif-bold.woff2) format("woff2");font-weight:700;font-display:swap}
 .login h2{margin:0 0 6px;font-family:"ShuyiSerif","Songti SC","SimSun",serif;font-size:clamp(28px,2.6vw,38px);font-weight:900;letter-spacing:.1em;color:#FFFFFF}
 .lg-brand p{font-family:"ShuyiSerif","Songti SC","SimSun",serif;font-weight:700}
-.lg-field{position:relative;display:flex;align-items:center}
+.lg-field{position:relative;display:flex;align-items:center}.lg-field[hidden],.lg-row[hidden]{display:none}
 .lg-field>svg{position:absolute;left:18px;width:22px;height:22px;color:#E8DFC9;pointer-events:none}
 .login input{width:100%;min-height:58px;padding:0 54px;border:1px solid rgba(233,225,207,.35);border-radius:14px;background:rgba(8,12,22,.45);color:#F7F1E3;font-size:17px}
 .login input::placeholder{color:#B9B09D}
@@ -422,7 +422,7 @@ html.lg-day .lg-brand h1{filter:drop-shadow(0 1px 0 #FFF6E0) drop-shadow(0 2px 0
   .hq-room-boss small,.hq-room-main small{display:inline}
 }
 </style>
-<script src="hq/auth.js?v=20261227e" data-page="hq"></script>
+<script src="hq/auth.js?v=20261229a" data-page="hq"></script>
 <script src="hq/festive.js?v=20261227c" defer></script>
 <script>
 // 已经登入、会被转到别页的：先盖住旧办公室，只留金色 logo，免得闪一下
@@ -518,7 +518,9 @@ try { var _s = HQAuth.session(); if (_s && (_s.role !== 'boss' || !/[?&]classic/
     <div class="lg-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
       <input id="loginPass" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" aria-label="密码" aria-describedby="loginErr" required>
       <button type="button" class="lg-eye" id="loginEye" aria-label="显示密码" aria-pressed="false"></button></div>
-    <div class="lg-row"><label class="lg-check"><input type="checkbox" id="loginRemember" checked>记住账号</label><button type="button" class="lg-forgot" id="loginForgot">忘记密码?</button></div>
+    <div class="lg-field" id="loginAgain" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
+      <input id="loginPass2" type="password" autocomplete="new-password" placeholder="再输入一次新密码" aria-label="再输入一次新密码" aria-describedby="loginErr"></div>
+    <div class="lg-row" id="loginRow"><label class="lg-check"><input type="checkbox" id="loginRemember" checked>记住账号</label><button type="button" class="lg-forgot" id="loginForgot">忘记密码?</button></div>
     <div class="err" id="loginErr" role="alert"></div>
     <button type="submit" class="lg-go">登入<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
     <p class="lg-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>国内、海外客服用各自的账号登入，登入后只看到自己部门的工具和资料。</p>
@@ -624,7 +626,7 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
   $('loginEye').innerHTML = EYE.off;
   $('loginEye').addEventListener('click', () => {
     const show = $('loginPass').type === 'password';
-    $('loginPass').type = show ? 'text' : 'password';
+    $('loginPass').type = $('loginPass2').type = show ? 'text' : 'password';
     $('loginEye').innerHTML = show ? EYE.on : EYE.off;
     $('loginEye').setAttribute('aria-pressed', String(show)); $('loginEye').setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
   });
@@ -635,11 +637,39 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
   // 锁的样子：no＝密码错，ok＝打开。先拿掉再加，连错两次动画也会重播
   const lock = (k) => { const f = $('loginForm'); f.classList.remove('no', 'ok'); ['loginId', 'loginPass'].forEach((i) => k === 'no' ? $(i).setAttribute('aria-invalid', 'true') : $(i).removeAttribute('aria-invalid')); if (k) { void f.offsetWidth; f.classList.add(k); } };
   $('loginForm').addEventListener('input', (e) => { if (e.target.type !== 'checkbox' && e.currentTarget.classList.contains('no')) { lock(''); $('loginErr').textContent = ''; } });   // 一改字就恢复金色
+  // 刚登入成功却马上被送回来：浏览器存着旧网页，不认得新户口。讲清楚，不要让人以为密码错
+  try { const t = +sessionStorage.getItem('hq-just-in'); sessionStorage.removeItem('hq-just-in'); if (t && Date.now() - t < 30000 && !params.has('bye')) $('loginErr').textContent = '网站刚更新，这台电脑还存着旧的网页。请等几分钟再登入一次'; } catch (e) {}
+  // 第一次登入：同一张表单换成设新密码
+  let setNew = null, oldForm = null;
+  function askNew(fn) {
+    oldForm = oldForm || [$('loginTitle').textContent, $('loginMsg').textContent];
+    setNew = fn; lock(''); $('loginErr').textContent = ''; $('loginTitle').textContent = '设你自己的密码'; $('loginId').readOnly = true;
+    $('loginMsg').textContent = '第一次登入，请换成只有你知道的密码：最少 8 个字，要有英文和数字，不要用名字。'; $('loginMsg').classList.remove('vh');
+    const p = $('loginPass'); p.value = ''; p.autocomplete = 'new-password'; p.placeholder = '新密码'; p.setAttribute('aria-label', '新密码');
+    $('loginAgain').hidden = false; $('loginPass2').required = true; $('loginRow').hidden = true; $('loginForm').querySelector('button[type=submit]').firstChild.textContent = '设好登入'; p.focus();
+  }
+  function askOld() {   // 从「设新密码」回到普通登入
+    setNew = null; $('loginTitle').textContent = oldForm[0]; $('loginMsg').textContent = oldForm[1]; $('loginMsg').classList.add('vh'); $('loginId').readOnly = false;
+    const p = $('loginPass'); p.value = $('loginPass2').value = ''; p.autocomplete = 'current-password'; p.placeholder = '请输入密码'; p.setAttribute('aria-label', '密码');
+    $('loginAgain').hidden = true; $('loginPass2').required = false; $('loginRow').hidden = false; $('loginForm').querySelector('button[type=submit]').firstChild.textContent = '登入';
+  }
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;
-    const sess = HQAuth.login($('loginId').value, $('loginPass').value);
-    if (!sess) { $('loginErr').textContent = '账号或密码不对，请再试一次'; lock('no'); $('loginPass').select(); return; }
+    const id = $('loginId').value, pass = $('loginPass').value, go = $('loginForm').querySelector('button[type=submit]'), goHtml = go.innerHTML;
+    const bad = (t) => { $('loginErr').textContent = t; lock('no'); $('loginPass').select(); };
+    let sess = null;
+    if (HQAuth.isStaff(id)) {   // 客服自己的户口：云端核对，第一次登入要先设自己的密码
+      if (setNew && pass !== $('loginPass2').value) { bad('两次输入的新密码不一样'); return; }
+      busy = true; go.disabled = true; go.textContent = setNew ? '设定中…' : '核对中…';
+      const r = await (setNew ? setNew(pass) : HQAuth.staffLogin(id, pass));
+      busy = false; go.disabled = false; go.innerHTML = goHtml;
+      if (r.need) { askNew(r.need); return; }
+      if (r.back) { askOld(); bad(r.back); return; }
+      if (r.err) { bad(r.err); return; }
+      sess = r.sess;
+    } else sess = HQAuth.login(id, pass);
+    if (!sess) { bad('账号或密码不对，请再试一次'); return; }
     $('loginErr').textContent = ''; $('loginPass').type = 'password'; lock('ok');   // 按过「眼睛」的，密码变回圆点
     try {
       if ($('loginRemember').checked) { localStorage.setItem('hq-remember-id', $('loginId').value.trim()); localStorage.removeItem('hq-remember-off'); }
@@ -648,7 +678,8 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
     busy = true;
     const btn = $('loginForm').querySelector('button[type=submit]');
     $('loginEye').disabled = true; if (btn) { btn.disabled = true; btn.textContent = '连接公司云端…'; }
-    const cloud = HQAuth.cloudLogin($('loginId').value, $('loginPass').value);   // 连不上也照样进去（本机模式）
+    // 浏览器会把网页存 10 分钟：存着的旧网页不认得客服自己的户口，会把人退回来，先重抓（最多等 4 秒）
+    const cloud = sess.staff ? Promise.race([Promise.all(['handbook/', 'handbook/mail/', 'handbook/notice/', 'handbook/orders/', 'rules/'].map((u) => fetch(u, { cache: 'reload' }).catch(() => {}))), new Promise((r) => setTimeout(r, 4000))]) : HQAuth.cloudLogin(id, pass);   // 客服自己的户口上面已经连好了。公司账号 连不上也照样进去（本机模式）
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await new Promise((r) => setTimeout(r, 2050));   // 看得到锁打开；云端已经同时在连
     if (nextUrl(sess)) {   // 要转页：离开动画和连云端同时进行，两样都好了就走（不再先等云端、再等动画）
       const cine = window.lgEnter && lgEnter();   // 推向亭子、金光（约 1.6 秒，可以点一下跳过）
@@ -658,6 +689,7 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
         box.classList.add('lg-leave');
         await Promise.all([cloud, new Promise((r) => setTimeout(r, still ? 0 : 350))]);
       }
+      try { sessionStorage.setItem('hq-just-in', Date.now()); } catch (e) {}
       HQAuth.turnAs('gold'); goNext(sess); return;   // 金光接到下一页
     }
     await cloud;

@@ -1646,7 +1646,7 @@ revoke execute on function public.mail_file_want(bigint), public.mail_file_part(
 grant execute on function public.mail_file_want(bigint), public.mail_file_part(bigint, int), public.mail_file_used(bigint) to authenticated;
 
 -- 自动传的一天上限：同一个寄件人 80 MB、全部人合计 120 MB（换很多地址乱寄也挤不掉别人的）。超过就只记档名，要看时按一下再拿。
--- 被收起来的也照算，不然上限会自己归零；客服按了才拿的不算
+-- 被收起来的也照算，不然上限会自己归零；客服按了才拿的也算
 create function public.mail_files_many(p_who text, p_size bigint) returns boolean
 language sql stable security definer set search_path = '' as $$
   select coalesce(sum(f.size) filter (where public.mail_addr(m.from_addr) = p_who), 0) + p_size > 80 * 1048576 or coalesce(sum(f.size), 0) + p_size > 120 * 1048576

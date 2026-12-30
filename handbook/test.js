@@ -49,7 +49,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce' });
     await ctx.addInitScript(({ dark, week }) => {
       if (week) localStorage.setItem('shuyi-cs-week', JSON.stringify(week));
-      localStorage.setItem('hq-session', JSON.stringify({ id: 'shuyics', exp: Date.now() + 9e6 }));
+      localStorage.setItem('hq-session', JSON.stringify({ id: 'fakecs', role: 'os', name: '假甲', exp: Date.now() + 9e6 }));
       localStorage.setItem('sb-xmtljgxdzhrptsazklls-auth-token', JSON.stringify({ access_token: 'x', refresh_token: 'y', expires_at: Date.now() / 1000 + 1e6 }));
       localStorage.setItem('hq-theme', dark ? 'dark' : 'light');
     }, { dark: !!opt.dark, week: opt.weekDone && Object.fromEntries(WEEK.map(w => [w.id, true])) });
