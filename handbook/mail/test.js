@@ -202,7 +202,9 @@ t('快看一次：有信马上寄（正在收信、传附件也寄）；没新�
   g.o.syncing = false; g.o.inbox = [fakeThread('N', [gmailMsg('m1', 'b@x.test')], { getLastMessageDate: function () { return new Date(); } })]; assert.strictEqual(go().synced, true); assert.ok(count('mail_bridge_push') >= 1); assert.strictEqual(count('mail_bridge_hello'), 1);
   var q = JSON.parse(g.props.QUICK); assert.strictEqual(q.n, 2); g.props.QUICK = JSON.stringify({ day: q.day, n: 3000, ms: 0 }); var before = g.calls.length; assert.deepStrictEqual(go(), { ok: false, wait: true }); assert.strictEqual(g.calls.length, before);
   g.props.QUICK = JSON.stringify({ day: '昨天', n: 4000, ms: 0 }); assert.strictEqual(go().ok, true); assert.strictEqual(JSON.parse(g.props.QUICK).n, 1);
-  g.o.noCache = false; before = g.calls.length; assert.deepStrictEqual(go(), { ok: false, wait: true }); assert.strictEqual(g.calls.length, before);   // 2 秒内再叫：不跑
+  g.props.QUICK = JSON.stringify({ day: q.day, n: 5, ms: 61 * 60000 }); jobs.push({ id: 8, kind: 'reply', thread_id: 'T1', body: 'Hi2' }); before = count('search'); assert.deepStrictEqual(go(), { ok: true, wait: true }); assert.deepStrictEqual(replied, ['Hi', 'Hi2']); assert.strictEqual(count('search'), before); assert.strictEqual(JSON.parse(g.props.QUICK).n, 6); assert.ok(JSON.parse(g.props.QUICK).ms >= 61 * 60000);   // 看新信的份用完：信照寄
+  g.props.QUICK = JSON.stringify({ day: q.day, n: 5, ms: 90 * 60000 }); assert.deepStrictEqual(go(), { ok: false, wait: true });
+  g.o.noCache = false; g.props.QUICK = '{}'; before = g.calls.length; assert.deepStrictEqual(go(), { ok: false, wait: true }); assert.strictEqual(g.calls.length, before);   // 2 秒内再叫：不跑
 });
 
 t('刚寄出的回信：Gmail 那封还没同步进来就照样显示，进来了就不重复', function () {

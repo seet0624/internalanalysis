@@ -2338,6 +2338,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       // 取消掉的新邮件：只有在没有别封（排队、寄出、失败）的时候才列出来，让人可以重寄
       renderReply();
       var isSent = function (o) { return o.kind === 'reply' && o.status === 'sent'; }, fresh = Mail.justSent((r[1] || []).filter(isSent), (r[0][0] || []).filter(function (m) { return m.direction === 'out'; }));
+      if (fresh.length) state.sig = 'retry';   // Gmail 的正本进来时工单本身没变：下次更新一定重看，换成正本
       (r[1] || []).filter(function (o) { return isSent(o) ? fresh.indexOf(o) >= 0 : o.kind !== 'compose' || (o.status === 'sent' ? !outs : o.status !== 'cancelled' || (!live.length && o === cps[cps.length - 1])); }).forEach(function (o) {
         var c = chat('out wait ' + o.status, initial(o.agent || o.created_by), (o.agent ? o.agent + ' 回复 · ' : '') + (o.kind === 'compose' ? '新邮件 · ' : '') + (o.status !== 'queued' ? Mail.OUT[o.status] : slowOut(o) ? '还没寄出：' + (gmailOff() ? 'Gmail 同步停了，恢复后会自动寄' : '可能今天的寄信额度用完，会自动再试') : '正在寄出…') + (o.notice_id ? ' · 带附件' : '') + (o.error ? ' · ' + o.error : ''), (o.agent || o.created_by) + ' · ' + Mail.ago(o.created_at));
         if (o.agent) face(c[0].querySelector('.av'), o.agent);

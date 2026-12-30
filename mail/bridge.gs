@@ -29,6 +29,7 @@ var FILES_MINUTES = 10;             // 没有新附件时，隔几分钟才问�
 var SLOW_MINUTES = 5;               // 今天已经跑了 BUDGET_MINUTES 分钟，就自动改成每 SLOW_MINUTES 分钟跑一次，隔天再改回来
 var BUDGET_MINUTES = 60;            // 免费账号定时执行一天合计最多 90 分钟，留 30 分钟余裕（Google 那边还有启动时间算不到）
 var QUICK_PER_DAY = 3000;           // 页面叫的「快看一次」一天最多几次、合计最多跑几分钟；用完当天就回到每分钟一次（免费账号一天读写设定 5 万次，跟定时那份一起算）
+var QUICK_SEND_MINUTES = 90;        // 看新信的分钟用完后，按寄出还是马上寄，到这个数才停
 var QUICK_MINUTES = 60;             // shortcut: Google 没写网页应用程式一天能跑多久，先抓保守的；不够用再调高
 var MANUAL_PER_DAY = 300;           // 「立即同步」一天最多跑几次（网址外流也不会被按到额度用光）
 var MIN_INLINE = 5 * 1024;          // 放在内文里的图片小于这个大小当成签名档小图示，不收（名片、压缩过的照片常常只有 10–30 KB，要收）
@@ -283,7 +284,7 @@ function quick() {
   var props = PropertiesService.getScriptProperties(), started = Date.now(), day = today(started), use = {};
   try { use = JSON.parse(props.getProperty('QUICK') || '{}'); } catch (e) {}
   if (use.day !== day) use = { day: day, n: 0, ms: 0 };
-  if (use.n >= QUICK_PER_DAY || use.ms >= QUICK_MINUTES * 60000) return { ok: false, wait: true };
+  if (use.n >= QUICK_PER_DAY || use.ms >= QUICK_SEND_MINUTES * 60000) return { ok: false, wait: true };
   var cache = CacheService.getScriptCache(), out = { ok: true };
   if (cache.get('QUICK')) return { ok: false, wait: true };   // 2 秒内只跑一次；先记次数再做事，同时进来一堆也用不光额度
   cache.put('QUICK', '1', 2);
@@ -291,10 +292,11 @@ function quick() {
   try {
     var key = props.getProperty('BRIDGE_KEY'), last = Number(props.getProperty('LAST_SYNC') || 0);
     if (!key) return { ok: false };
+    sendNow(key, Session.getEffectiveUser().getEmail().toLowerCase());   // 先寄：后面出错也不挡
     hello(key);
-    sendNow(key, Session.getEffectiveUser().getEmail().toLowerCase());
+    if (use.ms >= QUICK_MINUTES * 60000) out.wait = true;   // 今天看新信的份用完了，交给定时那次
     // 多往回看 20 秒：Gmail 搜得到新信会慢一点。再漏的，定时那次（往回看 5 分钟）会补
-    if (!last || GmailApp.search('{in:inbox label:' + LABEL + '} -in:chats -category:promotions -category:social after:' + Math.floor(last / 1000 - 20), 0, 1).length) out.synced = sync(1000, false);
+    else if (!last || GmailApp.search('{in:inbox label:' + LABEL + '} -in:chats -category:promotions -category:social after:' + Math.floor(last / 1000 - 20), 0, 1).length) out.synced = sync(1000, false);
   } catch (e) { console.error('快看一次出错：' + e.message); out = { ok: false }; }
   try { use = JSON.parse(props.getProperty('QUICK')) || use; } catch (e) {}   // 做事时可能又有别人记过，重读再加
   use.ms += Date.now() - started; props.setProperty('QUICK', JSON.stringify(use));
