@@ -136,7 +136,7 @@ function fakeGas(o) {
         create: function () { if (o.triggerFails) throw new Error('trigger quota');
           var id = 'T' + (++tid), t = { fn: fn, n: b.n, getHandlerFunction: function () { return fn; }, getUniqueId: function () { return id; } }; triggers.push(t); return t; } }; return b; } },
     console: { error: function (m) { calls.push(['error', String(m)]); }, warn: function (m) { calls.push(['warn', String(m)]); }, log: function () {} },
-    CacheService: { getScriptCache: function () { return { get: function (k) { return cache[k] || null; }, put: function (k, v) { cache[k] = v; } }; } },
+    CacheService: { getScriptCache: function () { return { get: function (k) { return o.noCache ? null : cache[k] || null; }, put: function (k, v) { cache[k] = v; } }; } },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: function (t) { return { text: t, setMimeType: function () { return this; } }; } },
     Utilities: { formatDate: function (d) { return d.toISOString().slice(0, 10).replace(/-/g, '/'); },
       base64Encode: function (b) { return Buffer.from(b).toString('base64'); },
@@ -194,7 +194,7 @@ t('桥寄信：信寄出后加标签出错，还是回报「已寄出」，不�
 t('快看一次：有信马上寄（正在收信、传附件也寄）；没新信就结束；有新信才收；今天的次数用完就不跑', function () {
   var replied = [], jobs = [{ id: 7, kind: 'reply', thread_id: 'T1', body: 'Hi' }], url = 'https://script.google.com/macros/s/' + 'a'.repeat(30) + '/exec';
   var th = fakeThread('T1', [fakeMsg('A <a@x.test>', { reply: function (b) { replied.push(b); } })]);
-  var g = fakeGas({ syncing: true, webUrl: url, threads: { T1: th }, props: { BRIDGE_KEY: 'KEY', LAST_SYNC: '1767000000000', WEB_URL: url }, rpc: function (n) { return n === 'mail_bridge_pull' ? { body: jobs.splice(0, 1) } : { body: 0 }; } });
+  var g = fakeGas({ syncing: true, noCache: true, webUrl: url, threads: { T1: th }, props: { BRIDGE_KEY: 'KEY', LAST_SYNC: '1767000000000', WEB_URL: url }, rpc: function (n) { return n === 'mail_bridge_pull' ? { body: jobs.splice(0, 1) } : { body: 0 }; } });
   var go = function () { return JSON.parse(g.ctx.doGet({ parameter: { q: '1' } }).text); }, count = function (n) { return g.calls.filter(function (c) { return c[0] === n; }).length; };
   assert.deepStrictEqual(go(), { ok: true }); assert.deepStrictEqual(replied, ['Hi']); assert.strictEqual(count('mail_bridge_push'), 0);
   assert.strictEqual(g.calls.filter(function (c) { return c[0] === 'mail_bridge_hello'; })[0][1].p_quick, true);   // 旧版交过同一个网址，换新版还是要再讲一次
@@ -202,6 +202,7 @@ t('快看一次：有信马上寄（正在收信、传附件也寄）；没新�
   g.o.syncing = false; g.o.inbox = [fakeThread('N', [gmailMsg('m1', 'b@x.test')], { getLastMessageDate: function () { return new Date(); } })]; assert.strictEqual(go().synced, true); assert.ok(count('mail_bridge_push') >= 1); assert.strictEqual(count('mail_bridge_hello'), 1);
   var q = JSON.parse(g.props.QUICK); assert.strictEqual(q.n, 2); g.props.QUICK = JSON.stringify({ day: q.day, n: 4000, ms: 0 }); var before = g.calls.length; assert.deepStrictEqual(go(), { ok: false, wait: true }); assert.strictEqual(g.calls.length, before);
   g.props.QUICK = JSON.stringify({ day: '昨天', n: 4000, ms: 0 }); assert.strictEqual(go().ok, true); assert.strictEqual(JSON.parse(g.props.QUICK).n, 1);
+  g.o.noCache = false; before = g.calls.length; assert.deepStrictEqual(go(), { ok: false, wait: true }); assert.strictEqual(g.calls.length, before);   // 2 秒内再叫：不跑
 });
 
 t('刚寄出的回信：Gmail 那封还没同步进来就照样显示，进来了就不重复', function () {

@@ -524,7 +524,7 @@ begin
   if p_url is not null and p_url !~ '^https://script\.google\.com/macros/s/[A-Za-z0-9_-]{20,200}/exec$' then
     raise exception 'bad url' using errcode = '22023';
   end if;
-  update public.mail_bridge set web_url = p_url where id = 1;
+  update public.mail_bridge set web_url = p_url, quick = false where id = 1;   -- 旧版桥只会叫这个：退回旧版时就不再叫它快看
 end $$;
 
 revoke execute on function public.mail_addr(text), public.mail_name(text), public.mail_file_name(text), public.mail_is_auto(text), public.mail_is_system(text), public.mail_bridge_ok(text),

@@ -1268,7 +1268,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   function loadBridge() {
     return rpc('mail_bridge_status').then(function (b) {
       var c = $('bridge'), t = b && b.last_seen ? Date.parse(b.last_seen) : 0;
-      state.webUrl = b && b.web_url || ''; state.lastSeen = t; state.quick = b && b.quick;
+      state.webUrl = b && b.web_url || ''; state.lastSeen = t; state.quick = (b || {}).quick;   // 没有这一栏：云端还没更新，不要一直去问
       $('syncNow').hidden = !state.webUrl;
       if (!t) { c.className = 'chip warn'; c.textContent = 'Gmail 还没接上'; $('sBridge').textContent = c.textContent; return; }
       var stale = Date.now() - t > 30 * 60000;

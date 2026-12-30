@@ -284,7 +284,10 @@ function quick() {
   try { use = JSON.parse(props.getProperty('QUICK') || '{}'); } catch (e) {}
   if (use.day !== day) use = { day: day, n: 0, ms: 0 };
   if (use.n >= QUICK_PER_DAY || use.ms >= QUICK_MINUTES * 60000) return { ok: false, wait: true };
-  var out = { ok: true };
+  var cache = CacheService.getScriptCache(), out = { ok: true };
+  if (cache.get('QUICK')) return { ok: false, wait: true };   // 2 秒内只跑一次；先记次数再做事，同时进来一堆也用不光额度
+  cache.put('QUICK', '1', 2);
+  use.n++; props.setProperty('QUICK', JSON.stringify(use));
   try {
     var key = props.getProperty('BRIDGE_KEY'), last = Number(props.getProperty('LAST_SYNC') || 0);
     if (!key) return { ok: false };
@@ -293,7 +296,8 @@ function quick() {
     // 多往回看 20 秒：Gmail 搜得到新信会慢一点。再漏的，定时那次（往回看 5 分钟）会补
     if (!last || GmailApp.search('{in:inbox label:' + LABEL + '} -in:chats -category:promotions -category:social after:' + Math.floor(last / 1000 - 20), 0, 1).length) out.synced = sync(1000, false);
   } catch (e) { console.error('快看一次出错：' + e.message); out = { ok: false }; }
-  use.n++; use.ms += Date.now() - started; props.setProperty('QUICK', JSON.stringify(use));
+  try { use = JSON.parse(props.getProperty('QUICK')) || use; } catch (e) {}   // 做事时可能又有别人记过，重读再加
+  use.ms += Date.now() - started; props.setProperty('QUICK', JSON.stringify(use));
   return out;
 }
 
