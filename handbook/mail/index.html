@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>邮件工单 · 海外门户</title>
-<script src="../../hq/auth.js?v=20261230a" data-nobadge></script>
+<script src="../../hq/auth.js?v=20261230b" data-nobadge></script>
 <script src="../../hq/festive.js?v=20261227c" data-side="#nav.nav" data-chat="#msgs" defer></script>
 <script src="../../hq/update.js?v=20261225a"></script>
 <script src="../../hq/side.js?v=20261225c" data-min="901"></script>
@@ -1003,7 +1003,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
         <section class="card set"><h2>系统设置</h2>
           <label class="f" style="max-width:240px">工单列表每页显示<select id="prefPP"><option value="20">20 张</option><option value="50">50 张</option><option value="100">100 张</option></select></label>
           <div class="row"><button type="button" class="btn" id="prefTheme" aria-pressed="false"></button><span class="meta">只影响这台电脑</span></div>
-          <p class="meta">工单每分钟自动更新；切到别的分页时暂停，回来马上更新。</p>
+          <p class="meta">有新信约十几秒就会出现；切到别的分页时暂停，回来马上更新。</p>
         </section>
       </div>
     </section>
@@ -1073,7 +1073,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 <div class="toast" id="toast" role="status" hidden></div>
 <div role="status"><div class="sync-pop" id="syncPop" hidden><img src="sync-done.webp" width="720" height="372" alt=""><button type="button" id="syncPopX" aria-label="关掉">×</button><b>同步好了</b><p id="syncPopT"></p><small id="syncPopS"></small><i></i></div></div>
 
-<script src="mail.js?v=20261227m"></script>
+<script src="mail.js?v=20261230a"></script>
 <script src="rich.js?v=20261226a"></script>
 <script>
 (function () {
@@ -1268,7 +1268,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   function loadBridge() {
     return rpc('mail_bridge_status').then(function (b) {
       var c = $('bridge'), t = b && b.last_seen ? Date.parse(b.last_seen) : 0;
-      state.webUrl = b && b.web_url || ''; state.lastSeen = t;
+      state.webUrl = b && b.web_url || ''; state.lastSeen = t; state.quick = b && b.quick;
       $('syncNow').hidden = !state.webUrl;
       if (!t) { c.className = 'chip warn'; c.textContent = 'Gmail 还没接上'; $('sBridge').textContent = c.textContent; return; }
       var stale = Date.now() - t > 30 * 60000;
@@ -1318,7 +1318,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (!yes) return;
       if (btn) btn.disabled = true;
       return rpc('mail_compose_retry', { p_outbox: Number(id) }).then(function (r) {
-        toast(r && r.had_files && !r.with_files ? '重新排队了（附件已经清掉，这次没带附件）' : '重新排队了，几分钟内由 Gmail 寄出');
+        toast(r && r.had_files && !r.with_files ? '重新排队了（附件已经清掉，这次没带附件）' : '正在重新寄出…'); poke();
         return Promise.all([loadQueue(), loadTickets()]).then(function () { if (state.r.view === 'ticket') return openTicket(state.r.id, true); }).catch(report);
       }, function (e2) { if (btn) btn.disabled = false; quiet(e2); });
     }).catch(report);
@@ -1641,6 +1641,8 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     b.addEventListener('click', function () { wantFile(f, b, th); });
     return b;
   }
+  // 叫 Gmail 快看一次（有信马上寄）。跨网域看不到回应也没关系，定时那次还是会跑
+  function poke() { if (/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(state.webUrl)) fetch(state.webUrl + '?q=1', { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(function () {}); }
   function gmailOff() { return !!state.lastSeen && Date.now() - state.lastSeen > 30 * 60000; }   // 跟左下角同步状态同一个标准
   function waiting(f, th) {
     var old = f.wanted_at && Date.now() - Date.parse(f.wanted_at) > 90000;
@@ -2310,7 +2312,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
         return api('mail_files?select=id,message_id,idx,name,size,note,parts,wanted_at&message_id=in.(' + ids.join(',') + ')&order=idx.asc').then(function (fs) { return [ms, fs || []]; },
           function (e) { if (e.message === 'no-cloud') throw e; return [ms, null]; });   // 附件清单读不到，工单照样打开
       }),
-      api('mail_outbox?select=id,kind,body,status,error,agent,created_by,created_at,notice_id&ticket_id=eq.' + id + '&or=(status.in.(queued,sending,failed),and(kind.eq.compose,status.in.(sent,cancelled)))&order=id.asc'),
+      api('mail_outbox?select=id,kind,body,status,error,agent,created_by,created_at,picked_at,notice_id&ticket_id=eq.' + id + '&or=(status.in.(queued,sending,failed),and(kind.eq.compose,status.in.(sent,cancelled)),and(kind.eq.reply,status.eq.sent,sent_at.gte.' + new Date(Date.now() - 6e5).toISOString() + '))&order=id.asc'),   // 刚寄出的回信也拿：Gmail 那封同步进来以前先显示它
       api('mail_notes?select=' + NCOLS + '&ticket_id=eq.' + id + '&order=id.asc'),
       api('mail_outbox?select=agent,picked_at,sent_at&ticket_id=in.(' + prev.map(function (p) { return p.t.id; }).concat(id).join(',') + ')&kind=in.(reply,compose)&status=eq.sent').catch(function (e) { if (e.message === 'no-cloud') throw e; console.warn('是谁回的读不到', e); return null; }),
       isDone(t) ? api('mail_tickets?select=' + COLS + '&prev_id=eq.' + id).catch(function (e) { if (e.message === 'no-cloud') throw e; console.warn('接着的新工单读不到', e); return []; }) : []
@@ -2333,8 +2335,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       state.pendingCompose = !!cps.length && !cps.some(function (o) { return o.status === 'sent'; }) && !(r[0][0] || []).length;
       // 取消掉的新邮件：只有在没有别封（排队、寄出、失败）的时候才列出来，让人可以重寄
       renderReply();
-      (r[1] || []).filter(function (o) { return o.kind !== 'compose' || (o.status === 'sent' ? !outs : o.status !== 'cancelled' || (!live.length && o === cps[cps.length - 1])); }).forEach(function (o) {
-        var c = chat('out wait ' + o.status, initial(o.agent || o.created_by), (o.agent ? o.agent + ' 回复 · ' : '') + (o.kind === 'compose' ? '新邮件 · ' : '') + Mail.OUT[o.status] + (o.notice_id ? ' · 带附件' : '') + (o.error ? ' · ' + o.error : ''), (o.agent || o.created_by) + ' · ' + Mail.ago(o.created_at));
+      var isSent = function (o) { return o.kind === 'reply' && o.status === 'sent'; }, fresh = Mail.justSent((r[1] || []).filter(isSent), (r[0][0] || []).filter(function (m) { return m.direction === 'out'; }));
+      (r[1] || []).filter(function (o) { return isSent(o) ? fresh.indexOf(o) >= 0 : o.kind !== 'compose' || (o.status === 'sent' ? !outs : o.status !== 'cancelled' || (!live.length && o === cps[cps.length - 1])); }).forEach(function (o) {
+        var c = chat('out wait ' + o.status, initial(o.agent || o.created_by), (o.agent ? o.agent + ' 回复 · ' : '') + (o.kind === 'compose' ? '新邮件 · ' : '') + (o.status === 'queued' && Date.now() - Date.parse(o.created_at) < 6e5 ? '正在寄出…' : Mail.OUT[o.status]) + (o.notice_id ? ' · 带附件' : '') + (o.error ? ' · ' + o.error : ''), (o.agent || o.created_by) + ' · ' + Mail.ago(o.created_at));
         if (o.agent) face(c[0].querySelector('.av'), o.agent);
         c[1].appendChild(el('div', 'b', o.body));
         if (o.kind === 'compose' && (o.status === 'failed' || o.status === 'cancelled')) { var rt2 = el('button', 'btn sm primary', '重新寄出'); rt2.type = 'button'; rt2.addEventListener('click', function () { retryCompose(o.id, rt2); }); c[1].appendChild(rt2); }
@@ -2425,7 +2428,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     fillSel($('tpl'), [['', '选模版…']].concat(activeTpls().map(function (x) { return [String(x.id), x.title]; })), '');
     $('tplL').hidden = no || !activeTpls().length;
     $('cHint').textContent = pend ? '新邮件还没寄出，寄出后才能接着回。' : no ? '手动建立的工单没有邮件串，不能回信；进度写在「工单资料」的内部备注。'
-      : '回信给 ' + ((rt && rt.addr) || '对方') + (rt && rt.changed ? '（邮件串最后一封是这个人寄来的，不是工单上的 ' + t.counterpart + '）' : '') + '：排队后几分钟内由 Gmail 寄出，留在同一个邮件串。' + (me ? '记录会写「' + me + ' 回复」。' : '先在右上角「我是」选你是哪位客服。');
+      : '回信给 ' + ((rt && rt.addr) || '对方') + (rt && rt.changed ? '（邮件串最后一封是这个人寄来的，不是工单上的 ' + t.counterpart + '）' : '') + '：按下后马上由 Gmail 寄出，留在同一个邮件串。' + (me ? '记录会写「' + me + ' 回复」。' : '先在右上角「我是」选你是哪位客服。');
     $('cBar').textContent = state.files.length ? '附件 ' + state.files.length + ' 个' : ''; rHello();
   }
   // 套模版：名字自动填好，客服看过就能直接寄；回信框已经有别的内容会先问
@@ -2585,10 +2588,10 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (here) gFx('sent', btn);
       dropFiles(files); if (here) { if (!$('reply').value) $('rHi').checked = true; rHello(); }
       if (!here) renderSideList();
-      toast('回信排队了，几分钟内由 Gmail 寄出' + (more ? '。你接着写的字还在，粗体、颜色这些要再选一次' : ''));
+      poke(); toast('正在寄出…' + (more ? '。你接着写的字还在，粗体、颜色这些要再选一次' : ''));
       state.sig = '';
       Promise.all([loadQueue(), loadTickets()]).then(function () { return openTicket(t.id, true); }).catch(report);   // 重新整理失败不算没存进去
-    }, function (e2) { if (e2.message !== 'no-cloud') fail(Mail.ticketNo(t) + ' 回信没排进去：' + e2.message); })
+    }, function (e2) { if (e2.status === 409) { poke(); state.sig = ''; if (state.open && state.open.id === t.id) loadQueue().then(function () { return openTicket(t.id, true); }).catch(report); return fail(Mail.ticketNo(t) + '：' + e2.message + '。'); } if (e2.message !== 'no-cloud') fail(Mail.ticketNo(t) + ' 回信没寄出去：' + e2.message); })
       .then(function () { btn.disabled = false; });
   });
 
@@ -2685,9 +2688,10 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       return go.then(function (id) {
         if (mail) gFx('sent', ok);
         $('newDlg').close(); dropFiles(state.nFiles);
-        toast(mail ? '信排队了，几分钟内由 Gmail 寄出；学员回信会进这张工单' : (me ? '工单建立了，由 ' + me + ' 负责' : '工单建立了（还没指派）'));
+        if (mail) poke();
+        toast(mail ? '信正在寄出；学员回信会进这张工单' : (me ? '工单建立了，由 ' + me + ' 负责' : '工单建立了（还没指派）'));
         return Promise.all([loadQueue(), loadTickets()]).catch(report).then(function () { location.hash = '#t/' + id; });
-      }, function (e2) { if (e2.message !== 'no-cloud') fail((mail ? '信没排进去：' : '工单没建起来：') + e2.message); });
+      }, function (e2) { if (e2.message !== 'no-cloud') fail((mail ? '信没寄出去：' : '工单没建起来：') + e2.message); });
     }).catch(report).then(function () { ok.disabled = false; });
   });
 
@@ -3082,6 +3086,20 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (state.r.view === 'ticket') return openTicket(state.r.id, true);
     }).catch(report).then(function () { state.busy = false; });
   }
+  // 每 5 秒问云端一句有没有变，有变才重新整理（有信正在寄：2.5 秒）。云端说轮到你，就叫 Gmail 快看一次
+  var beat = 0, openedAt = Date.now();
+  function usedAt() { try { return window.top.hqActive || openedAt; } catch (e) { return openedAt; } }   // hq/update.js 记的最后一次动作；十分钟没人动就不催 Gmail，省额度
+  function pulse() {
+    var hot = state.queue.some(function (o) { return o.status !== 'failed'; });
+    if (document.hidden || state.quick === undefined || state.pulsing || (!hot && beat++ % 2)) return;
+    state.pulsing = true;
+    rpc('mail_pulse', { p_look: Date.now() - usedAt() < 6e5 }).then(function (r) {
+      if (!r) return;
+      if (r.poke) poke();
+      if (state.pulse === r.sig || state.busy) return;   // 正在更新：先不记，下一次再比
+      var first = state.pulse === undefined; state.pulse = r.sig; if (!first) refresh();
+    }).catch(function (e) { console.warn('问不到有没有新信', e); }).then(function () { state.pulsing = false; });   // 真的断线，每分钟那次会讲
+  }
   // 「同步好了」小卡：n = { fresh: 新开几张, reply: 几张有新邮件 }；不知道就不写数字
   var popT, popEnd;
   function synced(n) {
@@ -3138,7 +3156,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 
   route(true);
   refresh();
-  setInterval(refresh, 60000);
+  setInterval(refresh, 60000); setInterval(pulse, 2500);
   document.addEventListener('visibilitychange', refresh);
 })();
 </script>

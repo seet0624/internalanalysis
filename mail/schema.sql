@@ -159,7 +159,9 @@ create table public.mail_bridge (
   last_skipped_from text,
   last_skipped_at timestamptz,
   web_url text check (web_url is null or web_url ~ '^https://script\.google\.com/macros/s/[A-Za-z0-9_-]{20,200}/exec$'),  -- 页面「立即同步」叫的 Apps Script 网址
-  notice_pull_at timestamptz   -- 新版桥（会寄通知）最后来拿信的时间；页面靠它看出桥还是旧版
+  notice_pull_at timestamptz,   -- 新版桥（会寄通知）最后来拿信的时间；页面靠它看出桥还是旧版
+  quick boolean not null default false,   -- 桥会不会「快看一次」（bridge.gs 的 quick）
+  poke_at timestamptz                     -- 页面最后一次叫它快看的时间：全部人合起来约 15 秒才叫一次
 );
 
 alter table public.mail_centers enable row level security;
@@ -277,7 +279,7 @@ begin
   end if;
   if exists (select 1 from public.mail_outbox o where o.status in ('queued', 'sending') and o.kind = new.kind and o.body = new.body
              and o.ticket_id is not distinct from new.ticket_id and o.center_id is not distinct from new.center_id) then
-    raise exception '同一封信已经在排队了' using errcode = '23505';
+    raise exception '一样的内容刚刚已经送出，正在寄，不用再按一次' using errcode = '23505';
   end if;
   return new;
 end $$;
@@ -510,7 +512,7 @@ end $$;
 create function public.mail_bridge_status() returns jsonb language sql stable security definer set search_path = '' as $$
   select case when (select public.hq_role()) in ('boss', 'os')
     then coalesce((select jsonb_build_object('me', b.me, 'last_seen', b.last_seen, 'skipped', b.skipped,
-                    'last_skipped_from', b.last_skipped_from, 'last_skipped_at', b.last_skipped_at, 'web_url', b.web_url, 'notice_pull_at', b.notice_pull_at)
+                    'last_skipped_from', b.last_skipped_from, 'last_skipped_at', b.last_skipped_at, 'web_url', b.web_url, 'notice_pull_at', b.notice_pull_at, 'quick', b.quick)
                    from public.mail_bridge b where b.id = 1), '{}'::jsonb) end
 $$;
 
@@ -1750,3 +1752,34 @@ begin
   update public.mail_files f set wanted_at = null, note = '现在拿不到：信可能已经删掉，或 Gmail 一时出错' from public.mail_messages m where m.id = f.message_id and m.gmail_id = p_gmail_id and f.wanted_at is not null;
   update public.mail_messages set files_closed = true where gmail_id = p_gmail_id;
 end $$;
+
+-- 快一点（migration mail_quick）：桥交网址时顺便说会不会「快看一次」
+create function public.mail_bridge_hello(p_key text, p_url text, p_quick boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.mail_bridge_hello(p_key, p_url);   -- 钥匙、网址都由它查
+  update public.mail_bridge set quick = coalesce(p_quick, false) where id = 1;
+end $$;
+revoke execute on function public.mail_bridge_hello(text, text, boolean) from public, authenticated;
+grant execute on function public.mail_bridge_hello(text, text, boolean) to anon;
+
+-- 开着页面的人每几秒问一次：sig 变了才要重新整理；poke = 轮到你去叫 Gmail 快看一次。
+-- 有信等着寄：约 4 秒叫一次（最多 10 分钟）；平常约 15 秒一次，而且要有人在用（p_look）
+create function public.mail_pulse(p_look boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare hot boolean; go boolean := false;
+begin
+  if coalesce((select public.hq_role()), '') not in ('boss', 'os') then raise exception '没有权限' using errcode = '42501'; end if;
+  hot := exists (select 1 from public.mail_outbox where status = 'queued' and created_at > now() - interval '10 minutes');
+  if hot or p_look then
+    update public.mail_bridge set poke_at = now() where id = 1 and quick and web_url is not null
+      and coalesce(poke_at, '-infinity') < now() - case when hot then interval '4 seconds' else interval '14 seconds' end;
+    go := found;
+  end if;
+  return jsonb_build_object('poke', go, 'sig', md5(concat_ws('|',
+    (select max(updated_at) from public.mail_tickets), (select count(*) from public.mail_tickets), (select max(id) from public.mail_messages),
+    (select max(id) from public.mail_notes), (select max(id) from public.mail_transfers), (select max(sent_at) from public.mail_outbox),
+    (select string_agg(id || status, ',' order by id) from public.mail_outbox where status in ('queued', 'sending', 'failed')))));
+end $$;
+revoke execute on function public.mail_pulse(boolean) from public, anon;
+grant execute on function public.mail_pulse(boolean) to authenticated;

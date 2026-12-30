@@ -128,7 +128,7 @@ function fakeGas(o) {
     Logger: { log: function (m) { calls.push(['log', String(m)]); } },
     PropertiesService: { getScriptProperties: function () { return { getProperty: function (k) { return props[k] == null ? null : props[k]; }, setProperty: function (k, v) { props[k] = v; }, deleteProperty: function (k) { delete props[k]; } }; } },
     Session: { getScriptTimeZone: function () { return 'Asia/Kuala_Lumpur'; }, getEffectiveUser: function () { return { getEmail: function () { return 'HQ@x.test'; } }; } },
-    LockService: { getScriptLock: function () { return { tryLock: function () { return true; }, releaseLock: function () {} }; } },
+    LockService: { getScriptLock: function () { return { tryLock: function () { return !o.syncing; }, releaseLock: function () {} }; }, getUserLock: function () { return { tryLock: function () { return true; }, releaseLock: function () {} }; } },
     ScriptApp: { getService: function () { return { getUrl: function () { return o.webUrl || null; } }; },
       getProjectTriggers: function () { return triggers.slice(); },
       deleteTrigger: function (t) { triggers.splice(triggers.indexOf(t), 1); },
@@ -189,6 +189,24 @@ t('桥寄信：信寄出后加标签出错，还是回报「已寄出」，不�
   assert.strictEqual(done[0][1].p_ok, true);
   assert.strictEqual(done[0][1].p_thread, 'T1');
   assert.strictEqual(g.calls.filter(function (c) { return c[0] === 'mail_bridge_pull'; })[0][1].p_limit, 1);   // 一次拿一封
+});
+
+t('快看一次：有信马上寄（正在收信、传附件也寄）；没新信就结束；有新信才收；今天的次数用完就不跑', function () {
+  var replied = [], jobs = [{ id: 7, kind: 'reply', thread_id: 'T1', body: 'Hi' }], url = 'https://script.google.com/macros/s/' + 'a'.repeat(30) + '/exec';
+  var th = fakeThread('T1', [fakeMsg('A <a@x.test>', { reply: function (b) { replied.push(b); } })]);
+  var g = fakeGas({ syncing: true, webUrl: url, threads: { T1: th }, props: { BRIDGE_KEY: 'KEY', LAST_SYNC: '1767000000000', WEB_URL: url }, rpc: function (n) { return n === 'mail_bridge_pull' ? { body: jobs.splice(0, 1) } : { body: 0 }; } });
+  var go = function () { return JSON.parse(g.ctx.doGet({ parameter: { q: '1' } }).text); }, count = function (n) { return g.calls.filter(function (c) { return c[0] === n; }).length; };
+  assert.deepStrictEqual(go(), { ok: true }); assert.deepStrictEqual(replied, ['Hi']); assert.strictEqual(count('mail_bridge_push'), 0);
+  assert.strictEqual(g.calls.filter(function (c) { return c[0] === 'mail_bridge_hello'; })[0][1].p_quick, true);   // 旧版交过同一个网址，换新版还是要再讲一次
+  assert.ok(/ after:1766999980$/.test(g.calls.filter(function (c) { return c[0] === 'search'; })[0][1]));
+  g.o.syncing = false; g.o.inbox = [fakeThread('N', [gmailMsg('m1', 'b@x.test')], { getLastMessageDate: function () { return new Date(); } })]; assert.strictEqual(go().synced, true); assert.ok(count('mail_bridge_push') >= 1); assert.strictEqual(count('mail_bridge_hello'), 1);
+  var q = JSON.parse(g.props.QUICK); assert.strictEqual(q.n, 2); g.props.QUICK = JSON.stringify({ day: q.day, n: 4000, ms: 0 }); var before = g.calls.length; assert.deepStrictEqual(go(), { ok: false, wait: true }); assert.strictEqual(g.calls.length, before);
+  g.props.QUICK = JSON.stringify({ day: '昨天', n: 4000, ms: 0 }); assert.strictEqual(go().ok, true); assert.strictEqual(JSON.parse(g.props.QUICK).n, 1);
+});
+
+t('刚寄出的回信：Gmail 那封还没同步进来就照样显示，进来了就不重复', function () {
+  var o = [{ id: 1, picked_at: '2026-01-01T00:00:10Z' }, { id: 2, picked_at: '2026-01-01T00:00:40Z' }], ids = function (ms) { return M.justSent(o, ms.map(function (x) { return { sent_at: x }; })).map(function (x) { return x.id; }); };
+  assert.deepStrictEqual(ids(['2025-12-31T23:00:00Z']), [1, 2]); assert.deepStrictEqual(ids(['2026-01-01T00:00:11Z']), [2]); assert.deepStrictEqual(ids(['2026-01-01T00:00:11Z', '2026-01-01T00:00:41Z']), []);
 });
 
 t('桥寄信：对方的回信地址跟寄件人不同就不寄，回报原因', function () {
@@ -410,7 +428,7 @@ t('桥 run：有新附件才马上问云端，不然 10 分钟问一次；只有
   assert.strictEqual(only(g3, 'mail_bridge_hello').length, 0, '定时跑拿到的网址可能是 Google 给错的旧网址，不交');
   g3.ctx.doGet();
   assert.deepStrictEqual(only(g3, 'mail_bridge_hello').map(function (a) { return a.p_url; }), [url], '网页应用程式自己跑的时候才交');
-  assert.strictEqual(g3.props.WEB_URL, url);
+  assert.strictEqual(g3.props.WEB_URL, url + '#q');
   g3.o.webUrl = 'https://script.google.com/macros/s/AKfycbOLD_wrongwrongwrong12345/exec';
   g3.ctx.run();
   assert.strictEqual(only(g3, 'mail_bridge_hello').length, 1, '定时跑不会拿错的网址盖掉对的');

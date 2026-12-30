@@ -610,7 +610,8 @@
       '<div class="gn-acts"><button type="submit" class="gn-ok"><span>改好</span></button><button type="button" class="gn-back"><span>取消</span></button></div></form>';
     document.body.appendChild(d);
     d.querySelector('[autocomplete=username]').value = s.id;   // 浏览器的密码管理员要知道是哪个账号
-    var i = d.querySelectorAll('.gn-input'), err = d.querySelector('.g-avaerr'), go = d.querySelector('.gn-ok'), bad = function (t, el) { err.textContent = t; err.hidden = false; go.disabled = false; if (el) { el.focus(); el.select(); } };
+    var i = d.querySelectorAll('.gn-input'), err = d.querySelector('.g-avaerr'), go = d.querySelector('.gn-ok'), lost = false, bad = function (t, el) { if (!d.open) { say(t, { title: '修改密码', tone: 'warn' }); return; }   // 送出后关了窗口：结果还是要讲
+      err.textContent = t; err.hidden = false; go.disabled = false; if (el) { el.focus(); el.select(); } };
     d.querySelector('.gn-x').addEventListener('click', function () { d.close(); }); d.querySelector('.gn-back').addEventListener('click', function () { d.close(); });
     d.querySelector('form').addEventListener('submit', function (e) {
       e.preventDefault(); if (go.disabled) return; err.hidden = true;
@@ -619,9 +620,9 @@
       go.disabled = true;
       within(cloudRest('rpc/hq_change_password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_old: i[0].value, p_new: i[1].value }) })).then(function (r) {
         if (!r || r.status === 401) return bad('登入过期了，密码没有改。请退出再登入一次');
-        if (r.ok) { d.close(); say('以后用新密码登入。别的电脑会登出，要用新密码再登入一次。', { title: '密码改好了' }); return; }
-        return r.json().catch(function () { return {}; }).then(function (j) { j = /[\u4e00-\u9fff]/.test(j.message) ? j.message : ''; bad(j || '没改成，请再试一次', /现在的密码/.test(j) ? i[0] : i[1]); });
-      }).catch(function () { bad('刚才断线了，不确定有没有改好。请先用新密码登入试试，不行就用原来的'); });
+        if (r.ok) { d.close(); say('以后用新密码登入。别的电脑最多 1 小时内会登出，要用新密码再登入一次。', { title: '密码改好了' }); return; }
+        return r.json().catch(function () { return {}; }).then(function (j) { j = /[\u4e00-\u9fff]/.test(j.message) ? j.message : ''; bad(/现在的密码/.test(j) && lost ? j + '。刚才断过线，可能已经改好了，请用新密码登入试试' : j || '没改成，请再试一次', /现在的密码/.test(j) ? i[0] : i[1]); });
+      }).catch(function () { lost = true; bad('刚才断线了，不确定有没有改好。请先用新密码登入试试，不行就用原来的'); });
     });
     d.addEventListener('close', function () { d.remove(); });
     d.showModal(); i[0].focus();
