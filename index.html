@@ -422,7 +422,7 @@ html.lg-day .lg-brand h1{filter:drop-shadow(0 1px 0 #FFF6E0) drop-shadow(0 2px 0
   .hq-room-boss small,.hq-room-main small{display:inline}
 }
 </style>
-<script src="hq/auth.js?v=20261229a" data-page="hq"></script>
+<script src="hq/auth.js?v=20261230a" data-page="hq"></script>
 <script src="hq/festive.js?v=20261227c" defer></script>
 <script>
 // 已经登入、会被转到别页的：先盖住旧办公室，只留金色 logo，免得闪一下
@@ -521,6 +521,7 @@ try { var _s = HQAuth.session(); if (_s && (_s.role !== 'boss' || !/[?&]classic/
     <div class="lg-field" id="loginAgain" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>
       <input id="loginPass2" type="password" autocomplete="new-password" placeholder="再输入一次新密码" aria-label="再输入一次新密码" aria-describedby="loginErr"></div>
     <div class="lg-row" id="loginRow"><label class="lg-check"><input type="checkbox" id="loginRemember" checked>记住账号</label><button type="button" class="lg-forgot" id="loginForgot">忘记密码?</button></div>
+    <div class="lg-row" id="loginBackRow" hidden><button type="button" class="lg-forgot" id="loginBack">← 返回登入</button></div>
     <div class="err" id="loginErr" role="alert"></div>
     <button type="submit" class="lg-go">登入<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
     <p class="lg-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>国内、海外客服用各自的账号登入，登入后只看到自己部门的工具和资料。</p>
@@ -644,15 +645,16 @@ const SESSION = HQAuth.session() || await new Promise((resolve) => {
   function askNew(fn) {
     oldForm = oldForm || [$('loginTitle').textContent, $('loginMsg').textContent];
     setNew = fn; lock(''); $('loginErr').textContent = ''; $('loginTitle').textContent = '设你自己的密码'; $('loginId').readOnly = true;
-    $('loginMsg').textContent = '第一次登入，请换成只有你知道的密码：最少 8 个字，要有英文和数字，不要用名字。'; $('loginMsg').classList.remove('vh');
+    $('loginMsg').textContent = '第一次登入，请换成你自己的密码，最少 6 个字就好。以后按右上角自己的头像，随时可以再改。'; $('loginMsg').classList.remove('vh');
     const p = $('loginPass'); p.value = ''; p.autocomplete = 'new-password'; p.placeholder = '新密码'; p.setAttribute('aria-label', '新密码');
-    $('loginAgain').hidden = false; $('loginPass2').required = true; $('loginRow').hidden = true; $('loginForm').querySelector('button[type=submit]').firstChild.textContent = '设好登入'; p.focus();
+    $('loginAgain').hidden = false; $('loginPass2').required = true; $('loginRow').hidden = true; $('loginBackRow').hidden = false; $('loginForm').querySelector('button[type=submit]').firstChild.textContent = '设好登入'; p.focus();
   }
   function askOld() {   // 从「设新密码」回到普通登入
     setNew = null; $('loginTitle').textContent = oldForm[0]; $('loginMsg').textContent = oldForm[1]; $('loginMsg').classList.add('vh'); $('loginId').readOnly = false;
     const p = $('loginPass'); p.value = $('loginPass2').value = ''; p.autocomplete = 'current-password'; p.placeholder = '请输入密码'; p.setAttribute('aria-label', '密码');
-    $('loginAgain').hidden = true; $('loginPass2').required = false; $('loginRow').hidden = false; $('loginForm').querySelector('button[type=submit]').firstChild.textContent = '登入';
+    $('loginAgain').hidden = true; $('loginPass2').required = false; $('loginRow').hidden = false; $('loginBackRow').hidden = true; $('loginForm').querySelector('button[type=submit]').firstChild.textContent = '登入';
   }
+  $('loginBack').addEventListener('click', () => { if (busy) return; askOld(); lock(''); $('loginErr').textContent = ''; $('loginId').focus(); $('loginId').select(); });   // 还没设好就返回：初始密码照旧能用
   $('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;

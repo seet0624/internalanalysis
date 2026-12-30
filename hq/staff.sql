@@ -49,20 +49,37 @@ end $$;
 -- 第一次登入：自己设新密码，设好才开放。之后用新密码重新登入一次
 create function public.hq_first_password(p_new text) returns boolean
 language plpgsql security definer set search_path = '' as $$
-declare u auth.users; p text := coalesce(p_new, ''); acct text;
+declare u auth.users; p text := coalesce(p_new, '');
 begin
   select * into u from auth.users where id = (auth.jwt() ->> 'sub')::uuid for update;
   if u.id is null or u.raw_app_meta_data ->> 'role' is distinct from 'new' or u.banned_until > now() then raise exception '这个户口不用改初始密码，请重新登入' using errcode = '42501'; end if;
   if coalesce((u.raw_app_meta_data ->> 'until')::bigint, 0) < extract(epoch from now()) then raise exception '初始密码已经过期，请老板重设一次' using errcode = '42501'; end if;
-  acct := u.raw_app_meta_data ->> 'account';
   if octet_length(p) > 72 then raise exception '新密码太长了，最多 72 个英文或数字' using errcode = '22023'; end if;
-  if char_length(p) < 8 then raise exception '新密码最少 8 个字' using errcode = '22023'; end if;
-  if p !~ '[A-Za-z]' or p !~ '[0-9]' then raise exception '新密码要有英文字母，也要有数字' using errcode = '22023'; end if;
-  if position(acct in lower(p)) > 0 or lower(p) ~ '^(password|shuyi|shuyihq|abc|abcd|qwer|qwerty|asdf|[a-z])[0-9]*$' or p ~ '(.)\1{4}' then raise exception '这个密码太容易猜，不要用名字、公司名或很普通的字' using errcode = '22023'; end if;
+  if char_length(p) < 6 then raise exception '新密码最少 6 个字' using errcode = '22023'; end if;   -- 老板的规定：6 个字就好，用什么由客服自己决定
   update auth.users set encrypted_password = extensions.crypt(p, extensions.gen_salt('bf', 10)), raw_app_meta_data = (raw_app_meta_data - 'until') || jsonb_build_object('role', 'os'), updated_at = now() where id = u.id;
   delete from auth.sessions where user_id = u.id;   -- 用初始密码进来的全部登出
   return true;
 end $$;
+
+-- 登入以后自己改密码（migration hq_password_easy）：要先答对现在的密码；别的电脑登出，这台照旧
+create function public.hq_change_password(p_old text, p_new text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare u auth.users; p text := coalesce(p_new, '');
+begin
+  select * into u from auth.users where id = (auth.jwt() ->> 'sub')::uuid for update;
+  if u.id is null or u.raw_app_meta_data ->> 'role' is distinct from 'os' or not (u.raw_app_meta_data ? 'name') or u.banned_until > now() then raise exception '这个户口不能在这里改密码，请找老板' using errcode = '42501'; end if;
+  if octet_length(p) > 72 then raise exception '新密码太长了，最多 72 个英文或数字' using errcode = '22023'; end if;
+  if char_length(p) < 6 then raise exception '新密码最少 6 个字' using errcode = '22023'; end if;
+  if u.encrypted_password is distinct from extensions.crypt(coalesce(p_old, ''), u.encrypted_password) then
+    perform pg_sleep(1);   -- 同一个户口一次只能试一个，不能拿来一直猜
+    raise exception '现在的密码不对' using errcode = '22023';
+  end if;
+  update auth.users set encrypted_password = extensions.crypt(p, extensions.gen_salt('bf', 10)), updated_at = now() where id = u.id;
+  delete from auth.sessions where user_id = u.id and id::text is distinct from auth.jwt() ->> 'session_id';
+  return true;
+end $$;
+revoke execute on function public.hq_change_password(text, text) from public, anon;
+grant execute on function public.hq_change_password(text, text) to authenticated;
 
 -- 老板看每位客服的户口：none 还没开、new 还没改初始密码、late 初始密码过期、on 可以用、off 停用
 create function public.hq_staff_list() returns table (name text, account text, state text, last_at timestamptz)

@@ -540,6 +540,7 @@
         '<div class="g-pm-head"><span class="g-ava g-ava-lg"></span><div><b class="g-pm-n"></b><small>' + esc(s.id) + (s.staff ? '' : ' · ' + esc(s.name)) + '</small></div></div>' +
         '<button type="button" class="g-pm-i" data-pm="ava">' + ic('<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5"/><path d="M17.5 3.5v4M15.5 5.5h4"/>') + '更换头像</button>' +
         (s.staff ? '' : '<button type="button" class="g-pm-i" data-pm="nick">' + ic('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>') + '修改显示名称</button>') +   // 自己的户口：名字固定，不能改成别人的
+        (s.staff ? '<button type="button" class="g-pm-i" data-pm="pass">' + ic('<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5"/>') + '修改密码</button>' : '') +   // 只有自己的户口：公司账号的密码不在这里改
         '<div class="g-pm-label">设置</div>' +
         '<button type="button" class="g-pm-i" data-pm="theme" role="switch" aria-checked="false">' + ic('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>') + '深色模式<span class="g-sw" aria-hidden="true"></span></button>' +
         (s.role === 'cs' ? '<a class="g-pm-i" href="' + ROOT + 'cs/">' + ic('<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>') + '回到首页</a>' : '') +
@@ -595,7 +596,35 @@
         return;
       }
       if (k === 'ava') pickAvatar(s, paint);
+      if (k === 'pass') changePass(s);
     });
+  }
+  // 客服自己改密码：云端会先核对现在的密码；改好后别的电脑会登出，这台照旧
+  function changePass(s) {
+    var d = document.createElement('dialog'), f = function (t, ac) { return '<label class="gn-desc" style="display:block;margin:0 0 10px">' + t + '<input type="password" class="gn-input" autocomplete="' + ac + '" required></label>'; };
+    d.className = 'g-notice gn-sm'; d.setAttribute('aria-labelledby', 'gPwT');
+    d.innerHTML = '<form method="dialog" class="gn-in"><button type="button" class="gn-x" aria-label="关闭">×</button>' +
+      '<div class="gn-head"><div><h2 id="gPwT">修改密码</h2><p>新密码最少 6 个字</p></div></div><hr class="gn-rule">' +
+      '<input type="text" autocomplete="username" hidden>' + f('现在的密码', 'current-password') + f('新密码', 'new-password') + f('再输入一次新密码', 'new-password') +
+      '<p class="g-avaerr" role="alert" hidden></p>' +
+      '<div class="gn-acts"><button type="submit" class="gn-ok"><span>改好</span></button><button type="button" class="gn-back"><span>取消</span></button></div></form>';
+    document.body.appendChild(d);
+    d.querySelector('[autocomplete=username]').value = s.id;   // 浏览器的密码管理员要知道是哪个账号
+    var i = d.querySelectorAll('.gn-input'), err = d.querySelector('.g-avaerr'), go = d.querySelector('.gn-ok'), bad = function (t, el) { err.textContent = t; err.hidden = false; go.disabled = false; if (el) { el.focus(); el.select(); } };
+    d.querySelector('.gn-x').addEventListener('click', function () { d.close(); }); d.querySelector('.gn-back').addEventListener('click', function () { d.close(); });
+    d.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault(); if (go.disabled) return; err.hidden = true;
+      if (i[1].value.length < 6) return bad('新密码最少 6 个字', i[1]);
+      if (i[1].value !== i[2].value) return bad('两次输入的新密码不一样', i[2]);
+      go.disabled = true;
+      within(cloudRest('rpc/hq_change_password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_old: i[0].value, p_new: i[1].value }) })).then(function (r) {
+        if (!r || r.status === 401) return bad('登入过期了，密码没有改。请退出再登入一次');
+        if (r.ok) { d.close(); say('以后用新密码登入。别的电脑会登出，要用新密码再登入一次。', { title: '密码改好了' }); return; }
+        return r.json().catch(function () { return {}; }).then(function (j) { j = /[\u4e00-\u9fff]/.test(j.message) ? j.message : ''; bad(j || '没改成，请再试一次', /现在的密码/.test(j) ? i[0] : i[1]); });
+      }).catch(function () { bad('刚才断线了，不确定有没有改好。请先用新密码登入试试，不行就用原来的'); });
+    });
+    d.addEventListener('close', function () { d.remove(); });
+    d.showModal(); i[0].focus();
   }
   // 换头像的窗口：八个预设字、上传照片、用回预设
   function pickAvatar(s, paint) {
