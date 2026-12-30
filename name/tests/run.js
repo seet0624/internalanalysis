@@ -294,6 +294,20 @@ const CASES = require('./naming-cases.json');
       return rs.map(r => (r.problem ? '有问题' : '通过')).join(' ') + ' | ' + outReason(rs[0]) + ' | 红字:' + red + ' | ' + must + ' | ' + rs[2].rows[0].msgs.length + ' | ' + outReason(rs[6]) + ' | ' + rs[6].rows[0].hits.map(h => h.note).filter((v, i, a) => a.indexOf(v) === i).join(''); });
     ok(jt === '有问题 通过 通过 通过 通过 通过 有问题 | 学员选了简体，新下来的名字（吳宥凱）却有繁体字：「吳」要写「吴」、「凱」要写「凯」 | 红字:吳凱 | 必须改吳宥凱选了简体，却有繁体字 「吳」要写「吴」、「凱」要写「凯」学员要简体，整个名字要写成「吴宥凯」 下载不放 | 0 | 学员选了简体，新下来的名字（吳乾凱）却有繁体字：「吳」要写「吴」、「凱」要写「凯」 | 学员选了简体，这个名字要写成「吴乾凯」', '选简体给了繁体要判必须改、写出哪个字错；国内单照旧只提醒；要繁体的照旧自动转，实际 ' + jt); }
 
+  // 乾（qián）不是干（gān）的繁体字；繁体字也要认得它简体的读音（綉 = 绣 xiù）
+  { const qg = await p.evaluate(async () => {
+      const H = ['序号','订单编号','新名字姓氏','使用人姓名','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
+      const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('命名'); ws.addRow(H);
+      ws.addRow(['1', 'T0000000000112', '王', '王甲', '王干城', '无', '无', '无', '无', '王乾宇', 'qián yǔ', '']); // 乾 qián 跟 干 gān 不撞字
+      ws.addRow(['2', 'T0000000000113', '王', '王乙', '王乾坤', '无', '无', '无', '无', '王钱宇', 'qián yǔ', '']); // 乾 qián 跟 钱 qián 还是撞音
+      ws.addRow(['3', 'T0000000000114', '王', '王丙', '王綉英', '无', '无', '无', '无', '王秀宇', 'xiù yǔ', '']); // 綉 就是 绣 xiù，跟 秀 撞音
+      ws.addRow(['4', 'T0000000000115', '王', '王丁', '无', '无', '无', '无', '无', '王綉宇', 'xiù yǔ', '']); // 綉 拼 xiù 不算拼音写错
+      const buf = await wb.xlsx.writeBuffer(); parsedFiles.length = 0;
+      await loadWithBuffers([{ name: '乾不是干 2026-12-15.xlsx', arrayBuffer: async () => buf }]);
+      const rs = parsedFiles[0].audit.results;
+      return rs.map(r => (r.problem ? '有问题' : '通过') + ':' + r.rows[0].hits.map(h => h.kind + h.fc).join(',') + ':' + r.rows[0].warns.filter(w => /拼音写错/.test(w)).length).join(' ') + ' | ' + simpOf('乾') + norm('乾') + norm('麽') + ' ' + readingsOf('乾').sort().join(',') + ' ' + charSyllables('綉')[0]; });
+    ok(qg === '通过::0 有问题:撞音乾:0 有问题:撞音綉:0 通过::0 | 乾乾麽 gan,qian xiu', '乾（qián）不能当成干；乾跟钱还是撞音；繁体字认得简体读音（綉＝绣 xiù），实际 ' + qg); }
+
   // 不能上清单只管普通技术单；单独发、加急、二次命名、新生儿的文件可以上（参考资料写一句）；普通的要写清楚登记的是订单还是名字
   { const bk = await p.evaluate(async () => {
       const H = ['序号','订单编号','新名字姓氏','使用人姓名','父亲名字','母亲名字','兄弟姐妹','子女','禁忌字','新名','新名拼音','名册展示'];
