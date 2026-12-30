@@ -4,7 +4,8 @@
 // 不然浏览器拿旧的档案配新的网页，页面会坏掉。
 // 首页自己处理登入画面（<script ... data-page="hq">）；其他页没登入就跳回首页登入。
 //
-// 加账号：在 ACCOUNTS 加一项。hash = sha256(SALT + 账号 + ':' + 密码)，用下面的 HQAuth.hash('账号', '密码') 在主控台算。
+// 海外客服每人一个户口：不写在这里（仓库是公开的），由云端核对，看 hq/staff.sql。
+// 加公司账号：在 ACCOUNTS 加一项。hash = sha256(SALT + 账号 + ':' + 密码)，用下面的 HQAuth.hash('账号', '密码') 在主控台算。
 (function () {
   'use strict';
   var SALT = 'shuyi-hq-v1:';
@@ -14,7 +15,6 @@
   // role：boss 看全公司；cs 只看国内客服部；os 只看海外客服（两边互相看不到）
   var ACCOUNTS = {
     dongfangcs: { hash: '2d7371e458032390529c11a923d1f89054c2fdd4ccf4deac1793d0fc5df951d2', role: 'cs', name: '国内客服部' },
-    shuyics: { hash: '16194c0d1d5ca5c257b1f76c8e5b6f498a726f63d5f70aaba929162ec60f23a6', role: 'os', name: '海外客服部' },
     martin: { hash: '2b605dbf1dc114eb72c6d72127d1dd708abcd0bb547d064b55460562f459b789', role: 'boss', name: '老板 Martin' }
   };
   // 每个身份能进的页面（网站根目录下的路径开头）
@@ -69,11 +69,12 @@
   function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
   function session() {
     var s = read();
-    if (!s || !ACCOUNTS[s.id] || s.exp < Date.now()) {
+    var a = s && (ACCOUNTS[s.id] || (s.role === 'os' && s.name ? { role: 'os', name: String(s.name), icon: /^[a-z]{2,12}$/.test(s.icon) ? s.icon : '', staff: true } : null));   // staff：客服自己的户口，资料云端自己把关
+    if (!a || s.exp < Date.now()) {
       if (s) { try { localStorage.removeItem(KEY); localStorage.removeItem(CLOUD_TOKEN); localStorage.removeItem(OS_CACHE); } catch (e) {} }   // 过期：网站和云端一起登出，海外手册存的那份也删
       return null;
     }
-    return { id: s.id, role: ACCOUNTS[s.id].role, name: ACCOUNTS[s.id].name };
+    return { id: s.id, role: a.role, name: a.name, staff: !!a.staff, icon: a.icon || '' };
   }
   function login(id, pass) {
     id = String(id || '').trim().toLowerCase();
@@ -83,6 +84,7 @@
     return session();
   }
   function logout() {
+    var was = session(); if (was && was.staff) try { localStorage.removeItem('shuyi-mail-me'); } catch (e) {}   // 换人登入不会还是前一位的名字
     // 云端也登出（让登入凭证失效），再清掉这台电脑上的
     try {
       var tok = JSON.parse(localStorage.getItem(CLOUD_TOKEN) || 'null');
@@ -149,6 +151,34 @@
       var h = init.headers || {}; h.apikey = CLOUD_KEY; h.Authorization = 'Bearer ' + tok;
       return fetch(CLOUD_URL + '/rest/v1/' + path, { method: init.method || 'GET', headers: h, body: init.body, signal: init.signal });
     });
+  }
+  // 客服自己的户口：密码只有云端知道，要连得上才能登入。
+  // 回传 { sess } 登入了、{ need: 设新密码的函数 } 第一次登入、{ err: 要显示的话 }、{ back: 要显示的话 } 回到普通登入
+  function isStaff(id) { id = String(id || '').trim().toLowerCase(); return !ACCOUNTS[id] && /^[a-z][a-z0-9]{1,29}$/.test(id); }
+  function within(p) { return Promise.race([p, new Promise(function (ok, no) { setTimeout(function () { no(new Error('timeout')); }, 15000); })]); }   // 云端 15 秒没回应：当作连不上，不要一直转
+  function staffLogin(id, pass) {
+    id = String(id || '').trim().toLowerCase();
+    var OFF = { err: '连不上公司云端，请检查网络再试一次' };
+    return within(post('/auth/v1/token?grant_type=password', { email: id + '@shuyi-hq.app', password: String(pass || '') })).then(function (r) {
+      var b = r.body || {}, m = b.user && b.user.app_metadata || {};
+      if (r.status === 429) return { err: '试太多次了，请等几分钟再试' };
+      if (r.status >= 500) return OFF;
+      if (b.error_code === 'user_banned') return { err: '这个账号已经停用，请找老板' };
+      if (!r.ok || !b.access_token) return { err: '账号或密码不对，请再试一次' };
+      if (m.role === 'new') return { need: function (next) {
+        // 云端可能已经换好、只是回应掉了：用新密码试一次，进得去就不用再设
+        var maybe = function (r) { return staffLogin(id, next).then(function (y) { return y.sess ? y : r; }); }, DONE = { back: '密码可能已经换好了，请用你设的新密码登入。还是不行就请老板重设' };
+        return within(fetch(CLOUD_URL + '/rest/v1/rpc/hq_first_password', { method: 'POST', headers: { apikey: CLOUD_KEY, 'Content-Type': 'application/json', Authorization: 'Bearer ' + b.access_token }, body: JSON.stringify({ p_new: next }) }))
+          .then(function (x) { return x.ok ? staffLogin(id, next) : x.json().then(function (j) { return /不用改初始密码/.test(j.message) ? maybe(DONE) : x.status >= 500 ? maybe(OFF) : x.status === 401 ? { back: '放太久了，请用初始密码重新登入一次' } : { err: /[\u4e00-\u9fff]/.test(j.message) ? j.message : '没设好，请再试一次' }; }); }).catch(function () { return maybe(OFF); });
+      } };
+      if (m.role !== 'os' || !m.name) return { err: '这个账号不能登入，请找老板' };
+      if (!b.expires_at) b.expires_at = Math.floor(Date.now() / 1000) + (b.expires_in || 3600);
+      try {
+        var was = read(); if (!was || was.id !== id) localStorage.removeItem(OS_CACHE);
+        localStorage.setItem(CLOUD_TOKEN, JSON.stringify(b)); localStorage.setItem(KEY, JSON.stringify({ id: id, role: 'os', name: m.name, icon: m.icon || '', exp: Date.now() + TTL })); localStorage.setItem('shuyi-mail-me', m.name);
+      } catch (e) { try { localStorage.removeItem(CLOUD_TOKEN); localStorage.removeItem(KEY); } catch (e2) {} return { err: '这个浏览器不让网站存资料，登入不了' }; }
+      return { sess: session() };
+    }).catch(function () { return OFF; });
   }
   function cloudLogin(id, pass, timeoutMs) {
     id = String(id || '').trim().toLowerCase();
@@ -466,11 +496,13 @@
   var AVA_CH = ['福', '和', '静', '禾', '月', '山', '竹', '鹤'];   // 预设头像：一个字，跟页面的书法字体同一套
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } }
-  function nick(s) { var n = (lsGet(NICK_KEY) || '').trim(); return n || s.name; }
+  function avaKey(s) { return s.staff ? AVA_KEY + ':' + s.id : AVA_KEY; }   // 自己的户口：各存各的，换人登入不会看到前一位的照片
+  function nick(s) { if (s.staff) return s.name; var n = (lsGet(NICK_KEY) || '').trim(); return n || s.name; }
   function avatar(s) {
-    var a = null; try { a = JSON.parse(lsGet(AVA_KEY) || 'null'); } catch (e) {}
+    var a = null; try { a = JSON.parse(lsGet(avaKey(s)) || 'null'); } catch (e) {}
     if (a && a.t === 'img' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(a.v)) return a;   // 只收自己裁好的照片
     if (a && a.t === 'ch' && AVA_CH.indexOf(a.v) >= 0) return a;
+    if (s.icon) return { t: 'img', v: ROOT + 'hq/brand/ava/' + s.icon + '.webp', dflt: true };   // 公司给每位客服画的头像
     return { t: 'ch', v: Array.from(nick(s))[0] || '客', dflt: true };
   }
   // 头像放进 el（只用 textContent / src 属性，不拼 HTML）
@@ -505,9 +537,9 @@
     var w = document.createElement('div'); w.className = 'g-prof';
     w.innerHTML = '<button type="button" class="g-prof-btn" aria-haspopup="true" aria-expanded="false" aria-controls="gProfMenu" aria-label="个人选单"><span class="g-ava"></span><span class="g-prof-n"></span>' + ic('<path d="M7 10l5 5 5-5"/>') + '</button>' +
       '<div class="g-pm" id="gProfMenu" hidden>' +
-        '<div class="g-pm-head"><span class="g-ava g-ava-lg"></span><div><b class="g-pm-n"></b><small>' + esc(s.id) + ' · ' + esc(s.name) + '</small></div></div>' +
+        '<div class="g-pm-head"><span class="g-ava g-ava-lg"></span><div><b class="g-pm-n"></b><small>' + esc(s.id) + (s.staff ? '' : ' · ' + esc(s.name)) + '</small></div></div>' +
         '<button type="button" class="g-pm-i" data-pm="ava">' + ic('<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5"/><path d="M17.5 3.5v4M15.5 5.5h4"/>') + '更换头像</button>' +
-        '<button type="button" class="g-pm-i" data-pm="nick">' + ic('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>') + '修改显示名称</button>' +
+        (s.staff ? '' : '<button type="button" class="g-pm-i" data-pm="nick">' + ic('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>') + '修改显示名称</button>') +   // 自己的户口：名字固定，不能改成别人的
         '<div class="g-pm-label">设置</div>' +
         '<button type="button" class="g-pm-i" data-pm="theme" role="switch" aria-checked="false">' + ic('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>') + '深色模式<span class="g-sw" aria-hidden="true"></span></button>' +
         (s.role === 'cs' ? '<a class="g-pm-i" href="' + ROOT + 'cs/">' + ic('<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>') + '回到首页</a>' : '') +
@@ -540,7 +572,7 @@
         e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
       }
     });
-    window.addEventListener('storage', function (e) { if (e.key === AVA_KEY || e.key === NICK_KEY) paint(); });   // 别的分页换了头像
+    window.addEventListener('storage', function (e) { if (e.key === avaKey(s) || e.key === NICK_KEY) paint(); });   // 别的分页换了头像
     menu.addEventListener('click', function (e) {
       var it = e.target.closest('[data-pm]'); if (!it) return;
       var k = it.getAttribute('data-pm');
@@ -579,7 +611,7 @@
     var prev = d.querySelector('.g-avaprev'), err = d.querySelector('.g-avaerr');
     paintAva(prev, cur);
     function save(a) {
-      if (!lsSet(AVA_KEY, a ? JSON.stringify(a) : null)) { err.textContent = '这个浏览器不让存设定（可能是无痕模式），头像没有换到。'; err.hidden = false; return; }
+      if (!lsSet(avaKey(s), a ? JSON.stringify(a) : null)) { err.textContent = '这个浏览器不让存设定（可能是无痕模式），头像没有换到。'; err.hidden = false; return; }
       paint(); d.close();
     }
     d.querySelector('.gn-x').addEventListener('click', function () { d.close(); });
@@ -829,7 +861,7 @@
   // 进入动画：刚打开页面时才播（gold.css 的 .g-enter），1.6 秒后拿掉，之后画面重画不会再播
   function enter() { root.classList.add('g-enter'); setTimeout(function () { root.classList.remove('g-enter'); }, 1600); }
 
-  window.HQAuth = { turn: turn, turnAs: function (k) { vtKind = k; vtTurned = true; }, viewIn: viewIn, theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, profile: function () { var s = session(); if (s) mountProfile(s); }, notice: notice, say: say, ask: ask, input: input, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudRead: cloudRead, cloudRest: cloudRest, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
+  window.HQAuth = { isStaff: isStaff, staffLogin: staffLogin, turn: turn, turnAs: function (k) { vtKind = k; vtTurned = true; }, viewIn: viewIn, theme: theme, themeButton: themeButton, session: session, login: login, logout: logout, confirmLogout: confirmLogout, profile: function () { var s = session(); if (s) mountProfile(s); }, notice: notice, say: say, ask: ask, input: input, cloudLogin: cloudLogin, cloudGet: cloudGet, cloudRead: cloudRead, cloudRest: cloudRest, cloudAccess: cloudAccess, can: can, root: ROOT, hash: function (id, pass) { return sha256(SALT + String(id).toLowerCase() + ':' + pass); } };
 
   if (isHQ) { vtInit(); return; }
   // 其他页：没登入、或这个身份不能进 → 回首页
