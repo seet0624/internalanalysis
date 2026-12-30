@@ -635,6 +635,7 @@ var TONEMAP = {"1":"一丁七三丌专丕丘东丝丟丠丢丩丫中丰丷丹乇
 var EXAMPLES = {"乐":{"le":"快乐","yue":"音乐"},"长":{"chang":"长短","zhang":"长大"},"重":{"chong":"重复","zhong":"重要"},"行":{"xing":"行走","hang":"银行"},"强":{"qiang":"强大","jiang":"倔强"},"和":{"he":"和平","huo":"和面"},"还":{"huan":"归还","hai":"还有"},"朝":{"chao":"朝代","zhao":"朝阳"},"区":{"qu":"地区","ou":"欧区"},"解":{"jie":"解决","xie":"姓解"},"单":{"dan":"单独","shan":"姓单"},"曾":{"ceng":"曾经","zeng":"姓曾"},"种":{"zhong":"种子","chong":"姓种"},"冯":{"feng":"姓冯","ping":"冯虚"},"茜":{"qian":"茜草","xi":"西茜"},"卜":{"bu":"占卜","bo":"萝卜"},"盖":{"gai":"盖子","ge":"姓盖"},"查":{"cha":"检查","zha":"姓查"},"员":{"yuan":"员工","yun":"姓员"},"度":{"du":"温度","duo":"忖度"}};
 // 两个字比声调：字库标轻声(5)或查不到(0)的，当成跟另一个字同调（「子」在名字里读 zǐ，不是轻声）
 function tonePair(a,b){ var ta=toneOf(a), tb=toneOf(b); if(!(ta>=1&&ta<=4))ta=tb; if(!(tb>=1&&tb<=4))tb=ta; return [ta,tb]; }
+function writtenTone(tok){ var t=String(tok||'').normalize('NFD'), m=t.match(/[\u0304\u0301\u030c\u0300]/); if(m)return {'\u0304':1,'\u0301':2,'\u030c':3,'\u0300':4}[m[0]]; var d=t.match(/([1-4])$/); return d?+d[1]:0; } // 技术单拼音上写的声调（cháng → 2）
 function toneOf(ch){ for(var t=1;t<=5;t++){ if((TONEMAP[String(t)]||'').indexOf(ch)>=0)return t; } return 0; }
 var BADHOMO = {"fan tong":"饭桶","shi zhen xiang":"史珍香（屎真香）","du zi teng":"肚子疼","yang wei":"阳痿","zhu yi zhu":"猪一只","wu neng":"无能","bai chi":"白痴","sha gua":"傻瓜","bian tai":"变态","gui lian":"鬼脸","si le":"死了","wan dan":"完蛋","dao mei":"倒霉","po chan":"破产","shi bai":"失败","ku qi":"哭泣","bing si":"病死","e si":"饿死","chou si":"臭死","gou shi":"狗屎","niu fen":"牛粪","la ji":"垃圾","fei wu":"废物","qiong guang":"穷光","duan ming":"短命","ku ming":"苦命","bo ming":"薄命","wu qian":"无钱","mei qian":"没钱","shu guang":"输光","shu qian":"输钱","yao fan":"要饭","tao fan":"讨饭","zei tou":"贼头","xiao tou":"小偷","sang men":"丧门","song zhong":"送终","shang xin":"伤心","tong ku":"痛苦","jue wang":"绝望","wu wang":"无望","bei ai":"悲哀","ku hai":"苦海","yin dang":"淫荡","se qing":"色情","liu mang":"流氓","wu lai":"无赖","hun dan":"混蛋","ben dan":"笨蛋","chun cai":"蠢才","fan zui":"犯罪","zuo lao":"坐牢","shang diao":"上吊","zi sha":"自杀","huo zai":"火灾","shui zai":"水灾","zai nan":"灾难","dao xia":"倒下","die dao":"跌倒","luo bang":"落榜","luo di":"落第","shi ye":"失业","xia gang":"下岗","li hun":"离婚","fen shou":"分手","gu du":"孤独","gu dan":"孤单","wu qing":"无情","bo qing":"薄情","jian ren":"贱人","xiao ren":"小人"};
 var ZODIAC = {"鼠":{"like":["米","豆","禾","艹","金","玉","口","宀","亻"],"avoid":["日","火","马","午","羊","未","鸟"]},"牛":{"like":["艹","禾","豆","米","田","车","宀"],"avoid":["日","羊","马","心","忄","肉"]},"虎":{"like":["山","木","王","君","令","肉","忄","衣"],"avoid":["申","人","亻","小","口","日"]},"兔":{"like":["艹","禾","米","豆","宀","木","月","口"],"avoid":["日","辰","龙","心","忄","肉","王"]},"龙":{"like":["水","氵","雨","王","大","日","月","星","君"],"avoid":["犬","戌","狗","田","艹","小","虫"]},"蛇":{"like":["口","宀","木","衣","彡","糸","虫","小"],"avoid":["亥","猪","日","石","刀","水","氵"]},"马":{"like":["艹","禾","豆","米","木","衣","糸","彡"],"avoid":["田","车","石","水","氵","牛","丑"]},"羊":{"like":["艹","禾","豆","米","木","金","玉","宀"],"avoid":["丑","牛","心","忄","肉","大","王"]},"猴":{"like":["木","禾","豆","米","金","玉","宀","人","亻"],"avoid":["虎","寅","口","刀","力","皮"]},"鸡":{"like":["米","豆","禾","虫","木","山","宀"],"avoid":["犬","戌","狗","心","忄","肉","刀"]},"狗":{"like":["宀","人","亻","糸","彡","衣","肉","马","午"],"avoid":["辰","龙","鸡","酉","田","口","日"]},"猪":{"like":["豆","米","禾","艹","金","玉","宀","水","氵"],"avoid":["巳","蛇","刀","力","皮","石","猴"]}};
@@ -656,7 +657,7 @@ function exampleWord(ch,reading){ var e=EXAMPLES[ch]||EXAMPLES[norm(ch)]; return
 
 // ====== 可改清单（规则） ======
 var RULES = {
-  POLY: {'曾':['ceng','zeng'],'长':['chang','zhang'],'乾':['qian','gan'],'長':['chang','zhang'],'重':['chong','zhong'],
+  POLY: {'曾':['ceng','zeng'],'长':['chang','zhang'],'乾':['qian','gan'],'炔':['gui','que'],'長':['chang','zhang'],'重':['chong','zhong'],
     '乐':['le','yue'],'樂':['le','yue'],'行':['xing','hang'],'强':['qiang','jiang'],'強':['qiang','jiang'],
     '和':['he','huo'],'还':['huan','hai'],'還':['huan','hai'],'朝':['chao','zhao'],'区':['qu','ou'],'區':['qu','ou'],
     '解':['jie','xie'],'单':['dan','shan'],'單':['dan','shan'],'仇':['chou','qiu'],'查':['cha','zha'],
@@ -949,7 +950,7 @@ function auditParsed(pf, orderDB, fname){ var blockOk=(String(fname||'').match(/
         hits.push({kind:'笔画',ni:0,pos:na.lastIndexOf(lc),fc:lc,fname:'',full:'',member:'',soft:false,note:'姓「'+fsur+'」最后一字要 4 笔，「'+lc+'」不是'}); }
       var pyFixed='', pyBad=false; var rawSyl=syl.slice();
       if(pyOk&&RULES.checkPyMatch!==false){
-        function _ok(ch,s){ var rs=charSyllables(ch); return (!rs||!rs.length)?true:(rs.indexOf(s)>=0); }
+        function _ok(ch,s){ var rs=readingsOf(ch); return (!rs||!rs.length)?true:(rs.indexOf(s)>=0); }
         function _fits(arr){ for(var i=0;i<given.length;i++){ if(!_ok(given[i],arr[i]))return false; } return true; }
         if(!_fits(syl)){
           var found=null, foundT=null;
@@ -974,7 +975,7 @@ function auditParsed(pf, orderDB, fname){ var blockOk=(String(fname||'').match(/
       if(RULES.checkClash)given.forEach(function(ch,idx){ var nch=norm(ch); fam.forEach(function(p){ var cmp=fg(p); for(var c=0;c<cmp.length;c++){ if(norm(cmp[c])===nch){ var m='新名（'+neu+'）和'+p[0]+'（'+p[1]+'）撞字（'+ch+'）'; if(p[2])warns.push('⚠ '+m+'，请确认是否同一家人'); else {msgs.push(m); addHit('撞字',idx+1,cmp[c],p);} break; } } }); });
       if(RULES.checkHomo&&pyOk)given.forEach(function(ch,idx){ var si=syl[idx],nch=norm(ch);
         fam.forEach(function(p){ var cmp=fg(p); for(var c=0;c<cmp.length;c++){ var fc=cmp[c]; if(norm(fc)===nch)continue;
-          if(charSyllables(fc).indexOf(si)>=0){ var tp=tonePair(ch,fc), tA=tp[0], tB=tp[1]; var same=(tA&&tB&&tA===tB); var lvl=same?'完全同音同调':'同音不同调'; var hm='新名（'+neu+'）和'+p[0]+'（'+p[1]+'）撞谐音〔'+lvl+'〕（'+ch+'('+si+(tA?tA:'')+') ~ '+fc+'('+si+(tB?tB:'')+')）'; if(p[2])warns.push('⚠ '+hm+'，请确认是否同一家人'); else if(!same&&(RULES.POLY[fc]||RULES.POLY[norm(fc)]))warns.push('⚠ '+hm+'（家人的「'+fc+'」是多音字，请确认读法）'); else { msgs.push(hm); addHit('撞音',idx+1,fc,p); } continue; } // 老板规则：同音就算撞，声调不同也算；家人的字是多音字（长 cháng/zhǎng）又不同调，就只提醒
+          if(charSyllables(fc).indexOf(si)>=0){ var tp=tonePair(ch,fc), wt=detone(toneTokens[idx]||'')===si?writtenTone(toneTokens[idx]):0; if(wt)tp[0]=wt; var tA=tp[0], tB=tp[1]; var same=(tA&&tB&&tA===tB); var lvl=same?'完全同音同调':'同音不同调'; var hm='新名（'+neu+'）和'+p[0]+'（'+p[1]+'）撞谐音〔'+lvl+'〕（'+ch+'('+si+(tA?tA:'')+') ~ '+fc+'('+si+(tB?tB:'')+')）'; if(p[2])warns.push('⚠ '+hm+'，请确认是否同一家人'); else if(!same&&(RULES.POLY[fc]||RULES.POLY[norm(fc)]))warns.push('⚠ '+hm+'（家人的「'+fc+'」是多音字，请确认读法）'); else { msgs.push(hm); addHit('撞音',idx+1,fc,p); } continue; } // 老板规则：同音就算撞，声调不同也算；家人的字是多音字（长 cháng/zhǎng）又不同调，就只提醒
           if(RULES.checkPoly){ var poly=RULES.POLY[fc]||RULES.POLY[norm(fc)]; if(poly&&poly.indexOf(si)>=0)warns.push('⚠ 多音字：'+p[0]+'「'+p[1]+'」的「'+fc+'」也可能读「'+si+'」，那样和新名「'+ch+'」撞音，请用耳朵确认'); } } });
         if(RULES.checkPoly){ var ps=RULES.POLY[ch]||RULES.POLY[norm(ch)]; if(ps)ps.forEach(function(alt){ if(alt===si)return; fam.forEach(function(p){ var cmp=fg(p); for(var c=0;c<cmp.length;c++){ var fc=cmp[c]; if(norm(fc)===nch)continue; if(charSyllables(fc).indexOf(alt)>=0)warns.push('⚠ 多音字：新名「'+ch+'」也可能读「'+alt+'」，那样和'+p[0]+'「'+p[1]+'」的「'+fc+'」撞音，请确认'); } }); }); } });
       else if(RULES.checkHomo)warns.push('✏️ 技术单拼音有问题：「'+neu+'」有 '+given.length+' 个字，但拼音写了 '+syl.length+' 个（'+(aa.trim()||'空白')+'）——谐音没查到，请核对技术单');
@@ -2110,6 +2111,10 @@ function applySettings(){ document.querySelectorAll('#toggles input').forEach(fu
 
 /*==== info: 使用说明 / 审核规则 / 版本更新 ====*/
 var CHANGELOG=[
+  {date:'2026-12-30', title:'「炔」认得 què 的读音', items:[
+    '「炔」有两个读音：guì（姓）、què（乙炔）。以前只认得 guì，拼 què 会被当成拼音写错，家人有「炔」跟新名「雀」也不会提醒；现在两个读音都认得',
+    '核对技术单拼音时，多音字清单里的读音也算对：以前「长 cháng」「行 háng」「乐 yuè」这类写法会被说成拼音对不上，现在不会；因为照写的读音来比，「长 cháng」跟家人「常」会直接判撞谐音（以前只提醒多音字）',
+    '撞谐音原因里的新名声调照技术单写的来（长 cháng 显示 chang2，不再错写成 chang3）']},
   {date:'2026-12-30', title:'规则设定储存、读存档不再弄丢多音字', items:[
     '规则设定按「储存」以前会弄丢长、乐、强、还、区、单、盖、种、数、给、冯、员、缪这 13 个多音字（家人名字里这些字本来只提醒，会变成直接判撞音），现在不会',
     '读同事的存档以前不会还原多音字和另加的禁忌字，现在会；存档坏掉的不会盖掉现有设定',
