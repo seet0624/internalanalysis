@@ -281,6 +281,13 @@ begin
              and o.ticket_id is not distinct from new.ticket_id and o.center_id is not distinct from new.center_id) then
     raise exception '一样的内容刚刚已经送出，正在寄，不用再按一次' using errcode = '23505';
   end if;
+  -- 现在几秒就寄出：断线以为没寄、再按一次，对方会收到两封。10 分钟内寄过同一封就挡（新邮件每次开新工单，照收件人、主旨比）
+  if new.kind in ('reply', 'compose') and exists (select 1 from public.mail_outbox o where o.status in ('queued', 'sending', 'sent') and o.created_at > now() - interval '10 minutes'
+             and o.kind = new.kind and o.body = new.body and case when new.kind = 'reply' then o.ticket_id = new.ticket_id else o.to_addr = new.to_addr and o.subject = new.subject end
+             and (select coalesce(string_agg(f.name || f.size, '|' order by f.idx), '') from public.mail_notice_files f where f.notice_id = o.notice_id)   -- 字一样、附件不同：是另一封
+               = (select coalesce(string_agg(f.name || f.size, '|' order by f.idx), '') from public.mail_notice_files f where f.notice_id = new.notice_id)) then
+    raise exception '一样的内容刚刚已经寄出了，不用再寄。真的要再寄一次，请改几个字，或等 10 分钟' using errcode = '23505';
+  end if;
   return new;
 end $$;
 revoke execute on function public.mail_outbox_guard() from public, anon, authenticated;
@@ -485,7 +492,7 @@ $$;
 -- 桥回报寄出结果。新信寄成功：开一张工单（已解决；对方回信就会重新打开）
 create function public.mail_bridge_done(p_key text, p_id bigint, p_ok boolean, p_error text, p_thread text) returns void
 language plpgsql security definer set search_path = '' as $$
-declare o public.mail_outbox; c public.mail_centers; tid bigint;
+declare o public.mail_outbox; c public.mail_centers; tid bigint; late boolean;
 begin
   if not public.mail_bridge_ok(p_key) then raise exception 'bridge key rejected' using errcode = '42501'; end if;
   update public.mail_outbox set status = case when p_ok then 'sent' else 'failed' end,
@@ -502,7 +509,9 @@ begin
       returning id into tid;
     update public.mail_outbox set ticket_id = tid where id = o.id;
   elsif o.kind = 'reply' then
-    update public.mail_tickets set status = case when status in ('new', 'waiting') then 'doing' else status end, unread = false, last_at = now(),
+    -- 寄的时候对方刚好又来信（收信、寄信可以同时跑）：还没人看过，不能当成处理中、已读
+    late := exists (select 1 from public.mail_messages m where m.ticket_id = o.ticket_id and m.direction = 'in' and m.sent_at > o.created_at);
+    update public.mail_tickets set status = case when status in ('new', 'waiting') and not late then 'doing' else status end, unread = late and unread, last_at = now(),
         first_reply_at = coalesce(first_reply_at, now())
       where id = o.ticket_id;
   end if;

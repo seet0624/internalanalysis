@@ -1318,7 +1318,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (!yes) return;
       if (btn) btn.disabled = true;
       return rpc('mail_compose_retry', { p_outbox: Number(id) }).then(function (r) {
-        toast(r && r.had_files && !r.with_files ? '重新排队了（附件已经清掉，这次没带附件）' : '正在重新寄出…'); poke();
+        toast(r && r.had_files && !r.with_files ? '重新排队了（附件已经清掉，这次没带附件）' : sendingSay()); poke();
         return Promise.all([loadQueue(), loadTickets()]).then(function () { if (state.r.view === 'ticket') return openTicket(state.r.id, true); }).catch(report);
       }, function (e2) { if (btn) btn.disabled = false; quiet(e2); });
     }).catch(report);
@@ -1642,6 +1642,8 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     return b;
   }
   // 叫 Gmail 快看一次（有信马上寄）。跨网域看不到回应也没关系，定时那次还是会跑
+  function slowOut(o) { return o.status === 'queued' && (gmailOff() || Date.now() - Date.parse(o.created_at) > 12e4); }   // 平常几秒、最慢一分钟；超过两分钟就不能再说「正在寄出」
+  function sendingSay() { return gmailOff() ? 'Gmail 同步停了：信先排着，恢复后会自动寄出' : '正在寄出…'; }
   function poke() { if (/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(state.webUrl)) fetch(state.webUrl + '?q=1', { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(function () {}); }
   function gmailOff() { return !!state.lastSeen && Date.now() - state.lastSeen > 30 * 60000; }   // 跟左下角同步状态同一个标准
   function waiting(f, th) {
@@ -1752,7 +1754,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (!t) { $('tkSubj').textContent = '找不到工单'; $('tkNo').textContent = ''; clear($('tkPills')); return; }
       state.open = t; renderAi(); fillTicket(t);   // 上一位的 AI 摘要先收起来，不等新的信读完
       // 每分钟重新整理：工单和它排队中的回信都没变就不重抓
-      var sig = t.updated_at + '|' + t.last_at + '|' + JSON.stringify(linksOf(id).map(function (l) { return l.id + l.kind; })) + '|' + JSON.stringify(state.queue.filter(function (o) { return o.ticket_id === id; }).map(function (o) { return o.id + o.status; }));
+      var sig = t.updated_at + '|' + t.last_at + '|' + JSON.stringify(linksOf(id).map(function (l) { return l.id + l.kind; })) + '|' + JSON.stringify(state.queue.filter(function (o) { return o.ticket_id === id; }).map(function (o) { return o.id + o.status + slowOut(o); }));   // 等太久：话要跟着换
       if (isQuiet && sig === state.sig) return;
       if (state.convFor !== id) { state.convFor = id; clear($('msgs')).appendChild(gWait(el('p', 'empty'), 5, '载入中…', true)); }
       return loadConv(t).then(function () { if (!isQuiet && isNew(t)) seen([lastPass(id)]); if (state.open && state.open.id === id && state.sig !== 'retry') state.sig = sig; else state.sig = ''; }, function (e) {
@@ -2337,7 +2339,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       renderReply();
       var isSent = function (o) { return o.kind === 'reply' && o.status === 'sent'; }, fresh = Mail.justSent((r[1] || []).filter(isSent), (r[0][0] || []).filter(function (m) { return m.direction === 'out'; }));
       (r[1] || []).filter(function (o) { return isSent(o) ? fresh.indexOf(o) >= 0 : o.kind !== 'compose' || (o.status === 'sent' ? !outs : o.status !== 'cancelled' || (!live.length && o === cps[cps.length - 1])); }).forEach(function (o) {
-        var c = chat('out wait ' + o.status, initial(o.agent || o.created_by), (o.agent ? o.agent + ' 回复 · ' : '') + (o.kind === 'compose' ? '新邮件 · ' : '') + (o.status === 'queued' && Date.now() - Date.parse(o.created_at) < 6e5 ? '正在寄出…' : Mail.OUT[o.status]) + (o.notice_id ? ' · 带附件' : '') + (o.error ? ' · ' + o.error : ''), (o.agent || o.created_by) + ' · ' + Mail.ago(o.created_at));
+        var c = chat('out wait ' + o.status, initial(o.agent || o.created_by), (o.agent ? o.agent + ' 回复 · ' : '') + (o.kind === 'compose' ? '新邮件 · ' : '') + (o.status !== 'queued' ? Mail.OUT[o.status] : slowOut(o) ? '还没寄出：' + (gmailOff() ? 'Gmail 同步停了，恢复后会自动寄' : '可能今天的寄信额度用完，会自动再试') : '正在寄出…') + (o.notice_id ? ' · 带附件' : '') + (o.error ? ' · ' + o.error : ''), (o.agent || o.created_by) + ' · ' + Mail.ago(o.created_at));
         if (o.agent) face(c[0].querySelector('.av'), o.agent);
         c[1].appendChild(el('div', 'b', o.body));
         if (o.kind === 'compose' && (o.status === 'failed' || o.status === 'cancelled')) { var rt2 = el('button', 'btn sm primary', '重新寄出'); rt2.type = 'button'; rt2.addEventListener('click', function () { retryCompose(o.id, rt2); }); c[1].appendChild(rt2); }
@@ -2428,7 +2430,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     fillSel($('tpl'), [['', '选模版…']].concat(activeTpls().map(function (x) { return [String(x.id), x.title]; })), '');
     $('tplL').hidden = no || !activeTpls().length;
     $('cHint').textContent = pend ? '新邮件还没寄出，寄出后才能接着回。' : no ? '手动建立的工单没有邮件串，不能回信；进度写在「工单资料」的内部备注。'
-      : '回信给 ' + ((rt && rt.addr) || '对方') + (rt && rt.changed ? '（邮件串最后一封是这个人寄来的，不是工单上的 ' + t.counterpart + '）' : '') + '：按下后马上由 Gmail 寄出，留在同一个邮件串。' + (me ? '记录会写「' + me + ' 回复」。' : '先在右上角「我是」选你是哪位客服。');
+      : '回信给 ' + ((rt && rt.addr) || '对方') + (rt && rt.changed ? '（邮件串最后一封是这个人寄来的，不是工单上的 ' + t.counterpart + '）' : '') + '：' + (gmailOff() ? 'Gmail 同步停了，恢复后才会寄出' : state.quick ? '按下后马上由 Gmail 寄出' : '一分钟内由 Gmail 寄出') + '，留在同一个邮件串。' + (me ? '记录会写「' + me + ' 回复」。' : '先在右上角「我是」选你是哪位客服。');
     $('cBar').textContent = state.files.length ? '附件 ' + state.files.length + ' 个' : ''; rHello();
   }
   // 套模版：名字自动填好，客服看过就能直接寄；回信框已经有别的内容会先问
@@ -2588,10 +2590,10 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (here) gFx('sent', btn);
       dropFiles(files); if (here) { if (!$('reply').value) $('rHi').checked = true; rHello(); }
       if (!here) renderSideList();
-      poke(); toast('正在寄出…' + (more ? '。你接着写的字还在，粗体、颜色这些要再选一次' : ''));
+      poke(); toast(sendingSay() + (more ? '。你接着写的字还在，粗体、颜色这些要再选一次' : ''));
       state.sig = '';
       Promise.all([loadQueue(), loadTickets()]).then(function () { return openTicket(t.id, true); }).catch(report);   // 重新整理失败不算没存进去
-    }, function (e2) { if (e2.status === 409) { poke(); state.sig = ''; if (state.open && state.open.id === t.id) loadQueue().then(function () { return openTicket(t.id, true); }).catch(report); return fail(Mail.ticketNo(t) + '：' + e2.message + '。'); } if (e2.message !== 'no-cloud') fail(Mail.ticketNo(t) + ' 回信没寄出去：' + e2.message); })
+    }, function (e2) { if (e2.status === 409) { poke(); state.sig = ''; if (state.open && state.open.id === t.id) loadQueue().then(function () { return openTicket(t.id, true); }).catch(report); return fail(Mail.ticketNo(t) + '：' + e2.message + '。'); } if (e2 instanceof TypeError) { state.sig = ''; return fail(Mail.ticketNo(t) + '：刚才断线了，不确定有没有寄出。网络恢复后先看对话里有没有这封，没有再寄。写的字还在。'); } if (e2.message !== 'no-cloud') fail(Mail.ticketNo(t) + ' 回信没寄出去：' + e2.message); })
       .then(function () { btn.disabled = false; });
   });
 
@@ -2689,9 +2691,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
         if (mail) gFx('sent', ok);
         $('newDlg').close(); dropFiles(state.nFiles);
         if (mail) poke();
-        toast(mail ? '信正在寄出；学员回信会进这张工单' : (me ? '工单建立了，由 ' + me + ' 负责' : '工单建立了（还没指派）'));
+        toast(mail ? sendingSay() + (gmailOff() ? '' : '学员回信会进这张工单') : (me ? '工单建立了，由 ' + me + ' 负责' : '工单建立了（还没指派）'));
         return Promise.all([loadQueue(), loadTickets()]).catch(report).then(function () { location.hash = '#t/' + id; });
-      }, function (e2) { if (e2.message !== 'no-cloud') fail((mail ? '信没寄出去：' : '工单没建起来：') + e2.message); });
+      }, function (e2) { if (mail && e2.status === 409) return fail(e2.message + '。'); if (e2 instanceof TypeError) return fail('刚才断线了，不确定有没有' + (mail ? '寄出' : '建好') + '。网络恢复后先在工单总览找一下，没有再按。写的字还在。'); if (e2.message !== 'no-cloud') fail((mail ? '信没寄出去：' : '工单没建起来：') + e2.message); });
     }).catch(report).then(function () { ok.disabled = false; });
   });
 
@@ -3093,7 +3095,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     var hot = state.queue.some(function (o) { return o.status !== 'failed'; });
     if (document.hidden || state.quick === undefined || state.pulsing || (!hot && beat++ % 2)) return;
     state.pulsing = true;
-    rpc('mail_pulse', { p_look: Date.now() - usedAt() < 6e5 }).then(function (r) {
+    Promise.race([rpc('mail_pulse', { p_look: Date.now() - usedAt() < 6e5 }), new Promise(function (ok, no) { setTimeout(function () { no(new Error('15 秒没回应')); }, 15000); })]).then(function (r) {
       if (!r) return;
       if (r.poke) poke();
       if (state.pulse === r.sig || state.busy) return;   // 正在更新：先不记，下一次再比

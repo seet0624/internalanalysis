@@ -200,7 +200,7 @@ t('快看一次：有信马上寄（正在收信、传附件也寄）；没新�
   assert.strictEqual(g.calls.filter(function (c) { return c[0] === 'mail_bridge_hello'; })[0][1].p_quick, true);   // 旧版交过同一个网址，换新版还是要再讲一次
   assert.ok(/ after:1766999980$/.test(g.calls.filter(function (c) { return c[0] === 'search'; })[0][1]));
   g.o.syncing = false; g.o.inbox = [fakeThread('N', [gmailMsg('m1', 'b@x.test')], { getLastMessageDate: function () { return new Date(); } })]; assert.strictEqual(go().synced, true); assert.ok(count('mail_bridge_push') >= 1); assert.strictEqual(count('mail_bridge_hello'), 1);
-  var q = JSON.parse(g.props.QUICK); assert.strictEqual(q.n, 2); g.props.QUICK = JSON.stringify({ day: q.day, n: 4000, ms: 0 }); var before = g.calls.length; assert.deepStrictEqual(go(), { ok: false, wait: true }); assert.strictEqual(g.calls.length, before);
+  var q = JSON.parse(g.props.QUICK); assert.strictEqual(q.n, 2); g.props.QUICK = JSON.stringify({ day: q.day, n: 3000, ms: 0 }); var before = g.calls.length; assert.deepStrictEqual(go(), { ok: false, wait: true }); assert.strictEqual(g.calls.length, before);
   g.props.QUICK = JSON.stringify({ day: '昨天', n: 4000, ms: 0 }); assert.strictEqual(go().ok, true); assert.strictEqual(JSON.parse(g.props.QUICK).n, 1);
   g.o.noCache = false; before = g.calls.length; assert.deepStrictEqual(go(), { ok: false, wait: true }); assert.strictEqual(g.calls.length, before);   // 2 秒内再叫：不跑
 });
