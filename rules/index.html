@@ -105,7 +105,7 @@ dialog.ed::backdrop{background:rgba(10,14,24,.6)}
   function btn(text, fn, cls) { var b = el('button', 'btn small' + (cls ? ' ' + cls : ''), text); b.type = 'button'; b.onclick = fn; return b; }
   function when(t) { return new Date(t).toLocaleString('zh-CN', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); }
   function toast(t) { var d = el('div', 'toast', t); d.setAttribute('role', 'status'); document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
-  function who(c) { return c.by_role === 'boss' ? '老板' : c.by_account && c.by_account === c.by_name.toLowerCase() ? c.by_name : c.by_name + '（' + SIDE[c.side] + '客服账号）'; }
+  function who(c) { return c.by_role === 'boss' ? '老板' : c.by_account && !/^(shuyics|dongfangcs)$/.test(c.by_account) ? c.by_name : c.by_name + '（' + SIDE[c.side] + '客服账号）'; }
 
   function work(v) { busy = v; $('work').hidden = !v; $('edOk').disabled = $('edX').disabled = v; $('add').disabled = v || !loaded; $('list').querySelectorAll('.acts button').forEach(function (b) { if (v) { b.dataset.was = b.disabled ? '1' : ''; b.disabled = true; } else if (b.dataset.was === '') b.disabled = false; }); }
   // 错误分两种：sure = 云端清楚地拒绝了（没有存）；没有 sure = 没回应、断线、回的不是我们的资料，不知道有没有存到

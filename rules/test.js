@@ -4,7 +4,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), { chro
 const ROOT = path.join(__dirname, '..'), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 let bad = 0; const ok = (n, c, x) => { if (!c) bad++; console.log((c ? '✓ ' : '✗ ') + n + (c ? '' : '  → ' + JSON.stringify(x))); };
 const at = '2026-12-01T02:00:00Z', R = (id, side, category, title, body, x) => Object.assign({ id, side, category, title, body, active: true, version: 2, updated_at: at }, x);
-const C = (id, rule_id, side, action, before, after, x) => Object.assign({ id, rule_id, side, action, before, after, base_version: 2, note: '假原因', by_role: side, by_account: 'x', by_name: '假甲', at, status: 'pending', decided_at: null, decided_note: '' }, x);
+const C = (id, rule_id, side, action, before, after, x) => Object.assign({ id, rule_id, side, action, before, after, base_version: 2, note: '假原因', by_role: side, by_account: 'shuyics', by_name: '假甲', at, status: 'pending', decided_at: null, decided_note: '' }, x);
 const d = (title, body) => ({ category: '假分类', title, body, active: true });
 (async () => {
   const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith(path.sep)) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'Content-Type': MIME[path.extname(p)] || 'text/plain' }); r.end(b); }); });

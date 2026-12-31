@@ -137,7 +137,7 @@ button.kpi[aria-pressed="true"]{border-color:var(--gold);box-shadow:inset 0 0 0 
 .stale-bar{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 14px;border:1px solid var(--bad);background:var(--bad-bg);color:var(--bad);border-radius:10px;font-size:13px}
 .stale-bar .gap,.dlg .acts .gap{flex:1}
 .tag-stale{display:block;margin-top:3px;color:var(--bad);font-size:11px;font-weight:600;white-space:nowrap}
-.ag-n{display:inline-flex;align-items:center;gap:10px}.ag-n .av{flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--sunk);font-weight:700}
+.ag-ed:not([hidden]){display:block;margin:0 0 10px}.ag-n{display:inline-flex;align-items:center;gap:10px}.ag-n .av{flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--sunk);font-weight:700}
 .face{width:100%;height:100%;border-radius:inherit;object-fit:cover;display:block}
 .set-ro{margin:14px 0 0;padding:10px 14px;font-size:14px;white-space:normal}
 .ro #tplForm,.ro #catForm,.ro #catReRow,.ro #agForm{display:none}
@@ -993,7 +993,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
           <h3>客服名单</h3>
           <p class="meta" id="agNote"></p>
           <form class="cat-add ag-add" id="agForm">
-            <label class="f">名字<input type="text" id="agName" maxlength="30" required></label>
+            <label class="f">名字<input type="text" id="agName" maxlength="20" required></label>
             <button type="submit" class="btn primary">新增</button>
           </form>
           <div class="tblwrap"><table class="tbl plain"><thead><tr><th>客服</th><th>状态</th><th>未结工单</th><th id="agAcH">登入户口</th><th></th></tr></thead><tbody id="agList"></tbody></table></div>
@@ -1014,6 +1014,13 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 </div>
 
 <div id="scratch" hidden></div>   <!-- 切到别张时，把草稿的字换成有格式的样子 -->
+<dialog class="g-notice gn-sm" id="agDlg" aria-labelledby="agEdT"><form method="dialog" class="gn-in" id="agEdForm"><button type="button" class="gn-x" id="agEdX" aria-label="关闭">×</button>
+  <div class="gn-head"><div><h2 id="agEdT">修改</h2><p>改名称：他手上和以前的工单、备注会一起换成新名字</p></div></div><hr class="gn-rule">
+  <label class="gn-desc ag-ed">名称<input type="text" class="gn-input" id="agEdName" maxlength="20" autocomplete="off" required></label>
+  <label class="gn-desc ag-ed" id="agEdIdL">登入 ID（英文字母和数字）<input type="text" class="gn-input" id="agEdId" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+  <label class="gn-desc ag-ed" id="agEdPwL">新密码（不改就留空，最少 6 个字）<input type="text" class="gn-input" id="agEdPw" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+  <p class="gn-desc" id="agEdTip" hidden></p><p class="g-avaerr" id="agEdErr" role="alert" hidden></p>
+  <div class="gn-acts"><button type="submit" class="gn-ok" id="agEdOk"><span>改好</span></button><button type="button" class="gn-back" id="agEdNo"><span>取消</span></button></div></form></dialog>
 <dialog id="newDlg" aria-labelledby="newH">
   <form class="dlg" id="newForm" method="dialog">
     <h2 id="newH">写新邮件</h2>
@@ -1227,10 +1234,17 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       if (state.open) renderPass();
     });
   }
+  // 老板或组长改了我的名称：云端已经认新名字，这里跟着换，不用重新登入
+  function rename(n) {
+    try { var k = JSON.parse(localStorage.getItem('hq-session')); k.name = n; localStorage.setItem('hq-session', JSON.stringify(k)); localStorage.setItem('shuyi-mail-me', n); var bell = localStorage.getItem(bellKey()); if (bell) localStorage.setItem('shuyi-mail-bell:' + n, bell); } catch (e) {}   // 看过的通知也跟着走
+    S.name = me = n;
+  }
   function loadAgents() {
     return api('mail_agents?select=id,name,sort,active,icon,lead,can_assign&order=sort.asc,id.asc').then(function (r) {
-      state.agents = r || []; state.agentsOk = true;
+      var old = state.agents.map(function (a) { return a.name; }).join('\n'); state.agents = r || []; state.agentsOk = true;
+      if (state.staff && old !== state.agents.map(function (a) { return a.name; }).join('\n')) loadStaff().catch(function () {});   // 别人改了名称：户口那格也要重读
       if (me && !S.staff && agentNames().indexOf(me) < 0) { toast('你之前选的 ' + me + ' 已经不在客服名单上，请在右上角重新选'); setMe(''); }   // 被老板停用了
+      if (S.staff && (!state.meOk || agentNames().indexOf(me) < 0)) rpc('hq_me').then(function (n) { state.meOk = true; if (n && n !== me && agentNames().indexOf(n) >= 0) { rename(n); toast('你的名称改成 ' + n + ' 了'); return loadTickets(); } }).catch(function () {});
       render();
     });
   }
@@ -2886,7 +2900,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (sec === 'categories') renderCats();
     if (sec === 'templates') renderTplList();
     if (sec === 'users') {
-      if (boss && !state.staffTry) { state.staffTry = true; loadStaff().catch(function (e) { state.staffTry = false; report(e); }); }
+      if (canSet() && !state.staffTry) { state.staffTry = true; loadStaff().catch(function (e) { state.staffTry = false; report(e); }); }
       $('uMe').textContent = '目前登入：' + (S.name || S.id || '') + '（' + (S.id || '') + '）。' + (S.staff ? '' : '这台电脑选的客服：' + (me || '还没选（右上角「我是」）') + '。');
       renderAgents();
       peopleRows($('uList'), Mail.efficiency(state.tickets).people.filter(function (p) { return p.name !== '（未指派）'; }), false);
@@ -2894,9 +2908,9 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
     if (sec === 'system') { $('prefPP').value = String(state.pp); themeLabel(); }
   }
   function renderAgents() {
-    $('agNote').textContent = '工单指派给这里的人。新同事先在这里加，老板再按「开户口」；同事离职按「离职」，马上不能再登入（已经开着的页面最多再用 1 小时），他手上还没结的工单会自动分给其他同事（谁手上最少就给谁），以前的回信、备注、纪录都会留着，不会删掉。';
+    $('agNote').textContent = '工单指派给这里的人。新同事先在这里加，再按「开户口」；名称、登入 ID、密码按「修改」就能换（组长的户口只有老板能动）；同事离职按「离职」，马上不能再登入（已经开着的页面最多再用 1 小时），他手上还没结的工单会自动分给其他同事（谁手上最少就给谁），以前的回信、备注、纪录都会留着，不会删掉。';
     var open = {}; state.tickets.forEach(function (t) { if (OPEN[t.status] && t.assignee) open[t.assignee] = (open[t.assignee] || 0) + 1; });
-    var k = JSON.stringify([state.agents, open, me, !!state.agentsOk, canSet(), state.staff]); $('agAcH').hidden = !boss;
+    var k = JSON.stringify([state.agents, open, me, !!state.agentsOk, canSet(), state.staff]); $('agAcH').hidden = !canSet();
     if ($('agList').dataset.k === k) return;
     $('agList').dataset.k = k;
     var tb = clear($('agList'));
@@ -2906,29 +2920,61 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
       var nm = el('td'), nb = el('span', 'ag-n'), av = el('span', 'av', initial(a.name)); nb.appendChild(face(av, a.name)); nb.appendChild(document.createTextNode(a.name + (a.lead ? '（组长）' : a.can_assign ? '（可分派工单）' : '') + (a.name === me ? '（我）' : ''))); nm.appendChild(nb); tr.appendChild(nm);
       tr.appendChild(el('td', null)).appendChild(el('span', 'chip ' + (a.active ? 'ok' : ''), a.active ? '使用中' : '已离职'));
       tr.appendChild(el('td', null, String(open[a.name] || 0)));
-      if (boss) tr.appendChild(acctCell(a));
+      if (canSet()) tr.appendChild(acctCell(a));
       var td = el('td'), b = el('button', 'btn sm' + (a.active ? ' danger' : ''), a.active ? '离职' : '恢复'); b.type = 'button';
       b.dataset[a.active ? 'leave' : 'back'] = a.name; b.setAttribute('aria-label', (a.active ? '离职：' : '恢复：') + a.name);
-      if (canSet() && a.name !== S.name) td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+      if (canSet() && (boss || !a.lead || a.name === S.name)) { var ed = el('button', 'btn sm', '修改'); ed.type = 'button'; ed.dataset.edit = a.id; ed.setAttribute('aria-label', '修改：' + a.name); td.appendChild(ed); td.appendChild(document.createTextNode(' ')); }
+      if (canSet() && a.name !== S.name && (boss || !a.lead)) td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
     });
   }
-  // 老板：每位客服的登入户口。初始密码是老板定的（不写在公开的程序里），第一次登入要自己换；忘记密码就重设
+  // 老板、组长：每位客服的登入户口。初始密码是老板定的（不写在公开的程序里），第一次登入要自己换；忘记密码就重设
   var ACCT = { none: '还没开', 'new': '还没改初始密码', late: '初始密码过期', on: '可以用', off: '停用' };
   function loadStaff() { return rpc('hq_staff_list').then(function (r) { state.staff = r || []; renderAgents(); }); }
-  function staffAgain() { return boss ? loadStaff() : null; }   // 离职、恢复、新增以后，户口那格也要跟着变
+  function staffAgain() { return canSet() ? loadStaff() : null; }   // 离职、恢复、新增以后，户口那格也要跟着变
+  function staffOf(n) { return (state.staff || []).filter(function (s) { return s.name === n; })[0] || {}; }
   function acctCell(a) {
-    var td = el('td'), x = (state.staff || []).filter(function (s) { return s.name === a.name; })[0]; if (!x) { td.textContent = state.staff ? '—' : '…'; return td; }
+    var td = el('td'), x = staffOf(a.name); if (!x.state) { td.textContent = state.staff ? '—' : '…'; return td; }
     td.appendChild(el('span', 'chip ' + (x.state === 'on' ? 'ok' : x.state === 'late' ? 'bad' : ''), (x.state === 'none' ? '' : x.account + ' · ') + ACCT[x.state]));
-    if (a.active) { var b = el('button', 'btn sm', x.state === 'none' ? '开户口' : '重设密码'); b.type = 'button'; b.dataset.acct = a.name; b.setAttribute('aria-label', b.textContent + '：' + a.name); td.appendChild(document.createTextNode(' ')); td.appendChild(b); }
+    if (a.active && (boss || !a.lead)) { var b = el('button', 'btn sm', x.state === 'none' ? '开户口' : '重设密码'); b.type = 'button'; b.dataset.acct = a.name; b.setAttribute('aria-label', b.textContent + '：' + a.name); td.appendChild(document.createTextNode(' ')); td.appendChild(b); }
     return td;
   }
   $('agList').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-acct]'); if (!b) return; var n = b.dataset.acct;
-    HQAuth.ask('ID 是 ' + n.toLowerCase() + '，密码会变回初始密码。' + n + ' 登入时要马上换成自己的密码，7 天内没换就要再重设；现在开着的会登出。', { title: b.textContent + '：' + n + '？', ok: b.textContent }).then(function (yes) {
+    var b = e.target.closest('button[data-acct]'); if (!b) return; var n = b.dataset.acct, id = staffOf(n).account || n.toLowerCase();
+    HQAuth.ask('ID 是 ' + id + '，密码会变回初始密码。' + n + ' 登入时要马上换成自己的密码，7 天内没换就要再重设；现在开着的会登出。', { title: b.textContent + '：' + n + '？', ok: b.textContent }).then(function (yes) {
       if (!yes) return; b.disabled = true;
-      return rpc('hq_staff_make', { p_name: n }).then(function () { toast(n + ' 的户口好了，请通知他用 ' + n.toLowerCase() + ' 和初始密码登入'); return Promise.all([loadStaff(), loadAgents()]); }, function (e2) { b.disabled = false; if (e2 instanceof TypeError) fail('刚才断线了，不确定有没有改好。请再按一次'); else quiet(e2); });
+      return rpc('hq_staff_make', { p_name: n }).then(function () { toast(n + ' 的户口好了，请通知他用 ' + id + ' 和初始密码登入'); return Promise.all([loadStaff(), loadAgents()]); }, function (e2) { b.disabled = false; if (e2 instanceof TypeError) fail('刚才断线了，不确定有没有改好。请再按一次'); else quiet(e2); });
     }).catch(report);
   });
+  // 改客服的名称、登入 ID、密码。自己的密码不在这里改（要先答对现在的密码）
+  $('agList').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-edit]'); if (!b || b.disabled) return; var aid = b.dataset.edit; b.disabled = true;
+    // 先重读：别人刚改过的话，不要拿旧资料开窗口
+    Promise.all([loadAgents(), loadStaff()]).then(function () { b.disabled = false; editStaff(aid); }, function (e2) { b.disabled = false; if (e2 instanceof TypeError) fail('连不上云端，请等一下再按。'); else quiet(e2); });
+  });
+  function editStaff(aid) {
+    var a = state.agents.filter(function (x) { return String(x.id) === aid; })[0]; if (!a) return fail('他已经不在名单上了。');
+    var x = staffOf(a.name), has = !!x.state && x.state !== 'none', self = S.staff && a.name === S.name, d = $('agDlg'), err = $('agEdErr'), go = $('agEdOk');
+    var bad = function (t) { if (!d.open || d.dataset.id !== String(a.id)) return fail(t); err.textContent = t; err.hidden = false; go.disabled = false; };
+    d.dataset.id = a.id; $('agEdT').textContent = '修改：' + a.name; $('agEdName').value = a.name; $('agEdId').value = has ? x.account : ''; $('agEdPw').value = '';
+    $('agEdIdL').hidden = !has; $('agEdPwL').hidden = !has || self; $('agEdTip').hidden = has && !self; $('agEdTip').textContent = has ? '自己的密码：右上角头像 → 修改密码。' : '还没有户口。要设登入 ID 和密码，请先按「开户口」。';
+    err.hidden = true; go.disabled = false;
+    $('agEdForm').onsubmit = function (e2) {
+      e2.preventDefault(); if (go.disabled) return; err.hidden = true;
+      var name = $('agEdName').value.trim(), id = $('agEdId').value.trim().toLowerCase(), pw = $('agEdPw').value;
+      if (!name) return bad('名称要填');
+      if (pw && pw.length < 6) return bad('新密码最少 6 个字');
+      go.disabled = true;
+      rpc('hq_staff_edit', { p_id: a.id, p_name: name, p_account: id, p_password: pw, p_was_name: a.name, p_was_account: has ? x.account : '' }).then(function (did) {
+        d.close(); if (!did) return toast('没有改动');
+        if (self && name !== a.name) rename(name);
+        if (pw || (has && id !== x.account)) HQAuth.say((self ? '下次登入：' : '请通知 ' + name + '：') + '登入 ID 是 ' + id + (pw ? '，密码是你刚才设的那个。他开着的页面最多 1 小时内会登出' : '，密码不变') + '。', { title: '改好了' }); else toast('改好了，名称是 ' + name);
+        return Promise.all([loadAgents(), loadTickets(), staffAgain()]).catch(report);
+      }, function (e3) { bad(e3 instanceof TypeError ? '刚才断线了，不确定有没有改好。请关掉，重新打开这页看一下' : e3.message === 'no-cloud' ? '登入过期了，没有改。请退出再登入一次' : e3.message); });
+    };
+    d.showModal(); $('agEdName').focus();
+  }
+  $('agEdX').onclick = $('agEdNo').onclick = function () { $('agDlg').close(); };
+  $('agDlg').addEventListener('close', function () { $('agEdPw').value = ''; });
   $('agList').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-leave],button[data-back]'); if (!b) return;
     var name = b.dataset.leave || b.dataset.back, leave = !!b.dataset.leave;
@@ -2948,7 +2994,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
   $('agForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var name = $('agName').value.trim(), btn = this.querySelector('button[type=submit]'); if (!name || btn.disabled) return;
-    HQAuth.ask('新增之后，大家可以指派工单给「' + name + '」。之后请老板在名单上按「开户口」，他才登得进来。', { title: '新增客服？', ok: '新增' }).then(function (yes) {
+    HQAuth.ask('新增之后，大家可以指派工单给「' + name + '」。之后在名单上按「开户口」，他才登得进来。', { title: '新增客服？', ok: '新增' }).then(function (yes) {
       if (!yes) return;
       btn.disabled = true;
       return rpc('mail_agent_add', { p_name: name }).then(function () { $('agForm').reset(); toast('新增了客服「' + name + '」'); return Promise.all([loadAgents(), staffAgain()]); },
