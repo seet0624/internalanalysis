@@ -270,7 +270,7 @@ create policy boss_read on public.hq_staff_log for select to authenticated using
 -- 名称不能冒充老板（纪录里没有名字的就是老板），也不能有看不见的字（画面上会跟别人一模一样）
 create function public.hq_name_check(p text) returns void language plpgsql immutable set search_path = '' as $$
 begin
-  if length(p) not between 1 and 30 then raise exception '名称要 1 到 30 个字' using errcode = '22023'; end if;
+  if length(p) not between 1 and 20 then raise exception '名称要 1 到 20 个字' using errcode = '22023'; end if;
   if p = '老板' or p ~ '[[:cntrl:]\u00AD\u200B-\u200F\u2028-\u202E\u2060-\u2064\uFEFF]' then raise exception '这个名称不能用，请换一个' using errcode = '22023'; end if;
 end $$;
 revoke execute on function public.hq_name_check(text) from public, anon, authenticated;

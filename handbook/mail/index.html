@@ -993,7 +993,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
           <h3>客服名单</h3>
           <p class="meta" id="agNote"></p>
           <form class="cat-add ag-add" id="agForm">
-            <label class="f">名字<input type="text" id="agName" maxlength="30" required></label>
+            <label class="f">名字<input type="text" id="agName" maxlength="20" required></label>
             <button type="submit" class="btn primary">新增</button>
           </form>
           <div class="tblwrap"><table class="tbl plain"><thead><tr><th>客服</th><th>状态</th><th>未结工单</th><th id="agAcH">登入户口</th><th></th></tr></thead><tbody id="agList"></tbody></table></div>
@@ -1016,7 +1016,7 @@ mark.ph.fill{background:var(--bad-bg);color:var(--bad)}
 <div id="scratch" hidden></div>   <!-- 切到别张时，把草稿的字换成有格式的样子 -->
 <dialog class="g-notice gn-sm" id="agDlg" aria-labelledby="agEdT"><form method="dialog" class="gn-in" id="agEdForm"><button type="button" class="gn-x" id="agEdX" aria-label="关闭">×</button>
   <div class="gn-head"><div><h2 id="agEdT">修改</h2><p>改名称：他手上和以前的工单、备注会一起换成新名字</p></div></div><hr class="gn-rule">
-  <label class="gn-desc ag-ed">名称<input type="text" class="gn-input" id="agEdName" maxlength="30" autocomplete="off" required></label>
+  <label class="gn-desc ag-ed">名称<input type="text" class="gn-input" id="agEdName" maxlength="20" autocomplete="off" required></label>
   <label class="gn-desc ag-ed" id="agEdIdL">登入 ID（英文字母和数字）<input type="text" class="gn-input" id="agEdId" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
   <label class="gn-desc ag-ed" id="agEdPwL">新密码（不改就留空，最少 6 个字）<input type="text" class="gn-input" id="agEdPw" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
   <p class="gn-desc" id="agEdTip" hidden></p><p class="g-avaerr" id="agEdErr" role="alert" hidden></p>
