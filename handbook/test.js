@@ -6,12 +6,12 @@ const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
-const sec = (id, title) => ({ id, num: '', title, intro: '假内容 ' + title, blocks: [] });
+const sec = (id, title, blocks = []) => ({ id, num: '', title, intro: '假内容 ' + title, blocks });
 const FAKE = {
   CS: {
-    announcements: [{ tag: '更新 · 01.01.2026', text: '假公告', go: 'hq-qam' }], quicklinks: [], tasks: [], fx: [{ c: 'USD', n: '美金', r: 1 }, { c: 'MYR', n: '马币', r: 4 }], leadRegions: [{ id: 'my', n: '马', ship: [1, 2] }], leadTools: [{ id: 'mzys', n: '名', min: 1, max: 2, cfg: 1 }],
+    announcements: [{ tag: '更新 · 01.01.2026', text: '假公告', go: 'hq-qam' }], quicklinks: [], tasks: [], fx: [{ c: 'USD', n: '美金', r: 1 }, { c: 'MYR', n: '马币', r: 4 }, { c: 'MMK', n: '缅甸', r: 4333.5 }], leadRegions: [{ id: 'my', n: '马', ship: [1, 2] }], leadTools: [{ id: 'mzys', n: '名', min: 1, max: 2, cfg: 1 }],
     week: [{ id: 'hq-qam', t: '第一课', d: '', why: '' }],
-    modules: [{ id: 'm0', num: '00', title: '假入门', icon: 'truck', group: '入门', sections: [sec('st-x', '假第一节')] }, { id: 'm1', num: '01', title: '假模块', icon: 'truck', group: '业务', sections: [['hq-qam', '会员常问'], ['bd-sc', '服务中心判定器'], ['rl-rule', '改线判定器'], ['bd-logi', '物流速查'], ['bd-fx', '后台汇率转换器'], ['bd-team', '停运编号对照']].map(x => sec(x[0], x[1])) }]
+    modules: [{ id: 'm0', num: '00', title: '假入门', icon: 'truck', group: '入门', sections: [sec('st-x', '假第一节')] }, { id: 'm1', num: '01', title: '假模块', icon: 'truck', group: '业务', sections: [['hq-qam', '会员常问'], ['bd-sc', '服务中心判定器'], ['rl-rule', '改线判定器'], ['bd-logi', '物流速查'], ['bd-fx', '后台汇率转换器'], ['bd-team', '停运编号对照']].map(x => sec(x[0], x[1], x[0] === 'bd-fx' ? [{ k: 'fx' }] : [])) }]
   },
   tools: { 改线判定器: '<x-dc><div>假</div></x-dc>', 服务中心判定器: '<x-dc><div>假</div></x-dc>' }
 };
@@ -89,6 +89,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     if (href !== '#') { ok(where + ' ' + t + ' → ' + href, fs.existsSync(path.join(__dirname, href, 'index.html')), href); continue; }
     await el.click(); await p.waitForTimeout(120);
     const got = await p.locator('main h1').first().textContent().catch(() => ''); ok(where + ' ' + t + ' 打得开', got.includes(KEY[t]), got);
+    if (t === '后台汇率转换器') ok('汇率照原数写，不四舍五入', (await p.locator('main').innerText()).includes('4,333.5'));
     await p.locator('.os-side .os-fn', { hasText: '首页' }).click(); await p.waitForSelector('.hd-hero');
   }
 
@@ -123,6 +124,8 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
   const todo = (q) => q.locator('.hd-todo-sec').innerText();
   const z = await open(1586, 992, { zero: true, weekDone: true }); v = await nums(z); ok('没有工单就显示 0', eq(v.map(x => x.split(' ')[1]), ['0', '0', '0', '0']), v);
   v = await todo(z); ok('没有工单、课也上完：待办说没有', /今日待办（0）/.test(v) && /没有要跟进的工单/.test(v), v);
+  { const h = JSON.parse(zlib.gunzipSync(Buffer.from(gz, 'base64'))); h.CS.fx.forEach(x => { if (x.c === 'MYR') delete x.r; if (x.c === 'MMK') x.r = null; }); const m = await open(1586, 992, { gz: zlib.gzipSync(JSON.stringify(h)).toString('base64') });
+    await m.locator('.hd-grid .hd-fn', { hasText: '后台汇率转换器' }).click(); await m.waitForTimeout(300); ok('云端漏了汇率：首页、转换器照样打得开，那格写「—」', /固定汇率表/.test(await m.locator('main').innerText()) && !m.errs.length, m.errs); await m.context().close(); }
   // 读不到的各种情况：一律「—」加说明，也不能说「没有要跟进的工单」
   await Promise.all(Object.entries({
     '全部 500': () => ({ status: 500 }), '只有总数坏掉': u => /id=gt\.0/.test(u) && { status: 500 }, '登入过期 401': () => ({ status: 401 }), '云端没给数字': () => ({ status: 200 })

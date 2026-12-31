@@ -1504,6 +1504,7 @@ class Component extends DCLogic {
     });
   }
 
+  fxRate(r){ return r>0 ? Number(r).toLocaleString('en-US', { maximumFractionDigits:6 }) : '—'; }   // 汇率照原数写，不四舍五入（缅甸 4,333.5）
   fxNum(n){
     if(!isFinite(n)) return '—';
     const d = Math.abs(n) >= 1000 ? 0 : (Math.abs(n) >= 1 ? 2 : 4);
@@ -1599,7 +1600,7 @@ class Component extends DCLogic {
     return {
       rhythm:this.rhythm(S.now||Date.now()),
       brandIconHero:this.brandIcon(38),
-      fxq:{ amt:S.fxqAmt, cur:cur.c, rate:this.fxNum(cur.r),
+      fxq:{ amt:S.fxqAmt, cur:cur.c, rate:this.fxRate(cur.r),
         usd:isFinite(amt)&&cur.r ? this.fxNum(amt/cur.r) : '—',
         opts:list.filter(x=>x.c!=='USD').map(x=>({ c:x.c, label:x.c+' '+x.n })),
         onAmt:(e)=>this.setState({ fxqAmt:e.target.value }),
@@ -2110,12 +2111,12 @@ class Component extends DCLogic {
         fromLabel:F.n+'（'+F.c+'）', toLabel:T.n+'（'+T.c+'）',
         inLine:(ok?this.fxNum(amt):'—')+' '+F.c,
         result:out, resultUnit:T.c,
-        rateLine:'1 '+F.c+' = '+this.fxNum(T.r/F.r)+' '+T.c+'　·　美金基准：1 USD = '+this.fxNum(F.r)+' '+F.c+' / '+this.fxNum(T.r)+' '+T.c,
+        rateLine:'1 '+F.c+' = '+this.fxNum(T.r/F.r)+' '+T.c+'　·　美金基准：1 USD = '+this.fxRate(F.r)+' '+F.c+' / '+this.fxRate(T.r)+' '+T.c,
         onAmt:(e)=>this.setState({ fxAmt:e.target.value }),
         onFrom:(e)=>this.setState({ fxFrom:e.target.value }),
         onTo:(e)=>this.setState({ fxTo:e.target.value }),
         onSwap:()=>this.setState({ fxFrom:to, fxTo:from }),
-        table:list.map(x=>({ n:x.n, c:x.c, f:this.flagEl(x,34), r:this.fxNum(x.r) })) });
+        table:list.map(x=>({ n:x.n, c:x.c, f:this.flagEl(x,34), r:this.fxRate(x.r) })) });
     }
     if(b.k==='flow') return Object.assign(base,{ isFlow:true, steps:b.steps.map(s=>({ n:s.n, t:s.t, d:s.d, el:this.ic(s.i,30,1.6) })) });
     if(b.k==='note') return Object.assign(base,{ isNote:true, t:b.t||'备注', d:b.d });
