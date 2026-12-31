@@ -399,24 +399,29 @@
       '@media (prefers-reduced-motion:reduce){.g-upc,.g-upc *,.g-upc .f::after{animation:none!important;transition:none!important}.g-upc .f::after{opacity:0}.g-upc.ind .l i{width:100%;opacity:.4}}@media print{.g-upc{display:none!important}}';
     document.head.appendChild(st);
   })();
-  // 按钮小动画（只是画面，不挡按键）。sent：纸飞机飞走、打勾；solved：信封盖上、跳出勾；load：右上角转圈，回传 end(成功没有)
+  // 按钮小动画（只是画面，不挡按键）。sent：纸飞机飞走、打勾；solved：信封盖上、跳出勾；pass、merge、link：见下面；load：右上角转圈，回传 end(成功没有)
   var BTN = {
     sent: '<i class="c"><svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><svg class="t" viewBox="0 0 200 130"><path pathLength="1" d="M4 126C60 122 120 90 178 22"/></svg><svg class="f" viewBox="0 0 24 24"><path d="M22 2 2 9l9 4 4 9z"/><path d="M22 2 11 13"/></svg>',
     solved: '<svg viewBox="0 0 120 120"><circle class="h" cx="60" cy="62" r="50"/><path class="b" d="M26 50h68v42a5 5 0 0 1-5 5H31a5 5 0 0 1-5-5z"/><path class="u" d="M26 50 60 24l34 26z"/><g class="l"><rect x="34" y="30" width="52" height="44" rx="3"/><path d="M42 40h36M42 48h36M42 56h22"/></g><path class="p" d="M26 50l34 26 34-26v42a5 5 0 0 1-5 5H31a5 5 0 0 1-5-5z"/><path class="d" d="M26 50h68L60 77z"/><g class="k"><circle cx="93" cy="93" r="15"/><path pathLength="1" d="M86 93.5l5 5 9-10"/></g></svg>',
+    // 改密码：旧的点点划掉、换成金色的新点点，锁扣上、跳出勾；合并：两张工单靠过来叠成一张；连接：两张中间扣上金环
+    pass: '<svg viewBox="0 0 120 120"><circle class="h" cx="60" cy="58" r="50"/><path class="s" d="M45 54V42a15 15 0 0 1 30 0v12"/><rect class="b" x="37" y="52" width="46" height="36" rx="8"/><circle class="o" cx="60" cy="67" r="4.5"/><path class="o" d="M60 69v8"/><g class="n">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<circle class="n0" style="--i:' + i + '" cx="' + (35 + i * 10) + '" cy="101" r="2.8"/><circle class="n1" style="--i:' + i + '" cx="' + (35 + i * 10) + '" cy="101" r="3.2"/>'; }).join('') + '</g><g class="k"><circle cx="86" cy="81" r="12"/><path pathLength="1" d="M80.5 81.5l4 4 7.5-8.5"/></g></svg>',
+    merge: '<svg viewBox="0 0 120 120"><circle class="h" cx="60" cy="62" r="50"/><g class="a"><rect x="10" y="38" width="44" height="54" rx="6"/><path d="M18 64h28M18 72h28M18 80h18"/><text x="32" y="54"></text></g><g class="z"><rect x="66" y="38" width="44" height="54" rx="6"/><path d="M74 64h28M74 72h28M74 80h18"/><text x="88" y="54"></text></g><g class="k"><circle cx="93" cy="93" r="13"/><path pathLength="1" d="M87 93.5l4.5 4.5 8-9"/></g></svg>',
+    link: '<svg viewBox="0 0 120 120"><circle class="h" cx="60" cy="62" r="50"/><g class="a"><rect x="8" y="38" width="44" height="54" rx="6"/><path d="M16 64h28M16 72h28M16 80h18"/><text x="30" y="54"></text></g><g class="z"><rect x="68" y="38" width="44" height="54" rx="6"/><path d="M76 64h28M76 72h28M76 80h18"/><text x="90" y="54"></text></g><g class="c"><rect class="c1" x="42" y="59" width="22" height="13" rx="6.5"/><rect class="c2" x="56" y="59" width="22" height="13" rx="6.5"/></g><g class="k"><circle cx="93" cy="93" r="13"/><path pathLength="1" d="M87 93.5l4.5 4.5 8-9"/></g></svg>',
     load: '<svg viewBox="0 0 24 24"><circle class="o" cx="12" cy="12" r="9"/><circle class="a" cx="12" cy="12" r="9" pathLength="1"/><path pathLength="1" d="M7.5 12.4l3 3 6-6.4"/></svg>'
   };
   // 动画出错只记下来，不能连累寄信、下载、改状态
-  window.gFx = function (kind, at) { try { return btnFx(kind, at); } catch (e) { console.warn('小动画没播', e); return function () {}; } };
-  function btnFx(kind, at) {
+  window.gFx = function (kind, at, words) { try { return btnFx(kind, at, words); } catch (e) { console.warn('小动画没播', e); return function () {}; } };
+  function btnFx(kind, at, words) {   // words：写在两张卡上的工单号；回传的 .ms 是要播多久（没播就没有）
     var none = function () {}, r = at && at.getBoundingClientRect();
     if (!r || !r.width || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return none;
     if (!document.getElementById('gFxCss')) { var st = document.createElement('style'); st.id = 'gFxCss'; st.textContent = fxCss(); document.head.appendChild(st); }
     var e = document.createElement('div'), load = kind === 'load'; e.className = 'g-fx ' + kind + (at.closest('dialog') ? ' in' : ''); e.setAttribute('aria-hidden', 'true'); e.innerHTML = BTN[kind];
+    if (words) e.querySelectorAll('text').forEach(function (t, i) { t.textContent = words[i] || ''; });
     (load && at.closest('dialog[open]') || document.body).appendChild(e);   // 开着的弹窗在最上层，要放进去才看得到
     if (!load) {
       if (kind === 'sent') { e.style.width = r.width + 'px'; e.style.height = r.height + 'px'; e.style.left = r.left + 'px'; e.style.top = r.top + 'px'; e.style.setProperty('--r', getComputedStyle(at).borderRadius); }
       else { e.style.left = r.left + r.width / 2 + 'px'; e.style.top = innerHeight / 2 + 'px'; }
-      setTimeout(function () { e.remove(); }, 1800); return none;
+      none.ms = /pass|merge|link/.test(kind) ? 2600 : 1800; setTimeout(function () { e.remove(); }, none.ms); return none;
     }
     (function follow() {   // 等的时候可能会卷动、按钮可能被重画
       if (!e.isConnected) return;
@@ -443,6 +448,15 @@
       '@keyframes gfxFly{0%{transform:rotate(12deg) scale(.7);opacity:0}12%{opacity:1}20%{transform:translate(6px,0) rotate(34deg)}50%{transform:translate(72px,-22px) rotate(20deg)}80%{opacity:1}100%{transform:translate(178px,-108px) rotate(2deg) scale(.7);opacity:0}}' +
       '@keyframes gfxPop{0%{opacity:0;transform:scale(.8)}10%{opacity:1;transform:none}85%{opacity:1;transform:none}100%{opacity:0;transform:scale(.94)}}@keyframes gfxHalo{0%{opacity:0;transform:scale(.7)}30%{opacity:1}100%{opacity:0;transform:scale(1.35)}}' +
       '@keyframes gfxLetter{from{transform:translateY(-16px)}to{transform:translateY(20px)}}@keyframes gfxUp{to{transform:scaleY(0)}}@keyframes gfxDown{from{transform:scaleY(0)}to{transform:none}}@keyframes gfxBadge{from{transform:scale(0)}to{transform:none}}' +
+      '.g-fx:is(.pass,.merge,.link){width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#2B2119,#0E0B09 72%);box-shadow:inset 0 0 0 1px rgba(217,179,108,.75),0 30px 70px -24px rgba(0,0,0,.7);animation:gfxPop 2.6s both}.g-fx:is(.pass,.merge,.link) svg{width:172px;height:172px}' +
+      '.g-fx:is(.pass,.merge,.link) .h{stroke:#D9B36C;stroke-width:1.2;transform-origin:60px 60px;animation:gfxHalo .8s 1.55s both ease-out}.g-fx:is(.pass,.merge,.link) .k{transform-box:fill-box;transform-origin:center;animation:gfxBadge .4s 1.6s both cubic-bezier(.3,1.6,.5,1)}.g-fx:is(.pass,.merge,.link) .k circle{fill:#2F9468;stroke:#0E0B09;stroke-width:3}.g-fx:is(.pass,.merge,.link) .k path{stroke:#fff;stroke-width:2.8;stroke-dasharray:1;animation:gfxDraw .25s 1.8s both}' +
+      '.g-fx.pass .b{fill:#D9B36C;stroke:#F3DDB0;stroke-width:1}.g-fx.pass .o{fill:#2B2119;stroke:#2B2119;stroke-width:3.4}.g-fx.pass .s{stroke:#EFD49C;stroke-width:6;transform-origin:75px 54px;animation:gfxShut 1.5s both cubic-bezier(.4,0,.2,1)}.g-fx.pass .n0{fill:#7A6E5C;animation:gfxOld .3s calc(.15s + var(--i)*45ms) both}.g-fx.pass .n1{fill:#F0CF8C;transform-box:fill-box;transform-origin:center;animation:gfxBadge .28s calc(.62s + var(--i)*75ms) both cubic-bezier(.3,1.6,.5,1)}' +
+      '.g-fx:is(.merge,.link) :is(.a,.z) rect{fill:#FFFBF2;stroke:#D9B36C;stroke-width:1}.g-fx:is(.merge,.link) :is(.a,.z) path{stroke:#CDB98F;stroke-width:2}.g-fx text{fill:#6F5419;stroke:none;font:700 9.5px Inter Variable,system-ui,sans-serif;text-anchor:middle}' +
+      '.g-fx.merge :is(.a,.z){transform-box:fill-box;transform-origin:center}.g-fx.merge .a{animation:gfxTuck 1.35s .2s both cubic-bezier(.5,0,.2,1)}.g-fx.merge .z{animation:gfxTake 1.35s .2s both cubic-bezier(.5,0,.2,1)}' +
+      '.g-fx.link .a{animation:gfxFromL .6s .1s both cubic-bezier(.2,.8,.3,1)}.g-fx.link .z{animation:gfxFromR .6s .1s both cubic-bezier(.2,.8,.3,1)}.g-fx.link .c rect{stroke:#F0CF8C;stroke-width:4;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}.g-fx.link .c1{animation:gfxFromL .55s .75s both cubic-bezier(.3,1.5,.5,1)}.g-fx.link .c2{animation:gfxFromR .55s .75s both cubic-bezier(.3,1.5,.5,1)}' +
+      '@keyframes gfxShut{0%,45%{transform:translateY(-7px) rotate(26deg)}72%{transform:translateY(-7px) rotate(0)}88%{transform:translateY(2px)}100%{transform:none}}@keyframes gfxOld{to{opacity:0;transform:translateY(5px)}}' +
+      '@keyframes gfxTuck{0%{transform:translateX(-14px);opacity:0}22%{transform:none;opacity:1}78%,100%{transform:translate(23px,-7px) rotate(-7deg)}}@keyframes gfxTake{0%{transform:translateX(14px);opacity:0}22%{transform:none;opacity:1}74%{transform:translateX(-28px) scale(1.12)}100%{transform:translateX(-28px) scale(1.06)}}' +
+      '@keyframes gfxFromL{from{opacity:0;transform:translateX(-16px)}}@keyframes gfxFromR{from{opacity:0;transform:translateX(16px)}}' +
       '@keyframes gfxIn{from{opacity:0;transform:scale(.5)}}@keyframes gfxSpin{to{transform:rotate(1turn)}}@keyframes gfxOk{0%{transform:scale(.8)}14%{transform:scale(1.18)}24%,82%{transform:none;opacity:1}100%{opacity:0;transform:scale(.8)}}';
   }
   function duskCss() {
@@ -610,17 +624,17 @@
       '<div class="gn-acts"><button type="submit" class="gn-ok"><span>改好</span></button><button type="button" class="gn-back"><span>取消</span></button></div></form>';
     document.body.appendChild(d);
     d.querySelector('[autocomplete=username]').value = s.id;   // 浏览器的密码管理员要知道是哪个账号
-    var i = d.querySelectorAll('.gn-input'), err = d.querySelector('.g-avaerr'), go = d.querySelector('.gn-ok'), lost = false, bad = function (t, el) { if (!d.open) { say(t, { title: '修改密码', tone: 'warn' }); return; }   // 送出后关了窗口：结果还是要讲
-      err.textContent = t; err.hidden = false; go.disabled = false; if (el) { el.focus(); el.select(); } };
+    var i = d.querySelectorAll('.gn-input'), err = d.querySelector('.g-avaerr'), go = d.querySelector('.gn-ok'), lost = false, end = function () {}, still = function () { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; }, bad = function (t, el) { if (!d.open) { say(t, { title: '修改密码', tone: 'warn' }); return; }   // 送出后关了窗口：结果还是要讲
+      err.textContent = t; err.hidden = false; go.disabled = false; end(); if (!still()) d.querySelector('.gn-in').animate([0, -9, 8, -6, 4, 0].map(function (x) { return { transform: 'translateX(' + x + 'px)' }; }), 420); if (el) { el.focus(); el.select(); } };
     d.querySelector('.gn-x').addEventListener('click', function () { d.close(); }); d.querySelector('.gn-back').addEventListener('click', function () { d.close(); });
     d.querySelector('form').addEventListener('submit', function (e) {
       e.preventDefault(); if (go.disabled) return; err.hidden = true;
       if (i[1].value.length < 6) return bad('新密码最少 6 个字', i[1]);
       if (i[1].value !== i[2].value) return bad('两次输入的新密码不一样', i[2]);
-      go.disabled = true;
+      go.disabled = true; end = gFx('load', go);
       within(cloudRest('rpc/hq_change_password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_old: i[0].value, p_new: i[1].value }) })).then(function (r) {
         if (!r || r.status === 401) return bad('登入过期了，密码没有改。请退出再登入一次');
-        if (r.ok) { d.close(); say('以后用新密码登入。别的电脑最多 1 小时内会登出，要用新密码再登入一次。', { title: '密码改好了' }); return; }
+        if (r.ok) { end(); d.close(); setTimeout(function () { say('以后用新密码登入。别的电脑最多 1 小时内会登出，要用新密码再登入一次。', { title: '密码改好了' }); }, gFx('pass', document.body).ms || 0); return; }
         return r.json().catch(function () { return {}; }).then(function (j) { j = /[\u4e00-\u9fff]/.test(j.message) ? j.message : ''; bad(/现在的密码/.test(j) && lost ? j + '。刚才断过线，可能已经改好了，请用新密码登入试试' : j || '没改成，请再试一次', /现在的密码/.test(j) ? i[0] : i[1]); });
       }).catch(function () { lost = true; bad('刚才断线了，不确定有没有改好。请先用新密码登入试试，不行就用原来的'); });
     });
