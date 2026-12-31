@@ -54,6 +54,7 @@ window.MS_DICT = {
   'Kai He White-Gold Pendant': 'Loket Kai He Emas Putih',
   'Kai He Yellow-Gold Pendant': 'Loket Kai He Emas Kuning',
   'Kai Meng Pendant': 'Loket Kai Meng',
+  'Kai Fu Pendant': 'Loket Kai Fu',
   'Tong Ren Earring': 'Subang Tong Ren',
   'Tong You Earring': 'Subang Tong You',
 

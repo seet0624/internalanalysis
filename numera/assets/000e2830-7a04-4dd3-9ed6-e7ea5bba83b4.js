@@ -903,6 +903,16 @@ window.PRODUCTS = [
     activation: ACT_PENDANT,
   },
 
+  {
+    id: 'kai-fu-pendant', cat: 'pendants', image: 'assets/pend-kai-fu.webp', scene: true, tone: 'whiteGold',
+    nameEn: 'Kai Fu Pendant', nameZh: '开复吊坠',
+    materialEn: '14K gold inner core · Silver plated with white gold · Diamonds · Zircon · Coloured gemstones · Silver chain included',
+    materialZh: '14K 黄金内芯 · 白银镀白金外壳 · 钻石 · 锆石 · 彩石 · 附银链一条',
+    proseEn: 'Yang returns, and all things begin anew — gold kept quietly at the heart.',
+    proseZh: '一阳来复，万象更新；金藏于心，内外相合。',
+    activation: ACT_PENDANT,
+  },
+
   // ======== EARRINGS ========
   {
     id: 'tong-ren-earring', cat: 'earrings', image: __R('d_images_e_tong_ren_earring_jpg','images/e-tong-ren-earring.jpg'), scene: true, tone: 'yellowGold',
