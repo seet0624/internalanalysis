@@ -136,7 +136,7 @@ t('首页（cs/）列出所有功能：左栏、分页里的每个功能首页�
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
   const home = fs.readFileSync(path.join(root, 'cs', 'index.html'), 'utf8');
   const hrefs = new Set([...home.matchAll(/href: '([^']+)'/g)].map((m) => m[1]));
-  for (const want of ['../name/', '../tech/', '../wuxing/', '../pack/', '../pack/#bjp', '../pack/#factory', '../manual/', '../repair/', '../docs/dongfang/', 'https://shuyitoolguidance.netlify.app/']) assert.ok(hrefs.has(want), '首页少了 ' + want);
+  for (const want of ['../name/', '../tech/', '../wuxing/', '../pack/', '../pack/#bjp', '../pack/#factory', '../manual/', '../repair/', '../docs/dongfang/', 'https://seet0624.github.io/shuyitoolguidance/']) assert.ok(hrefs.has(want), '首页少了 ' + want);
   for (const page of ['cs', 'name', 'tech', 'wuxing', 'manual', 'repair', 'pack']) {
     const html = fs.readFileSync(path.join(root, page, 'index.html'), 'utf8');
     assert.match(html, /id="gUser"/, page + ' 顶栏少了个人选单的位置（#gUser）');
