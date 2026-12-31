@@ -6,12 +6,12 @@ const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
-const sec = (id, title) => ({ id, num: '', title, intro: '假内容 ' + title, blocks: [] });
+const sec = (id, title, blocks = []) => ({ id, num: '', title, intro: '假内容 ' + title, blocks });
 const FAKE = {
   CS: {
-    announcements: [{ tag: '更新 · 01.01.2026', text: '假公告', go: 'hq-qam' }], quicklinks: [], tasks: [], fx: [{ c: 'USD', n: '美金', r: 1 }, { c: 'MYR', n: '马币', r: 4 }], leadRegions: [{ id: 'my', n: '马', ship: [1, 2] }], leadTools: [{ id: 'mzys', n: '名', min: 1, max: 2, cfg: 1 }],
+    announcements: [{ tag: '更新 · 01.01.2026', text: '假公告', go: 'hq-qam' }], quicklinks: [], tasks: [], fx: [{ c: 'USD', n: '美金', r: 1 }, { c: 'MYR', n: '马币', r: 4 }, { c: 'MMK', n: '缅甸', r: 4333.5 }], leadRegions: [{ id: 'my', n: '马', ship: [1, 2] }], leadTools: [{ id: 'mzys', n: '名', min: 1, max: 2, cfg: 1 }],
     week: [{ id: 'hq-qam', t: '第一课', d: '', why: '' }],
-    modules: [{ id: 'm0', num: '00', title: '假入门', icon: 'truck', group: '入门', sections: [sec('st-x', '假第一节')] }, { id: 'm1', num: '01', title: '假模块', icon: 'truck', group: '业务', sections: [['hq-qam', '会员常问'], ['bd-sc', '服务中心判定器'], ['rl-rule', '改线判定器'], ['bd-logi', '物流速查'], ['bd-fx', '后台汇率转换器'], ['bd-team', '停运编号对照']].map(x => sec(x[0], x[1])) }]
+    modules: [{ id: 'm0', num: '00', title: '假入门', icon: 'truck', group: '入门', sections: [sec('st-x', '假第一节')] }, { id: 'm1', num: '01', title: '假模块', icon: 'truck', group: '业务', sections: [['hq-qam', '会员常问'], ['bd-sc', '服务中心判定器'], ['rl-rule', '改线判定器'], ['bd-logi', '物流速查'], ['bd-fx', '后台汇率转换器'], ['bd-team', '停运编号对照']].map(x => sec(x[0], x[1], x[0] === 'bd-fx' ? [{ k: 'fx' }] : [])) }]
   },
   tools: { 改线判定器: '<x-dc><div>假</div></x-dc>', 服务中心判定器: '<x-dc><div>假</div></x-dc>' }
 };
@@ -89,6 +89,7 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
     if (href !== '#') { ok(where + ' ' + t + ' → ' + href, fs.existsSync(path.join(__dirname, href, 'index.html')), href); continue; }
     await el.click(); await p.waitForTimeout(120);
     const got = await p.locator('main h1').first().textContent().catch(() => ''); ok(where + ' ' + t + ' 打得开', got.includes(KEY[t]), got);
+    if (t === '后台汇率转换器') ok('汇率照原数写，不四舍五入', (await p.locator('main').innerText()).includes('4,333.5'));
     await p.locator('.os-side .os-fn', { hasText: '首页' }).click(); await p.waitForSelector('.hd-hero');
   }
 
