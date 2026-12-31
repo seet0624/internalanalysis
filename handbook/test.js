@@ -124,6 +124,8 @@ const ok = (name, pass, got) => { if (!pass) bad++; console.log((pass ? '✓ ' :
   const todo = (q) => q.locator('.hd-todo-sec').innerText();
   const z = await open(1586, 992, { zero: true, weekDone: true }); v = await nums(z); ok('没有工单就显示 0', eq(v.map(x => x.split(' ')[1]), ['0', '0', '0', '0']), v);
   v = await todo(z); ok('没有工单、课也上完：待办说没有', /今日待办（0）/.test(v) && /没有要跟进的工单/.test(v), v);
+  { const h = JSON.parse(zlib.gunzipSync(Buffer.from(gz, 'base64'))); h.CS.fx.forEach(x => { if (x.c === 'MYR') delete x.r; if (x.c === 'MMK') x.r = null; }); const m = await open(1586, 992, { gz: zlib.gzipSync(JSON.stringify(h)).toString('base64') });
+    await m.locator('.hd-grid .hd-fn', { hasText: '后台汇率转换器' }).click(); await m.waitForTimeout(300); ok('云端漏了汇率：首页、转换器照样打得开，那格写「—」', /固定汇率表/.test(await m.locator('main').innerText()) && !m.errs.length, m.errs); await m.context().close(); }
   // 读不到的各种情况：一律「—」加说明，也不能说「没有要跟进的工单」
   await Promise.all(Object.entries({
     '全部 500': () => ({ status: 500 }), '只有总数坏掉': u => /id=gt\.0/.test(u) && { status: 500 }, '登入过期 401': () => ({ status: 401 }), '云端没给数字': () => ({ status: 200 })

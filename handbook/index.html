@@ -1504,7 +1504,7 @@ class Component extends DCLogic {
     });
   }
 
-  fxRate(r){ return r.toLocaleString('en-US', { maximumFractionDigits:6 }); }   // 汇率照原数写，不四舍五入（缅甸 4,333.5）
+  fxRate(r){ return r>0 ? Number(r).toLocaleString('en-US', { maximumFractionDigits:6 }) : '—'; }   // 汇率照原数写，不四舍五入（缅甸 4,333.5）
   fxNum(n){
     if(!isFinite(n)) return '—';
     const d = Math.abs(n) >= 1000 ? 0 : (Math.abs(n) >= 1 ? 2 : 4);
